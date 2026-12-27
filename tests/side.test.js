@@ -4,10 +4,8 @@ import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { BIRDS, CAT_BED, DRUMS_AT, FAULTS, FILMS_AT, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES } from '../src/world/oil/oilside.js'
-import { BIRD_SAYS, BOWLERS, ENOUGH, FAULT_SAYS, FILMS, FILM_WAITS, NOTES, RIDERS, ROUNDS, TUNE, PATIENCE, STAY, bowlTable, clock, createArchive, createBowling, createCup, createDrums, createPaws, createRace, freshSide, hasBook, nextFilm, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
-import { BEAT, createCat } from '../src/assets/oil/cat.js'
-import { bufGeometry } from '../src/assets/oil/geometry.js'
+import { BIRDS, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES } from '../src/world/oil/oilside.js'
+import { BIRD_SAYS, BOWLERS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
 import { BRIDGE, STORE, STORY_RACK } from '../src/world/oil/oilstory.js'
@@ -21,23 +19,23 @@ import { KINDS, createRides } from '../src/world/oil/oildrive.js'
 import { reach } from '../src/world/oil/oilreach.js'
 
 const { site } = buildPlan({ story: true }), env = createEnv(site, cultGround)
-const IDS = ['hiss', 'goran', 'lapp', 'ventil', 'rutsch', 'bowla', 'cistern', 'hogtalare', 'katt', 'korg', 'affisch', 'loyly', 'bastu', 'vast', 'rapport'], ofSide = site.spots.filter(s => IDS.includes(s.id))
+const IDS = ['hiss', 'goran', 'lapp', 'ventil', 'rutsch', 'bowla', 'cistern', 'hogtalare', 'loyly', 'bastu', 'vast', 'rapport'], ofSide = site.spots.filter(s => IDS.includes(s.id))
 
 describe('what is kept', () => {
   test('a new one holds nothing, and what is stored comes back', () => {
     expect(sideOf(freshSide()).filter(b => b.met)).toEqual([])
-    const K = { ...freshSide(), films: [FILMS[0].n, FILMS[1].n], coffee: 'klar', card: true, race: 91.4, cat: 'famnen', sauna: ['skopa'], birds: ['berguv'] }
+    const K = { ...freshSide(), coffee: 'klar', card: true, race: 91.4, sauna: ['skopa'], birds: ['berguv'] }
     const R = restoreSide(JSON.parse(JSON.stringify(K))); expect(R).toEqual(K)
   })
   test('nonsense is mended', () => {
     for (const bad of [null, 5, 'x', []]) expect(restoreSide(bad)).toEqual(freshSide())
-    const R = restoreSide({ films: [FILMS[1].n, FILMS[0].n, FILMS[0].n, 'hopp', 99], race: -4, ride: 'NaN', cat: 'hund', coffee: 7, turned: 2, birds: 'berguv' })
-    expect(R).toEqual({ ...freshSide(), films: [FILMS[0].n, FILMS[1].n] })
+    const R = restoreSide({ race: -4, ride: 'NaN', coffee: 7, turned: 2, birds: 'berguv' })
+    expect(R).toEqual(freshSide())
   })
   test('what is met is only what one has come across, and ticks it off', () => {
     const K = freshSide(); K.vest = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
-    Object.assign(K, { films: FILMS.map(f => f.n), coffee: 'klar', note: true, dark: true, quenched: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
-    const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(11); expect(all.every(b => b.done && b.text)).toBe(true)
+    Object.assign(K, { coffee: 'klar', note: true, dark: true, quenched: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
+    const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(9); expect(all.every(b => b.done && b.text)).toBe(true)
   })
   test('done once is done: a game played to its end without beating anyone, the flare lit again', () => {
     const K = freshSide(), done = () => sideOf(K).filter(b => b.done).map(b => b.id)
@@ -48,13 +46,16 @@ describe('what is kept', () => {
     // (a save from before this was kept)
     expect(sideOf(restoreSide({ dark: true })).find(b => b.id === 'facklan').done).toBe(true)
   })
+  test('a save from when the films, or the boxes of papers before them, were a side mission loads without them', () => {
+    const old = JSON.parse(JSON.stringify(freshStory())); Object.assign(old.missions.naste.side, { films: [3, 5], docs: ['vagn', 'pump'], coffee: 'klar' })
+    expect(restoreStory(old).missions.naste.side).toEqual({ ...freshSide(), coffee: 'klar' })
+  })
   test('all the birds photographed bring a mail from the editor, once', () => {
     const S = freshStory(); tickStory(S, 1e4); const n = S.missions.naste.side; expect(tickStory(S, 1)).toEqual([])
     n.birds = BIRDS.map(b => b.id); expect(tickStory(S, .1).map(m => m.id)).toEqual(['faglar']); expect(tickStory(S, .1)).toEqual([])
     expect(restoreStory(JSON.parse(JSON.stringify(S))).missions.naste.side.birds.length).toBe(BIRDS.length)
   })
   test('there are words for everything', () => {
-    expect(FILMS.length).toBe(FILMS_AT.length); for (const f of FILMS) for (const k of ['title', 'year', 'place', 'go']) expect([f.file, k, !!f[k]]).toEqual([f.file, k, true])
     for (const f of FAULTS) expect(FAULT_SAYS[f.id].length).toBe(2)
     for (const b of BIRDS) expect(BIRD_SAYS[b.id].length).toBe(2)
     expect(clock(88)).toBe('1:28,0'); expect(clock(59.96)).toBe('1:00,0')
@@ -119,122 +120,19 @@ describe('the places', () => {
   test('off the bicycle for long, and the race is over', () => { const got = [], r = createRace(w => got.push(w)); r.step(.1, RACE[0], true, 3); for (let t = 0; t < 6; t += .1) r.step(.1, RACE[0], false, 0); expect(got).toEqual(['start', 'av']) })
 })
 
-describe('Bensa', () => {
-  const made = createCat(parts => { const g = new THREE.Group(); for (const b of parts) if (b.m) g.add(new THREE.Mesh(bufGeometry(b))); return g }), box = new THREE.Box3()
-  // (what is seen of her: Box3 counts the hidden too)
-  const drawn = () => { made.root.updateMatrixWorld(true); box.makeEmpty(); let tris = 0; made.root.traverseVisible(o => { if (o.isMesh) { box.union(new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrixWorld)); tris += o.geometry.index.count / 3 } }); return { tris, low: box.min.y, high: box.max.y, reach: new THREE.Box3().setFromObject(made.legs[0]).max.x - new THREE.Box3().setFromObject(made.legs[2]).min.x } }
-  test('lying she rests on what is under her, near or far, awake or asleep', () => { for (const asleep of [false, true]) for (const t of [0, 1, 2.6]) { made.pose({ t, asleep }); const d = drawn(); expect(Math.abs(d.low)).toBeLessThan(.02); expect(d.high).toBeLessThan(.4) } })
-  test('far off the hairs are left out', () => { made.pose({ t: 1 }); const all = drawn().tris; made.pose({ t: 1, near: false }); expect(drawn().tris).toBeLessThan(all / 2) })
-  test('running she is up on her legs, stretched out in the air and gathered as she lands', () => {
-    made.pose({ t: 1, run: Math.PI / BEAT }); const down = drawn(); made.pose({ t: 1, run: Math.PI / BEAT / 2 }); const air = drawn()
-    expect(down.low).toBeGreaterThan(-.03); expect(down.high).toBeGreaterThan(.4); expect(air.reach).toBeGreaterThan(down.reach + .2)
-  })
-})
-
-describe('the films of Arkivet 1975', () => {
-  const soon = () => new Promise(r => setTimeout(r, 0)), LAST = FILMS.length - 1, first = n => FILMS.slice(0, n).map(f => f.n)
-  // what is where on the server: 'finns', 'saknas' or 'hamtas' for each film; how a film ends is up to the test
-  function rig(there = () => 'saknas', kept = freshSide()) {
-    const log = [], seen = []; let end = null
-    const films = { state(n) { if (log.at(-1) !== `hamta ${n}`) log.push(`hamta ${n}`); return there(n) }, play(n) { log.push(`visa ${n}`); return new Promise((yes, no) => { end = { yes, no } }) }, drop() { log.push('slapp') } }
-    const A = createArchive(kept, films, n => seen.push(n)), at = (n, dy = 0, dx = 0) => ({ x: FILMS_AT[n].x + dx, z: FILMS_AT[n].z, y: FILMS_AT[n].y + dy })
-    return { K: kept, A, log, seen, at, stay(me, secs, how) { for (let t = 0; t < secs - 1e-6; t += .05) A.step(.05, me, how) }, async over(how) { const e = end; e[how](how === 'no' ? new Error('mitt i') : 'end'); await soon() } }
-  }
-  const JOINED = { knelt: true }
-  test('an old save keeps what it has seen, without the films that are no more', () => { expect(restoreSide({ films: [1, 2, ...first(2)] }).films).toEqual(first(2)); expect(restoreSide({ films: first(3).slice(1) }).films).toEqual([]) })
-  test('only the next one, after a moment without a break', () => {
-    const r = rig()
-    for (let n = 1; n <= LAST; n++) r.stay(r.at(n), 5, JOINED)
-    expect(r.K.films).toEqual([])
-    r.stay(r.at(0), STAY - .1); expect(r.K.films).toEqual([]); r.stay(r.at(0, 0, 9), .1); r.stay(r.at(0), STAY - .1); expect(r.K.films).toEqual([])
-    r.stay(r.at(0), .3); expect(r.K.films).toEqual([FILMS[0].n]); r.stay(r.at(0), 9); expect(r.K.films).toEqual([FILMS[0].n])
-  })
-  test('at the right height: neither from the ground under it nor from the floor below', () => {
-    for (let n = 0; n <= LAST; n++) { const r = rig(undefined, { ...freshSide(), films: FILMS.slice(0, n).map(f => f.n) }); r.stay(r.at(n, 0, 60), .1, JOINED); r.stay({ ...r.at(n), y: hill(FILMS_AT[n].x, FILMS_AT[n].z) + lift(FILMS_AT[n].x, FILMS_AT[n].z) }, 5, JOINED); r.stay(r.at(n, -6), 5, JOINED); expect([n, r.K.films.length]).toEqual([n, n]) }
-  })
-  test("the tank's roof floats far down inside its rim, and is as good a place", () => {
-    const r = rig(undefined, { ...freshSide(), films: first(LAST - 1) }), f = FILMS_AT[LAST - 1]
-    // (half way up the stairs round it is not up there)
-    r.stay({ x: f.x + 14.8, z: f.z, y: 15.6 }, 5); expect(r.K.films.length).toBe(LAST - 1)
-    const h = env.floorAt(f.x, f.z, f.y); expect(h).toBeLessThan(f.y - 2); r.stay({ x: f.x, z: f.z, y: h }, STAY + .1); expect(r.K.films.length).toBe(LAST)
-  })
-  test('not at the wheel or while somebody speaks, and the moment begins after it; not in the middle of a jump', () => {
-    const r = rig(() => 'finns'); r.stay(r.at(0), 9, { free: false }); expect(r.log.filter(l => l.startsWith('visa'))).toEqual([])
-    r.stay(r.at(0), STAY - .1); r.stay(r.at(0), 1, { air: true }); expect(r.A.playing).toBe(false); r.stay(r.at(0), .1); expect(r.A.playing).toBe(true)
-  })
-  test('all of them without one film there, each at once, and the book is won', () => {
-    const r = rig()
-    for (let n = 0; n <= LAST; n++) { expect(nextFilm(r.K)).toBe(n); if (n === LAST) r.stay(r.at(LAST, 0, 8), .1, JOINED); r.stay(r.at(n), STAY + .1, JOINED) }
-    expect(r.seen).toEqual(FILMS.map((f, i) => i)); expect(r.log.some(l => l.startsWith('visa'))).toBe(false); expect(hasBook(r.K)).toBe(true); r.stay(r.at(LAST), 5, JOINED); expect(r.seen.length).toBe(LAST + 1)
-  })
-  test('a film that is there is seen when it is over, however it ends: Esc and one that fails half way too', async () => {
-    const r = rig(() => 'finns')
-    for (const [n, how] of [[0, 'yes'], [1, 'no']]) {
-      r.stay(r.at(n), STAY + 3); expect(r.A.playing).toBe(true); expect(r.K.films.length).toBe(n)
-      await soon(); expect(r.log.filter(l => l === `visa ${n}`).length).toBe(1); await r.over(how); expect(r.A.playing).toBe(false); expect(r.K.films.length).toBe(n + 1)
-    }
-  })
-  test('one that never comes is not waited for', () => { const r = rig(() => 'hamtas'); r.stay(r.at(0), STAY + PATIENCE - .3); expect(r.K.films).toEqual([]); r.stay(r.at(0), .6); expect(r.K.films).toEqual([FILMS[0].n]) })
-  test('fetched on the way up to it and no sooner, one at a time, and let go of far off', () => {
-    const r = rig(() => 'finns'), f = FILMS_AT[0], foot = hill(f.x, f.z) + lift(f.x, f.z)
-    r.stay({ x: 0, z: 0, y: 0 }, 1); r.stay({ x: f.x, z: f.z + 5, y: foot }, 9); expect(r.log).toEqual([])
-    r.stay({ x: f.x, z: f.z + 5, y: foot + 9 }, 1); expect(r.log).toEqual(['hamta 0'])
-    r.stay({ x: 0, z: 0, y: 0 }, 1); expect(r.log).toEqual(['hamta 0', 'slapp'])
-  })
-  test('the last waits for the others and the kneeling, and never begins on it', () => {
-    const r = rig(undefined, { ...freshSide(), films: first(LAST - 1) })
-    r.stay(r.at(LAST, 0, 9), 1, JOINED); r.stay(r.at(LAST), 9, JOINED); expect(r.K.films.length).toBe(LAST - 1)
-    r.K.films.push(FILMS[LAST - 1].n); const arkivet = knelt => sideOf(r.K, knelt).find(b => b.id === 'arkivet')
-    expect(arkivet(false).text).toBe(FILM_WAITS); expect(arkivet(true).text).toBe(FILMS[LAST].go)
-    r.stay(r.at(LAST, 0, 9), 1); r.stay(r.at(LAST), 20); r.stay(r.at(LAST), 20, JOINED); expect(r.K.films.length).toBe(LAST)
-    r.stay(r.at(LAST, 0, 4), .1, JOINED); r.stay(r.at(LAST), STAY + .1, JOINED); expect(r.K.films.length).toBe(LAST + 1); expect(arkivet(true).done).toBe(true)
-  })
-  test('a save with the old boxes loads, and starts the films from the beginning', () => {
-    const S = freshStory(), old = JSON.parse(JSON.stringify(S)); delete old.missions.naste.side.films
-    old.missions.naste.side.docs = ['vagn', 'pump', 'kyl', 'aula', 'labb', 'direktor', 'norr', 'smedja']; old.missions.naste.side.coffee = 'klar'
-    const K = restoreStory(old).missions.naste.side; expect(K).toEqual({ ...freshSide(), coffee: 'klar' })
-  })
-})
-
-describe('Bensa at the wheel', () => {
-  const lcg = s => () => (s = s * 16807 % 2147483647) / 2147483647
-  // how she pulls through secs of driving: her pulls, each [which way, how long]
-  function drive(v, steer, secs = 120) { const P = createPaws(lcg(5)), got = []; let most = 0; for (let t = 0; t < secs; t += 1 / 60) { const p = P.step(1 / 60, v, steer(P.pull)); most = Math.max(most, Math.abs(p)); if (P.grabbed) got.push([0, 0]); else if (got.length && Math.abs(p) > .3) { got.at(-1)[0] = Math.sign(p); got.at(-1)[1] += 1 / 60 } } return { got, most } }
-  test('now and then she pulls, to either side, never as hard as the player can', () => {
-    const { got, most } = drive(12, () => 0)
-    expect(got.length).toBeGreaterThan(15); expect(got.length).toBeLessThan(50); expect(new Set(got.map(g => g[0]))).toEqual(new Set([-1, 1])); expect(most).toBeGreaterThan(.4); expect(most).toBeLessThan(.8)
-  })
-  test('she tires sooner when steered against, and leaves a van that stands alone', () => {
-    const long = r => r.got.reduce((s, g) => s + g[1], 0) / r.got.length
-    expect(long(drive(12, p => -Math.sign(p)))).toBeLessThan(long(drive(12, () => 0)) * .85); expect(drive(1, () => 0)).toEqual({ got: [], most: 0 })
-    const P = createPaws(lcg(5)); while (!P.grabbed) P.step(.1, 12); P.step(.5, 12); expect(P.pull).not.toBe(0); P.rest(); expect(P.pull).toBe(0)
-  })
-})
-
 describe('played', () => {
-  const said = [], everSaid = [], heard = [], papers = []; let topped = false, talking = false, knelt = false, stage, K, w, me, t = 0
-  const ride = { kind: 'bike', v: 0, x: 0, y: 0, z: 0, h: 0, brake: 0 }, cam = new THREE.PerspectiveCamera(68, 1.6, .05, 900), eyes = new THREE.Vector3(), view = { pitch: 0, yaw: 0, roll: 0 }
+  const said = [], everSaid = [], heard = [], papers = []; let topped = false, talking = false, K, w, me, t = 0
+  const cam = new THREE.PerspectiveCamera(68, 1.6, .05, 900), eyes = new THREE.Vector3(), view = { pitch: 0, yaw: 0, roll: 0 }
   function begin(kept = freshSide()) {
     K = kept; me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, legs: {}, on: null, stride: 0 }; const mat = new THREE.MeshBasicMaterial()
-    w = createSideWorld(K, { line: l => { said.push(l.join(': ')); everSaid.push(l) }, paper: p => papers.push(p), meter() {}, save() {}, dust() {}, after: f => f(), topped: () => topped, taken: () => talking, knelt: () => knelt })
-    w.start({ scene: stage = new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: mat, glow: mat, material: () => new THREE.MeshBasicNodeMaterial() }, site, reduce: false, sound: (...a) => heard.push(a[0]) })
+    w = createSideWorld(K, { line: l => { said.push(l.join(': ')); everSaid.push(l) }, paper: p => papers.push(p), meter() {}, save() {}, dust() {}, after: f => f(), topped: () => topped, taken: () => talking })
+    w.start({ scene: new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: mat, glow: mat, material: () => new THREE.MeshBasicNodeMaterial() }, site, reduce: false, sound: (...a) => heard.push(a[0]) })
   }
   const spot = (id, n) => site.spots.find(s => s.id === id && (n === undefined || s.n === n)), stand = s => { me.x = s.x; me.z = s.z; me.y = s.y; eyes.set(me.x, me.y + 1.7, me.z) }
   function go(secs, { on = null, keys = null, input = { s: 0 }, until = () => false } = {}) { for (let k = 0; k < secs * 60 && !until(); k++) { t += 1 / 60; w.control(1 / 60, input, eyes, view); cam.position.copy(eyes); w.breath(1 / 60); w.update(1 / 60, t, eyes, cam, me, on, keys) } }
   const use = (id, n) => { const s = spot(id, n); stand(s); expect([id, w.off(s)]).toEqual([id, false]); const r = w.use(s); go(.05); return r }
   begin()
 
-test('the archive: film after film as one stands there, with nothing in the way of the hands, and nothing rendered', () => {
-    const at = n => { const f = FILMS_AT[n]; stand(f) }, last = FILMS.length - 1
-    at(0); go(.1); expect(K.films).toEqual([]); me.x += 60; go(.1); at(0); go(3, { on: { ...ride } }); expect(K.films).toEqual([])
-    me.on = {}; go(3); me.on = null; expect(K.films).toEqual([])
-    talking = true; go(3); talking = false; expect(K.films).toEqual([])
-    go(2.1); expect(K.films).toEqual([FILMS[0].n]); expect(said.at(-1)).toBe(`: Arkivet 1975 — 1 av ${FILMS.length}`); expect(w.off(spot('goran'))).toBe(false)
-    for (let n = 1; n < last; n++) { at(n); go(2.1) } expect(K.films.length).toBe(last)
-    at(last); go(5); expect(K.films.length).toBe(last)
-    // (knelt: not on the spot, but as one comes back to it)
-    knelt = true; go(5); expect(K.films.length).toBe(last); me.z -= 6; go(.1); at(last); go(2.1); expect(K.films.length).toBe(last + 1); expect(papers).toEqual([])
-  })
   test('the coffee: asked for, spilt, fetched again, and paid with a card for the lift', () => {
     expect(use('coffee')).toBe(false); use('hiss'); expect(site.cage.y).toBe(site.cage.y0)
     use('goran'); expect(use('coffee')).toBe(true); expect(w.off(spot('coffee'))).toBe(true)
@@ -261,14 +159,6 @@ test('the archive: film after film as one stands there, with nothing in the way 
     use('bowla'); go(.2, { keys: { back: true } }); expect(w.busy).toBe(null); expect(w.quit()).toBe(false)
   })
   test('the tanks: the loudspeaker first, then the tune', () => { use('hogtalare'); go(9); for (const n of TUNE) use('cistern', n); go(12); expect(K.tune).toBe(true) })
-  test('Bensa: found, run after, fed and taken home', () => {
-    const her = () => stage.getObjectByName('bensa'), v = new THREE.Vector3(), off = (x, y, z) => { stage.updateMatrixWorld(true); return her().getWorldPosition(v).distanceTo(new THREE.Vector3(x, y, z)) }
-    expect(w.off(spot('korg'))).toBe(true); use('affisch'); use('katt', 0); expect(w.off(spot('katt', 1))).toBe(true); go(5); use('katt', 1); go(5); use('katt', 2); expect(K.cat).toBe('hungrig')
-    expect(use('coldroom')).toBe(true); use('katt', 2); expect(K.cat).toBe('famnen'); expect(off(...eyes.toArray())).toBeLessThan(.8)
-    // (in the basket she goes where the bicycle goes, however it leans)
-    Object.assign(ride, { x: 40, z: 200, h: 1, roll: 0, pitch: 0, lean: .3, tip: 0, up: 0 }); go(.1, { on: ride }); expect(off(40, 1, 200)).toBeLessThan(1.1); expect(her().visible).toBe(true)
-    ride.v = 6; go(1, { on: ride }); ride.v = 1; go(.1, { on: ride }); expect(said.at(-1)).toContain('MJAU'); ride.v = 0; use('korg'); expect(K.cat).toBe('hemma'); expect(Math.hypot(her().position.x - CAT_BED.x, her().position.z - CAT_BED.z)).toBeLessThan(.01); expect(her().parent).toBe(stage); expect(use('coldroom')).toBe(false)
-  })
   test('the sauna: shut until one has everything, and then three throws', () => {
     const o = { x: 0, z: 0 }, door = () => { o.x = SAUNA.x; o.z = SAUNA.z + SAUNA.r + .1; return w.push(o, lift(SAUNA.x, SAUNA.z), .3) }
     use('bastu'); go(1.2); expect(said.at(-1)).toContain('handduk'); expect(door()).toBeTruthy(); expect(w.off(spot('loyly'))).toBe(true)
@@ -283,26 +173,11 @@ test('the archive: film after film as one stands there, with nothing in the way 
     const b = BIRDS[0], [x, z, h] = b.at[0], y = lift(x, z) + hill(x, z) + h; go(5); aimAt(x, y, z, 30); go(1); expect(w.shoot({ fov: 68 })).toBe(true); expect(K.birds.length).toBe(0); expect(w.shoot({ fov: 12 })).toBe(true); expect(K.birds).toEqual([b.id])
     for (const q of BIRDS.slice(1)) { const [bx, bz, bh] = q.at[0]; aimAt(bx, lift(bx, bz) + hill(bx, bz) + bh, bz, 14); go(.3); w.shoot({ fov: 14 }) } expect(BIRDS.filter(q => !K.birds.includes(q.id)).map(q => q.id)).toEqual([])
   })
-  test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), coffee: 'kopp', cat: 'famnen', dark: true, sauna: ['skopa'], vest: true }); expect(K.coffee).toBe('fraga'); go(6); expect(w.breath(.01)).toBeLessThan(.05); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); expect(w.off(spot('korg'))).toBe(false); w.dispose() })
-  test('Bensa in a van: at its wheel wherever it goes, seen from inside or out, and pulling at it', () => {
-    begin({ ...freshSide(), cat: 'famnen' }); const v = new THREE.Vector3(), van = { kind: 'van', v: 12, x: 40, y: 0, z: 200, h: 1, roll: .05, pitch: 0, sway: .1, dive: 0, steer: .1, brake: false }, her = stage.getObjectByName('bensa')
-    me.x = 0; go(.1); const arms = her.parent; expect(w.paws(.1, van, 0)).toBe(0)
-    // (the camera far behind the van, as in the view from outside)
-    eyes.set(30, 4, 206); const wheel = new THREE.Vector3()
-    for (const outside of [false, true]) for (const steer of [-.6, 0, .6]) {
-      van.steer = steer; go(.1, { on: van, keys: { outside } }); stage.updateMatrixWorld(true)
-      expect(her.visible && her.parent !== arms).toBe(true); expect(her.getWorldPosition(v).distanceTo(new THREE.Vector3(40, 1, 200))).toBeLessThan(1.2)
-      // (her forepaws on the rim of the wheel, however it is turned)
-      her.parent.localToWorld(wheel.set(1.06, 1.17, -.43)); for (const l of her.children[1].children.slice(2, 4)) expect(Math.abs(l.localToWorld(v.set(0, -.23, 0)).distanceTo(wheel) - .2)).toBeLessThan(.05)
-      expect(arms.parent.visible).toBe(!outside)
-    }
-    let most = 0; const n = said.length; for (let k = 0; k < 600; k++) most = Math.max(most, Math.abs(w.paws(1 / 60, van, 0))); expect(most).toBeGreaterThan(.3); expect(said.slice(n).length).toBe(1)
-    go(.1); expect(her.parent).toBe(arms); expect(arms.parent.visible).toBe(true); use('korg'); expect(w.paws(.1, van, 0)).toBe(0); w.dispose()
-  })
+  test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), coffee: 'kopp', dark: true, sauna: ['skopa'], vest: true }); expect(K.coffee).toBe('fraga'); go(6); expect(w.breath(.01)).toBeLessThan(.05); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); w.dispose() })
   test('only those who can speak get a name over their words: no lift, board or tank', () => {
     begin(); said.length = 0; const s = spot('hiss'); stand(s); w.use(s); expect(said.at(-1)).toBe(': Kortläsaren blinkar rött.')
     use('hogtalare'); use('bastu'); go(1.2); use('goran'); expect(said.at(-1)).toStartWith('Göran: ')
-    expect(everSaid.length).toBeGreaterThan(20); expect([...new Set(everSaid.map(l => l[0]))].sort()).toEqual(['', 'Bensa', 'Göran', 'Kalle'])
+    expect(everSaid.length).toBeGreaterThan(20); expect([...new Set(everSaid.map(l => l[0]))].sort()).toEqual(['', 'Göran', 'Kalle'])
   })
   test('in all of it the player never thinks aloud', () => { expect(everSaid.length).toBeGreaterThan(5); expect(everSaid.filter(l => l[0] === 'Du')).toEqual([]) })
   test('Göran and the lane are where they can be', () => { expect(Number.isFinite(env.floorAt(GORAN.x + 1, GORAN.z, 1))).toBe(true); expect(LANE.pins).toBeLessThan(LANE.l) })

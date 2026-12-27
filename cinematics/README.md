@@ -114,7 +114,7 @@ Films 4 and 6 are replaced by [Enskeri](#enskeri), and the numbers of the others
 
 
 Eight films for the side mission [Arkivet 1975](../docs/story-mode.md#side-missions). The game that plays them is built
-([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)), and all eight films have renderable cuts.
+([how](../docs/architecture/films.md#the-refinerys-films-srcstoryfilmsjs-reeljs-redbookjs)), and all eight films have renderable cuts.
 Read [ARKIVET.md](ARKIVET.md) before making or editing a film.
 
 `bun run films` includes all eight. For one film, the following command makes both the review master and the game copy.

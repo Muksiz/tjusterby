@@ -3,8 +3,8 @@
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { activitiesOf } from '../src/story/activities.js'
-import { atFilm } from '../src/story/side.js'
 import { freshStory } from '../src/story/state.js'
+import { KEYS } from '../src/story/keys.js'
 import { TIP } from '../src/story/tipster.js'
 import { GAMES } from '../src/story/swimgames.js'
 import { EDGE, goalsOf } from '../src/story/wayfind.js'
@@ -14,7 +14,7 @@ import { bathWalk } from '../src/world/bath/bathway.js'
 import { STRIDE, printsOn, turnedTo, waySteps } from '../src/world/footway.js'
 import { cultGround } from '../src/world/oil/oilcult.js'
 import { SHIP_AT, buildPlan, fromHarbour } from '../src/world/oil/oilplan.js'
-import { FILMS_AT, LIFT } from '../src/world/oil/oilside.js'
+import { LIFT } from '../src/world/oil/oilside.js'
 import { DOORWAY, HOLE_SPAWN, STORE, barred, shipShot } from '../src/world/oil/oilstory.js'
 import { createClimber, createEnv, stepClimber } from '../src/world/oil/oilwalk.js'
 import { oilWalk } from '../src/world/oil/oilway.js'
@@ -81,22 +81,11 @@ describe('the refinery', () => {
     M.step = 'tak'; const up = walked(goals('naste')).at(-1); expect(up.y).toBeCloseTo(STORE.h, 0)
     // (she is seen from there)
     const [sx, sz] = fromHarbour(SHIP_AT.x, SHIP_AT.z); expect(shipShot({ x: EDGE.x, y: STORE.h + 1.66, z: EDGE.z, yaw: atan2(EDGE.x - sx, EDGE.z - sz), pitch: -.1 })).toBe('good')
-    M.photos.skepp = 'x'; walked(goals('naste')); M.end = 'kna'; walked(goals('naste'), { x: up.x, y: up.y, z: up.z })
+    M.photos.skepp = 'x'; walked(goals('naste'))
+    // (home with the cat, after the keys, and up to the logbook)
+    M.bensa = 'hemma'; for (const keys of [null, ...KEYS]) { M.keys = keys; walked(goals('naste')) }
+    M.end = 'kna'; walked(goals('naste'), { x: up.x, y: up.y, z: up.z })
   }, 60000)
-  test('from each film of Arkivet 1975 to the next, up and down again, and to where it begins', () => {
-    // (the floor over the staircase is gone by the last)
-    const T = freshStory(), K = T.missions.naste.side, lid = site.under.lid.y
-    T.missions.naste.end = 'kna'; site.under.lid.y = -99
-    let at = from
-    FILMS_AT.forEach((f, n) => {
-      const g = goalsOf('raffinaderi', T, activitiesOf('raffinaderi', T).find(a => a.id === 'arkivet'), site), w = find(walk, at, g)
-      expect([n, w.there, atFilm(f, w.points.at(-1))]).toEqual([n, true, true])
-      // (looking down, or who walks past a ladder's foot goes up it again)
-      expect([n, off(w.points, p => createClimber({ ...p, pitch: -.6 }), (me, input) => stepClimber(me, input, 1 / 30, env)) < .6]).toEqual([n, true])
-      at = w.points.at(-1); K.films.push(f.n)
-    })
-    site.under.lid.y = lid
-  }, 120000)
   test('up and down the ladders that stand on a slab, higher than their foot is told to be', () => {
     const slabs = site.ladders.filter(l => abs(env.floorAt(l.x, l.z, l.y0) - l.y0) > .05); expect(slabs.length).toBeGreaterThan(0)
     for (const l of slabs) {
@@ -106,7 +95,7 @@ describe('the refinery', () => {
   }, 60000)
   test('not through what the story keeps shut, and by the lift for whoever has the card', () => {
     const shut = oilWalk(env, { shut: (o, y, r) => y < STORE.door.h && barred(o, DOORWAY, -.3, .2, STORE.door.w / 2, r) })
-    const inside = [{ x: STORE.x0 + 6.5, z: STORE.door.z, y: null, r: .8 }], through = w => w.points.some((p, i) => i && abs(p.z - STORE.door.z) < STORE.door.w && (w.points[i - 1].x - STORE.x0) * (p.x - STORE.x0) < 0)
+    const inside = [{ x: STORE.x0 + 6.5, z: STORE.door.z, y: null, r: .8 }], through = w => w.points.some((p, i) => i && abs(p.z - STORE.door.z) < STORE.door.w / 2 && (w.points[i - 1].x - STORE.x0) * (p.x - STORE.x0) < 0)
     expect(through(find(walk, from, inside))).toBe(true); expect(through(find(shut, from, inside))).toBe(false)
     M.side.card = true
     const lift = oilWalk(env, { lift: () => ({ ...LIFT, y0: site.cage.y0, y1: site.cage.y1 }) }), top = goalsOf('raffinaderi', S, { id: 'genvagen', kind: 'game', at: LIFT }, site)

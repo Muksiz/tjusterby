@@ -394,7 +394,7 @@ export function mast(S, h = 26) {
 
 // ---------- tanks ----------
 // what a sign (assets/oil/panels.js faces, on) follows on a shell of seg flat pieces, its middle on one of their corners
-function shell(r, seg) {
+export function shell(r, seg) {
   const cols = Array.from({ length: 13 }, (_, k) => r * Math.sin((k - 6) * TAU / seg))
   return { cols, at(u) { const k = Math.min(5, Math.floor(Math.asin(Math.min(1, Math.abs(u) / r)) * seg / TAU)), a = k * TAU / seg, b = a + TAU / seg, t = (Math.abs(u) / r - Math.sin(a)) / (Math.sin(b) - Math.sin(a)); return r * (Math.cos(a) + (Math.cos(b) - Math.cos(a)) * t - 1) } }
 }

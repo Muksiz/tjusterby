@@ -11,10 +11,11 @@ import { HALL, KNEEL, PIT, UNDER } from '../world/oil/oilcult.js'
 import { I } from '../world/oil/oilfurniture.js'
 import { SPAWN } from '../world/oil/oilplan.js'
 import { LIFT } from '../world/oil/oilside.js'
+import { CRUDE_STAIRS } from '../world/oil/oilcrude.js'
 import { BACK, createCult } from './cult.js'
 import { createSideWorld } from './sideworld.js'
 import { createBensaWorld } from './bensaworld.js'
-import { createKeysWorld } from './keysworld.js'
+import { createKeysWorld, logbook } from './keysworld.js'
 import { createReel } from './reel.js'
 import { createTipWorld } from './tipworld.js'
 import { createStoreFilm } from './storefilm.js'
@@ -59,7 +60,7 @@ const lid = s => { const [x0, z0, x1, z1] = PIT, x = (x0 + x1) / 2, z = (z0 + z1
 // the eyes; save(); films: what shows the refinery's films (films.js); taken(): somebody speaks, or there is a paper before the eyes;
 // day: it is by day, after the mission, and the arsenic is gone: no picture is one to keep any more
 export function createNasteWorld(M, hooks) {
-  let ctx = null, leaves = [], gate = null, stairs = null, swung = 0, against = 9, freed = 0, floor = null, under = null, blackWas = 0
+  let ctx = null, leaves = [], gates = [], stairs = null, swung = 0, against = 9, freed = 0, floor = null, under = null, blackWas = 0
   // (moved: where the player is put down next)
   let roared = 1, moved = null
   const pending = []
@@ -86,7 +87,7 @@ export function createNasteWorld(M, hooks) {
     // (they come round faster and faster, hit the frame and give a little)
     const k = swung < 1 ? swung * swung : 1 - .02 * Math.sin(Math.min(1, (swung - 1) * 3) * Math.PI), a = WIDE * (1 - k)
     leaves[0].rotation.y = -a; leaves[1].rotation.y = a
-    gate.rotation.y = gate.shut - freed * 1.9
+    for (const g of gates) g.rotation.y = g.shut - freed * 1.9
   }
   // said once, however long one goes on trying (against: how long since the last try)
   const stopped = words => { if (against > 1) hooks.line(words, 3); against = 0 }
@@ -98,8 +99,11 @@ export function createNasteWorld(M, hooks) {
     for (const l of OPEN) hit = barred(o, l, -.15, .15, STORE.door.w / 4, r) || hit
     return hit
   }
-  // the flight behind the barred gate
-  const onStairs = (o, y, r) => { const up = y - lift(stairs.x, stairs.z); return up < 5.5 && barred(o, stairs, -.35, up < 2.4 ? 1.7 : 8, up < 2.4 ? .72 : 2.2, r) }
+  // the two flights behind the barred gates: up to the pipe rack, and up the distillation unit's column
+  const onStairs = (o, y, r) => {
+    const up = y - lift(stairs.x, stairs.z), a = up < 5.5 && barred(o, stairs, -.35, up < 2.4 ? 1.7 : 8, up < 2.4 ? .72 : 2.2, r)
+    return y < 5.5 && barred(o, CRUDE_STAIRS, -.35, y < 2.4 ? 1.7 : 8, y < 2.4 ? .72 : 1.4, r) || a
+  }
   const openFloor = () => { floor.visible = !cult.open; ctx.site.under.lid.y = cult.open ? -99 : .15 }
   return {
     spawn: hooks.from === 'port' ? SPAWN : { ...HOLE_SPAWN, y: ground(HOLE_SPAWN.x, HOLE_SPAWN.z) }, racks: [STORY_RACK],
@@ -110,8 +114,10 @@ export function createNasteWorld(M, hooks) {
       const { x0, door } = STORE
       leaves = [1, -1].map(e => { const g = hung(c.air, leaf(e)); g.position.set(x0 - .24, 0, door.z - e * door.w / 2); c.scene.add(g); return g })
       stairs = rackStairs(c.site)
-      gate = hung(c.air, cage); gate.shut = Math.atan2(-stairs.uz, stairs.ux)
-      gate.position.set(stairs.x - stairs.ux * .3 + stairs.uz * .65, lift(stairs.x, stairs.z), stairs.z - stairs.uz * .3 - stairs.ux * .65); c.scene.add(gate)
+      gates = [stairs, CRUDE_STAIRS].map(q => {
+        const g = hung(c.air, cage); g.shut = Math.atan2(-q.uz, q.ux)
+        g.position.set(q.x - q.ux * .3 + q.uz * .65, lift(q.x, q.z), q.z - q.uz * .3 - q.ux * .65); c.scene.add(g); return g
+      })
       floor = hung(c.air, lid); c.scene.add(floor); openFloor()
       under = buildCult(c, cult)
       side.start(c); tip.start(c); bensa.start(c); keys.start(c)

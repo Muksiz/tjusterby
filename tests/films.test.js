@@ -1,7 +1,7 @@
-// The films of Arkivet 1975 on the screen (src/story/films.js): fetched one at a time, found missing before anything is seen of
-// them, and the world put right again however one ends. What decides which and when is side.js's (tests/side.test.js)
+// The refinery's films on the screen (src/story/films.js): fetched one at a time, found missing before anything is seen of
+// them, and the world put right again however one ends. What decides which and when is tested with each (tipster, bensa, controlkeys)
 import { describe, expect, test } from 'bun:test'
-import { FILMS, PATIENCE, REELS } from '../src/story/side.js'
+import { PATIENCE, REELS } from '../src/story/side.js'
 import { LAMPS, NEAR, createStoreFilm } from '../src/story/storefilm.js'
 import { createFilms } from '../src/story/films.js'
 import { playIntro } from '../src/story/intro.js'
@@ -21,24 +21,24 @@ function rig() {
 describe('the films', () => {
   test('a missing one is known without anything on the screen or the world stopped', () => {
     const { F, made, log, body, says } = rig()
-    expect(F.state(0)).toBe('hamtas'); expect(made[0].src).toBe('/' + FILMS[0].file); says('error'); expect(F.state(0)).toBe('saknas')
+    expect(F.state('sakerhet')).toBe('hamtas'); expect(made[0].src).toBe('/' + REELS.sakerhet.file); says('error'); expect(F.state('sakerhet')).toBe('saknas')
     expect([made.length, log, body.kids, F.on]).toEqual([1, [], [], false])
   })
   test('never more than one is fetched, and the one let go of stops coming', () => {
-    const { F, made } = rig(); F.state(0); F.state(0); F.state(1); expect(made.length).toBe(2); expect([made[0].src, made[0].loads]).toEqual([undefined, 1]); expect(made[1].src).toContain(FILMS[1].file)
+    const { F, made } = rig(); F.state('sakerhet'); F.state('sakerhet'); F.state('bensa'); expect(made.length).toBe(2); expect([made[0].src, made[0].loads]).toEqual([undefined, 1]); expect(made[1].src).toContain(REELS.bensa.file)
     F.drop(); expect(made[1].src).toBeUndefined()
   })
   test('the world stands still while it plays, and goes on after its end, Esc or a video that breaks half way', async () => {
     for (const [how, end, last] of [['ended', r => r.says('ended'), 'vidare'], ['error', r => r.says('error'), 'vidare'], ['esc', r => r.page.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' })), 'vidare esc']]) {
-      const r = rig(); r.F.state(3); r.says('canplay'); expect(r.F.state(3)).toBe('finns')
-      const over = r.F.play(3); await tick(); expect([how, r.F.on, r.body.kids.length, r.log]).toEqual([how, true, 1, ['still', FILMS[3].file]])
+      const r = rig(); r.F.state('under'); r.says('canplay'); expect(r.F.state('under')).toBe('finns')
+      const over = r.F.play('under'); await tick(); expect([how, r.F.on, r.body.kids.length, r.log]).toEqual([how, true, 1, ['still', REELS.under.file]])
       r.F.drop(); expect(r.made[0].src).toBeDefined() // (not while it is seen)
       end(r); await over; await tick(); expect([how, r.F.on, r.body.kids.length, r.log.at(-1), r.made[0].src]).toEqual([how, false, 0, last, undefined])
     }
   })
   test('the book asks and is told: there, missing, or not known in time', async () => {
-    const r = rig(), a = r.F.known(0, 1e3); r.says('error'); expect(await a).toBe('saknas')
-    const b = r.F.known(1, 1e3); r.says('canplay'); expect(await b).toBe('finns'); expect(await r.F.known(2, 1)).toBe('hamtas')
+    const r = rig(), a = r.F.known('sakerhet', 1e3); r.says('error'); expect(await a).toBe('saknas')
+    const b = r.F.known('bensa', 1e3); r.says('canplay'); expect(await b).toBe('finns'); expect(await r.F.known('under', 1)).toBe('hamtas')
   })
 })
 

@@ -20,7 +20,7 @@ const T = .18, W = OFFICE.w / 2, D = OFFICE.d / 2
 // its door, in the north wall towards the trail; from there one sees the board with the keys
 export const OFFICE_DOOR = { x: OFFICE.x + 1.2, z: OFFICE.z - D + T / 2, w: 1.1, h: 2.1 }
 // the hook the keys hang on (y: over the floor), and the photograph from 1965 beside the board
-export const KEYS_AT = { x: OFFICE.x + 1.25, y: 1.5, z: OFFICE.z + D - T - .07 }
+export const KEYS_AT = { x: OFFICE.x + 1.8, y: 1.36, z: OFFICE.z + D - T - .07 }
 export const PHOTO_AT = { x: OFFICE.x - .75, y: 1.62, z: OFFICE.z + D - T - .025, w: .9, h: .64 }
 // from the forest's trail to its door: kept clear of trees
 export const KEYS_PATH = [[-60, 409.5], [-58.6, 415], [OFFICE_DOOR.x, 421], [OFFICE_DOOR.x, OFFICE_DOOR.z]]
@@ -64,13 +64,13 @@ function office(s) {
     for (let k = 0; k < 34; k++) { const x = sin(k * 12.9) * W, v = sin(k * 7.7) * D; s.plant(k % 9 === 4 ? 'fern' : 'moss', x, at(v), v, .6 + (k % 4) * .15) }
     s.plant('birch', -2.7, at(1.4) - .05, 1.4, .32)
     s.sign('KONTOR', dx - 1.35, y + 2.28, -D - .02, 1.1, .26, Math.PI, OLD)
-    for (let k = 0; k < 14; k++) { const e = k % 2 ? 1 : -1, x = sin(k * 5.1) * W; s.plant(k % 3 ? 'fern' : 'grass', x, 0, e < 0 && abs(x - dx) < 1.4 ? D + .5 : e * (D + .45), .9 + (k % 3) * .2) }
+    for (let k = 0; k < 14; k++) { const e = k % 2 ? 1 : -1, x = sin(k * 5.1) * W; s.plant(k % 3 ? 'fern' : 'grass', x, 0, e < 0 && abs(x - dx) < 1.4 ? D + .95 : e * (D + .95), .9 + (k % 3) * .2) }
 
     // ----- inside -----
     // a storm lantern somebody has hung from the ceiling, of the same kind as along the trail
     s.bar(.4, top - .42, .5, .4, top, .5, .015, BLACK); s.lathe(.4, top - .78, .5, [[.09, 0], [.1, .05], [.06, .07]], C.iron, { seg: 10 }); s.lathe(.4, top - .71, .5, [[.06, 0], [.075, .09], [.05, .18]], GLOW, { seg: 10 }); s.lathe(.4, top - .53, .5, [[.09, 0], [.03, .07], [0, .11]], C.iron, { seg: 10 }); s.lamp(.4, top - .66, .5, 'warm', 1.5, { body: false, dark: true })
     // the board with the hooks, all empty but one, and what each was for
-    const bz = D - T - .03, kx = KEYS_AT.x - X
+    const bz = D - T - .03, kx = KEYS_AT.x - X - .56
     s.box(kx, y + 1.18, bz, 1.5, .92, .03, PANEL2); for (const e of [-1, 1]) s.box(kx + e * .75, y + 1.16, bz - .005, .04, .96, .05, DESK); for (const e of [0, 1]) s.box(kx, y + 1.15 + e * .93, bz - .005, 1.54, .04, .05, DESK)
     s.sign('NYCKLAR', kx, y + 1.98, bz - .02, .5, .11, Math.PI, NOTE)
     const names = ['LAGER 1', 'LAGER 2', 'LAB', 'PUMPHUS', 'MATSAL', 'KONTROLL', 'PORT', 'VERKSTAD', 'BASTU', 'ARKIV']
@@ -88,9 +88,10 @@ function office(s) {
     s.sign('NOVEMBER\n1987', W - T - .02, y + 1.6, 1.75, .5, .4, -Math.PI / 2, NOTE)
     s.lathe(2.9, y, -1.6, [[.13, 0], [.16, .3], [.15, .3], [.12, .02], [0, .02]], C.alu2, { seg: 16 }); s.lathe(2.9, y + .22, -1.6, [[.148, 0], [0, .002]], C.window, { seg: 16 })
     s.box(-2.2, y + .001, -.4, 1.3, .02, .5, CEIL); s.plant('fern', W - .55, y - .05, -D + .55, .7); s.plant('moss', 2.9, y - .02, -1.5, .7); s.plant('moss', -3.6, y - .02, 2.2, .8)
-    s.spot('nycklar', kx, y, D - T - .75, 'Ta nycklarna', 1.3)
+    s.spot('nycklar', KEYS_AT.x - X, y, D - T - .75, 'Ta nycklarna', 1.3)
   })
-  s.bare = [...s.bare ?? [], [X - W - 1.4, X + W + 1.4, Z - D - 2.2, Z + D + 1.4]]
+  // (no tree so near that its branches come in through the walls, nor before the door)
+  s.bare = [...s.bare ?? [], [X - W - 3.6, X + W + 3.6, Z - D - 3.6, Z + D + 3.6], [X - 3.2, X + 3.6, 412.5, Z - D]]
 }
 
 // ---------- the control building's door ----------
@@ -101,9 +102,9 @@ export const CONTROL_DOOR = { x: CONTROL.x + HOUSE.w / 2 - .1, z: CONTROL.z + IN
 export const UNLOCKS = { x: CONTROL_DOOR.x + 1.9, z: CONTROL_DOOR.z, a: -Math.PI / 2 }
 
 // ---------- the logbook ----------
-// on a stand in the middle of the control room, in the ring of light, read from the east (y: the floor there); once it is read and turned from, the
+// on a stand in the ring of light in the middle of the control room, by the firm's name in the carpet, read from the east (y: the floor there); once it is read and turned from, the
 // staircase opens (story/cult.js)
-export const BOOK_AT = { x: CONTROL.x + 1.5, y: .15 + 2 * HOUSE.floor, z: CONTROL.z, top: 1.08 }
+export const BOOK_AT = { x: CONTROL.x + .3, y: .15 + 2 * HOUSE.floor, z: CONTROL.z, top: 1.08 }
 function book(s) {
   const { x, y, z, top } = BOOK_AT
   s.chunk('loggbok', { near: 60 })
@@ -112,7 +113,7 @@ function book(s) {
     // (its top slopes towards the reader)
     s.bar(-.27, top + .06, 0, .27, top - .1, 0, .78, DESK, { h: .04 }); s.bar(.255, top - .08, -.36, .255, top - .08, .36, .03, DESK, { h: .05 })
     for (const e of [-1, 1]) { s.bar(-.21, top + .085, e * .165, .22, top - .042, e * .165, .33, C.naste, { h: .02 }); s.bar(-.195, top + .1, e * .155, .205, top - .017, e * .155, .3, PAPER, { h: .03 }) }
-    for (let k = 0; k < 9; k++) for (const e of [-1, 1]) { const q = k / 9, u = -.15 + q * .33, v = top + .107 - (u + .195) * .2925 + .0045; s.bar(u, v, e * .155 - .11, u, v, e * .155 + .11 - (k * 7 % 4) * .02, .006, BLACK, { h: .002, fine: true }) }
+    for (let k = 0; k < 9; k++) for (const e of [-1, 1]) { const q = k / 9, u = -.15 + q * .33, v = top + .1172 - (u + .195) * .2925; s.bar(u, v, e * .155 - .11, u, v, e * .155 + .11 - (k * 7 % 4) * .02, .006, BLACK, { h: .002, fine: true }) }
     s.bar(.0, top + .075, .015, .05, top + .06, .27, .012, BRASS)
     s.spot('loggbok', .75, 0, 0, 'Läs loggboken', 1.25)
   })

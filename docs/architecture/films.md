@@ -46,17 +46,17 @@ Played once in a game ([story-mode.md](../story-mode.md)), as the intro is and b
 
 The film ([script](../../cinematics/enskeri/SCRIPT.md)) is shot with the archive's `reel.js`. `wear.js` then photographs each picture once more as a worn print, black and white but for Africa, and holds it for a twentieth of a second. `sets.js` and `props.js` are its rooms and things, `lettering.js` its cards and captions, `plan.js` every cut, cue and line. `sound.js` writes the band's music and all the noises itself, and takes Africa from a recording.
 
-## The films of Arkivet 1975 (`src/story/films.js`, `redbook.js`)
+## The refinery's films (`src/story/films.js`, `reel.js`, `redbook.js`)
 
-Eight films that play at eight places in the refinery ([story-mode.md](../story-mode.md#side-missions)). Built to [their own plan](../../cinematics/ARKIVET.md), their rendered videos go into `public/films/arkivet-1.mp4` to `arkivet-8.mp4` (not in git). The game needs no change when one is rendered.
+The first mission's films are `REELS` in `src/story/side.js`: a name, a file under `public/`, and a page of the red book each. None of them is in git, and the game needs no change when one is rendered. No video is named in HTML, or the build would stop at a missing one.
 
-- **The rules** are `createArchive` in `src/story/side.js`: only the next film can start, after `STAY` s at its place (`FILMS_AT` in `world/oil/oilside.js`, compared in height too). What is seen is `films` in `missions.naste.side`, always counted from the first; an old save's `docs` (the boxes of papers that were there before) are dropped. The films' names, book pages and files are `FILMS`, in the same file; `n` is a film's number in its file's name and in the save, and films taken out leave gaps. No video is named in HTML, or the build would stop at a missing one.
-- **Missing films.** A film that isn't rendered, can't be played or fails halfway counts as seen, with no message. The game can't tell why it is missing. One that is still being fetched when the player gets there is waited for `PATIENCE` s at most, while the game goes on.
-- **Fetching** (`createFilms`). They are big, so at most one is fetched, the next, and first when the player is on the way up to it (`onTheWay`). It is let go of when they go far from there or leave the refinery. Nothing is fetched at startup.
+- **When** is said by whoever has the film: `tipster.js` (`sakerhet`), `storefilm.js` (`enskeri`), `bensa.js` (`bensa`), `keys.js` (`tidsresan`, as the keys are taken in the old office) and `cult.js` (`under`, `KNEELING.film` s into the kneeling; what is left of it waits for the film to be over). The last two use `createReel` in `reel.js`, which fetches one film, shows it and says when it is over.
+- **Missing films.** One that isn't rendered, can't be played or fails halfway is passed with no message. The game can't tell why it is missing. One that is still being fetched is waited for `PATIENCE` s at most, while the game goes on.
+- **Fetching** (`createFilms`). They are big, so at most one is fetched, the next, as the player comes near its place, and nothing at startup.
 - **Playing** is `showFilm` in `intro.js`, as for nightfall. `filming()` in `main.js` is true meanwhile, so the place stands still.
-- **The red book** at home (`redbook.js`, `redbook.css`, the model in `assets/home/redbook.js`) is there when all eight are counted as seen. It asks for a film only when a page is clicked, and a page whose film is missing does nothing.
+- **The red book** at home (`redbook.js`, `redbook.css`, the model in `assets/home/redbook.js`) is there once the player has knelt to the leader. It asks for a film only when a page is clicked, and a page whose film is missing does nothing.
 
-`tests/side.test.js` and `films.test.js` test this without any video. To try it in the game, make a short `public/films/arkivet-1.mp4` with FFmpeg.
+`tests/films.test.js`, `bensa.test.js`, `tipster.test.js` and `controlkeys.test.js` test this without any video. To try it in the game, make a short `public/films/tidsresan.mp4` with FFmpeg.
 
 ## Cinematics (`cinematics/`)
 

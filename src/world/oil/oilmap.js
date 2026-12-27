@@ -13,7 +13,8 @@ import { OFFICE } from './oilkeys.js'
 import { ROOM } from './oilsafety.js'
 import { SHEDS } from './oilsheds.js'
 import { SAUNA } from './oilside.js'
-import { BRIDGE, STORE, isAcross } from './oilstory.js'
+import { COLUMN, CRUDE, CRUDE_PLOT } from './oilcrude.js'
+import { BRIDGE, STORE } from './oilstory.js'
 
 const quad = ([x0, z0, x1, z1]) => box([x0, x1, z0, z1]), about = ({ x, z, w, d }) => box([x - w / 2, x + w / 2, z - d / 2, z + d / 2])
 const UNIT = { cdu: 'Råoljedestillationen', frame: 'Destillationen', fcc: 'Krackern', reformer: 'Reformeringen', hydro: 'Avsvavlingen', sulfur: 'Svavelverket' }
@@ -40,10 +41,11 @@ export const AREAS = [
   { id: 'store', name: 'Lager 5', says: ['Taket på lager 5'], shapes: [{ s: 'floor', p: box([STORE.x0, STORE.x1, STORE.z0, STORE.z1]) }] },
   { id: 'omkladning', name: 'Omklädningen', shapes: [{ s: 'floor', p: about(ROOM) }] },
   { id: 'gamlakontoret', name: 'Gamla kontoret', shapes: [{ s: 'floor', p: about(OFFICE) }] },
+  { id: 'crude', name: 'Destillationen vid bron', says: ['Destillationstornet'], shapes: [{ s: 'floor', p: box([CRUDE_PLOT[0], CRUDE_PLOT[2], CRUDE_PLOT[1], CRUDE_PLOT[3]]) }, { s: 'thing', c: [CRUDE.x, CRUDE.z, COLUMN.ring] }] },
   { id: 'quay', name: 'Kajen', shapes: [{ s: 'floor', p: [[X(973), Z(1545.5) - 3.7], fromHarbour(-48, -4), fromHarbour(-48, 4), [X(973), Z(1545.5) + 3.7]] }, { s: 'floor', p: pier(-50, -4, 34, 4) }, { s: 'floor', p: pier(34, -13, 82, 5) }, { s: 'thing', ship: true, p: HULL }] },
   { id: 'glass', name: 'Glasgången', high: true, shapes: glass.map(([a, b]) => ({ s: 'floor', p: box([HX - 1.6, HX + 1.6, a, b]) })) },
   ...RACK_PATHS.map(({ path }, i) => ({ id: `rack${i}`, name: 'Rörbron', high: true, line: true, shapes: [{ s: 'way', path: true, w: 6, p: path }] })),
-  { id: 'bridge', name: 'Gångbron', high: true, shapes: [{ s: 'floor', p: box([BRIDGE.x - 1.6, BRIDGE.x + 1.6, BRIDGE.to - 6, BRIDGE.from]) }] },
+  { id: 'bridge', name: 'Gångbron', high: true, shapes: [{ s: 'floor', p: box([BRIDGE.x - 1.6, BRIDGE.x + 1.6, BRIDGE.to, BRIDGE.from]) }] },
   { id: 'sauna', name: 'Cistern 35', shapes: [{ s: 'floor', c: [SAUNA.x, SAUNA.z, SAUNA.r] }] },
   { id: 'under', name: 'Finns inte på ritningen', high: true, shapes: [{ s: 'hidden', p: box([PASSAGE.x - 1.6, PASSAGE.x + 1.6, PASSAGE.z0, HALL.z - HALL.r + .5]) }, { s: 'hidden', c: [HALL.x, HALL.z, HALL.r] }] },
 ]
@@ -54,7 +56,7 @@ const far = (a, x, z) => a.line ? Math.min(...a.shapes[0].p.slice(1).map((p, i) 
 
 // (what it is called is oilplan.js whereAt's, st.room; several units and tank yards share a name, and then it is the nearest)
 export function where(st) {
-  if (isAcross(st.x, st.z, st.y)) return { id: 'bridge' }
+  if (Math.abs(st.x - BRIDGE.x) < 1.6 && st.z > BRIDGE.to && st.z < BRIDGE.from && st.y > STORE.h - 1) return { id: 'bridge' }
   if (st.room === 'Cistern 35') return { id: 'sauna' }
   if (st.room === 'Finns inte på ritningen') return { id: 'under' }
   let best = null, d = Infinity

@@ -2,7 +2,7 @@
 // gate, played as the player does, her way through the refinery as it is built, and the ride home
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { BENSA, EATS, GLAD, NEAR, PAWS, SHY, bensaAt, bensaGoal, comes, createBensa, createPaws, createRun, wants } from '../src/story/bensa.js'
 import { createNaste, freshNaste, nasteGoal } from '../src/story/naste.js'
@@ -10,6 +10,8 @@ import { createNasteWorld } from '../src/story/nasteworld.js'
 import { PATIENCE } from '../src/story/side.js'
 import { freshStory, restoreStory } from '../src/story/state.js'
 import { waySteps } from '../src/world/footway.js'
+import { BEAT, createCat } from '../src/assets/oil/cat.js'
+import { bufGeometry } from '../src/assets/oil/geometry.js'
 import { BARRELS, OWNER, PIPE, PLATE_AT, RIM, TABLE, TANK, THEFT, floorAt, homeward, legs } from '../src/world/oil/oilbensa.js'
 import { cultGround } from '../src/world/oil/oilcult.js'
 import { ground } from '../src/world/oil/oilground.js'
@@ -98,6 +100,18 @@ describe('her way through the refinery', () => {
   })
 })
 
+describe('how she lies and runs', () => {
+  const made = createCat(parts => { const g = new THREE.Group(); for (const b of parts) if (b.m) g.add(new THREE.Mesh(bufGeometry(b))); return g }), box = new THREE.Box3()
+  // (what is seen of her: Box3 counts the hidden too)
+  const drawn = () => { made.root.updateMatrixWorld(true); box.makeEmpty(); let tris = 0; made.root.traverseVisible(o => { if (o.isMesh) { box.union(new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrixWorld)); tris += o.geometry.index.count / 3 } }); return { tris, low: box.min.y, high: box.max.y, reach: new THREE.Box3().setFromObject(made.legs[0]).max.x - new THREE.Box3().setFromObject(made.legs[2]).min.x } }
+  test('lying she rests on what is under her, near or far, awake or asleep', () => { for (const asleep of [false, true]) for (const t of [0, 1, 2.6]) { made.pose({ t, asleep }); const d = drawn(); expect(Math.abs(d.low)).toBeLessThan(.02); expect(d.high).toBeLessThan(.4) } })
+  test('far off the hairs are left out', () => { made.pose({ t: 1 }); const all = drawn().tris; made.pose({ t: 1, near: false }); expect(drawn().tris).toBeLessThan(all / 2) })
+  test('running she is up on her legs, stretched out in the air and gathered as she lands', () => {
+    made.pose({ t: 1, run: Math.PI / BEAT }); const down = drawn(); made.pose({ t: 1, run: Math.PI / BEAT / 2 }); const air = drawn()
+    expect(down.low).toBeGreaterThan(-.03); expect(down.high).toBeGreaterThan(.4); expect(air.reach).toBeGreaterThan(down.reach + .2)
+  })
+})
+
 describe('the ride home', () => {
   test('she pulls homewards, and an unsteered van gets there by her will alone', () => {
     let x = VANS.find(v => hypot(v.x - TABLE.x, v.z - TABLE.z) < 18).x, z = -210, h = Math.PI, least = 1e9
@@ -114,9 +128,9 @@ describe('the ride home', () => {
 })
 
 describe('the mission', () => {
-  test('a goal of its own for each step, and nothing blinks before she is home', () => {
+  test('a goal of its own for each step, and the keys come after she is home', () => {
     const goals = [null, ...BENSA.slice(0, -1)].map(bensa => nasteGoal({ ...shot(), bensa })); expect(new Set(goals).size).toBe(6); expect(goals[1]).toBe(bensaGoal({ bensa: 'ror' }))
-    const M = shot(), N = createNaste(M); N.begin(); expect(M.cult).toBe(null); M.bensa = 'hemma'; N.begin(); expect(M.cult).toBe('blink'); expect(nasteGoal(M)).toContain('kontrollhuset')
+    const M = shot(), N = createNaste(M); N.begin(); expect(M.cult).toBe(null); M.bensa = 'hemma'; N.begin(); expect(M.cult).toBe(null); expect(nasteGoal(M)).toContain('Rolf')
   })
   test('a save from before her goes on where it was', () => {
     const from = o => { const S = JSON.parse(JSON.stringify(freshStory())), k = Object.assign(S.missions.naste, o); if (!('bensa' in o)) delete k.bensa; return restoreStory(S).missions.naste.bensa }
@@ -126,7 +140,7 @@ describe('the mission', () => {
 })
 
 describe('in the refinery', () => {
-  test('played: carried in the arms, in a basket and at a wheel, given back, and only then does it blink', async () => {
+  test('played: carried in the arms, in a basket and at a wheel, given back, and only then has her owner more to ask', async () => {
     const said = [], played = [], kept = shot(), M = createNaste(kept), spot = (id, n) => site.spots.find(s => s.id === id && (n === undefined || s.n === n))
     const w = createNasteWorld(M, { line: l => said.push(l), photo() {}, out() {}, save() {}, black() {}, paper() {}, films: { state: () => 'finns', drop() {}, play: async n => { played.push(n) } } })
     const scene = new THREE.Scene(), air = { solid: new THREE.MeshBasicMaterial(), material: () => new THREE.MeshBasicMaterial(), u: { px: uniform(.001), time: uniform(0) } }
@@ -150,7 +164,7 @@ describe('in the refinery', () => {
       // (her forepaws on the rim of the wheel, however it is turned)
       arms().localToWorld(wheel.set(1.06, 1.17, -.43)); for (const l of her.children[1].children.slice(2, 4)) expect(abs(l.localToWorld(v.set(0, -.23, 0)).distanceTo(wheel) - .2)).toBeLessThan(.05)
     }
-    expect(w.off(spot('husse'))).toBe(false); go(5); expect(kept.cult).toBe(null)
-    place({ x: OWNER.x + 1.5, y: .2, z: OWNER.z }); go(.1); w.use(spot('husse')); go(GLAD + 1); await soon(); expect(played).toEqual(['bensa']); go(.1); expect(her.parent).toBe(scene); go(4); expect(kept.cult).toBe('blink'); expect(w.paws(.1, van, 0)).toBe(0); w.dispose()
+    expect(w.off(spot('husse'))).toBe(false); go(5); expect(w.off(spot('fraga'))).toBe(true)
+    place({ x: OWNER.x + 1.5, y: .2, z: OWNER.z }); go(.1); w.use(spot('husse')); go(GLAD + 1); await soon(); expect(played).toEqual(['bensa']); go(.1); expect(her.parent).toBe(scene); go(4); expect(w.off(spot('fraga'))).toBe(false); expect(w.paws(.1, van, 0)).toBe(0); w.dispose()
   })
 })

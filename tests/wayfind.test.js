@@ -2,7 +2,6 @@
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { activitiesOf } from '../src/story/activities.js'
-import { FILMS_AT } from '../src/world/oil/oilside.js'
 import { freshStory, restoreStory } from '../src/story/state.js'
 import { MOST, SHOWN, createTrail } from '../src/story/trail.js'
 import { follow, followed, wayTo } from '../src/story/wayfind.js'
@@ -26,9 +25,6 @@ describe('what is followed', () => {
   })
   test('another step is somewhere else', () => {
     const S = freshStory(), K = S.missions.naste.side, at = () => wayTo(L, S, { x: 0, z: 0 }, site).goals[0]
-    follow(S, L, 'arkivet'); expect(at()).toMatchObject({ x: FILMS_AT[0].x, z: FILMS_AT[0].z, y: FILMS_AT[0].y }); K.films = FILMS_AT.slice(0, 2).map(f => f.n); expect(at().y).toBe(FILMS_AT[2].y)
-    // (the last one: on with the main mission until one has knelt)
-    K.films = FILMS_AT.slice(0, -1).map(f => f.n); const last = at(); follow(S, L, 'naste'); expect(last).toEqual(at()); S.missions.naste.end = 'kna'; follow(S, L, 'arkivet'); expect(at().y).toBe(FILMS_AT.at(-1).y)
     follow(S, L, 'facklan'); expect(at().x).toBe(1); K.note = true; expect(Math.abs(at().x)).toBe(40)
   })
 })
