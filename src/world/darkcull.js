@@ -38,6 +38,8 @@ export function createDarkCull(scene, all, dark) {
     if (out) { if (!(o.layers.mask & 1)) return; o.inDark = true; o.layers.mask &= ~LAYERS; hidden.add(o) } else free(o)
   }
   const free = o => { o.inDark = false; o.layers.mask |= 1; if (o.castShadow) o.layers.enable(CASTER_LAYER); hidden.delete(o) }
+  // (still in the scene? A group taken out keeps its meshes)
+  const within = o => { while (o.parent) o = o.parent; return o === scene }
   // (what is hidden isn't placed either, scenewalk.js: its turn comes once it shows)
   const gather = o => { if (!o.visible) return; if (o.isMesh && !o.isSkinnedMesh && o.geometry) list.push(o); for (const c of o.children) gather(c) }
   return {
@@ -46,7 +48,7 @@ export function createDarkCull(scene, all, dark) {
       lid.visible = true
       for (let n = 0; n < A_FRAME; n++) {
         if (at >= list.length) {
-          if (next >= scene.children.length) { next = 0; for (const o of hidden) if (!o.parent) free(o) }
+          if (next >= scene.children.length) { next = 0; for (const o of hidden) if (!within(o)) free(o) }
           list = []; at = 0
           gather(scene.children[next++])
           continue

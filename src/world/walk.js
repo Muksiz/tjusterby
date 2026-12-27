@@ -242,9 +242,14 @@ export function solidGrid(list, C = 16) {
       o.x = x; o.z = z
       return n
     },
-    hit(x, z, r) {
-      const cell = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
-      if (cell) for (let i = 0; i < cell.length; i++) if (out(cell[i], x, z, r)) return true
+    // whether the circle is in any. y: for a ball at that height (the camera's), those wholly under or over it left out
+    hit(x, z, r, y = NaN) {
+      // (a body bigger than what the items are filed for reaches into the cells beside)
+      const m = Math.max(0, r - MAX_R)
+      for (let ci = Math.floor((x - m) / C); ci <= Math.floor((x + m) / C); ci++) for (let cj = Math.floor((z - m) / C); cj <= Math.floor((z + m) / C); cj++) {
+        const cell = cells.get(key(ci, cj))
+        if (cell) for (let i = 0; i < cell.length; i++) if (!(cell[i].top < y - r || cell[i].base > y + r) && out(cell[i], x, z, r)) return true
+      }
       return false
     },
     // the highest top, no higher than feet, of what the circle (x, z, r) is over: -Infinity if there is none
@@ -428,7 +433,9 @@ export function walkStep(me, input, dt, env) {
     const v = len > 0 ? (input.run ? WALKER.run : WALKER.speed) * legsPace(legs, WALKER) * foot * dt / len : 0
     const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw)
     const dx = (-sin * input.f + cos * input.s) * v + me.gx * dt, dz = (-cos * input.f - sin * input.s) * v + me.gz * dt
-    moved = moveBody(me, dx, dz, WALKER.r, was ? ABOARD : WALKER, env)
+    // (in steps no longer than the body is wide, or a slow frame's run would come out on the far side of a thin wall)
+    const n = Math.ceil(Math.hypot(dx, dz) / WALKER.r) || 1
+    for (let i = 0; i < n && moveBody(me, dx / n, dz / n, WALKER.r, was ? ABOARD : WALKER, env); i++) moved = true
     if (!moved) me.blocked = true
   }
   if (!moved && dt > 0 && cars) {
@@ -502,7 +509,7 @@ export function freeSpot(env, x, z, r, max = 40) {
     if (!inBounds(env.bounds, x, z) || env.solids.hit(x, z, r)) return false
     const y = env.surface.at(x, z)
     if (!dry(env, x, z, y)) return false
-    if ((env.vehicles || env.parkedCar) && hitVehicles(env, x, z, y, r)) return false
+    if ((env.vehicles || env.parkedCar || env.standing) && hitVehicles(env, x, z, y, r, true, y)) return false
     return true
   }
   if (ok(x, z)) return { x, z }
@@ -1013,7 +1020,7 @@ export function exitSpot(car, env) {
     const x = car.x + fx * u + rx * w, z = car.z + fz * u + rz * w
     const y = env.surface.at(x, z, car.y + 1)
     if (inBounds(env.bounds, x, z) && !env.solids.hit(x, z, WALKER.r) && dry(env, x, z, y) &&
-      !(env.vehicles && hitVehicles(env, x, z, y, WALKER.r, false))) return { x, z }
+      !((env.vehicles || env.standing) && hitVehicles(env, x, z, y, WALKER.r, false, y))) return { x, z }
   }
   return freeSpot(env, car.x, car.z, WALKER.r)
 }

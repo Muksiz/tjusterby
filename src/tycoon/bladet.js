@@ -8,7 +8,7 @@ export const TYCOON_SAVE = 'tjusterby-story-idle'
 // the editions in a save (null: there is none yet), the newest first
 export function editions(save) {
   const list = save?.paper?.list
-  return Array.isArray(list) ? list.filter(ed => ed?.head && ed.quote && ed.ad && ed.letters && ed.items).reverse() : []
+  return Array.isArray(list) ? list.filter(ed => ed?.head && ed.quote && ed.ad && Array.isArray(ed.letters) && Array.isArray(ed.items)).reverse() : []
 }
 export const issueName = ed => ed.extra ? `Extranummer, nr ${ed.no}` : `Nr ${ed.no}`
 

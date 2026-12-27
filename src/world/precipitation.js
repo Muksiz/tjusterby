@@ -52,7 +52,10 @@ export function rainField() {
     previous.copy(centre)
     landing = ground
     extent = width
-    right.value.set(eye.z - at.z, 0, at.x - eye.x).normalize()
+    right.value.set(eye.z - at.z, 0, at.x - eye.x)
+    // (looking straight down there is no way across: any will do)
+    if (right.value.lengthSq() < 1e-8) right.value.x = 1
+    right.value.normalize()
     span.value = Math.max(width * .86, eye.y * 1.24)
     strength.value = rain * (low ? .65 : .41)
     brightness.value = 1 - .8 * night

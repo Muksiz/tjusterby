@@ -43,7 +43,8 @@ export function createSideWorld(K, hooks) {
   // what the player holds, before the camera
 
   const waits = []
-  const later = (s, f) => waits.push([s, f])
+  // (tune: one of the notes the drums play by themselves)
+  const later = (s, f, tune = false) => waits.push([s, f, tune])
 
   // ----- the lift -----
   const lifted = { to: 0, cage: null, ding: false }
@@ -98,7 +99,8 @@ export function createSideWorld(K, hooks) {
     if (what === 'spelad') { K.tune = true; K.heard = true; kept(); later(1.6, () => play(.42, 1)); later(8, () => sound('win')) } else if (what === 'fel') tell(k > 1 ? 'Fel ton. Raden från början.' : 'Fel ton. Från början.', 3)
   })
   function strike(i, loudness = 1) { ringing[i] = 1; sound('tank', NOTES[i] / 2, loudness) }
-  function play(gap, from) { TUNE.forEach((n, k) => later(k * gap + (k >= 7 ? gap : 0), () => { if (from) strike(n, max(.25, loud(DRUMS_AT[n].x, DRUMS_AT[n].z, 160))); else { sound('speaker', NOTES[n]); ringing[n] = max(ringing[n], .45) } })) }
+  // (from: 1 on the drums, 0 out of the loudspeaker, one tune at a time)
+  function play(gap, from) { for (let i = waits.length - 1; i >= 0; i--) if (waits[i][2] !== false) waits.splice(i, 1); TUNE.forEach((n, k) => later(k * gap + (k >= 7 ? gap : 0), () => { if (from) strike(n, max(.25, loud(DRUMS_AT[n].x, DRUMS_AT[n].z, 160))); else { sound('speaker', NOTES[n]); ringing[n] = max(ringing[n], .45) } }, from ? 'drums' : 'speaker')) }
 
   // ----- the sauna -----
   const sauna = { door: null, open: 0, things: {}, people: [], steam: 0 }
@@ -171,7 +173,7 @@ export function createSideWorld(K, hooks) {
         return true
       }
       case 'bowla': bowl.start(); me.yaw = -PI / 2; me.pitch = -.14; boards.bowl.again(bowlBoard); return true
-      case 'cistern': strike(s.n); if (!waits.some(w => w[2])) drums.hit(s.n); return true
+      case 'cistern': strike(s.n); if (!waits.some(w => w[2] === 'drums')) drums.hit(s.n); return true
       case 'hogtalare': K.heard = true; kept(); play(.5, 0); tell('Och nu, för nattskiftet: Blinka lilla fackla.', 6); return true
       case 'bastu': knock(); return true
       case 'loyly': throwWater(); return true

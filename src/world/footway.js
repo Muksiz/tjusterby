@@ -88,7 +88,8 @@ function createSearch(walk, far, back = false) {
 export function* waySteps(walk, from, goals, { most = MOST } = {}) {
   const high = (n, g) => g.y === null || g.y === undefined ? 0 : max(0, abs(n.y - g.y) - (g.up ?? 1.2))
   const off = n => { let d = Infinity; for (const g of goals) d = min(d, max(0, hypot(n.x - g.x, n.z - g.z) - g.r) + high(n, g) * 1.6); return d }
-  const A = createSearch(walk, off), B = walk.at ? createSearch(walk, n => hypot(n.x - from.x, n.z - from.z) + abs(n.y - from.y) * 1.6, true) : null
+  const A = createSearch(walk, off)
+  let B = walk.at ? createSearch(walk, n => hypot(n.x - from.x, n.z - from.z) + abs(n.y - from.y) * 1.6, true) : null
   A.add(from.x, from.y, from.z, 0, -1, false, !!from.wet)
   walk.begin?.()
   const o = { x: 0, y: 0, z: 0, wet: false }
@@ -96,6 +97,8 @@ export function* waySteps(walk, from, goals, { most = MOST } = {}) {
     const x = i * GRID + BESIDE, z = j * GRID + BESIDE, d = hypot(x - g.x, z - g.z)
     if (d <= g.r && walk.at(x, z, g.y ?? null, o) && hypot(o.x - x, o.z - z) < SLACK && !high(o, g)) B.add(o.x, o.y, o.z, d, -1, false, o.wet, i, j)
   }
+  // (nowhere to stand on the grid within the goal: from this end alone)
+  if (B?.dry) B = null
   let line = null, looked = 0
   while (!line && !A.dry && looked < most && !(B && B.dry)) {
     const a = A.next()

@@ -12,6 +12,7 @@ import { CHUNK } from './lod.js'
 import { paintColours } from './paint.js'
 import { detailed } from './terrain.js'
 import { roadLayerSteps } from './roadmesh.js'
+import { CELLS } from './roadsnow.js'
 import { bakeSteps } from './roads.js'
 import { buildSigns } from './places.js'
 import { MAT } from './kit.js'
@@ -112,7 +113,7 @@ export function* createTripSteps({ mainEdge, low = false, worker = null, rnd = M
     const segs = ['t' + k, ...bridgesOf(k)]
     const nodes = [...new Set(segs.flatMap(id => [plan.N.segs[id].a, plan.N.segs[id].b]))].filter(id => id !== 'tn' + k || !k)
     const tmp = new THREE.Group()
-    yield* roadLayerSteps(land, tmp, undefined, { segs, nodes })
+    yield* roadLayerSteps(land, tmp, P.snow = CELLS.apart(), { segs, nodes })
     tmp.updateMatrixWorld(true)
     const roads = yield* bakeSteps(tmp)
     if (low) for (const m of roads.children) if (m.userData.detail) m.visible = false
@@ -196,7 +197,7 @@ export function* createTripSteps({ mainEdge, low = false, worker = null, rnd = M
     forgetWindows(finish(freeSteps([P.group], { textures: false })))
     P.signs?.traverse(o => { if (o.material?.map) { o.material.map.dispose(); o.material.dispose() } })
     if (P.details) details.splice(details.indexOf(P.details), 1)
-    group.remove(P.group)
+    group.remove(P.group); P.snow.free()
     P.group = P.signs = P.details = P.rotor = null; P.state = 'none'
   }
 

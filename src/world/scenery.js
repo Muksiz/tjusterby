@@ -247,6 +247,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
       for (const [sk, sc] of superChunks) {
         const far = sc.si < si0 - 1 || sc.si > si1 + 1 || sc.sj < sj0 - 1 || sc.sj > sj1 + 1
         if (far) {
+          sc.wantSplit = false
           unsplitSuper(sc)
           if (sc.superMesh) {
             dropMesh(sc.superMesh)
@@ -389,7 +390,7 @@ export function* forestSteps(scene, { yAt, plant, rect = null, low = false, work
       for (const sc of superChunks.values()) {
         unsplitSuper(sc)
         if (sc.superMesh) { dropMesh(sc.superMesh); sc.superMesh.geometry.dispose(); sc.superMesh = null }
-        sc.built = false
+        sc.built = false; sc.lists = undefined
       }
       if (!bounds) superChunks.clear()
       for (const cache of geoCaches) { for (const e of cache.values()) e.geo?.dispose(); cache.clear() }

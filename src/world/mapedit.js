@@ -74,6 +74,12 @@ export function nodeNear(N, p, r = NODE_NEAR) {
   for (const nd of Object.values(N.nodes)) { const d = Math.hypot(nd.x - p[0], nd.z - p[1]); if (d < bd) { bd = d; best = nd } }
   return best
 }
+// how far along the line P its point k is
+function alongTo(P, k) {
+  let s = 0
+  for (let i = 1; i <= k; i++) { const dx = P[i][0] - P[i - 1][0], dz = P[i][1] - P[i - 1][1]; s += Math.sqrt(dx * dx + dz * dz) }
+  return s
+}
 // the segment passing nearest p within r (a number, or seg → number): { seg, s (how far along it), d }; only seg's,
 // given one
 export function roadNear(N, p, r = ROAD_NEAR, only = null) {
@@ -83,16 +89,18 @@ export function roadNear(N, p, r = ROAD_NEAR, only = null) {
     if (!(rr > 0)) continue
     const P = seg.pts
     // (Math.hypot only for a piece that may be near enough, by its squared distance with a hair to spare for rounding)
-    let s = 0, most = Math.min(rr, best?.d ?? Infinity), near = most * most * (1 + 1e-9)
+    // (the pieces that pass nowhere near told by the box round each: it is asked once for every edit, of the whole map)
+    let most = Math.min(rr, best?.d ?? Infinity), near = most * most * (1 + 1e-9), m = most + 1e-6
     for (let i = 1; i < P.length; i++) {
-      const a = P[i - 1], b = P[i], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, l = Math.sqrt(l2)
+      const a = P[i - 1], b = P[i]
+      if ((a[0] < p[0] - m && b[0] < p[0] - m) || (a[0] > p[0] + m && b[0] > p[0] + m) || (a[1] < p[1] - m && b[1] < p[1] - m) || (a[1] > p[1] + m && b[1] > p[1] + m)) continue
+      const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, l = Math.sqrt(l2)
       const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0
       const ex = a[0] + dx * t - p[0], ez = a[1] + dz * t - p[1]
       if (ex * ex + ez * ez <= near) {
         const d = Math.hypot(ex, ez)
-        if (d < most) { best = { seg, s: s + l * t, d }; most = d; near = d * d * (1 + 1e-9) }
+        if (d < most) { best = { seg, s: alongTo(P, i - 1) + l * t, d }; most = d; near = d * d * (1 + 1e-9); m = d + 1e-6 }
       }
-      s += l
     }
   }
   return best
@@ -378,7 +386,7 @@ function even(N, { at, to }) {
 const FORK = 16, FORK_OUT = 1.65
 function fork(N, at) {
   const nd = nodeNear(N, at, 2), segs = nd ? segsAt(N, nd.id) : [], ramps = segs.filter(s => s.type === 'ramp'), road = segs.find(s => s.type !== 'ramp')
-  if (segs.length !== 3 || ramps.length !== 2) return null
+  if (segs.length !== 3 || ramps.length !== 2 || ramps.some(s => lenOf(s.pts) <= FORK + 1)) return null
   const R = fromNode(road, nd.id), q = pointAlongLine(R, 4), l = gap([nd.x, nd.z], q) || 1, d = [(nd.x - q[0]) / l, (nd.z - q[1]) / l], n = [-d[1], d[0]]
   const out = s => { const p = pointAlongLine(fromNode(s, nd.id), FORK); return (p[0] - nd.x) * n[0] + (p[1] - nd.z) * n[1] }
   ramps.sort((a, b) => out(a) - out(b)).forEach((s, i) => {
@@ -495,7 +503,8 @@ export function applyRoadEdit(N, e, env = {}) {
     // (the others stay where they were along it, the one dragged where it went)
     const after = before.map(([k, id, s0]) => [k, id, s0 + (lenOf(seg.pts) - total) * (s0 > s ? 1 : 0)])
     keepPoints(N, [seg.id], after)
-    if (mine) pointsOf(N)[mine.k] = pointAlong(seg, roadNear(N, [pointsOf(N)[mine.k][0] + dx, pointsOf(N)[mine.k][1] + dz], 99, seg).s)
+    const to = mine && roadNear(N, [pointsOf(N)[mine.k][0] + dx, pointsOf(N)[mine.k][1] + dz], 99, seg)
+    if (to) pointsOf(N)[mine.k] = pointAlong(seg, to.s)
     return { changed: [seg.id], nodes: [seg.a, seg.b] }
   }
   return null

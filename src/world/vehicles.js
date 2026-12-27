@@ -2098,7 +2098,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     for (let k = 0, p = n * 16, q = i * 16; k < 16; k++) a[p + k] = b[q + k]
     if (side < 0) for (let k = 8; k < 11; k++) a[n * 16 + k] = -a[n * 16 + k] // (mirrored across the car)
   }
-  const filled = (mesh, n) => { if (!n) mesh.setMatrixAt(0, ZERO); mesh.count = n || 1; mesh.instanceMatrix.needsUpdate = true }
+  // (still none of them: nothing to send)
+  const filled = (mesh, n) => { if (!n && mesh.userData.none) return; mesh.userData.none = !n; if (!n) mesh.setMatrixAt(0, ZERO); mesh.count = n || 1; mesh.instanceMatrix.needsUpdate = true }
   function packCars() {
     for (const m of MODS) m.n = m.lit = 0
     lampN.fill(0)

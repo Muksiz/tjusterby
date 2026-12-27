@@ -112,6 +112,7 @@ async function paper(what) {
   papers ??= await import('./papers.js')
   // (written by hand)
   if (what.kind === 'loggbok') { await import('@fontsource/caveat/latin-600.css'); await document.fonts.load('600 34px Caveat').catch(() => {}) }
+  if (switcher.id !== 'raffinaderi' || busy) return
   papers.drawPaper($('#paperc'), what); $('#paperc').setAttribute('aria-label', [what.head, ...what.body ?? []].join('. ')); $('#paper').hidden = false
 }
 // an achievement won: at the top, clear of what is said
@@ -121,7 +122,7 @@ function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; ret
 const queued = []
 // (walking: in first person out there, not over the map; atWheel: the car driven, or null)
 let film = false, walking = false, atWheel = null
-function clearHud() { for (const id of ['#artdlg', '#bookdlg']) if ($(id).open) $(id).close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#prize').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
+function clearHud() { for (const id of ['#artdlg', '#bookdlg']) if ($(id).open) $(id).close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#prize').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; for (const id of ['#black', '#flash']) for (const a of $(id).getAnimations()) a.cancel(); $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
 
 // ---------- the renderer ----------
 let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false
@@ -190,7 +191,7 @@ const switcher = createPlaceSwitch(PLACES, {
   hide() { hud(null) },
   mapOn() {},
   // (a few frames drawn behind the veil)
-  settle: () => switcher.place?.frame ? null : new Promise(done => { settling = { n: 4, done }; setTimeout(done, 2500) }),
+  settle: () => switcher.place?.frame ? null : new Promise(done => { const mine = settling = { n: 4, done }; setTimeout(() => { if (settling === mine) settling = null; done() }, 2500) }),
   failed(err) { console.error(err); text($('#veilt'), ''); $('#fail').hidden = false },
 })
 // ---------- the way there ----------
@@ -346,7 +347,8 @@ async function openBook() {
   keys.clear(); lock.want(false)
   const { createRedBook } = await import('./redbook.js')
   redBook ??= createRedBook($('#bookdlg'), { films, sound: sfx, closed() { if (switcher.id === 'home' && !pc.open && !busy) lock.want(true) } })
-  if (switcher.id === 'home' && !busy) redBook.open()
+  // (fetched the first time: the player may have paused or left meanwhile)
+  if (switcher.id === 'home' && !busy && !pc.open && !still()) redBook.open()
 }
 
 // ---------- the frame rate ----------

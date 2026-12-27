@@ -82,11 +82,11 @@ export function withTrunks(walls, trunks) {
   if (!trunks) return walls
   return {
     count: walls.count,
-    push(x, z, r, o, feet) {
-      const n = walls.push(x, z, r, o, feet), m = trunks.push(o.x, o.z, r, o)
+    push(x, z, r, o, feet, head) {
+      const n = walls.push(x, z, r, o, feet, head), m = trunks.push(o.x, o.z, r, o)
       // (a trunk may have pushed it into a wall)
-      return m ? n + m + walls.push(o.x, o.z, r, o, feet) : n
+      return m ? n + m + walls.push(o.x, o.z, r, o, feet, head) : n
     },
-    hit: (x, z, r) => walls.hit(x, z, r) || trunks.hit(x, z, r),
+    hit: (x, z, r, y) => walls.hit(x, z, r, y) || trunks.hit(x, z, r),
   }
 }

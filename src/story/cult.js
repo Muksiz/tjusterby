@@ -73,7 +73,8 @@ export function createCult(M, on = () => {}, filming = () => false) {
     kneel() { if (!this.may) return false; knelt = 0; on('kna'); return true },
     // the camera's flash down there: true if it was (they don't mind one of their own)
     flash(me) {
-      if (M.end || dawn || knelt >= 0 || !inMeet(me.x, me.z, me.y) || n >= 0 && (since < GAP || n === FLASHES.length - 1)) return false
+      // (once it is dark it goes on wherever they stand: the passage they may back into reaches a little past the hall)
+      if (M.end || dawn || knelt >= 0 || n < 0 && !inMeet(me.x, me.z, me.y) || n >= 0 && (since < GAP || n === FLASHES.length - 1)) return false
       n++; since = 0; lit = 1; close(me)
       on(n ? 'flash' : 'mork')
       return true

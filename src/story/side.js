@@ -151,7 +151,7 @@ export function createBowling(on) {
     get up() { return B.pins.reduce((n, p) => n + (p.down ? 0 : 1), 0) },
     get playing() { return B.phase !== null },
     start() { B.round = 1; B.throw = 1; B.points = 0; B.rows = []; B.set(); B.ready() },
-    set() { B.pins = PINS.map(pin) }, ready() { B.phase = 'sikta'; B.t = 0; Object.assign(B.barrel, { u: -.4, v: B.side, du: 0, dv: 0, spin: 0, turn: 0, gone: false }) },
+    set() { B.pins = PINS.map(pin) }, ready() { B.phase = 'sikta'; B.t = 0; Object.assign(B.barrel, { u: -.4, v: B.side, du: 0, dv: 0, spin: 0, turn: 0, gone: false, stopped: false }) },
     stop() { B.phase = null },
     // step across the ramp (side -1..1) and aim (rad off straight ahead)
     steer(dt, side, aim) { if (B.phase !== 'sikta') return; B.t += dt; B.side = clamp(B.side + side * dt * 1.5, -LANE.half + .55, LANE.half - .55); B.aim = clamp(aim, -.16, .16); B.power = .5 - .5 * cos(B.t * 2.3); B.barrel.v = B.side },
@@ -177,7 +177,7 @@ export function createBowling(on) {
           if (!b.gone && !p.down) { const v = clamp(p.v, b.v - BARREL.half, b.v + BARREL.half), du = p.u - b.u, dv = p.v - v, d = hypot(du, dv); if (d < PIN_R + BARREL.r) { const nu = du / (d || 1), nv = d ? dv / d : 0, k = max(0, b.du * nu + b.dv * nv); p.down = true; p.dir = Math.atan2(nv, nu); p.du = nu * k * 1.05 + b.du * .25; p.dv = nv * k * 1.05 + (p.v - b.v) * 2.2; b.du *= .955; b.dv -= nv * .16; hit = max(hit, k) } }
           if (p.down && (p.du || p.dv)) {
             p.u += p.du * h; p.v += p.dv * h; const s = exp(-1.9 * h); p.du *= s; p.dv *= s; p.tip = min(1, p.tip + h * 5)
-            for (const q of B.pins) if (!q.down) { const du = q.u - p.u, dv = q.v - p.v, d = hypot(du, dv), sp = hypot(p.du, p.dv); if (d < PIN_R * 2.75 && sp > 1) { q.down = true; q.dir = Math.atan2(dv, du); q.du = du / d * sp * .66; q.dv = dv / d * sp * .66; p.du *= .7; p.dv *= .7; hit = max(hit, sp * .6) } }
+            for (const q of B.pins) if (!q.down) { const du = q.u - p.u, dv = q.v - p.v, d = hypot(du, dv), sp = hypot(p.du, p.dv); if (d < PIN_R * 2.75 && sp > 1) { q.down = true; q.dir = Math.atan2(dv, du); q.du = du / (d || 1) * sp * .66; q.dv = dv / (d || 1) * sp * .66; p.du *= .7; p.dv *= .7; hit = max(hit, sp * .6) } }
           }
         }
       }

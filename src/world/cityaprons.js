@@ -128,8 +128,9 @@ export function drawAprons(scene, plan) {
     // (the kerb round the lot, but across its ways in)
     const { w, d } = o.s, run = (a, b, front) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.2); for (let i = 0; i < n; i++) { const u0 = a[0] + (b[0] - a[0]) * i / n, u1 = a[0] + (b[0] - a[0]) * (i + 1) / n, t0 = a[1] + (b[1] - a[1]) * i / n, t1 = a[1] + (b[1] - a[1]) * (i + 1) / n, p = o.at(u0, t0), q = o.at(u1, t1); if (front && o.gates.some(g => Math.abs((u0 + u1) / 2 - g.u) < g.half + .1)) continue; kerb([p[0], o.top, p[1]], [q[0], o.top, q[1]]) } }
     // (the front in pieces that end at the throats)
-    const cuts = [-w / 2, ...o.gates.flatMap(g => [g.u - g.half, g.u + g.half]), w / 2]
-    for (let i = 0; i < cuts.length; i += 2) run([cuts[i], 0], [cuts[i + 1], 0], false)
+    // (in the order they lie: a lot may list them in any)
+    const cuts = [-w / 2, ...[...o.gates].sort((a, b) => a.u - b.u).flatMap(g => [g.u - g.half, g.u + g.half]), w / 2]
+    for (let i = 0; i < cuts.length; i += 2) if (cuts[i + 1] > cuts[i]) run([cuts[i], 0], [cuts[i + 1], 0], false)
     run([-w / 2, 0], [-w / 2, -d]); run([w / 2, 0], [w / 2, -d]); run([-w / 2, -d], [w / 2, -d])
     if (o.s.bare) { const a = o.at(-w / 2, 0), b = o.at(w / 2, 0), c = o.at(w / 2, -d), e = o.at(-w / 2, -d), y = o.top; pos.push(a[0], y, a[1], c[0], y, c[1], e[0], y, e[1], a[0], y, a[1], b[0], y, b[1], c[0], y, c[1]) }
   }
