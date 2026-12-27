@@ -14,6 +14,7 @@ import { SITES, fromRunway } from './land.js'
 import { AIR } from './data.js'
 import { homesteadHouse, homesteadHall, homesteadClear } from './homestead.js'
 import { playerHomeHouse, playerHomeClear } from './playerhome.js'
+import { CITY } from './citydraft.js'
 import { SIGHTS, sightCells } from './sights.js'
 import { overlaps } from './footprint.js'
 
@@ -64,7 +65,8 @@ export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, 
     ...refPlan.clearances(SITES.refSign, refSignA),
     ...cathedralClearances(places.sites?.cathedral).map(c => ({ x: c.x, z: c.z, w: c.r * 1.42, d: c.r * 1.42 })),
     ...Object.entries(places.sites).filter(([k, p]) => p && SITE_R[k]).map(([k, p]) => ({ x: p[0], z: p[1], w: SITE_R[k] * 1.42, d: SITE_R[k] * 1.42 })),
-    ...gameFootprints(places.game, places.rooms, []).map(f => ({ x: f.x, z: f.z, w: f.r * 1.42, d: f.r * 1.42 })),
+    // (the railway station's old spot on Näsebacken kept no more: the new Borgå has it by the line, stands.js)
+    ...gameFootprints(places.game, places.rooms, CITY === 'b' ? ['borgaSt'] : []).map(f => ({ x: f.x, z: f.z, w: f.r * 1.42, d: f.r * 1.42 })),
     ...globeKeepOut(...globeAt).map(([x, z, r]) => ({ x, z, w: r * 1.42, d: r * 1.42 })),
     ...sightCells(),
     ...homesteadClear(),
