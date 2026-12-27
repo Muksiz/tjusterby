@@ -4,15 +4,17 @@ For whoever (a person or an AI agent) makes the eight films and puts them in the
 the plot, the places and the rules they share are in [README.md](README.md#arkivet-1975). This page says how to make them. Read also
 CLAUDE.md, the rest of README.md and [nightfall's README](nightfall/README.md), the nearest thing to these films that exists.
 
+**Changed since:** films 4 and 6 are gone. What they told is in [Enskeri](enskeri/SCRIPT.md), a newsreel in the main story. The other films keep
+their numbers. No film is longer than a minute (Jani, 27 December 2026).
+
 ## What is decided
 
 Jani has decided these. Don't change them without asking:
 
 - The films are about the refinery being built, and its first part being overgrown and forgotten. The cult has one film, the eighth, and is left out of the others.
 - Eight films, seen in order, 1 to 8. Some 8 or 9 min in all, but no length is fixed: let the song and the joke decide.
-- The songs, one per film, as each script says. *Africa* over the dumping is played straight, with no wink.
+- The songs, one per film, as each script says.
 - No names, faces or main characters among the cultists. What lives under the refinery is never seen, only the place.
-- Film 6 follows the real scandal of 1975 closely, in the real order.
 - Text on the screen, in Swedish, and no voices. Voices may come later: keep every line in one list in the film's `plan.js`, with its times.
 - The style of a company information film from the 1970s, at least at first.
 - A film starts a second or two after the player has come to its place. After it they get down by themselves.
@@ -81,7 +83,7 @@ same book that later lies on the desk at home.
 2. **Film 3** is no more: [Så funkar ett raffinaderi](raffinering/SCRIPT.md) took its place. Shared files in `arkivet-lib/` include `crew.js` for the worker heads, `model.js` for instancing and `lens.js` for Nightfall’s HDR lens.
 3. **Films 4–6.** Use `reel.js` for the camera, weather, captions and cut clock. In `arkivet-lib/`, `oilkit.js`, `oilunits.js` and
    `oilship.js` are local adaptations of the level geometry. `fabrication.js` reads their buffers into Three.js. Use `actors.js` for the
-   crew, cargo, lorries and ledger. Films 4 and 6 share the quay, tanker and chart in `voyage.js`. Films 4 and 7 share Pumphus 3 in `oldworks.js`.
+   crew, cargo, lorries and ledger. Enskeri uses the quay, tanker and chart in `voyage.js`. Film 7 has Pumphus 3 from `oldworks.js`.
    Film 5 is one uninterrupted time-lapse with no captions or ledger. Its `decay.js` places the yard relative to Pumphus 3.
    `pumphus.js` models the roof and walls giving way, `forest.js` grows the woods and thaws the snow, `patina.js` ages
    the steel in its own coordinates, and `pipebridge.js` keeps the pipe spans attached to the leaning trestles.
@@ -172,9 +174,7 @@ The footsteps find a way to each of these from the one before, checked with `src
 | --- | --- | --- | --- | --- |
 | 1 | −192 | 413 | 63.0 | 4 |
 | 2 | −172 | −95 | 31.8 | 4 |
-| 4 | 219 | −95.2 | 19.1 | 2.7 |
 | 5 | 23 | 325 | 50.8 | 5 |
-| 6 | 214 | −55 | ground | 5 |
 | 7 | 224 | −359 | 20.3 | 20 |
 | 8 | −204.9 | 87.5 | −11.4 | 1.5 |
 
