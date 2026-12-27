@@ -15,4 +15,6 @@ test-results/
 playwright-report/
 
 # rendered films: made for production, not kept here (cinematics/README.md)
+public/films/
+# and copies left where they were before public/films/
 public/**/*.mp4

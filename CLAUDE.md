@@ -180,7 +180,7 @@ bun scripts/look.js --in raffinaderi --ride van:0   # at the wheel of a refinery
 bun scripts/look.js stuga --in emsalo   # the story's cabin on Emsalö (rooms and yard by name)
 bun scripts/look.js hall --in datacenter   # the story's data center (rooms by name)
 bun scripts/look.js Kupolen --in simmaren   # the simhall as the story's second mission has it
-bun run films                      # render the films the game plays into public/ (git-ignored, needs a GPU); before a production build
+bun run films                      # render the films the game plays into public/films/ (git-ignored, needs a GPU); before a production build
 bun run build                      # production build into dist/
 bun run build:editor               # static asset editor into dist-editor/ (scripts/pack-preview.js adds it as editor/)
 bun run preview                    # serve the build

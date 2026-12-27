@@ -39,7 +39,7 @@ export const FILMS = [
   { title: 'Hemlig last', year: '1975', text: ['§6. Lasten kom tillbaka.', 'Pressansvarig: BEHÖVS.'], loud: 1, place: 'Lastpumparna', go: 'Gå till lastpumparna vid kajen' },
   { title: 'Bensas dag', year: 'Idag', text: ['§7.', 'Justerat.'], paw: true, place: 'Cistern T-109', go: 'Gå uppför trappan till taket på cistern T-109, längst norrut vid stranden' },
   { title: 'Under raffinaderiet', year: '1966 till idag', text: ['§8. Pressansvarig: vald.'], place: 'Under kontrollbyggnaden', go: 'Gå ner under kontrollhuset och fram till ledaren' },
-].map((f, i) => ({ ...f, file: `story/arkivet-${i + 1}.mp4` }))
+].map((f, i) => ({ ...f, file: `films/arkivet-${i + 1}.mp4` }))
 const LAST = FILMS.length - 1
 // (the last film is under the control building, for those who belong there)
 export const FILM_WAITS = 'Den sista filmen väntar under kontrollhuset. Gör klart huvuduppdraget och kom tillbaka', BOOK_AT_HOME = 'Den röda boken ligger på skrivbordet hemma'
