@@ -10,7 +10,7 @@
     "inspect-model": "bun cinematics/review.js inspect-model",
     "preview-film": "bun cinematics/review.js preview-film",
     "render-film": "bun cinematics/review.js render-film",
-    "films": "bun cinematics/render.js --film drive745 && bun cinematics/render.js --film nightfall && bun cinematics/render.js --film sakerhet && bun cinematics/render.js --film raffinering && bun cinematics/render.js --film tidsresan && bun cinematics/render.js --film enskeri && bun cinematics/render.js --film arkivet-7-bensas-dag && bun cinematics/render.js --film arkivet-8-under-raffinaderiet",
+    "films": "bun cinematics/render.js --film game-intro && bun cinematics/render.js --film nightfall && bun cinematics/render.js --film safety-film && bun cinematics/render.js --film how-a-refinery-works && bun cinematics/render.js --film time-lapse && bun cinematics/render.js --film enskeri-newsreel && bun cinematics/render.js --film bensas-day && bun cinematics/render.js --film under-the-refinery",
     "dev": "vite",
     "build": "vite build",
     "build:editor": "vite build --config vite.editor.config.js",

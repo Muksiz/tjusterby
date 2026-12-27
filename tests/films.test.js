@@ -51,7 +51,7 @@ describe('the newsreel in warehouse 5', () => {
     const F = createStoreFilm({ state(n) { if (log.at(-1) !== n) log.push(n); return there() }, play(n) { log.push(`visa ${n}`); return new Promise((yes, no) => { end = { yes, no } }) }, drop() { log.push('slapp') } }, { black: k => dark.push(k), lamp: () => log.push('lampa') })
     return { F, log, dark, go(secs) { for (let t = 0; t < secs - 1e-6; t += .05) F.step(.05) }, async over(how) { end[how](new Error('mitt i')); await tick() } }
   }
-  test('is a film the game can show by its name, with a page in the book', () => { expect(REELS.enskeri.file).toBe('films/enskeri.mp4'); expect(REELS.enskeri.leaf.text.length).toBeGreaterThan(0) })
+  test('is a film the game can show by its name, with a page in the book', () => { expect(REELS.enskeri.file).toBe('films/enskeri-newsreel.mp4'); expect(REELS.enskeri.leaf.text.length).toBeGreaterThan(0) })
   test('is fetched as the player comes near the doors, and not shown before they slam', () => {
     const r = rig(() => 'finns'); r.F.near(NEAR + 1); r.go(1); expect(r.log).toEqual([]); r.F.near(NEAR - 1); r.F.near(3); r.go(9); expect(r.log).toEqual(['enskeri']); expect(r.F.playing).toBe(false)
   })

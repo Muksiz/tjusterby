@@ -1,5 +1,5 @@
 // Nightfall’s local score, or the sounds of the level on a machine without it. Keep the unmetered intro intact and let the last phrase die into black.
-import { wav } from '../drive745/film/soundtrack.js'
+import { wav } from '../game-intro/film/soundtrack.js'
 import { BEAT, beat, daylight, fadeAt, FILM, filmAt } from './plan.js'
 
 export async function renderSound(song, hear) {

@@ -1,4 +1,4 @@
-// The newsreel about Enskeri (side.js REELS.enskeri, cinematics/enskeri/): it plays when the player has walked into warehouse 5 and
+// The newsreel about Enskeri (side.js REELS.enskeri, cinematics/enskeri-newsreel/): it plays when the player has walked into warehouse 5 and
 // its doors have slammed shut behind them, and then the lamps come on in there, a row at a time. A film that is missing, or
 // doesn't come, is passed without a word: the player just stands there, shut in. nasteworld.js says when. No DOM, no
 // three.js (tests/films.test.js).
