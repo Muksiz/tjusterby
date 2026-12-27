@@ -311,8 +311,10 @@ export function createOilAudio(getAudio = () => null) {
     const cult = makeBed(g => {
       const bodyLP = flt('lowpass', 1150, .65)
       bodyLP.connect(g)
-      const stoneSend = gain(.92)
-      bodyLP.connect(stoneSend).connect(wetInput)
+      // (the echo is taken after the bed's fader, or the choir is heard through the yard's reverb all over the level;
+      // the fader is at .21 in the hall, which this makes up for)
+      const stoneSend = gain(4.4)
+      g.connect(stoneSend).connect(wetInput)
 
       // Three warm, wide natural vocal formants (no nasal high-Q vocoder edge)
       const formants = [
