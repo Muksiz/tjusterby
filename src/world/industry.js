@@ -1,13 +1,15 @@
 // The industry round Nyby and Kullo and the quarry at Långmalm, at its real places: the plastics plant inside the loop of
 // Pekemavägen and Råvägen, the stone and sand yard on Metsäpirttivägen, the asphalt recycling yard off Sköldviksvägen, the
-// halls along Nybyvägen and the heaps in Långmalm's quarry. The places are real (OpenStreetMap's plots and buildings), the
+// halls along Nybyvägen, Tolkis harbour with its power station, the stone yard and the switchyard south of it, the depot on
+// Dansholmen and the heaps in Långmalm's quarry. The places are real (OpenStreetMap's plots and buildings), the
 // companies invented. Here: where each lies, the shape of its yard, its way in and where the dump trucks tip in it; the
 // models are in src/assets/buildings/industry.js, the ways in and the level ground in cityaprons.js. No DOM, no three.js.
 //
 // A yard has a frame of its own: x, z where it lies, a its turn (as three.js rotation.y: +x is (cos a, -sin a), +z is
 // (sin a, cos a)). poly: its paved ground, in that frame, level all over (none: its heaps lie on the ground as it is);
 // gate: [x, z, a] of the middle of its way in and which way that faces, half: half as wide as it is. tip: a dump trucks'
-// tip in it (land.js TIPS), { key, from, to }: from the road at `from` in to the pile at `to`
+// tip in it (land.js TIPS), { key, from, to }: from the road at `from` in to the pile at `to`. up: how much higher than its road it
+// lies; quay: it stands out in the water on a wall
 
 export const YARDS = [
   { id: 'norrsken', name: 'Norrsken Plast', tip: 'Här blir gas till små vita korn, och kornen blir allt du äger',
@@ -22,10 +24,22 @@ export const YARDS = [
   { id: 'asfalt', name: 'Asfaltretur', tip: 'Gammal väg blir ny väg. Groparna återvinns inte',
     x: 300, z: 1455, a: -Math.PI / 4, gate: [12, 42, -.17], half: 3.4, dump: { key: 'asfalt', from: [10.4, 56], to: [8, 13] },
     poly: [[-36, -40], [22, -46], [24, 0], [23, 42], [16, 47], [8, 46], [-12, 41], [-34, 34]] },
+  { id: 'hamn', name: 'Tolkis hamn', tip: 'Virke ut, kol in. Fartyget väntar på att någon skriver under',
+    x: 1180, z: 1200, a: .16, gate: [37.5, 6.2, Math.PI / 2], half: 3.6, quay: true,
+    poly: [[-14, -30], [16, -30], [34, -12], [42, 1], [42, 11], [18, 12], [2, 10], [-4, 16], [-6, 40], [-9, 53], [-22, 53], [-22, 42], [-29.5, 40], [-29.5, 0], [-24, -10], [-19, -20]] },
+  { id: 'kiviaines', name: 'Krossus i Tolkis', tip: 'Samma sten som i Kullo, men med havsutsikt',
+    x: 1180, z: 1274, a: 0, gate: [25.5, -1.5, Math.PI / 2], half: 3.4,
+    poly: [[-24, -7], [-12, -9.5], [10, -11], [27, -10], [30, -6.4], [30, 4], [16, 7.5], [0, 10], [-20, 12], [-29, 6]] },
+  { id: 'elstation', name: 'Tolkis elstation', tip: 'Surrar i g, ett kvarts tonsteg för lågt',
+    x: 1176, z: 1338, a: 0, gate: [7, 1, Math.PI / 2], half: 2.4,
+    poly: [[-11, -8], [11, -8], [11, 8], [-11, 8]] },
+  { id: 'forrad', name: 'Förråd 7', tip: 'Här finns ingenting, och det är bevakat',
+    x: 1276, z: 1307, a: -.09, gate: [-9, -8.4, Math.PI], half: 2.6, up: .8,
+    poly: [[-16, -12.4], [12, -12.4], [15, -9], [15, 11], [10, 14], [-14, 14], [-16, 10]] },
   { id: 'langmalm', name: 'Krossus täkt i Långmalm', tip: 'Ett berg som blev mindre och två sjöar som blev till',
     x: 2745, z: 2014, a: 0, box: [-24, 34, -26, 28] },
 ]
-// the halls along Nybyvägen, each on a lot of its own as Borgå's (citydraft.js LOTS)
+// the halls along Nybyvägen, and the hamburger place by Tolkisvägen, each on a lot of its own as Borgå's (citydraft.js LOTS)
 export const NYBY = [
   { sign: 'NYBY PLÅT', x: 515, z: 1361, a: -1.44, w: 19, d: 14, type: 'ind', col: 0x2f63a6 },
   { sign: 'KRANCENTRALEN', x: 506.4, z: 1332, a: -1.45, w: 15, d: 13, type: 'ind', col: 0xd9861f },
@@ -34,6 +48,7 @@ export const NYBY = [
   { sign: 'PUMPSERVICE', x: 533.4, z: 1380.4, a: -1.05, w: 15, d: 13, type: 'ind', col: 0x1f7f86 },
   { sign: 'KULLO RÖR', x: 554.2, z: 1420.6, a: -2.83, w: 18, d: 13, type: 'ind', col: 0x23282f },
   { sign: null, x: 583, z: 1417.6, a: Math.PI, w: 16, d: 13, type: 'ind', col: 0x8a5f38 },
+  { sign: 'BURGARBORGEN', x: 1627.8, z: 391.4, a: .41, w: 15, d: 16, type: 'burgare', col: 0x2f6b45 },
 ]
 
 // a point of a yard's frame on the map, and one on the map in its frame
@@ -64,7 +79,7 @@ export function outside(P, u, v) {
 export const GATE_W = 11, GATE_D = 8
 export const gateLots = () => YARDS.filter(y => y.gate).map(y => {
   const [x, z] = yardAt(y, y.gate[0], y.gate[1])
-  return { id: 'gate-' + y.id, x, z, a: y.a + y.gate[2], w: GATE_W, d: GATE_D, open: true, level: true, flat: true, yard: true, gates: [[0, y.half]] }
+  return { id: 'gate-' + y.id, x, z, a: y.a + y.gate[2], w: GATE_W, d: GATE_D, open: true, level: true, flat: true, yard: true, up: y.up, gates: [[0, y.half]] }
 })
 // how high a yard's paving lies over the ground under it (what drives on open ground is held this high too: infra.js)
 export const PAVED = .1
@@ -81,7 +96,9 @@ export function yardGround(h, tops, roadD) {
       if (Math.abs(x - c[0]) > R || Math.abs(z - c[1]) > R) continue
       const e = outside(y.poly, ...yardUV(y, x, z)), rd = e < -IN ? CLEAR : roadD(x, z), far = smooth((rd - NEAR) / (CLEAR - NEAR))
       const lim = -IN + (FLUSH + IN) * far, k = e <= lim ? 1 : smooth(1 - (e - lim) / (2.4 + (EASE - 2.4) * far)) * (e < 0 ? 1 : Math.min(1, Math.max(0, rd) / 2))
-      if (k > 0) g += (top - g) * k
+      // (a quay stands in the water: none of its ground spills out over the sea's floor)
+      const dry = y.quay && e > -1.5 ? smooth(h(x, z) / .7) : 1
+      if (k > 0) g += (top - g) * k * dry
     }
     return g
   }

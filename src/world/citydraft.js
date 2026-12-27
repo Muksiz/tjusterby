@@ -59,6 +59,7 @@ const SHOP_TIPS = {
   'DJUR & DAGGMASK': 'Halva kundkretsen metar, den andra halvan matar', 'VERKTYGSLADAN': 'Man går in för en borr och kommer ut med tre',
   'TRÄGLÄDJE': 'Plank, lister och lukten av båda', 'BIL-SAKEN': 'Torkarblad, vax och goda råd', 'BEGAGNAT & BRA': 'Det ena är säkert', 'BILPALATSET': 'Provkör gärna. Kör tillbaka också',
   'NYBY PLÅT': 'Raka plåtar in, böjda plåtar ut', 'KRANCENTRALEN': 'Högst i byn, när bommen är uppe', 'SVETS & SON': 'Sonen är sextiotvå', 'PUMPSERVICE': 'Något läcker alltid någonstans',
+  'BURGARBORGEN': 'Kronan på pålen är av plast, osten nästan också',
   'KULLO RÖR': 'Hål med stål omkring, på metervara',
   'SKRUV-VERNER': 'Säljer per kilo. Verner räknar inte', 'BRANDSTATIONEN': 'Bilarna tvättas oftare än de rycker ut, och det är meningen',
 }

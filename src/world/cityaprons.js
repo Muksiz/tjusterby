@@ -5,6 +5,7 @@
 import * as THREE from 'three/webgpu'
 import { part, merge, box, mesh, asphaltLot } from './kit.js'
 import { standardMat } from './material.js'
+import { KINDS } from './lanes.js'
 import { SIGHTS } from './sights.js'
 import { SITES, SNIGEL_TANK, snigelAt, ROAD_UP } from './land.js'
 import { gateLots, yardGround, onYard, yardAt, yardBox, YARDS } from './industry.js'
@@ -16,14 +17,53 @@ const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t
 const GATES = { depa: [[7, 3.6]] }
 // the lots brought up (or down) all the way to their road, the ground between with them, however far that is
 const FLAT = /^(depa|kp)/
+// how steep a way in may be (a lot lies as near its own ground as that lets it, not up at its road), how far out a lot's
+// ground is level round it, and how gently it falls from there: over RUN times the height it stands over the land, EASE at least
+const STEEP = .13, SHOULDER = 1.2, RUN = 3.2, EASE0 = 5
+// how far under its surface the ground is kept under a way in, and how far to the sides it slopes out again
+const BELOW = .2, SIDE = 4.5
 
-export function planAprons(L, N, lotY, places) {
-  const h0 = L.height, segs = Object.values(N.segs).filter(s => s.type !== 'motorvag' && s.type !== 'ramp').map(s => s.pts)
+// How a way in goes over into a small road that ends by the lot: a drive bent from the lot's front (its middle p, facing f)
+// into the road's end, as wide as the lot's gate where it begins and as the road where it ends. Points { x, z, dx, dz, half,
+// t (0..1) } along it, or null: no road ends there
+const BEND = 14, REACH = 5
+function bendTo(p, f, hit, half, lanes) {
+  let best = null
+  for (const l of lanes) for (const first of [true, false]) {
+    const P = l.pts, E = P[first ? 0 : P.length - 1], d = Math.hypot(E[0] - hit[0], E[1] - hit[1])
+    if (P.length > 1 && d < REACH && d < (best?.d ?? 1e9)) best = { l, first, E, d }
+  }
+  if (!best) return null
+  const { l, first, E } = best, w = (l.w ?? KINDS[l.kind].w) / 2
+  // (another small road goes by that end: it does not end there, it joins)
+  if (lanes.some(o => o !== l && o.pts.some((q, i) => i && segDist(E, o.pts[i - 1], q) < 1.6))) return null
+  const P = first ? l.pts : [...l.pts].reverse()
+  let i = 1; while (i < P.length - 1 && Math.hypot(P[i][0] - E[0], P[i][1] - E[1]) < 2) i++
+  const L = Math.hypot(P[i][0] - E[0], P[i][1] - E[1]) || 1, T = [(P[i][0] - E[0]) / L, (P[i][1] - E[1]) / L]
+  if (T[0] * f[0] + T[1] * f[1] < -.6) return null
+  const c = Math.hypot(E[0] - p[0], E[1] - p[1]) * .45, Q = [[p[0] - f[0] * .25, p[1] - f[1] * .25], [p[0] + f[0] * c, p[1] + f[1] * c], [E[0] - T[0] * c, E[1] - T[1] * c], [E[0] + T[0] * 1.5, E[1] + T[1] * 1.5]], out = []
+  for (let k = 0; k <= BEND; k++) {
+    const t = k / BEND, s = 1 - t, at = i => s * s * s * Q[0][i] + 3 * s * s * t * Q[1][i] + 3 * s * t * t * Q[2][i] + t * t * t * Q[3][i], d = i => s * s * (Q[1][i] - Q[0][i]) + 2 * s * t * (Q[2][i] - Q[1][i]) + t * t * (Q[3][i] - Q[2][i])
+    const dx = d(0), dz = d(1), n = Math.hypot(dx, dz) || 1
+    out.push({ x: at(0), z: at(1), dx: dx / n, dz: dz / n, t, half: w + (half - w) * (1 - smooth(t * 1.25)) })
+  }
+  return out
+}
+const segDist = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t) }
+// how far (x, z) is outside a bent drive, and how far along it (0..1)
+function offBend(B, x, z) {
+  let off = 1e9, t = 0
+  for (let i = 1; i < B.length; i++) { const a = B[i - 1], b = B[i], dx = b.x - a.x, dz = b.z - a.z, s = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - a.x - dx * s, z - a.z - dz * s) - (a.half + (b.half - a.half) * s); if (d < off) { off = d; t = a.t + (b.t - a.t) * s } }
+  return { off, t }
+}
+
+export function planAprons(L, N, lotY, places, lanes = []) {
+  const h0 = L.height, segs = Object.values(N.segs).filter(s => s.type !== 'motorvag' && s.type !== 'ramp').map(s => { const X = s.pts.map(p => p[0]), Z = s.pts.map(p => p[1]); return Object.assign([...s.pts], { box: [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)] }) })
   const rings = Object.values(N.nodes).filter(n => n.kind === 'ring')
   // the road's height nearest (x, z)
   const roadY = (x, z) => {
     let best = 1e9, y = 0
-    for (const P of segs) { if (Math.abs(P[0][0] - x) > 260 || Math.abs(P[0][1] - z) > 260) continue
+    for (const P of segs) { if (P.box[0] - x > 60 || x - P.box[1] > 60 || P.box[2] - z > 60 || z - P.box[3] > 60) continue
       for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < best) { best = d; y = a[2] + (b[2] - a[2]) * t } } }
     return y
   }
@@ -50,11 +90,18 @@ export function planAprons(L, N, lotY, places) {
       const G = t.map(([u, half]) => { const q = reach(at(u, 0), f); if (!q) return null; const e = at(u, q.t); return rings.some(n => Math.hypot(n.x - e[0], n.z - e[1]) < n.ring.ro + 5) ? null : { u, half, ...q, y: q.lane ? h0(...e) + .12 : roadY(...e) } })
       if (G.every(Boolean)) { gates.push(...G); break }
     }
-    const base = h0(s.x, s.z), y = s.level && gates.length ? base + (gates[0].y - TOP * (s.k ?? 1) - base) * (s.flat || Math.abs(gates[0].y - TOP - base) < 1.6 || FLAT.test(s.id) ? 1 : .85) : s.level ? base : null
-    const lot = { s, f, r, F, at, gates, base: y, top: y == null ? h0(s.x, s.z) + .5 : y + TOP * (s.k ?? 1) }
+    // (a small road that ends there: the way in bends over into it)
+    for (const g of gates) if (g.lane) { const B = g.bend = bendTo(at(g.u, 0), f, at(g.u, g.t), g.half, lanes); if (B) { const e = B.at(-1); g.t = B.reduce((s, q, i) => i ? s + Math.hypot(q.x - B[i - 1].x, q.z - B[i - 1].z) : 0, 0); g.y = h0(e.x, e.z) + .12 } }
+    // (its own ground: the land's mean under it; brought no nearer its road's height than the way in needs)
+    let base = 0; for (let i = -2; i <= 2; i++) for (let j = 0; j < 5; j++) base += h0(...at(i / 4 * s.w, -s.d * (j + .5) / 5)) / 25
+    const road = gates.length ? gates[0].y - TOP * (s.k ?? 1) : 0, slack = gates.length ? STEEP * Math.min(...gates.map(g => g.t)) : 0
+    const y = !s.level ? null : !gates.length ? base : s.flat || FLAT.test(s.id) ? road + (s.up ?? 0) : Math.max(road - slack, Math.min(road + slack, base))
+    let drop = 0; if (y != null) for (const [u, t] of [[-1, 0], [0, 0], [1, 0], [-1, -.5], [1, -.5], [-1, -1], [0, -1], [1, -1]]) drop = Math.max(drop, Math.abs(y - h0(...at(u * (s.w / 2 + 3), t < 0 ? t * s.d - 3 : 3))))
+    const lot = { s, f, r, F, at, gates, ease: Math.min(12, Math.max(EASE0, drop * RUN)), base: y, top: y == null ? h0(s.x, s.z) + .5 : y + TOP * (s.k ?? 1) }
     // (a yard's way in from a gravel road: gravel too, and no edge line to break)
     if (s.yard) for (const g of gates) g.gravel = !g.lane && gravel(...at(g.u, g.t))
     for (const g of gates) {
+      if (g.bend) continue
       g.R = Math.max(.5, Math.min(inPoly(s.x, s.z, OUTLINE) || inSouth(s.x, s.z) ? 1.4 : 3, g.t - .2)); g.n = 14
       g.cols = Array.from({ length: g.n + 1 }, (_, i) => { const k = i / g.n * 2 - 1, v = g.u + k * (g.half + g.R), q = reach(at(v, 0), f); return { k, v, t: q && Math.abs(q.t - g.t) < 5 ? q.t : g.t } })
       g.side = (k, t, T) => { const w = t > T - g.R ? g.R - Math.sqrt(Math.max(0, g.R * g.R - (t - T + g.R) ** 2)) : 0; return g.u + k * (g.half + w) }
@@ -74,24 +121,37 @@ export function planAprons(L, N, lotY, places) {
   }
   // the ground: level under each lot and its way in, easing back over 5 round it
   const cells = new Map(), key = (i, j) => i * 100003 + j
-  for (const o of out) if (!o.big) { const R = Math.hypot(o.s.w, o.s.d) / 2 + 20; for (let i = Math.floor((o.s.x - R) / 16); i <= (o.s.x + R) / 16; i++) for (let j = Math.floor((o.s.z - R) / 16); j <= (o.s.z + R) / 16; j++) { const k = key(i, j); if (cells.has(k)) cells.get(k).push(o); else cells.set(k, [o]) } }
+  for (const o of out) if (!o.big) { const R = Math.hypot(o.s.w, o.s.d) / 2 + 24; for (let i = Math.floor((o.s.x - R) / 16); i <= (o.s.x + R) / 16; i++) for (let j = Math.floor((o.s.z - R) / 16); j <= (o.s.z + R) / 16; j++) { const k = key(i, j); if (cells.has(k)) cells.get(k).push(o); else cells.set(k, [o]) } }
+  // (then under the ways in, up as well as down: no throat hangs in the air. The yards' own last, through their sloping edges)
+  const ways = (x, z, y, c, yard) => {
+    for (const o of c) if (!!o.s.yard === yard) for (const g of o.gates) {
+      const dx = x - o.F[0], dz = z - o.F[1], u = dx * o.r[0] + dz * o.r[1]
+      let t = dx * o.f[0] + dz * o.f[1], off = 0
+      if (t < -.5 || (!g.bend && t > g.t + .6)) continue
+      if (g.bend) { const q = offBend(g.bend, x, z); off = q.off - .5; t = q.t * g.t } else off = Math.abs(u - g.u) - Math.abs(g.side(1, Math.min(t, g.t), g.t) - g.u) - .5
+      if (off > SIDE) continue
+      const k = off <= 0 ? 1 : smooth(1 - off / SIDE) * Math.min(1, Math.max(0, L.roadD(x, z)) / 1.5)
+      y += (o.top + (g.y - o.top) * smooth(t / g.t) - (g.lane ? BELOW - (BELOW - .12) * smooth(t / g.t) : BELOW) - y) * k
+    }
+    return y
+  }
   const lotHeight = (x, z) => {
     let y = h0(x, z)
     const c = cells.get(key(Math.floor(x / 16), Math.floor(z / 16)))
     if (!c) return y
     for (const o of c) {
       const dx = x - o.F[0], dz = z - o.F[1], u = dx * o.r[0] + dz * o.r[1], t = dx * o.f[0] + dz * o.f[1]
-      for (const g of o.gates) if (t > -.5 && t < g.t + .6 && Math.abs(u - g.u) < g.half + g.R + .4) { const w = Math.abs(g.side(1, Math.min(t, g.t), g.t) - g.u) + .5; if (Math.abs(u - g.u) < w) y = Math.min(y, o.top + (g.y - o.top) * smooth(t / g.t)) - .22 }
       if (o.base == null) continue
       // (level out to the road in front of it, for those brought up to it)
-      const front = FLAT.test(o.s.id) || o.s.id === 'snigel' ? o.gates[0]?.t ?? 0 : 0, EASE = front ? 9 : 5
-      const e = Math.hypot(Math.max(0, Math.abs(u) - o.s.w / 2), Math.max(0, t - front, -o.s.d - t)), k = smooth(1 - e / EASE) * (e <= 0 ? 1 : Math.min(1, Math.max(0, L.roadD(x, z)) / 2))
+      const front = FLAT.test(o.s.id) || o.s.id === 'snigel' ? o.gates[0]?.t ?? 0 : 0, EASE = front ? Math.max(9, o.ease) : o.ease
+      const e = Math.hypot(Math.max(0, Math.abs(u) - o.s.w / 2), Math.max(0, t - front, -o.s.d - t)), k = smooth(1 - (e - SHOULDER) / EASE) * (e <= 0 ? 1 : Math.min(1, Math.max(0, L.roadD(x, z)) / 2))
       if (k > 0) y += (o.base + .02 - y) * k
     }
-    return y
+    return ways(x, z, y, c, false)
   }
   // (and the industry's yards level with their ways in: industry.js)
-  const height = yardGround(lotHeight, Object.fromEntries(out.filter(o => o.s.id?.startsWith('gate-') && o.base != null).map(o => [o.s.id.slice(5), o.top])), L.roadD)
+  const yardHeight = yardGround(lotHeight, Object.fromEntries(out.filter(o => o.s.id?.startsWith('gate-') && o.base != null).map(o => [o.s.id.slice(5), o.top])), L.roadD)
+  const height = (x, z) => { const y = yardHeight(x, z), c = cells.get(key(Math.floor(x / 16), Math.floor(z / 16))); return c ? ways(x, z, y, c, true) : y }
   const yards = YARDS.map(y => { const b = yardBox(y), [x, z] = yardAt(y, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2); return { s: { x, z, w: b.x1 - b.x0, d: b.z1 - b.z0 } } })
   // Snigel's road widens smoothly into its lot: [[left], [right]] pairs of points across it
   const sn = Object.values(N.segs).filter(s => s.street === 'Snigels infart').map(s => s.pts.slice()).sort((a, b) => b.length - a.length)[0], mouth = []
@@ -104,23 +164,29 @@ export function planAprons(L, N, lotY, places) {
   // whether (x, z) is on a lot or its way in, or within pad of it: no tree or tall grass there
   const near = (x, z, pad = 0) => onYard(x, z, pad) || (cells.get(key(Math.floor(x / 16), Math.floor(z / 16))) ?? []).some(o => {
     const dx = x - o.F[0], dz = z - o.F[1], u = dx * o.r[0] + dz * o.r[1], t = dx * o.f[0] + dz * o.f[1]
-    return (Math.abs(u) < o.s.w / 2 + pad && t < pad && t > -o.s.d - pad) || o.gates.some(g => t > -.5 && t < g.t && Math.abs(u - g.u) < g.half + g.R + pad)
+    return (Math.abs(u) < o.s.w / 2 + pad && t < pad && t > -o.s.d - pad) || o.gates.some(g => g.bend ? offBend(g.bend, x, z).off < pad : t > -.5 && t < g.t && Math.abs(u - g.u) < g.half + g.R + pad)
   })
   return { list: out, yards, height, roadY, mouth, near }
 }
 
 export function drawAprons(scene, plan) {
   const pos = [], loose = [], P = [], D = []
-  const kerb = (a, b, w = .22) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]); if (l > .02) P.push(part(box(l + .05, .5, w), KERB, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 - .39, z: (a[2] + b[2]) / 2, ry: -Math.atan2(b[2] - a[2], b[0] - a[0]) })) }
+  // (deep: a way in's own reaches down into the ground, its skirt)
+  const kerb = (a, b, w = .22, deep = .5, color = KERB) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]); if (l > .02) P.push(part(box(l + .05, deep, w), color, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 + .11 - deep, z: (a[2] + b[2]) / 2, ry: -Math.atan2(b[2] - a[2], b[0] - a[0]) })) }
   for (const o of plan.list) {
     const topAt = o.topAt ?? (() => o.top)
     for (const g of o.gates) {
+      if (g.bend) {
+        const edge = g.bend.map((q, i) => { const y = topAt(q.x, q.z) + (g.y - topAt(q.x, q.z)) * smooth(q.t) + (i ? 0 : .004); return [-1, 1].map(s => [q.x - q.dz * q.half * s, y, q.z + q.dx * q.half * s]) })
+        for (let i = 1; i < edge.length; i++) { const [a, b] = edge[i - 1], [d, c] = edge[i]; pos.push(...a, ...d, ...c, ...a, ...c, ...b); if (i < edge.length - 1) for (const s of [0, 1]) kerb(edge[i - 1][s], edge[i][s], .18, 1.5) }
+        continue
+      }
       const M = 10, row = g.cols.map(c => Array.from({ length: M + 2 }, (_, j) => {
-        const t = j <= M ? c.t * j / M : c.t + (g.lane ? .5 : IN), [x, z] = o.at(j <= M ? g.side(c.k, t, c.t) : c.v, t), edge = o.at(c.v, c.t), ye = g.lane ? g.y : plan.roadY(...edge) + .05
+        const t = j <= M ? j ? c.t * j / M : -.25 : c.t + (g.lane ? .5 : IN), [x, z] = o.at(j <= M ? g.side(c.k, t, c.t) : c.v, t), edge = o.at(c.v, c.t), ye = g.lane ? g.y : plan.roadY(...edge) + .05
         return [x, topAt(x, z) + (ye - topAt(x, z)) * (j > M ? 1 : smooth(j / M)) + (j === 0 ? .004 : 0), z]
       }))
       for (let i = 1; i < row.length; i++) for (let j = 1; j < M + 2; j++) { const a = row[i - 1][j - 1], b = row[i][j - 1], c = row[i][j], d = row[i - 1][j]; (g.gravel ? loose : pos).push(...a, ...d, ...c, ...a, ...c, ...b) }
-      if (!o.big && !g.gravel) for (const e of [0, g.n]) for (let j = 1; j <= M; j++) kerb(row[e][j - 1], row[e][j])
+      if (!o.big) for (const e of [0, g.n]) for (let j = 1; j <= M; j++) kerb(row[e][j - 1].map((v, i) => i === 1 && g.gravel ? v - .12 : v), row[e][j].map((v, i) => i === 1 && g.gravel ? v - .12 : v), .22, 1.8, g.gravel ? 0x9b968a : KERB)
       // (the road's edge line, broken across the mouth)
       if (!g.lane && !g.gravel) for (const w = g.cols.at(-1).v - g.cols[0].v - 1.5, nd = Math.max(1, Math.round(w / 1.7)), v0 = g.cols[0].v + .75, q = { i: 0 }; q.i <= nd; q.i++) { const v = v0 + w * q.i / nd, c = g.cols.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a), i = g.cols.indexOf(c), n = g.cols[Math.min(g.n, i + 1)], m = g.cols[Math.max(0, i - 1)], [x, z] = o.at(v, c.t + .44), A = o.at(m.v, m.t), B = o.at(n.v, n.t); D.push(part(box(.95, .03, .2), 0xf2f0e8, { x, y: plan.roadY(x, z) + .11, z, ry: -Math.atan2(B[1] - A[1], B[0] - A[0]) })) }
     }
