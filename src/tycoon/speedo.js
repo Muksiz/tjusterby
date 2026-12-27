@@ -6,6 +6,8 @@
 // Returns { speed, gear, systems }, or null for nothing at all
 export function speedo(kmh, box, inside) {
   if (kmh == null || !box || inside) return null
+  // (Näste's van: its gears change by themselves, and it has nothing else to tell of)
+  if (box.spec === 'van') return { speed: String(Math.round(Math.abs(kmh))), gear: box.gear < 0 ? 'R' : kmh < 1 ? 'N' : String(box.gear), systems: '' }
   const gear = box.launch ? 'Startklar' : box.gear < 0 ? 'R' : (box.manual ? 'M' : 'D') + box.gear
   return {
     speed: String(Math.round(Math.abs(kmh))),

@@ -18,7 +18,9 @@ import { LEGS, createLegs, legsStep, legsFall, legsFloor, legsPace } from './leg
 import { nodeTriangles } from './roadgeom.js'
 import { islandAt } from './roundabouts.js'
 import { UP, topAt, glideStep } from './carride.js'
-import { M5, SUPRA, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
+import { rock } from './rocking.js'
+import { freshWheelie } from './oil/oilwheelie.js'
+import { BIKE, M5, SUPRA, VAN, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
 // grade climbed, the highest step up (a kerb, a deck's edge) and the deepest step down
@@ -45,7 +47,23 @@ export const SUPRA_CAR = {
   coast: 1.05, drag: .0022, steer: .65, steerV: 10.5, grip: 17.5, steerQuick: 1.22, rideScale: 1.16, squatScale: .72, rollScale: .68,
   grade: .7, step: .4, drop: 1.6, bounce: .2, side: .74, wheels: [1.152, -1.071, .72], belly: .12,
 }
-export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR }
+// Näste's van: tall, soft and slow to turn (rocks: its body on the springs of rocking.js)
+export const VAN_CAR = {
+  id: 'van', awd: false, rocks: true,
+  r: .9, axle: 1.48, wheelbase: 2.9, top: VAN.top / KMH, back: 5, rev: 3.4, brake: 9.4 * 3.6 / KMH, brakeFade: .00012,
+  coast: 1.2, drag: .003, steer: .6, steerV: 8, grip: 8.6, steerQuick: .72, rideScale: .8, squatScale: 0, rollScale: 0,
+  grade: .7, step: .4, drop: 1.6, bounce: .2, side: .76, wheels: [1.548, -1.35, .756], belly: .16,
+}
+// and the bicycle (leans: into the bends; it is not wrecked by anything). out: how far to its side one gets off
+export const BIKE_CAR = {
+  id: 'bike', awd: false, leans: true, out: .95,
+  r: .34, axle: .46, wheelbase: 1.008, top: BIKE.top / KMH, back: 1.1, rev: 1.6, brake: 6.5 * 3.6 / KMH, brakeFade: 0,
+  coast: .5, drag: .002, steer: .72, steerV: 4.6, grip: 5, steerQuick: 1.2, rideScale: 1.3, squatScale: 0, rollScale: 0,
+  grade: .7, step: .4, drop: 1.6, bounce: .1, side: .1, wheels: [.504, -.504, .1], belly: .2,
+}
+// how big each is round its middle, for what meets it
+export const SIZES = { m5: { half: 2.3, hw: .95, mass: 1.5 }, supra: { half: 2.3, hw: .95, mass: 1.5 }, van: { half: 2.4, hw: .92, mass: 2.3 }, bike: { half: .82, hw: .25, mass: .1 } }
+export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR, van: VAN_CAR, bike: BIKE_CAR }
 export const carSpec = car => CAR_SPECS[typeof car === 'string' ? car : car?.kind] ?? CAR
 // The follow camera: how far behind and above the car (back a little further at speed: far), the point it looks
 // at (up from the car's middle and ahead of it), how fast it swings round behind the car as it turns (1/s), how fast
@@ -532,6 +550,7 @@ export const createCar = (x, z, y, h = 0, kind = 'm5') => ({
   x, y, z, h, v: 0, accel: 0, gSmooth: 0, latG: 0, wheelKmh: 0, abs: false, launched: false, split: 0, bump: 0, crossfall: 0, chirp: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
   pitch: 0, roll: 0, ride: [0, 0, 0, 0], vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(Math.random, kind),
   impVx: 0, impVz: 0, yawRate: 0,
+  lean: 0, ...freshWheelie(), crank: 0, gone: 0, dive: 0, diveV: 0, sway: 0, swayV: 0,
   airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false,
   damage: { total: 0, front: 0, rear: 0, left: 0, right: 0 },
   crashed: false,
@@ -647,7 +666,7 @@ function applyImpact(car, env, v, fx, fz, vx, vz, nx, nz, cx, cz, obs) {
   const zone = Math.abs(lx) >= Math.abs(lz) * 1.1 ? (lx >= 0 ? 'front' : 'rear') : (lz >= 0 ? 'right' : 'left')
   const kind = obs ? (obs.kind ?? 'car') : 'wall'
   let fatal = false
-  if (closingKmh >= CRASH.minKmh) {
+  if (closingKmh >= CRASH.minKmh && !C.leans) {
     const dmg = Math.min(1, ((closingKmh - CRASH.minKmh) / CRASH.scaleKmh) ** 1.35 * (.65 + .55 * massRatio))
     car.damage[zone] = Math.min(1, car.damage[zone] + dmg)
     car.damage.total = Math.min(1, car.damage.total + dmg * .85)
@@ -974,14 +993,15 @@ function settle(car, env, dt, C = CAR) {
   const squat = car.crashed ? 0 : clamp((car.gSmooth || 0) * .0075 * C.squatScale, -.045, .04)
   const bodyRoll = car.crashed ? 0 : clamp(-(car.latG || 0) * .0038 * (C.rollScale ?? 1), -.068, .068)
   const pitch = Math.atan(_s.along) + squat
-  const roll = Math.atan(_s.across) + bodyRoll
+  // (a bicycle's own lean, car.lean, is what its bend asks for, whatever the ground's slope to its side; standing, on its stand)
+  const roll = C.leans ? Math.atan((car.latG || 0) * 1.35 / 9.8) - (Math.abs(car.v) < .3 ? .09 : 0) : Math.atan(_s.across) + bodyRoll
   car.bounced = false
-  if (!(dt > 0)) { car.y = y; car.pitch = pitch; car.roll = roll; car.vy = car.vp = car.vr = 0; rideOn(car, C); return }
+  if (!(dt > 0)) { car.y = y; car.pitch = pitch; car.roll = C.leans ? 0 : roll; car.lean = C.leans ? roll : 0; car.vy = car.vp = car.vr = car.dive = car.diveV = car.sway = car.swayV = 0; rideOn(car, C); return }
   const stiffness = 1.08 * C.rideScale, ax = C.wheelbase / 2, fx = Math.cos(car.h), fz = -Math.sin(car.h), top = car.y - car.airY + C.step + 1
   const grade = (env.surface.at(car.x + fx * ax, car.z + fz * ax, top) - env.surface.at(car.x - fx * ax, car.z - fz * ax, top)) / C.wheelbase
   const baseY = spring(car.y - car.airY, car.vy, y, car.v * grade, RIDE.y * stiffness, dt); car.vy = _sp.v
   const baseP = spring(car.pitch - car.pitchOff, car.vp, pitch, 0, RIDE.tilt * stiffness, dt); car.vp = _sp.v
-  const baseR = spring(car.roll - car.rollOff, car.vr, roll, 0, RIDE.tilt * stiffness, dt); car.vr = _sp.v
+  const baseR = spring(C.leans ? car.lean : car.roll - car.rollOff, car.vr, roll, 0, RIDE.tilt * stiffness, dt); car.vr = _sp.v
   if (car.crashed && (car.airY > 0 || car.airVy > 0 || Math.abs(car.pitchOff) > .003 || Math.abs(car.rollOff) > .003 || Math.abs(car.pitchRate) > .01 || Math.abs(car.rollRate) > .01)) {
     car.airVy -= CRASH.gravity * dt
     car.airY += car.airVy * dt
@@ -1006,9 +1026,11 @@ function settle(car, env, dt, C = CAR) {
       car.rollOff *= rest
     }
   }
+  // (the body of one that rocks, over its wheels: car.dive, car.sway)
+  if (C.rocks) rock(car, (car.gSmooth || 0) * 1.35, (car.latG || 0) * 1.35, car.surface !== 'asphalt', dt, Math.abs(car.v) * 1.35)
   car.y = baseY + car.airY
   car.pitch = baseP + car.pitchOff
-  car.roll = baseR + car.rollOff
+  if (C.leans) car.lean = baseR; else car.roll = baseR + car.rollOff
   if (car.airY > 0) car.ride.fill(-TRAVEL[1]); else rideOn(car, C)
 }
 
@@ -1016,7 +1038,8 @@ function settle(car, env, dt, C = CAR) {
 // nearest free place
 export function exitSpot(car, env) {
   const fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
-  for (const [u, w] of [[0, -1.8], [0, 1.8], [-3.2, 0], [3.2, 0]]) {
+  const out = carSpec(car).out ?? 1.8, end = out + 1.4
+  for (const [u, w] of [[0, -out], [0, out], [-end, 0], [end, 0]]) {
     const x = car.x + fx * u + rx * w, z = car.z + fz * u + rz * w
     const y = env.surface.at(x, z, car.y + 1)
     if (inBounds(env.bounds, x, z) && !env.solids.hit(x, z, WALKER.r) && dry(env, x, z, y) &&

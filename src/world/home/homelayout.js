@@ -5,8 +5,11 @@
 // metres per map unit, as when walking and driving on the map
 export const HOME_SCALE = 1.35
 
-// The cars the player has, each with its place in the layout (one at a time for now)
-export const CARS = ['supra']
+// The kinds of vehicle the player can have, each with its place in the layout. The first is there from the start, the others
+// are driven home from the refinery (story/cars.js); one at a time stands on the drive
+export const CARS = ['supra', 'van', 'bike']
+// what each is called, as it stands in a sentence
+export const CAR_NAMES = { supra: 'Supran', van: 'skåpbilen', bike: 'cykeln' }
 
 // House & yard metric layout (1 unit = 1 metre)
 // +Z faces front (Tjusterbyvägen), -Z faces fenced backyard, +X is right (separate open garage), -X is left (skylights)
@@ -84,8 +87,13 @@ export const HOME_LAYOUT = {
   mower: { x: 7.02, z: 4.98, w: .62, d: 1.5 },
   // (the Supra on the gravel before the garage, its nose towards the road; w: across, d: along)
   supra: { x: 9.15, y: .02, z: 8.95, w: 1.86, d: 4.36 },
-  // (the button on the garage's right wall that brings the Supra back, by the opening)
+  // (and in its place Näste's van, or bicycle, whichever the player drives)
+  van: { x: 9.15, y: .02, z: 9.75, w: 2.02, d: 5.32 },
+  bike: { x: 9.15, y: .02, z: 7.9, w: .6, d: 1.8 },
+  // (the button on the garage's right wall that brings the player's vehicle back, by the opening)
   recall: { x: 11.72, y: 1.3, z: 5.45 },
+  // (and beside it the clipboard with the player's vehicles, to change between them)
+  fleet: { x: 11.735, y: 1.42, z: 4.78 },
   // (the firewood in its lean-to against the garage's left wall, and how far outside the fence one can walk before being
   // asked whether to leave)
   woodpile: { x0: 5.8, x1: 6.4, z0: .7, z1: 3.1 },

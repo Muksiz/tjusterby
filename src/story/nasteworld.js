@@ -59,7 +59,7 @@ const cage = s => {
 const lid = s => { const [x0, z0, x1, z1] = PIT, x = (x0 + x1) / 2, z = (z0 + z1) / 2; s.box(x, 0, z, x1 - x0, .151, z1 - z0, PAINT.conc); s.box(x, .151, z, x1 - x0, .012, z1 - z0, I.raised) }
 
 // M: createNaste()'s; hooks: from: the way in, 'hal' (the hole) or 'port' (the main gate); line([who, text]) said, kneel(on) the
-// player kneels, or is on their feet again, photo(id or null) one taken, camera(on) whether the player has it: the cat may have, out(what) out by one of the two; black(0..1): how dark it is before
+// player kneels, or is on their feet again, photo(id or null) one taken, camera(on) whether the player has it: the cat may have, out(what, ride) out by one of the two, ride: at the wheel or in the saddle of that kind of Näste's; black(0..1): how dark it is before
 // the eyes; save(); films: what shows the refinery's films (films.js); taken(): somebody speaks, or there is a paper before the eyes;
 // day: it is by day, after the mission, and the arsenic is gone: no picture is one to keep any more
 export function createNasteWorld(M, hooks) {
@@ -139,7 +139,7 @@ export function createNasteWorld(M, hooks) {
       return tip.use(s) || bensa.use(s) || keys.use(s) || side.use(s)
     },
     // at the gate: out through it, on foot or at the wheel, once one may
-    gate: () => M.free ? hooks.out('port') : stopped(LINES.uppgift),
+    gate: ride => M.free ? hooks.out('port', ride) : stopped(LINES.uppgift),
     // where the barred flight is (tests: start needs a scene)
     gateAt(s) { stairs = s },
     // the same for whoever looks for a way (world/oil/oilway.js): nothing is said, and it changes nothing

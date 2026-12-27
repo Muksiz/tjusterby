@@ -4,12 +4,12 @@
 // (tests/story.test.js).
 import { climateOf } from '../climate.js'
 import { NIGHT_T } from '../world/daytime.js'
-import { OIL_PARKED, oilDriveIn, oilEntryAt, oilExitPose } from '../world/oilentry.js'
+import { OIL_PARKED, oilDriveIn, oilParked, oilEntryAt, oilExitPose } from '../world/oilentry.js'
 import { bathDoor, bathEntryAt, bathExitPose } from '../world/bathentry.js'
 import { HOLE_ON_MAP as HOLE } from '../world/oil/oilstory.js'
 import { PLAYER_HOME, homeEntryAt, homeLocalToWorld, playerHomeFront } from '../world/playerhome.js'
 
-export { HOLE, OIL_PARKED }
+export { HOLE, OIL_PARKED, oilParked }
 const { hypot, PI } = Math
 
 export const START_T = climateOf('ute').tod
@@ -26,10 +26,10 @@ export const START = {
 
 // ---------- straight there from the map ----------
 // What is pressed on the map seen from above to travel to a level, once its mission is completed (state.js levelsDone), by its kind there
-// (world/index.js pick): { id: the level, by: which of its ways in, parked: where the car waits meanwhile }. Only the refinery:
+// (world/index.js pick): { id: the level, by: which of its ways in, parked(cars): where the car waits meanwhile, cars: those there are out }. Only the refinery:
 // the other levels aren't finished, and one gets to them by oneself. When one is, it needs only its line here
 export const TRAVEL = {
-  refinery: { id: 'raffinaderi', by: 'port', parked: () => OIL_PARKED },
+  refinery: { id: 'raffinaderi', by: 'port', parked: oilParked },
 }
 
 // ---------- by the hole ----------

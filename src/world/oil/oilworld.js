@@ -351,7 +351,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     const e = rides.drive(input, dt)
     if (e.hit) onSound?.('bump', Math.min(1, e.hit / 9))
     if (e.fell) onSound?.('bump', .7); else if (e.land > .5) onSound?.('bump', Math.min(.3, e.land * .12))
-    if (e.gate) mission?.gate()
+    if (e.gate) mission?.gate(q.kind)
     if (horn && !wasQ) { q.horn = .5; onSound?.(van ? 'vanHorn' : 'bell') }
     wasQ = horn
     if (!van && Math.abs(q.v) > .8 && !input.f && (ticked += Math.abs(q.v) * dt) > .24) { ticked = 0; onSound?.('tick') }

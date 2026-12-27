@@ -3,7 +3,7 @@
 // raised garden beds, plants, and an aimlessly roaming dog) and a separate always-open garage.
 // A dirt road runs from the garage out to Tjusterbyvägen (playerHomeDrive, a lane as lanes.js has them).
 // Pure layout, terrain grading, painting, clearances, and entry triggers. No DOM, no three.js.
-import { HOME_LAYOUT, HOME_SCALE } from './home/homelayout.js'
+import { CARS, HOME_LAYOUT, HOME_SCALE } from './home/homelayout.js'
 import { KIND, KINDS } from './lanes.js'
 
 // Where the map import (public/map/main/houses.json) puts the original A-frame in Tjusterby
@@ -42,8 +42,8 @@ export const PLAYER_HOME = {
   gate: { u: per(FENCE.gateX0 + FENCE.gateX1) / 2, v: per(FENCE.z1) },
   // The gravel in front of the open garage, where the dirt road from Tjusterbyvägen ends
   drive: { u0: per(FENCE.driveX0) - .2, u1: per(FENCE.x1), v0: per(H.garage.z1) - .3, v1: per(FENCE.z1 + 2.29) + .4 },
-  // Where the car stands on it
-  car: spot(H.supra),
+  // Where the player's vehicle stands on it, by its kind
+  cars: Object.fromEntries(CARS.map(k => [k, spot(H[k])])),
   // Overall levelled & cleared plot in local (u, v)
   plot: { u0: per(FENCE.x0) - 1.2, u1: per(FENCE.x1) + 1.2, v0: per(FENCE.z0) - 1.2, v1: per(FENCE.z1) + 2.2 },
 }
@@ -233,6 +233,6 @@ export function playerHomeExitPose() {
 // Where the player stands having left home on foot: on the grass between the front gate and the road, clear of the way in,
 // with the car on the drive before them and the house beside it
 export function playerHomeFront() {
-  const { gate, car } = PLAYER_HOME, [x, z] = homeLocalToWorld(gate.u + 2.1, gate.v + 4.7), [cx, cz] = homeLocalToWorld(car.u - 1.6, car.v)
+  const { gate, cars: { supra: car } } = PLAYER_HOME, [x, z] = homeLocalToWorld(gate.u + 2.1, gate.v + 4.7), [cx, cz] = homeLocalToWorld(car.u - 1.6, car.v)
   return { x, z, yaw: Math.atan2(x - cx, z - cz) }
 }

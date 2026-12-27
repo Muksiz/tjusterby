@@ -5,6 +5,7 @@ import { BODY } from './oilwalk.js'
 import { BIKES, VANS, bikesIn } from './oilstands.js'
 import { GATE_AT, pave } from './oilground.js'
 import { UP, sideTops, topAt } from '../carride.js'
+import { SPRINGS, rock } from '../rocking.js'
 import { falling, freshWheelie, settleWheelie, steady, stepWheelie } from './oilwheelie.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (dt, k) => 1 - Math.exp(-dt * k)
@@ -22,13 +23,7 @@ export const KINDS = {
     top: 10.5, reverse: 1.1, power: 3.5, brake: 6.5, grip: 5.6, lock: .75, grade: .42, up: .2, down: .42, rough: .74,
   },
 }
-// A van's springs, old and soft, their dampers long gone: it heels over out of a bend, swings back past the upright and rocks on
-// a while, about once a second. give: radians for each m/s² (dive: braking, sway: bends); stiff, damp: the spring; most: where it
-// hits the stops. road: how hard an even road rocks it (rough: the grass), waves: in how many radians a metre
-export const SPRINGS = {
-  dive: { give: .0066, stiff: 52, damp: 4, most: .12 }, sway: { give: .0145, stiff: 30, damp: 2.3, most: .2 },
-  road: .011, rough: 2.4, waves: [.31, .53, .97],
-}
+export { SPRINGS }
 export const WHEEL = { van: .355, bike: .345 }
 // a point of a ride's in the world
 export const outOf = (q, lx, lz, o = { x: 0, z: 0 }) => { const c = Math.cos(q.h), s = Math.sin(q.h); o.x = q.x + lx * c + lz * s; o.z = q.z - lx * s + lz * c; return o }
@@ -73,20 +68,6 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
       if (Math.hypot(_p.x - x, _p.z - z) > .05 || push(x, z, q.y, r, _q, q)) return false
     }
     return stand(q, q.x + dx, q.z + dz, q.h)
-  }
-  // a van's body on its springs for dt: acc ahead and side to the left, in m/s²; off: in the grass
-  function rock(q, acc, side, off, dt) {
-    const { dive: D, sway: S, road, rough, waves: [a, b, c] } = SPRINGS, n = Math.ceil(dt / .02), m = dt / n, v = Math.abs(q.v)
-    // (the road is never quite even: now one side is up, now the other)
-    q.gone = (q.gone + v * dt) % 6283
-    const g = q.gone, uneven = (Math.sin(g * a) + Math.sin(g * b + 1) + .7 * Math.sin(g * c + 2)) * road * (off ? rough : 1) * Math.min(1, v / 5)
-    const nose = clamp(acc, -11, 6) * D.give, lean = clamp(side, -9, 9) * S.give + uneven
-    for (let i = 0; i < n; i++) {
-      q.diveV += ((nose - q.dive) * D.stiff - q.diveV * D.damp) * m; q.dive += q.diveV * m
-      q.swayV += ((lean - q.sway) * S.stiff - q.swayV * S.damp) * m; q.sway += q.swayV * m
-      if (Math.abs(q.dive) > D.most) { q.dive = Math.sign(q.dive) * D.most; q.diveV *= -.2 }
-      if (Math.abs(q.sway) > S.most) { q.sway = Math.sign(q.sway) * S.most; q.swayV *= -.2 }
-    }
   }
   function park(q) { q.glide = null; const s = q.home; q.x = s.x; q.z = s.z; q.h = s.h; q.v = q.steer = q.lean = q.dive = q.sway = q.diveV = q.swayV = 0; q.moved = q.lights = q.brake = false; steady(q); q.blocking = q.idle = q.rpm = q.load = q.slack = 0; stand(q, q.x, q.z, q.h, true); settle(q); level(q, 1) }
   list.forEach(park)

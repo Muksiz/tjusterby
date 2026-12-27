@@ -1,6 +1,9 @@
 // Player car drivetrains: the BMW M5 (G90) plug-in hybrid V8 (fixed Sport Plus) and Toyota GR Supra (A90)
 // 3.0L turbo inline-6 (fixed Sport), in real units. 8-speed automatic/manual (R toggles, starts automatic),
 // with Q/E cruise control (−/+) in automatic, Q/E paddle shift down/up in manual, and DSC/VSC on V.
+// Näste's van and bicycle (VAN, BIKE), which the player can bring home from the refinery, go through the same gearbox: a slow
+// diesel in five gears, and somebody's legs (direct: no gears and no revs, only a power). Neither has launch control (launch: 0),
+// cruise control, a manual mode, or anything that pops in its exhaust (plain).
 // No DOM, no three.js.
 // M5 figures (tests/m5drive.test.js): 0–100 km/h in ~3.1 s with launch control (3.8 s without), 0–200 in ~10.4 s, top speed 380 km/h (just into 8th).
 // GR Supra 3.0 figures: 0–100 km/h in ~3.6 s with launch control (4.4 s without), 0–200 in ~13.3 s, top speed 340 km/h.
@@ -33,7 +36,25 @@ export const SUPRA = {
   mass: 1570, power: 218e3, grip: 8.02, roll: 175, drag: .23,
 }
 
-export const DRIVETRAINS = { m5: M5, supra: SUPRA }
+// 0–100 km/h in about 14 s, top speed 150
+export const VAN = {
+  id: 'van', plain: true, hybrid: false, ratios: [4.2, 2.34, 1.5, 1.05, .8], shiftTimes: [.46, .42, .38, .36],
+  shiftScale: 1, rise: 2.4, shiftBase: 1900, kickWait: .3, exhaustGain: 0,
+  top: 150, final: 4.05, wheel: 2.23, idle: 830, redline: 4060, shiftUp: 3700, kickdown: 3200, downIdle: 1250,
+  downBrake: 1700, launch: 0, settle: .5, overrun: 0,
+  spoolEnd: 1700, minTorque: .55, plateauEnd: 2700, powerPeak: 3300, taperStart: 3700, rpmBase: 2900, motorBase: 0,
+  mass: 2300, power: 98e3, grip: 5.2, roll: 260, drag: .62,
+}
+// as fast as at the refinery (oil/oildrive.js KINDS.bike)
+export const BIKE = {
+  id: 'bike', plain: true, direct: true, hybrid: false, ratios: [1], shiftTimes: [], shiftScale: 1, rise: 6, shiftBase: 0, kickWait: 9, exhaustGain: 0,
+  top: 38, final: 1, wheel: 2.17, idle: 0, redline: 1e4, shiftUp: 1e4, kickdown: 0, downIdle: 0,
+  downBrake: 0, launch: 0, settle: 1, overrun: 0,
+  spoolEnd: 1000, minTorque: 1, plateauEnd: 9e3, powerPeak: 1e4, taperStart: 1e4, rpmBase: 1e4, motorBase: 0,
+  mass: 95, power: 800, grip: 3.2, roll: 5, drag: .35,
+}
+
+export const DRIVETRAINS = { m5: M5, supra: SUPRA, van: VAN, bike: BIKE }
 export const drivetrain = id => (typeof id === 'string' ? DRIVETRAINS[id] : id) ?? M5
 
 export const rpmAt = (kmh, gear, spec = M5) => {
@@ -69,7 +90,7 @@ const converterRpm = (rpm, gear, S) => Math.max(rpm, gear === 1 ? 2400 : gear ==
 export function gearTractive(kmh, gear, spec = M5) {
   const S = drivetrain(spec)
   const v = Math.abs(kmh) / 3.6
-  if (!(gear > 0)) return Math.min(S.grip, S.power / (S.mass * Math.max(v, 1)))
+  if (!(gear > 0) || S.direct) return Math.min(S.grip, S.power / (S.mass * Math.max(v, 1)))
   const g = Math.min(S.ratios.length, Math.max(1, gear))
   const ratio = S.ratios[g - 1]
   const rpm = rpmAt(kmh, g, S)
@@ -123,7 +144,13 @@ function cruiseTap(b, dir) {
   }
 }
 
+// (a plain one has its lamps on E, its horn or bell on Q, as at the refinery: b.lights; b.honks counts them)
 export function driveKey(b, code, repeat = false) {
+  if (drivetrain(b.spec).plain) {
+    if (code === 'KeyE') { if (!repeat) b.lights = !b.lights; return true }
+    if (code === 'KeyQ') { if (!repeat) b.honks++; return true }
+    return false
+  }
   if (code === 'KeyV') {
     if (!repeat) b.dsc = b.dsc ? 0 : 1
     return true
@@ -178,10 +205,12 @@ export const createBox = (rnd = Math.random, spec = 'm5') => {
     heat: .25, history: 0, gas: false, overrun: 0, wait: 0, cluster: 0, fuel: 0,
     limT: 0, limPopWait: 0,
     bangs: 0, bangAge: 1, intensity: 0, thump: false, rnd,
+    lights: false, honks: 0,
   }
 }
 
 function bang(box, intensity, thump) {
+  if (drivetrain(box.spec).plain) return
   box.bangs++
   box.bangAge = 0
   box.intensity = intensity
@@ -251,7 +280,7 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
   b.bangAge += dt
   const back = kmh < -.5 || (f < 0 && kmh <= .5)
   const demand = unit(back ? -f : f)
-  const staging = handbrake && kmh >= 0 && kmh < .5 && demand > .9 && b.gear === 1
+  const staging = S.launch > 0 && handbrake && kmh >= 0 && kmh < .5 && demand > .9 && b.gear === 1
   // Rate-limit the first part of a keyboard start, easing into full power.
   const slow = !back && !staging && demand > .5 ? unit(1 - kmh / 40) : 0
   const step = (demand - b.pedal) * (1 - Math.exp(-dt / (demand > b.pedal ? .145 : .06)))
@@ -358,7 +387,7 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
   const floor = staging || b.launch ? S.launch : S.idle + b.pedal * (back ? 650 : b.gear === 2 ? 850 : 1050)
   // A spinning driven axle flares engine revs without ordering a shift; manual rev-limiter bounces revs cleanly.
   const bounceDrop = onLimiter ? (1 - (.5 + .5 * limWave)) * 220 : 0
-  const coupled = Math.max(floor, Math.min(S.redline, rpm + rpmAt(wheelSlipKmh * .55, b.gear, S)) - bounceDrop)
+  const coupled = S.direct ? rpm : Math.max(floor, Math.min(S.redline, rpm + rpmAt(wheelSlipKmh * .55, b.gear, S)) - bounceDrop)
   if (b.duration && b.age - dt < b.duration) {
     const blend = phase * phase * (3 - 2 * phase)
     b.rpm = b.fromRpm + (coupled - b.fromRpm) * blend + b.blip * (S.hybrid ? 480 : 560)

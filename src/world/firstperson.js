@@ -6,6 +6,9 @@
 // is wrecked or stuck is stood on the nearest road again, behind a short fade (recover). One driven into deep water stalls
 // and stays on the bottom (sink.js): the player gets out on the shore, and only the garage's button brings it back.
 //
+// Besides the cars there are Näste's van and bicycle (RIDES), which most never have: prepare(kinds) loads what they look like,
+// before setCars is told of one. The bicycle has only the view from its saddle, and Shift lifts its front wheel.
+//
 // createFirstPerson(o) → { active, mode, speed (km/h while driving), enter(x, z), setCars(at), cars(), near, toggleCar(),
 // drive(kind), leave(instant), frame(dt), state() }.
 // While it is active, frame(dt) poses the camera (and controls.target a little ahead of it, for the LOD, the shadows and
@@ -27,12 +30,13 @@ import { CAR_SIZE, parkedBox } from './vehicles.js'
 import { modelTops, parkedCars } from './vehicletops.js'
 import {
   WALKER, CRASH, solidGrid, carSpec, createSurface, createWalker, walkStep, freeSpot, createCar, standCar, driveStep, walkerYaw,
-  exitSpot, CHASE, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
+  exitSpot, SIZES, CHASE, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
 } from './walk.js'
 import { withTrunks } from './trunks.js'
 import { createLegs } from './legs.js'
 import { islandSolids, offIsland } from './roundabouts.js'
 import { easeInOut } from './geo.js'
+import { falling, steady, stepWheelie } from './oil/oilwheelie.js'
 import { CAR_ENTRY_TIME, CAR_EXIT_TIME, carEntry, carExit } from './caranim.js'
 import { NO_ZOOM, upright } from './zoom.js'
 
@@ -50,6 +54,8 @@ const SIDE = 1.15
 const SPLIT = .35
 // how near a parked car (its middle) one gets into it, and how far off one still goes along when the board changes
 const NEAR_CAR = 4, ALONG = 400
+// where the smoke comes up out of a battered one: ahead of its middle, and how high
+const HOOD = { m5: [1.55, .85], supra: [1.25, .72], van: [1.95, 1.05] }
 // the lens (vertical, degrees): the map's is narrow, a person's and a driver's wider, crash camera slightly tighter
 export const FOV = { walk: 62, drive: 58, cockpit: 72, crash: 52 }
 
@@ -99,15 +105,18 @@ export function createFirstPerson(o) {
     return beamY = env.surface.at(car.x + d * Math.cos(car.h), car.z - d * Math.sin(car.h), beamY + 1.5)
   }
   // the cars there are, each with the board it stands on; car: the one driven, or last driven
-  const own = { m5: null, supra: null }, KINDS = ['m5', 'supra'], board = () => o.board?.() ?? 'main'
+  const KINDS = Object.keys(SIZES), none = () => Object.fromEntries(KINDS.map(k => [k, null])), own = none(), board = () => o.board?.() ?? 'main'
   const stuck = createStuck()
   let near = null, recovering = false
-  const out = [], drawn = [null, null]
-  const models = { m5: null, supra: null }, interiors = { m5: null, supra: null }
+  const out = [], drawn = []
+  const models = none(), interiors = none()
   let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, skids = null, tracks = null, lookAt = new THREE.Vector3()
   // (inside: the driver's own view, which is where one starts; seat: it was so before the crash, and is again after it)
   let reflection = null, interior = null, inside = false, seat = false, timeScale = 1, shake = 0, smokeAcc = 0, snowAcc = 0, wetAcc = 0, lastHitSfx = -1e9, bubbles = 0
-  const box = () => ({ x: 0, y: 0, z: 0, hx: 1, hz: 0, half: 2.3, hw: .95, vx: 0, vz: 0, mass: 1.5, kind: 'car', ref: null, rise: 0, tops: null }), boxes = { m5: box(), supra: box() }
+  const boxes = Object.fromEntries(KINDS.map(k => [k, { x: 0, y: 0, z: 0, hx: 1, hz: 0, ...SIZES[k], vx: 0, vz: 0, kind: 'car', ref: null, rise: 0, tops: null }]))
+  // (Näste's: assets/vehicles/nasterides.js, once it is there)
+  let rides = null, pedal = 0
+  const _land = { land: 0, fell: false }
   const crashInput = { f: 0, s: 0, handbrake: false }
   // the camera's move from where it was (a dive, a swap or the rise): from pos and quat over dur s
   const blend = { t: 1, dur: 1, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 36 }
@@ -125,13 +134,28 @@ export function createFirstPerson(o) {
     if (interior) interior.group.visible = inside
     if (carModel?.userData?.exterior) carModel.userData.exterior.visible = !inside
   }
+  // a car's model where the car is (its body leaning or rocking over its wheels, if it does)
+  function stand(m, c) {
+    m.position.set(c.x, c.y, c.z); m.rotation.set(-c.roll, c.h, c.pitch)
+    m.userData.tilt?.(c)
+  }
+  // the driver's eyes (at ex, ey, ez in the model) into pos, and the way they look into quat
+  function seated(ex, ey, ez, pos, quat) {
+    const hull = carModel.userData.hull
+    pos.set(ex, ey, ez)
+    if (hull) pos.applyQuaternion(hull.quaternion).add(hull.position)
+    pos.multiplyScalar(CAR_SIZE).applyQuaternion(carModel.quaternion).add(carModel.position)
+    // (the wheel in view, but zoomed in it is the road that is looked at)
+    const down = .22
+    euler.set(-down * (1 - zoom.in) - chase.tilt, -Math.PI / 2 + chase.orbit, 0)
+    quat.copy(carModel.quaternion)
+    // (whoever leans with a bicycle keeps their head more upright)
+    if (hull) quat.multiply(carSpec(car).leans ? _q3.identity().slerp(hull.quaternion, .5) : hull.quaternion)
+    quat.multiply(_q2.setFromEuler(euler))
+  }
   function cockpitPose(outPose) {
-    carModel.position.set(car.x, car.y, car.z)
-    carModel.rotation.set(-car.roll, car.h, car.pitch)
-    const [ex, ey, ez] = interior.eye
-    _p.set(ex, ey, ez).multiplyScalar(CAR_SIZE).applyQuaternion(carModel.quaternion).add(carModel.position)
-    euler.set(-.22 * (1 - zoom.in) - chase.tilt, -Math.PI / 2 + chase.orbit, 0)
-    _q.copy(carModel.quaternion).multiply(_q2.setFromEuler(euler))
+    stand(carModel, car)
+    seated(...interior.eye, _p, _q)
     _seatE.setFromQuaternion(_q, 'YXZ')
     outPose.x = _p.x; outPose.y = _p.y; outPose.z = _p.z; outPose.yaw = _seatE.y; outPose.pitch = _seatE.x
     return _seatE.z
@@ -266,7 +290,7 @@ export function createFirstPerson(o) {
     timeScale = 1; crashCam = null; shake = 0
     lens(mapFov, 1)
     for (const k of KINDS) if (own[k]?.sunk && own[k].board === board()) sinkAll(own[k], env)
-    if (car && carModel) { if (!car.sunk) parkCar(); poseCar(carModel, 0, 0, false, null, 0, 0); headlights(carModel, 0, 0, 0, beamHeight) }
+    if (car && carModel) { carModel.userData.sits?.(false); if (!car.sunk) parkCar(); poseCar(carModel, 0, 0, false, null, 0, 0); headlights(carModel, 0, 0, 0, beamHeight) }
     // (one left standing between the boards has gone home)
     for (const k of KINDS) if (own[k] && own[k].board === board() && o.between?.(own[k].x, own[k].z)) { if (own[k] === car) car = null; own[k] = null }
     showCars()
@@ -301,7 +325,7 @@ export function createFirstPerson(o) {
     inScene = o.scene;
     ({ debris, skids, tracks } = left.get(inScene) ?? { debris: null, skids: null, tracks: null })
     tracks?.clear(); tracks?.show(on)
-    for (const m of [models.m5, models.supra, reflection]) if (m) inScene.add(m)
+    for (const m of [...Object.values(models), reflection]) if (m) inScene.add(m)
     showCars()
     renew()
   }
@@ -316,7 +340,7 @@ export function createFirstPerson(o) {
   // ---------- the car ----------
   function model(kind) {
     if (!models[kind]) {
-      const m = kind === 'supra' ? supraCar() : playerCar()
+      const m = rides?.RIDES[kind]?.() ?? (kind === 'supra' ? supraCar() : playerCar())
       m.scale.setScalar(CAR_SIZE)
       m.userData.kind = 'mycar'
       m.visible = false
@@ -328,11 +352,13 @@ export function createFirstPerson(o) {
     }
     return models[kind]
   }
+  // What Näste's own look like, loaded if one of kinds is theirs. Null when there is nothing to wait for
+  const prepare = kinds => rides || !kinds.some(k => carSpec(k).rocks || carSpec(k).leans) ? null : import('../assets/vehicles/nasterides.js').then(m => { rides = m })
   // the one driven from now on
   function use(c) {
     car = c; carModel = model(c.kind); interior = interiors[c.kind]
   }
-  // where the cars stand: at { m5, supra }: { x, z, h, board, sunk (on the bottom) }, or null for one that isn't out
+  // where the cars stand: at, by kind: { x, z, h, board, sunk (on the bottom) }, or null for one that isn't out
   function setCars(at) {
     for (const k of KINDS) {
       const p = at[k]
@@ -355,9 +381,11 @@ export function createFirstPerson(o) {
       if (!here && !models[k]) continue
       const m = model(k)
       m.visible = here
-      if (here) { m.position.set(c.x, c.y, c.z); m.rotation.set(-c.roll, c.h, c.pitch); rideWheels(m, c.ride) }
+      if (here) { stand(m, c); rideWheels(m, c.ride); lamps(m, c) }
     }
   }
+  // (the lamps' own faces of one that has them on a switch)
+  const lamps = (m, c) => { if (m.userData.lit) m.userData.lit.visible = c.box.lights }
   // the car one can get into from here, or null
   function nearCar() {
     let best = null, d = NEAR_CAR
@@ -369,8 +397,10 @@ export function createFirstPerson(o) {
   }
   // Keep the engine warm and idling, without a stored shift, launch or pop.
   function parkCar() {
-    const { heat, charge, dsc } = car.box
-    car.box = Object.assign(createBox(car.box.rnd, car.kind), { heat, charge, dsc })
+    const { heat, charge, dsc, honks } = car.box, bike = carSpec(car).leans
+    // (a bicycle's lamp is left as it is)
+    car.box = Object.assign(createBox(car.box.rnd, car.kind), { heat, charge, dsc, honks, lights: bike && car.box.lights })
+    if (bike) steady(car)
     car.v = car.accel = car.gSmooth = car.latG = car.wheelKmh = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
     car.abs = car.launched = false
     car.chirp = car.split = 0
@@ -391,12 +421,14 @@ export function createFirstPerson(o) {
       carMove.from.x = me.x; carMove.from.y = me.eyeY; carMove.from.z = me.z; carMove.from.yaw = me.yaw; carMove.from.pitch = me.pitch
       keys.still?.()
       use(into)
+      if (carSpec(car).rocks) { car.box.lights = true; car.swayV -= .22 }
       chase = createChase()
       stuck.reset(car)
       mode = 'drive'
       seat = false
       carModel.visible = true
-      if (view.outside) {
+      if (view.outside && !carSpec(car).leans) {
+        carModel.userData.sits?.(true)
         if (instant || o.reduce) blend.t = 1; else startBlend(SWAP)
         tell()
       } else {
@@ -420,6 +452,7 @@ export function createFirstPerson(o) {
       }
       parkCar()
       if (inside) toggleView()
+      carModel.userData.sits?.(false)
       standAt(at.x, at.z, E.surface.at(at.x, at.z, car.y + 1))
       me.yaw = walkerYaw(car.h); me.pitch = -.05
       mode = 'walk'
@@ -549,13 +582,14 @@ export function createFirstPerson(o) {
     cancelCarMove()
     const kind = car.kind
     if (!interiors[kind]) {
-      interiors[kind] = createCockpit(kind)
-      carModel.add(interiors[kind].group)
+      interiors[kind] = rides?.RIDES[kind] ? rides.rideCockpit(carModel) : createCockpit(kind);
+      (carModel.userData.hull ?? carModel).add(interiors[kind].group)
     }
     interior = interiors[kind]
     inside = !inside
     interior.group.visible = inside
     carModel.userData.exterior.visible = !inside
+    carModel.userData.sits?.(!inside && on && mode === 'drive')
     chase.orbit = car.sunk && !inside ? SIDE : 0; chase.tilt = 0
     chase.fresh = true
     blend.t = 1
@@ -564,7 +598,7 @@ export function createFirstPerson(o) {
 
   // the player's own choice, kept for the next ride
   function chooseView() {
-    if (mode !== 'drive') return
+    if (mode !== 'drive' || carSpec(car).leans) return
     toggleView()
     view.outside = !inside
   }
@@ -649,7 +683,7 @@ export function createFirstPerson(o) {
     }
   }
   function emitSmoke(dt) {
-    if (!o.emit || !car || !carModel?.visible) return
+    if (!o.emit || !car || !carModel?.visible || carSpec(car).leans) return
     const dmg = car.damage.total
     if (dmg <= .35 && !car.crashed) return
     const rate = car.crashed ? 16 : (dmg - .35) * 14
@@ -657,8 +691,8 @@ export function createFirstPerson(o) {
     while (smokeAcc >= 1) {
       smokeAcc--
       const fx = Math.cos(car.h), fz = -Math.sin(car.h)
-      const hood = car.kind === 'supra' ? 1.25 : 1.55
-      const hx = car.x + fx * hood, hy = car.y + (car.kind === 'supra' ? .72 : .85), hz = car.z + fz * hood
+      const [hood, high] = HOOD[car.kind]
+      const hx = car.x + fx * hood, hy = car.y + high, hz = car.z + fz * hood
       const dark = car.crashed || dmg > .7
       o.emit.puff(hx, hy, hz, {
         color: dark ? 0x383a3e : 0xb8bec6,
@@ -671,7 +705,7 @@ export function createFirstPerson(o) {
     }
   }
   function emitWheelSpray(dt) {
-    if (!o.emit || !car || !carModel?.visible || car.crashed || inside) return
+    if (!o.emit || !car || !carModel?.visible || car.crashed || inside || carSpec(car).leans) return
     const kmh = Math.abs(car.v) * KMH
     const spin = car.spin || 0
     const slide = Math.min(1, Math.max(0, (Math.abs(car.slip || 0) - .1) / .45)) * Math.min(1, kmh / 18)
@@ -679,7 +713,7 @@ export function createFirstPerson(o) {
     const snow = (car.winter || 0) > .25
     const loose = !snow && car.surface !== 'asphalt'
     const fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
-    const isSupra = car.kind === 'supra'
+    const { awd, wheels: [axleF, axleB, track] } = carSpec(car)
     if (intensity > .1) {
       snowAcc += dt * (snow ? 18 + intensity * 46 : 16 + intensity * 42)
       const jet = snow ? 4.5 + intensity * 8.5 : loose ? 4 + intensity * 7 : 1.4 + intensity * 3.2
@@ -687,9 +721,9 @@ export function createFirstPerson(o) {
       while (snowAcc >= 1) {
         snowAcc--
         // RWD Supra spins its rear tyres; lateral slides also kick plumes off the rear (and slightly outer front).
-        const rear = slide > spin ? Math.random() < .86 : (isSupra ? true : Math.random() < (snow ? .75 : .88))
-        const ax = rear ? (isSupra ? -1.45 : -1.75) : 1.05
-        const side = (Math.random() < .5 ? -1 : 1) * (isSupra ? .82 : .88)
+        const rear = slide > spin ? Math.random() < .86 : (!awd ? true : Math.random() < (snow ? .75 : .88))
+        const ax = rear ? axleB - .4 : axleF - .2
+        const side = (Math.random() < .5 ? -1 : 1) * (track + .11)
         const wx = car.x + fx * ax + rx * side
         const wz = car.z + fz * ax + rz * side
         const wy = car.y + .14
@@ -725,8 +759,8 @@ export function createFirstPerson(o) {
       while (wetAcc >= 1) {
         wetAcc--
         const rear = Math.random() < .68
-        const ax = rear ? (isSupra ? -1.45 : -1.75) : (isSupra ? 1.15 : 1.35)
-        const side = (Math.random() < .5 ? -1 : 1) * (isSupra ? .82 : .88)
+        const ax = rear ? axleB - .4 : axleF
+        const side = (Math.random() < .5 ? -1 : 1) * (track + .11)
         const wx = car.x + fx * ax + rx * side
         const wz = car.z + fz * ax + rz * side
         o.emit.puff(wx, car.y + .18, wz, {
@@ -738,8 +772,22 @@ export function createFirstPerson(o) {
     }
   }
 
+  // In the saddle Shift lifts the front wheel and Space brakes (oilwheelie.js), as at the refinery
+  const fallSide = () => {
+    const free = s => !env.solids.hit(car.x + Math.sin(car.h) * s, car.z + Math.cos(car.h) * s, .4), left = free(-.9), right = free(.9)
+    return left === right ? car.lean < 0 ? -1 : 1 : left ? 1 : -1
+  }
+  function saddle(dt) {
+    if (keys.jump) input.f = car.v > .15 ? -1 : 0
+    if (falling(car)) input.f = input.s = 0
+    pedal = input.f
+    stepWheelie(car, input.handbrake, input.f < 0, dt, fallSide, _land)
+    input.handbrake = false
+    if (_land.fell) { car.v *= .3; o.hooks.onImpact?.({ speed: 14, severity: .12, fatal: false }) }
+  }
+
   // ---------- every frame ----------
-  const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _rollAxis = new THREE.Vector3(0, 0, 1)
+  const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _p = new THREE.Vector3(), _rollAxis = new THREE.Vector3(0, 0, 1)
   // (the pose worked out this frame, before the blend from where the camera was)
   const eyes = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() }
   function frame(dt) {
@@ -773,6 +821,7 @@ export function createFirstPerson(o) {
       camera.quaternion.setFromEuler(euler)
     } else if (mode === 'drive') {
       input.handbrake = keys.fast
+      if (carSpec(car).leans) saddle(dt)
       if (recovering || (carMove.dir === 'in' && !carMove.now.inside)) input.f = input.s = 0
       env.wet = o.weather.wet
       env.winter = Math.max(o.winter(), o.weather.snow ?? 0)
@@ -829,14 +878,14 @@ export function createFirstPerson(o) {
     if (debris) debris.update(simDt, o.ground)
     if (skids) skids.update(simDt)
     if (car && carModel) {
-      carModel.position.set(car.x, car.y, car.z)
-      carModel.rotation.set(-car.roll, car.h, car.pitch)
+      stand(carModel, car)
       rideWheels(carModel, car.ride)
       const braking = mode === 'drive' && !car.sunk && (input.handbrake || input.f * car.v < 0)
-      const reflect = braking && !inside && !carModel.userData.brokenRear && car.wet > .1 && car.surface === 'asphalt'
+      car.braking = braking
+      const reflect = braking && !carSpec(car).leans && !inside && !carModel.userData.brokenRear && car.wet > .1 && car.surface === 'asphalt'
       if (reflect) {
         if (!reflection) { reflection = brakeReflection(); o.scene.add(reflection) }
-        const dx = Math.cos(car.h), dz = -Math.sin(car.h), back = car.kind === 'supra' ? 2.75 : 3.1
+        const dx = Math.cos(car.h), dz = -Math.sin(car.h), back = car.kind === 'supra' ? 2.75 : car.kind === 'van' ? 3.2 : 3.1
         const x = car.x - back * dx, z = car.z - back * dz
         const y = env.surface.at(x, z, car.y + 1)
         reflection.position.set(x, y + .045, z)
@@ -846,13 +895,15 @@ export function createFirstPerson(o) {
       if (reflection) reflection.visible = reflect
       const roadDist = car.v * simDt / CAR_SIZE
       const spinDist = (car.v < 0 ? car.v : car.wheelKmh / KMH) * simDt / CAR_SIZE
-      const frontDist = car.kind === 'supra' ? roadDist : roadDist + (spinDist - roadDist) * .28
+      const frontDist = !carSpec(car).awd ? roadDist : roadDist + (spinDist - roadDist) * .28
       poseCar(carModel, frontDist, car.steer, braking, mode === 'drive' ? car.box : null, o.night(), spinDist)
-      if (!o.reduce && mode === 'drive' && !car.crashed && !car.sunk) {
+      carModel.userData.roll?.(roadDist, car.steer, pedal > 0)
+      lamps(carModel, car)
+      if (!o.reduce && mode === 'drive' && !car.crashed && !car.sunk && !carSpec(car).leans) {
         if (!skids && ((car.spin || 0) > .12 || Math.abs(car.slip || 0) > .12 || (braking && car.abs))) skids = createSkidMarks(o.scene)
         skids?.record(car, env.surface, braking)
       }
-      if (mode === 'drive' && !car.sunk && o.winter() > .25) (tracks ??= createSnowTracks(o.scene)).record(car, env.surface, o.winter(), o.roadSnow?.() ?? null)
+      if (mode === 'drive' && !car.sunk && !carSpec(car).leans && o.winter() > .25) (tracks ??= createSnowTracks(o.scene)).record(car, env.surface, o.winter(), o.roadSnow?.() ?? null)
       if (!car.sunk) { emitSmoke(simDt); emitWheelSpray(simDt) }
       if (inside && mode === 'drive') {
         interior.update(car, dt, o.night())
@@ -862,13 +913,11 @@ export function createFirstPerson(o) {
         const gHead = o.reduce ? 0 : Math.max(0, Math.min(1, (car.gSmooth || 0) / 10)) * .025
         const vib = o.reduce || !(car.spin > .15) ? 0 : Math.sin(frames * 2.7) * car.spin * .006
         const [ex, ey, ez] = interior.eye
-        camera.position.set(ex - gHead, ey + vib, ez).multiplyScalar(CAR_SIZE).applyQuaternion(carModel.quaternion).add(carModel.position)
-        // (the wheel in view, but zoomed in it is the road that is looked at)
-        euler.set(-.22 * (1 - zoom.in) - chase.tilt, -Math.PI / 2 + chase.orbit, 0)
-        camera.quaternion.copy(carModel.quaternion).multiply(_q.setFromEuler(euler))
+        seated(ex - gHead, ey + vib, ez, camera.position, camera.quaternion)
       }
       beamY = car.y
-      const lampOn = mode === 'drive' && !car.sunk && !carModel.userData.brokenFront ? o.night() : 0
+      // (one with a switch for them has them on by day too, which hardly shows)
+      const switched = !!carModel.userData.lit, lampOn = (mode === 'drive' || switched) && !car.sunk && !carModel.userData.brokenFront && (!switched || car.box.lights) ? Math.max(o.night(), switched ? .32 : 0) : 0
       headlights(carModel, lampOn, 0, 0, beamHeight)
     }
     if (!o.reduce && mode === 'drive' && car.box.shiftKick) {
@@ -948,10 +997,10 @@ export function createFirstPerson(o) {
   return {
     get cockpit() { return inside },
     get carKind() { return car?.kind ?? null },
-    setCars, cars, drive, keep, putBack,
+    prepare, setCars, cars, drive, keep, putBack,
     // the map's view the camera is on its way up to, or null
     get mapView() { return on && mode === 'leave' ? toMap : null },
-    // the car one can get into ('m5', 'supra'), on foot, or null
+    // the car one can get into (its kind), on foot, or null
     get near() { return on && mode === 'walk' ? near : null },
     toggleView: chooseView,
     get active() { return on },
@@ -968,8 +1017,8 @@ export function createFirstPerson(o) {
       if (on) for (const k of KINDS) if (own[k]?.board === board() && !own[k].sunk) out.push(own[k])
       return out
     },
-    // the cars' models, null for one not made yet, for what they press down (pressed.js)
-    get models() { drawn[0] = models.m5; drawn[1] = models.supra; return drawn },
+    // the models of those that are out, two at most, for what they press down (pressed.js)
+    get models() { drawn.length = 0; for (const k of KINDS) if (own[k] && models[k] && drawn.length < 2) drawn.push(models[k]); return drawn },
     get engineDistance() {
       return mode === 'walk' && car && carModel?.visible ? Math.hypot(car.x - me.x, car.z - me.z) : 0
     },

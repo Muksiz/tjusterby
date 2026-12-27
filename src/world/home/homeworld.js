@@ -50,10 +50,10 @@ const UP = 'Res dig ur hängmattan'
 
 // Build the complete player house & fenced backyard scene (called lazily behind the loading screen). The place's
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
-// art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; cars: { supra }: whether it stands at home; onDrive(kind): got into it; onRecall(kind): the button in the garage, true if the car was away and now is home;
+// art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; car: { kind, home }: the player's vehicle, and whether it stands at home (setCar changes it); onDrive(kind): got into it; onRecall(kind): the button in the garage, true if it was away and now is home; onFleet(): the clipboard with the vehicles is to be opened;
 // computer (story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
 // where its screen is in the view, 0..1: { x, y, w, h } }; bag: { there: whether it stands by the door just now, onTake() }, or none. book: { onOpen() }: the red book lies on the desk, or none. bed: { may: whether one can go to sleep in it just now, onSleep(): the player has lain down }, or none. wardrobe: { robe: Näste's hangs in it }; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, book = null, bed = null, wardrobe: clothes = {}, cars = { supra: true }, start = null, progress = () => {}, onExit, onDrive, onRecall, onCatalog, onState, onSound }) {
+export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, book = null, bed = null, wardrobe: clothes = {}, car = { kind: CARS[0], home: true }, start = null, progress = () => {}, onExit, onDrive, onRecall, onFleet, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -180,9 +180,30 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   // Pure simulation state
   const wardrobe = buildWardrobe(S, clothes)
   scene.add(wardrobe.group)
-  const env = createHomeEnv({ cars, land: view?.vista.y, wet: view?.vista.wet })
-  const parked = Object.fromEntries(CARS.map(k => [k, buildParkedCar(S, k)]))
-  for (const k of CARS) { parked[k].visible = env.cars[k].home; scene.add(parked[k]) }
+  const env = createHomeEnv({ cars: { [car.kind]: car.home }, land: view?.vista.y, wet: view?.vista.wet })
+  // (only the one that is the player's is there; another is made when it is chosen)
+  const parked = {}
+  let mine = car.kind
+  async function park(kind) {
+    if (parked[kind]) return
+    const model = await buildParkedCar(S, kind)
+    if (parked[kind]) return
+    model.visible = false; scene.add(parked[kind] = model)
+  }
+  await park(mine)
+  parked[mine].visible = car.home
+  // the one chosen in the catalogue on the drive in the other's stead, or the same one home again
+  function setCar(kind) {
+    mine = kind
+    if (parked[kind]) return stands()
+    return park(kind).then(() => { if (mine === kind) stands() }, err => console.error(err))
+  }
+  function stands() {
+    for (const k of CARS) { env.cars[k].home = k === mine; if (parked[k]) parked[k].visible = k === mine }
+    sun.shadow.needsUpdate = true
+    onSound?.('doorShut')
+    pushState(true)
+  }
   for (const k in env.doors) arch.shut(k, !env.doors[k].open, true)
   const me = { ...HOME_SPAWN }
   const swing = createSwingState()
@@ -194,7 +215,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   let rested = 0 // seconds in the hammock
   const seat = { x: 0, y: 0, z: 0 } // the eyes of whoever sits in one of the others
   let blinds = false, tub = false // the blinds let down; the jacuzzi open (summer)
-  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'bag' && !bag?.there || it.id === 'bed' && !bed?.may || it.id === 'catalog' && !onCatalog || it.id === 'book' && !book || it.id in env.cars && !(onDrive && env.cars[it.id].home) || it.id === 'recall' && (!onRecall || env.cars.supra.home) }
+  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'bag' && !bag?.there || it.id === 'bed' && !bed?.may || it.id === 'catalog' && !onCatalog || it.id === 'book' && !book || it.id in env.cars && !(onDrive && env.cars[it.id].home) || it.id === 'recall' && (!onRecall || it.car !== mine || env.cars[mine].home) || it.id === 'fleet' && !onFleet }
   const nearest = () => { aim.yaw = me.yaw; aim.y = me.y; return nearestHomeInteractable(me.x, me.z, aim) }
   let savedPos = null
   let exiting = false
@@ -392,13 +413,11 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       return true
     }
     if (near.id === 'recall') {
-      if (!onRecall('supra')) return false
-      env.cars.supra.home = parked.supra.visible = true
-      sun.shadow.needsUpdate = true
-      onSound?.('doorShut')
-      pushState(true)
+      if (!onRecall(mine)) return false
+      setCar(mine)
       return true
     }
+    if (near.id === 'fleet') { onSound?.('paper'); onFleet(); return true }
     if (near.id in env.cars) {
       exiting = true
       onDrive(near.id)
@@ -668,6 +687,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     standUp: () => standUp(),
     get sitting() { return sitting },
     setArt: art => interior.setArt(art),
+    setCar,
     // the computer's screen drawn again
     refreshScreen: () => desk.refresh(),
     // stand the walker somewhere, looking some way (pictures and debugging)

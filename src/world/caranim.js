@@ -35,6 +35,9 @@ const SPECS = {
     exitPitch: .34,
     doorPeek: .26,
   },
+  // (Näste's van: one climbs up into it; the bicycle: one leg over it)
+  van: { doorFwd: .5, doorLat: 1.35, duckDip: .05, exitDuck: .08, settleDip: .05, roll: .05, duckPitch: .1, exitPitch: .2, doorPeek: .2 },
+  bike: { doorFwd: -.1, doorLat: .5, duckDip: 0, exitDuck: 0, settleDip: .03, roll: .1, duckPitch: .1, exitPitch: .15, doorPeek: .1 },
 }
 const specOf = kind => SPECS[kind] ?? SPECS.m5
 
