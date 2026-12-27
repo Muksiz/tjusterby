@@ -84,10 +84,8 @@ same book that later lies on the desk at home.
 2. **Film 3** is no more: [Så funkar ett raffinaderi](raffinering/SCRIPT.md) took its place. Shared files in `arkivet-lib/` include `crew.js` for the worker heads, `model.js` for instancing and `lens.js` for Nightfall’s HDR lens.
 3. **Films 4–6.** Use `reel.js` for the camera, weather, captions and cut clock. In `arkivet-lib/`, `oilkit.js`, `oilunits.js` and
    `oilship.js` are local adaptations of the level geometry. `fabrication.js` reads their buffers into Three.js. Use `actors.js` for the
-   crew, cargo, lorries and ledger. Enskeri uses the quay, tanker and chart in `voyage.js`. Film 7 has Pumphus 3 from `oldworks.js`.
-   Film 5 is one uninterrupted time-lapse with no captions or ledger. Its `decay.js` places the yard relative to Pumphus 3.
-   `pumphus.js` models the roof and walls giving way, `forest.js` grows the woods and thaws the snow, `patina.js` ages
-   the steel in its own coordinates, and `pipebridge.js` keeps the pipe spans attached to the leaning trestles.
+   crew, cargo, lorries and ledger. Films 4 and 6 share the quay, tanker and chart in `voyage.js`. Films 4 and 7 share Pumphus 3 in `oldworks.js`.
+   Film 5 is replaced by [Tidsresan](tidsresan/SCRIPT.md), which plays in the main story.
 4. **Films 7 and 8.** Continue in Three.js via `reel.js` with opt-in shadows, PMREM lighting, Nightfall mipmap DOF and speech subtitles.
    Film 7 (`arkivet-7-bensas-dag/`) uses `bensa.js` for the furry spline-skinned cat, `animals.js` for the fox, pike and frogs, `sets.js` for the canteen, valve, console, forest ruins, Pumphus 3 and candlelit ledger, `refinery.js` for the gate, pipe rack and T-109, and `sound.js` for *Lovely Day* and Foley.
    Film 8 (`arkivet-8-under-raffinaderiet/`) uses `cult.js` for the faceless robes, committee silhouettes, POV hand and ginger tail, `hall.js` for the round stone hall, leaning candle flames and animated red book, `abyss.js` for the iridescent hollow, upward-falling oil and inverted intact `NYA DELEN` refinery, `sets.js` for the corridor, lift, service gallery, 1963 `FARLED` launch, debt board and `Eagle S`, and `sound.js` for *Modern Crusaders* and Foley. The committee stays off screen until film 8.

@@ -1,0 +1,40 @@
+# Tidsresan
+
+59.9 seconds, from the first felled spruce in 1963 until today: every part of the refinery is built up from the ground, while the
+old yard grows old. It plays in the main story when the player has taken the guard's keys in the old part. It replaces Arkivet 1975's
+fifth film, *Gamla delen*, whose set and falling column it keeps. No people, no story, nothing of the cult; the only words are the years.
+
+## The shots
+
+The old yard is seen from the same place three times, and the new parts are built between them.
+
+| From | Year | What |
+| --- | --- | --- |
+| 0:00 | 1963 | The forest falls. Tanks, column, Pumphus 3, basin and pipe bridge are built in the old yard |
+| 0:07 | 1965 | The jetty is laid out into the water, the first tanker comes in |
+| 0:12 | 1966 | The north line along the pipe rack: process units, stacks, crude distillation |
+| 0:20 | 1969 | The tank farm by the shore |
+| 0:25 | 1972 | The old yard: first autumn, first rust, first weeds |
+| 0:30 | 1974 | Lager 5, the skybridge, the distillation unit at its end and the harbour's flare |
+| 0:35 | 1978 | The control building, head office, gate, terminal, the south line and its flare |
+| 0:40 | 1987, 2005 | The old yard is given up. The roof falls in, the forest comes back, and one November night the column falls |
+| 0:55 | Idag | The camera rises from the ruins until all of it is in view, at dusk with the flares lit |
+
+The years follow what the game says: the pump house is silent since 1987, and column 7 fell a November night.
+
+## How it is made
+
+- **The refinery is the game's.** [refinery.js](refinery.js) takes the geometry from `buildPlan` in `src/world/oil/oilplan.js`: what stands in
+  the game is what is built in the film, and a part added to the plan is in the film the next time it is rendered. This is an
+  exception to Arkivet's rule of not importing from `src/`, as Bensa's location shots are: every part has to be recognised.
+- **[schedule.js](schedule.js)** says when each piece of the plan (`site.chunk`) is built, by its name. One without a line there is built with
+  the shot that covers its corner of the site. Interiors and the story's own things are left out.
+- **[build.js](build.js)** splits a mesh into its parts and gives each its own moment: small ones are lowered into place, tall ones rise from
+  their foot, long ones are laid from end to end, in red lead until the paint is dry.
+- **[land.js](land.js)** is the ground, the sea and the first forest, felled just before something is built on the spot. [cranes.js](cranes.js) has the cranes.
+- **The old yard** is a set of its own, [decay.js](decay.js): [pumphus.js](pumphus.js) (the roof and walls giving way), [forest.js](forest.js) (the trees),
+  [patina.js](patina.js) (rust), [pipebridge.js](pipebridge.js) (the leaning trestles). `ageAt` and `season` in it say how old the yard is and which season it is.
+- **[plan.js](plan.js)** has the cut and the years. The shots change on the beat of the same song as before (96.1 a minute), and the column still lands at
+  1:25.55 in it. Move `offset` if a phrase falls badly. [sound.js](sound.js) adds hammering, storm and the fall, and works without the song.
+
+Check 1.6, 4, 12.8, 20.3, 26, 35, 41, 47, 48.2, 51.5 and 58.5 seconds after a change to the refinery's plan.

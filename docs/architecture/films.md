@@ -101,8 +101,7 @@ The two-file `example/` film demonstrates the shared interface.
 
 The [series guide](../../cinematics/ARKIVET.md) covers the scripts. Drawings on a Three.js plane (`arkivet-lib/print.js`) are now only in
 [the safety film](../../cinematics/sakerhet/SCRIPT.md): `plan.js` is its list of jokes, `work.js`, `people.js` and `tanks.js` draw one each,
-`cast.js` has the people and `sound.js` makes the tune and the noises. Film 5 keeps a single fixed view of a film-local model of the old works. The camera, seasonal growth, corrosion and
-collapses run on one clock in `arkivet-5-gamla-delen/`. Film 7 uses the game's story refinery for the present-day exteriors.
+`cast.js` has the people and `sound.js` makes the tune and the noises. [Tidsresan](../../cinematics/tidsresan/SCRIPT.md) (just under a minute) builds the whole site from `buildPlan` and keeps the old works as a set of its own. Film 7 uses the game's story refinery for the present-day exteriors.
 Its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens. It finds the winding
 staircase from the seventh film marker in `FILMS_AT`. The archive reel composites that renderer's canvas under the same
 lettering as the studio shots. The game itself still plays a single video.

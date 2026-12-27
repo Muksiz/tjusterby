@@ -129,6 +129,16 @@ bun run preview-film --film sakerhet
 bun cinematics/render.js --film sakerhet
 ```
 
+## Tidsresan
+
+[The time-lapse of the refinery](tidsresan/SCRIPT.md), just under a minute, plays in the main story when the player has found the guard's keys. It
+replaces Arkivet's film 5 and shows every part of the game's refinery being built while the old part grows old. It builds the site from the game's own
+plan, so render it again after a change to the refinery.
+
+```sh
+bun cinematics/render.js --film tidsresan
+```
+
 ## Arkivet 1975
 
 Films 7 and 8 of what was a side mission of its own: the main story plays them now
@@ -145,7 +155,6 @@ bun cinematics/render.js --film arkivet-5-gamla-delen --out ~/Videos/arkivet-5-g
 
 | Film | Year | Plays at | What it tells |
 | --- | --- | --- | --- |
-| 5 [Gamla delen](arkivet-5-gamla-delen/SCRIPT.md) | 1972 to today | Catalytic cracker, 50 m (23, 325) | The old works rust and the forest returns over fifty years in one shot |
 | 7 [Bensas dag](arkivet-7-bensas-dag/SCRIPT.md) | Today | Main gate, when Bensa is home (−192, −6); part of the main mission | The canteen's cat has a good day |
 | 8 [Under raffinaderiet](arkivet-8-under-raffinaderiet/SCRIPT.md) | 1966 to today | The round hall under the control building | The cult, what is down there, and a post for the player |
 
@@ -161,7 +170,7 @@ a second consignment comes back in 1975. The cult has the last film, and only th
 
 **Rules for all of them** (films 1 and 2 are in git history)
 
-- **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. Films 1 and 2 share the same drawing and framing. Film 5 looks across the same yard from the south in 3D using the game coordinates.
+- **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. Films 1 and 2 share the same drawing and framing. [Tidsresan](tidsresan/SCRIPT.md) looks across the same yard from the south in 3D. Film 3 sees it from the other side.
 - **What is a ruin in the game is seen new.** Pumphus 3, the wagons, the small tanks, the settling basin, the pipe portals, the lorry and the column that fell. The player walks past them
   between the films, and should recognise each one.
 - **The little spruce** with the red ribbon is in films 1, 2, 4 and 7 (in the background), a little taller each time. Nobody ever says anything about it. **The sign** goes
@@ -169,7 +178,7 @@ a second consignment comes back in 1975. The cult has the last film, and only th
 - **The cult has one film,** the eighth. In films 1 to 6 there are no robes, no hoods and no Latin: only a staff committee named in the red book. Film 7 ends with a sleeve and a piece of pike.
   Nobody has a name or a face, and people grow old and hand on their robes.
 - **One odd thing in a film at most** in films 1 to 7 (a tug, a breath, a pat), over in a second or two, and nobody mentions it again. Film 8 is all odd, but not even there do we see what it is that breathes.
-- **The red book** ends every film except the time-lapse in film 5 with a new paragraph, in a new handwriting. *Pressansvarig* (films 2, 6 and 8) is the running joke, and its answer is the player.
+- **The red book** ends every film with a new paragraph, in a new handwriting. *Pressansvarig* (films 2, 6 and 8) is the running joke, and its answer is the player.
 - **Bensa** has film 7, and a tail in film 8. She is a *hon*, as in the rest of the game.
 - **Thriller and jokes, never horror.** Nobody is hurt. The jokes are dry, and nobody in the films thinks they are funny.
 - **Straight into the past.** Each film opens in its own time and doesn't show the place as it is today.

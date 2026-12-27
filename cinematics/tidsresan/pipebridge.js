@@ -3,10 +3,11 @@ import * as T from 'three'
 import { group, bar, box, steel, dark } from '../arkivet-lib/model.js'
 import { site } from '../arkivet-lib/site.js'
 import { ease } from '../arkivet-lib/reel.js'
+import { when } from './build.js'
 
 export function bridge(g) {
-  const trestles = site.portals.map(([x, z]) => {
-    const frame = group(g, x - site.pump[0], 0, z - site.pump[1])
+  const trestles = site.portals.map(([x, z], i) => {
+    const frame = when(group(g, x - site.pump[0], 0, z - site.pump[1]), 3.6 + i * .14, 4.6 + i * .14)
     for (const side of [-1, 1]) {
       box(frame, steel, 0, 3.5, side * 1.4, .26, 7, .26)
       box(frame, dark, 0, .28, side * 1.4, .67, .56, .67)
@@ -18,6 +19,7 @@ export function bridge(g) {
   const pipes = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 12),
     new T.MeshStandardMaterial({ roughness: .61 }), (trestles.length - 1) * 8)
   pipes.frustumCulled = false
+  pipes.userData.own = true
   g.add(pipes)
   const up = new T.Vector3(0, 1, 0), direction = new T.Vector3(), span = new T.Object3D()
   const a = new T.Vector3(), b = new T.Vector3(), mid = new T.Vector3()
@@ -34,7 +36,8 @@ export function bridge(g) {
     pipes.setMatrixAt(count, span.matrix)
     pipes.setColorAt(count++, color)
   }
-  return age => {
+  // laid: how much of the pipes is up yet, 0 to 1
+  return (age, laid = 1) => {
     for (const [i, frame] of trestles.entries()) {
       frame.rotation.z = age * Math.sin(i * 24 + .7) * .32
       frame.scale.y = 1 - age * (.48 + .1 * Math.sin(i * 14))
@@ -58,7 +61,7 @@ export function bridge(g) {
         section(mid, b, r)
       }
     }
-    pipes.count = count
+    pipes.count = Math.floor(count * laid)
     pipes.instanceMatrix.needsUpdate = pipes.instanceColor.needsUpdate = true
   }
 }
