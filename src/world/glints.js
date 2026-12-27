@@ -2,12 +2,12 @@
 // the low sun, and the headlights' and tail lights' streaks on wet asphalt. index.js sets the uniforms every frame.
 import * as THREE from 'three/webgpu'
 import {
-  uniform, renderGroup, float, vec2, vec3, vec4, sin, dot, pow, mix, saturate, smoothstep, fract, floor, abs,
+  Fn, If, uniform, renderGroup, float, vec2, vec3, sin, dot, pow, mix, saturate, smoothstep, fract, floor, abs,
   uv, attribute, positionWorld, cameraPosition, reflect, normalWorld, materialOpacity,
 } from 'three/tsl'
 import { lit } from './unseen.js'
 import { wet } from './seasons.js'
-import { waterSun, waterGlow, waterSky } from './watershader.js'
+import { waterSun, waterGlow, waterSky, flatWay } from './watershader.js'
 
 // the low sun on the windows: its colour and strength, black but at dawn and dusk
 export const sunFlare = uniform(new THREE.Color(0)).setGroup(renderGroup)
@@ -15,17 +15,23 @@ export const sunFlare = uniform(new THREE.Color(0)).setGroup(renderGroup)
 const viewRay = () => positionWorld.sub(cameraPosition).normalize()
 // how near a reflected ray points to the disc's side of the sky: sharp across, forgiving in height (a path towards the
 // sun on a flat surface, whatever the camera's tilt)
-export const sunPath = (ray, across) => pow(saturate(dot(ray.xz.normalize(), waterSun.xz.normalize())), across)
+export const sunPath = (ray, across) => pow(saturate(dot(flatWay(ray), flatWay(waterSun))), across)
   .mul(pow(float(1).sub(saturate(ray.y.sub(waterSun.y))), 3))
 
 // wet asphalt: the sky's colour at low angles, and a broken path towards the sun or moon
 export function wetRoad(outputNode) {
-  const p = positionWorld
-  const n = vec3(sin(p.x.mul(3.1).add(sin(p.z.mul(1.7)))).mul(.035), 1, sin(p.z.mul(2.7).add(sin(p.x.mul(2.3)))).mul(.035)).normalize()
-  const v = viewRay(), ray = reflect(v, n)
-  const fr = pow(float(1).sub(saturate(v.y.negate())), 3)
-  const rgb = mix(outputNode.rgb, waterSky, fr.mul(wet).mul(.3))
-  return vec4(rgb.add(waterGlow.mul(sunPath(ray, 90)).mul(wet).mul(.3)), outputNode.a)
+  return Fn(() => {
+    const out = outputNode.toVar()
+    // (dry, which it mostly is: none of it worked out)
+    If(wet.greaterThan(0), () => {
+      const p = positionWorld
+      const n = vec3(sin(p.x.mul(3.1).add(sin(p.z.mul(1.7)))).mul(.035), 1, sin(p.z.mul(2.7).add(sin(p.x.mul(2.3)))).mul(.035)).normalize()
+      const v = viewRay(), ray = reflect(v, n)
+      const fr = pow(float(1).sub(saturate(v.y.negate())), 3)
+      out.rgb.assign(mix(out.rgb, waterSky, fr.mul(wet).mul(.3)).add(waterGlow.mul(sunPath(ray, 90)).mul(wet).mul(.3)))
+    })
+    return out
+  })()
 }
 
 // window glass that flares orange where it faces the low sun (it shows with the sun behind the camera or beside it)
@@ -33,13 +39,20 @@ export function sunGlass(mat) {
   mat.fx.sunGlass = {
     key: 'sunGlass',
     output(_builder, outputNode) {
-      const ray = reflect(viewRay(), normalWorld)
-      const align = pow(saturate(dot(ray.xz.normalize(), waterSun.xz.normalize())), 3)
-      // (walls only, and not every pane as bright)
-      const wall = float(1).sub(smoothstep(.3, .6, abs(normalWorld.y)))
-      const cell = floor(positionWorld.mul(.9))
-      const pane = fract(sin(dot(cell, vec3(12.99, 78.23, 37.72))).mul(43758.5))
-      return vec4(outputNode.rgb.add(sunFlare.mul(align).mul(wall).mul(smoothstep(.15, .8, pane))), outputNode.a)
+      return Fn(() => {
+        const out = outputNode.toVar()
+        // (black but at dawn and dusk)
+        If(sunFlare.r.add(sunFlare.g).add(sunFlare.b).greaterThan(0), () => {
+          const ray = reflect(viewRay(), normalWorld)
+          const align = pow(saturate(dot(flatWay(ray), flatWay(waterSun))), 3)
+          // (walls only, and not every pane as bright)
+          const wall = float(1).sub(smoothstep(.3, .6, abs(normalWorld.y)))
+          const cell = floor(positionWorld.mul(.9))
+          const pane = fract(sin(dot(cell, vec3(12.99, 78.23, 37.72))).mul(43758.5))
+          out.rgb.addAssign(sunFlare.mul(align).mul(wall).mul(smoothstep(.15, .8, pane)))
+        })
+        return out
+      })()
     },
   }
   return mat

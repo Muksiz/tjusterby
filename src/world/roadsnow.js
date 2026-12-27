@@ -34,10 +34,31 @@ export const texel = (i, l) => (2 * Math.floor(i / W) + l) * W + i % W
 
 // The cells: one set for the board (the road layer registers its segments and junctions as it draws them; a redrawn
 // one gets new cells)
+const cellsOf = S => Math.ceil(S[S.length - 1].s / CL) + 2
 export function laneCells() {
   let used = 0
+  // (cells given back, [first, how many]: taken again before new ones)
+  let spare = []
+  const take = n => {
+    const i = spare.findIndex(f => f[1] >= n)
+    if (i >= 0) { const f = spare[i], at = f[0]; f[0] += n; f[1] -= n; if (!f[1]) spare.splice(i, 1); return at }
+    if (used + n > CAP) return null
+    used += n
+    return used - n
+  }
+  const give = (at, n) => {
+    spare.push([at, n]); spare.sort((a, b) => a[0] - b[0])
+    spare = spare.reduce((out, f) => { const l = out.at(-1); if (l && l[0] + l[1] === f[0]) l[1] += f[1]; else out.push(f); return out }, [])
+  }
+  // (a road drawn again, or gone: its old cells given back, and no plough finds its old line)
+  const forget = (map, id) => {
+    const e = map.get(id)
+    if (!e) return
+    map.delete(id); give(e.base, e.n)
+    for (const k of e.keys) { const a = hash.get(k), left = a.filter(h => h.e !== e && h.node !== e); if (left.length) hash.set(k, left); else hash.delete(k) }
+  }
   const segs = new Map(), nodes = new Map(), hash = new Map()
-  const put = (x, z, e) => { const k = Math.floor(x / HASH) + ',' + Math.floor(z / HASH); let a = hash.get(k); if (!a) hash.set(k, a = []); if (!a.includes(e)) a.push(e) }
+  const put = (x, z, e) => { const k = Math.floor(x / HASH) + ',' + Math.floor(z / HASH); let a = hash.get(k); if (!a) hash.set(k, a = []); if (!a.includes(e)) a.push(e); (e.e ?? e.node).keys.add(k) }
   const near = (x, z) => {
     const out = [], i = Math.floor(x / HASH), j = Math.floor(z / HASH)
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const a = hash.get((i + di) + ',' + (j + dj)); if (a) out.push(...a) }
@@ -47,10 +68,12 @@ export function laneCells() {
     get used() { return used },
     // a segment's samples S ([{ x, z, s, rx, rz }]: rx, rz the way to its right) and half width: its first cell
     addSeg(sid, S, half) {
-      const len = S[S.length - 1].s, n = Math.ceil(len / CL) + 2
-      if (used + n > CAP) return null
-      const e = { sid, base: used, n, half, S: S.map(p => ({ x: p.x, y: p.y, z: p.z, s: p.s, rx: p.rx, rz: p.rz })) }
-      used += n; segs.set(sid, e)
+      const n = cellsOf(S)
+      forget(segs, sid)
+      const base = take(n)
+      if (base == null) return null
+      const e = { sid, base, n, keys: new Set(), half, S: S.map(p => ({ x: p.x, y: p.y, z: p.z, s: p.s, rx: p.rx, rz: p.rz })) }
+      segs.set(sid, e)
       // (each piece in the squares along it)
       for (let k = 0; k < e.S.length - 1; k++) {
         const a = e.S[k], b = e.S[k + 1], m = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (HASH / 2)))
@@ -61,11 +84,27 @@ export function laneCells() {
     },
     // a junction or roundabout at x, z, r across (y: its surface's height, if known): its cell
     addNode(nid, x, z, r, y) {
-      if (used + 1 > CAP) return null
-      const e = { nid, base: used, x, z, r, y }, h = { node: e }
-      used += 1; nodes.set(nid, e)
+      forget(nodes, nid)
+      const base = take(1)
+      if (base == null) return null
+      const e = { nid, base, n: 1, keys: new Set(), x, z, r, y }, h = { node: e }
+      nodes.set(nid, e)
       for (let dx = -r; dx <= r + HASH / 2; dx += HASH / 2) for (let dz = -r; dz <= r + HASH / 2; dz += HASH / 2) put(x + Math.min(dx, r), z + Math.min(dz, r), h)
       return e.base
+    },
+    dropSeg(sid) { forget(segs, sid) },
+    dropNode(nid) { forget(nodes, nid) },
+    // cells for roads no plough drives on (Lovisa's, the E18's between the boards: their coordinates and their ids are
+    // others' here too), which at() never finds: { addSeg, addNode, dropSeg, dropNode, free() } (free: all of them given back)
+    apart() {
+      const own = new Map()
+      const drop = id => { const e = own.get(id); if (e) { own.delete(id); give(...e) } }
+      const put = (id, n) => { drop(id); const at = take(n); if (at != null) own.set(id, [at, n]); return at }
+      return {
+        addSeg: (sid, S) => put('s' + sid, cellsOf(S)), addNode: nid => put('n' + nid, 1),
+        dropSeg: sid => drop('s' + sid), dropNode: nid => drop('n' + nid),
+        free() { for (const id of own.keys()) drop(id) },
+      }
     },
     seg: sid => segs.get(sid),
     node: nid => nodes.get(nid),

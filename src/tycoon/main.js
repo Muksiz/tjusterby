@@ -850,12 +850,12 @@ let forkTimer = 0
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-b]'), p = e.target.closest('[data-p]')
   if (b) {
-    const id = b.dataset.b
+    // (who votes for it, before it makes them angry)
+    const id = b.dataset.b, yes = POLITICIANS.filter((_, i) => !councilOn(S) || votesYes(S, i))
     if (buy(S, id)) {
       note(S.paper, 'buy', id); sfx('buy')
       if (S.own[id] === 1 && FIRST[id]) news(FIRST[id])
       else if (id === 'dc') {
-        const yes = POLITICIANS.filter((_, i) => !councilOn(S) || votesYes(S, i))
         news(`${yes[(S.own.dc - 1) % yes.length]} röstar ja. Googol bygger datacenter nummer ${S.own.dc}.`)
       }
       afterChange()
@@ -1010,7 +1010,8 @@ function restart() {
   if (Object.keys(S.roads || {}).length) { S = newGame(); save(); location.reload(); return }
   world?.travel('main', true)
   S = newGame(); armedFork = null; airState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; laxWas = false; warned = false; jailing = false
-  riotWas = false; gupiWaiting = false; lovisaSeen = false
+  riotWas = false; gupiWaiting = false; lovisaSeen = false; newsRead = null
+  if (cruiseMusic > 0) { cruiseMusic = 0; followChip(null) }
   $('#travelError').hidden = true
   $('#ov').hidden = true; paperOpen = false
   news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
@@ -1258,6 +1259,7 @@ function showSecret() {
   v.play().catch(() => { /* its own controls start it */ })
 }
 function showWin() {
+  paperOpen = false
   $('#ov').innerHTML = `<div class="paper" role="dialog" aria-modal="true" aria-labelledby="wh">
     <div class="mast">Borgåbladet</div>
     <div class="dl"><span>Extranummer</span><span>Nr ${S.paper.no + 1}</span><span>2,50 €</span></div>
@@ -1281,6 +1283,7 @@ function albert() {
   later(showAlbert, reduce || !world ? 600 : 9000)
 }
 function showAlbert() {
+  paperOpen = false
   $('#ov').innerHTML = `<div class="paper bladet jail" role="dialog" aria-modal="true" aria-labelledby="ah">
     <div class="mast">Borgåbladet</div>
     <div class="dl"><span>Extranummer</span><span>Nr ${S.paper.no + 1}</span><span>2,50 €</span></div>
@@ -1334,6 +1337,7 @@ const JAIL_PIC = `<svg class="jailpic" viewBox="0 0 400 220" role="img" aria-lab
   <path d="M0 30H400M0 196H400" stroke="#2b2b2b" stroke-width="8"/>
 </svg>`
 function showJail() {
+  paperOpen = false
   const dub = S.done.p_dubbel ? 'dit det numera går dubbelspår' : S.route === 'ostbanan' ? 'dit tåget går, med byte' : 'dit det inte går något tåg'
   $('#ov').innerHTML = `<div class="paper bladet jail" role="dialog" aria-modal="true" aria-labelledby="jh">
     <div class="mast">Borgåbladet</div>

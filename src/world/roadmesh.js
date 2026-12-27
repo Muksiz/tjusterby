@@ -1265,7 +1265,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
   function* segSteps(sid) {
     const old = segMeshes.get(sid)
     if (old) { group.remove(old); dispose(old) }
-    if (!N().segs[sid]) { segMeshes.delete(sid); floor.remove('s' + sid); return }
+    if (!N().segs[sid]) { segMeshes.delete(sid); cells.dropSeg(sid); floor.remove('s' + sid); return }
     const g = yield* drawSeg(sid)
     yield* snowTag(g)
     g.visible = !hidden.has(streetOf(sid))
@@ -1275,7 +1275,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
   function* nodeSteps(nid) {
     const old = nodeMeshes.get(nid)
     if (old) { group.remove(old); dispose(old) }
-    if (!N().nodes[nid]) { nodeMeshes.delete(nid); floor.remove('n' + nid); return }
+    if (!N().nodes[nid]) { nodeMeshes.delete(nid); cells.dropNode(nid); floor.remove('n' + nid); return }
     const g = drawNode(nid)
     yield* snowTag(g)
     group.add(g); nodeMeshes.set(nid, g)

@@ -179,7 +179,7 @@ export function cruiseOn(L, P, [x, z], reach = 110) {
     return [p[0] - (b[1] - a[1]) / l * lane * sgn, p[1] + (b[0] - a[0]) / l * lane * sgn]
   })
   const turn = Q => {
-    const c = Q.at(-1), a = Q.at(-2), l = Math.hypot(c[0] - a[0], c[1] - a[1]), d = [(c[0] - a[0]) / l, (c[1] - a[1]) / l], n = [-d[1], d[0]]
+    const c = Q.at(-1), a = Q.at(-2), l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, d = [(c[0] - a[0]) / l, (c[1] - a[1]) / l], n = [-d[1], d[0]]
     // (on 6 - lane, then round in a half circle from the one lane to the other: as wide a turn as the lanes leave)
     const on = 6 - lane, out = []
     for (let k = 1; k <= 4; k++) { const g = on * k / 5; out.push([c[0] + n[0] * lane + d[0] * g, c[1] + n[1] * lane + d[1] * g]) }

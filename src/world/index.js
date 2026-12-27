@@ -35,7 +35,7 @@ import { waterTime, waterSky, waterSun, waterGlow } from './watershader.js'
 import { sunFlare } from './glints.js'
 import { shoreLights, shipLights, waterEdge, buildWaterLights } from './waterlights.js'
 import { buildRoads } from './roads.js'
-import { groundOf, ringsOf } from './roadland.js'
+import { groundOf, ringsOf, platformsOf } from './roadland.js'
 import { islandsOf } from './roundabouts.js'
 import { setRoadActions, actionsOf, replay, cloneNet, keepWhole, streetNet, nearestOn, pointAt, TYPES, motorwayAt, planRoad, snapAt, lenOf } from './roadgraph.js'
 import { applyLive, createRoadTool, roadEnv as liveEnv } from './roadtool.js'
@@ -660,8 +660,8 @@ export async function createWorld(container, hooks, opts = {}) {
     // streets as they are now (applyRoad draws the terrain and forest round the change again)
     refresh(change) {
       roads.refresh(change)
-      const G = groundOf(L.roads, { natural, wet, rings: ringsOf(L.net.N), pads: L.net.N?.pads ?? [] })
-      beds.rebase(G.height, G.roadD)
+      const G = groundOf(L.roads, { natural, wet, rings: ringsOf(L.net.N), pads: [...(L.net.N?.pads ?? []), ...platformsOf(L.net.N, natural)] })
+      beds.rebase(G.height, G.roadD); roadSurface(L)
       L.height = L.groundY = stopLevel(dirtLevel(beds.height, (x, z) => Math.min(G.roadD(x, z), L.laneD(x, z)), L.isWater), L.stops?.busA); L.roadD = G.roadD; L.beds = G.beds
     },
   }
@@ -967,7 +967,6 @@ export async function createWorld(container, hooks, opts = {}) {
   let season = seasonAt(seasonMode)
   spring.value = +(season === 'spring')
   autumn.value = +(season === 'autumn')
-  const lit = [...NIGHT_MATS, ...windowMats.map(m => [m, 0, 1.15])]
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce, roads: true, renderer })
   winter.set(season === 'winter', true)
   winterK = +winter.on
@@ -1533,7 +1532,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const dist = off.subVectors(camera.position, controls.target).length()
     settleCamera(camera, fp.cockpit && !held ? .045 : clamp(dist / 200, .3, 30), dist * 6 + 9000)
     const lapse = starLapse(manualStart, tod, timeMode)
-    const lights = sky.apply(tod, { lapse, far: camera.far, deep, blood: rare.blood, aurora: rare.aurora, meteors: rare.meteors, winter: winterK, autumn: autumn.value, spring: spring.value, weather, clock: reduce ? 0 : clock, at: controls.target, eye: camera.position, lit })
+    const lights = sky.apply(tod, { lapse, far: camera.far, deep, blood: rare.blood, aurora: rare.aurora, meteors: rare.meteors, winter: winterK, autumn: autumn.value, spring: spring.value, weather, clock: reduce ? 0 : clock, at: controls.target, eye: camera.position, lit: NIGHT_MATS, windows: windowMats })
     // When even the top edge of the offset view points down, skip the dome.
     const proj = camera.projectionMatrix.elements
     if (off.y > Math.hypot(off.x, off.z) * ((1 + proj[9]) / proj[5] + .04)) sky.dome.visible = false
@@ -1587,7 +1586,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (windy) wind.value = clock
     updateBreeze(wind.value, autumn.value, winterK, windy)
     // (a car park can move, sink with Hammars or be hidden)
-    updateLotClips()
+    updateLotClips(where === 'lovisa' ? lv.scene : scene)
     if ((hoverAcc += dt) > .08) { hoverAcc = 0; updateHover() }
     // in Lovisa only its board is animated: the fleets here run on the clock, so they are where they should be on the
     // way back, and the background traffic waits where it was; both boards' seasons ease along, the one on show last
@@ -1916,11 +1915,12 @@ export async function createWorld(container, hooks, opts = {}) {
     const P = [...pts, ...g]
     if (P.length) growBack(P.map(p => p[0]), P.map(p => p[1]))
   }
+  const drop = (list, o) => { const i = list.indexOf(o); if (i >= 0) list.splice(i, 1) }
   // a house as an edit leaves it: moved to `to` (null: taken away) and turned to a
   function setHouse(h, to, a) {
     const was = [h.x, h.z]
     const list = h.old ? oldPorvooHouses : houses
-    if (!to) { placed.delete(h); beds.drop(h); list.splice(list.indexOf(h), 1); const i = allHouses.indexOf(h); if (i >= 0) allHouses.splice(i, 1) }
+    if (!to) { placed.delete(h); beds.drop(h); drop(list, h); drop(allHouses, h) }
     else {
       const has = list.includes(h)
       if (!has) { list.push(h); allHouses.push(h) }
@@ -1937,7 +1937,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function setOne(o, st) {
     const was = [o.x, o.z], S = SIGHTS.includes(o) || o.sight, M = S ? [landmarks.sights.find(m => m.userData.sight === o.id)] : { cathedral: [landmarks.catObj], kungsporten: [landmarks.kungsObj, kungsLot], biltema: [sites.biltemaObj], snigel: [sites.snigelObj], swim: [sites.swimObj] }[o.id]
     if (S) o.sight = true
-    if (!st) { ones.splice(ones.indexOf(o), 1); if (S) SIGHTS.splice(SIGHTS.indexOf(o), 1); beds.drop(o); placed.delete(o) }
+    if (!st) { drop(ones, o); if (S) drop(SIGHTS, o); beds.drop(o); placed.delete(o) }
     else {
       if (!ones.includes(o)) { ones.push(o); if (S) SIGHTS.push(o) }
       Object.assign(o, st)
@@ -2000,7 +2000,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // a small road (one of lanes) laid along pts instead, or taken away (null), or put back
   function setLane(lane, pts) {
     const i = lanes.indexOf(lane), keys = new Set(i < 0 ? [] : squaresOf([lane]).keys()), was = lane.pts
-    if (!pts) { lanes.splice(i, 1); beds.drop(lane) }
+    if (!pts) { if (i >= 0) lanes.splice(i, 1); beds.drop(lane) }
     else { if (i < 0) lanes.push(lane); lane.pts = pts; beds.lane(lane); for (const k of squaresOf([lane]).keys()) keys.add(k) }
     laneBridges.sync()
     const ends = thinEnds(L.net.N, lanes)
@@ -2176,7 +2176,7 @@ export async function createWorld(container, hooks, opts = {}) {
 
   // ---------- travel between the boards ----------
   // The lights, the moon and the stars go with the player to the scene on show; the camera keeps a view for each board.
-  let lastG = null, travelling = null
+  let lastG = null, travelling = null, goingTo = null
   const railDone = () => !!lastG?.rail && railState.p >= 1
   const lovisaOk = () => railDone() && !!lastG?.lovisa?.open
   const views = {}
@@ -2344,7 +2344,9 @@ export async function createWorld(container, hooks, opts = {}) {
 
   function travel(to, now = false) {
     if (to === where) return Promise.resolve()
-    if (travelling) return travelling
+    // (on the way somewhere else: there first, then on)
+    if (travelling) return goingTo === to ? travelling : travelling.then(() => travel(to, now))
+    goingTo = to
     fp.leave(true)
     hooks.onTravelError?.(false)
     travelling = (async () => {

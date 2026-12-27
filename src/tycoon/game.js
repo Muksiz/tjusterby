@@ -391,12 +391,18 @@ export const fresh = () => ({
   roads: {}, // what the player has done to the roads: a list of actions (build, upgrade, bulldoze) by board (world/roadgraph.js), free for now
 })
 
-// a saved game laid over a fresh one (base), one level deep, so a save from before a field existed gets its fresh value:
-// a save from before the rubbish trucks has no own.sopbil, which must be 0, not undefined. Arrays are taken as saved.
+// a saved game laid over a fresh one (base), so a save from before a field existed gets its fresh value, however deep:
+// a save from before the rubbish trucks has no own.sopbil, which must be 0, not undefined. Arrays are taken as saved. What is of
+// another kind than the fresh value (JSON has null for NaN) is not taken; where the fresh value is null anything may stand.
 const plain = v => v != null && typeof v === 'object' && !Array.isArray(v)
 export function restore(base, saved) {
   if (!plain(saved)) return base
-  for (const [k, v] of Object.entries(saved)) base[k] = plain(v) && plain(base[k]) ? { ...base[k], ...v } : v
+  for (const [k, v] of Object.entries(saved)) {
+    const b = base[k]
+    if (b == null) base[k] = v
+    else if (plain(b)) restore(b, v)
+    else if (typeof v === typeof b && Array.isArray(v) === Array.isArray(b) && v !== null) base[k] = v
+  }
   return base
 }
 
@@ -605,6 +611,7 @@ export function devFill(S) {
   S.infl = Math.max(S.infl, DEV_FUND)
 }
 export function click(S) {
+  if (S.jailed) return 0
   const v = clickValue(S)
   S.clicks++
   earn(S, v)

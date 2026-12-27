@@ -14,6 +14,15 @@ export function held(roots) {
 }
 // a mesh out of the scene for good, its geometry freed or kept by whoever owns it
 export const dropMesh = o => { o.removeFromParent(); o.dispatchEvent({ type: 'dispose' }) }
+// a first-person place closed: everything in its scene freed and the scene emptied. textures: those its materials hold too (not in a
+// place whose pictures are shared with others: it frees its own)
+export function emptyScene(scene, { textures = false } = {}) {
+  // (freeSteps leaves the materials to whoever may share them; here nobody does)
+  const run = freeSteps([scene], { textures })
+  let r = run.next(); while (!r.done) r = run.next()
+  for (const m of r.value) m.dispose()
+  scene.clear()
+}
 // Frees everything under roots, a few objects at a time (slices.js), but for what is in kept (held(): things still drawn
 // elsewhere, which would not notice a texture gone). textures: theirs too. Returns the materials seen
 export function* freeSteps(roots, { kept = new Set(), textures = true } = {}) {

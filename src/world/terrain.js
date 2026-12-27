@@ -417,6 +417,13 @@ export function* terrainSteps(scene, { rect, tex, yAt, low = false, worker = nul
     },
     // call every frame with the camera's place: super-chunks stay coarse when all children want q = 8, and split
     // into fine base chunks within a per-frame time budget when closer
+    // the board gone for good: what is kept for going back and not in the scene (unload.js frees what is)
+    dispose() {
+      cancelInflight()
+      for (const g of geoms.values()) g.dispose()
+      for (const s of supers.values()) s.mesh.geometry.dispose()
+      geoms.clear(); chunks.clear(); supers.clear(); queue = []
+    },
     // what is black has changed: all of it is looked at again
     relook() { last = null },
     update(cam) {
@@ -489,6 +496,8 @@ export function* terrainSteps(scene, { rect, tex, yAt, low = false, worker = nul
           submit(S)
           continue
         }
+        // (nothing it could start: not asking for time, which another could use)
+        if (inflight.size >= MAX_INFLIGHT && queue.length) { const { ci, cj, q } = queue[0], gk = ci + ',' + cj + ':' + q; if (!geoms.has(gk) && !inflight.has(gk)) break }
         if (!queue.length || (stream ? !stream.can('terrain', rowCost.ms) : performance.now() - t0 > SAMPLE_MS)) break
         const job = queue[0]
         const { ci, cj, q, s } = job
@@ -502,7 +511,6 @@ export function* terrainSteps(scene, { rect, tex, yAt, low = false, worker = nul
           queue.shift()
           continue
         }
-        if (inflight.size >= MAX_INFLIGHT) break
         queue.shift()
         const rows = regionRows(CHUNK, q)
         sampling = { ci, cj, q, s, gk, H: new Float32Array(rows * rows), row: 0, rows, gen: refreshGen }

@@ -10,6 +10,7 @@ import {
 } from '../src/world/globeplan.js'
 import { HUMAN_H } from '../src/assets/people/person.js'
 import { buildSnowGlobe } from '../src/world/snowglobe.js'
+import { loft } from '../src/assets/nature/moose.js'
 import { mooseSign, mooseOutline, SIGN_TOP } from '../src/assets/buildings/mooseSign.js'
 import { snowify, buildWinter } from '../src/world/winter.js'
 import { standardMat } from '../src/world/material.js'
@@ -233,4 +234,13 @@ describe('pointing at it', () => {
     expect(pickAt(0, 0).length).toBeGreaterThan(0)
     for (const [x, y] of [[.5, 0], [-.6, .4], [.2, -.7], [0, .6]]) expect(pickAt(x, y)).toEqual([])
   })
+})
+
+test('the moose is not inside out: the sides of its body face out', () => {
+  const p = loft([[-1, 0, .5, .4], [0, 0, .6, .5], [1, 0, .4, .3]]).attributes.position, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+  for (let k = 0; k < p.count; k += 3) {
+    a.fromBufferAttribute(p, k); b.fromBufferAttribute(p, k + 1); c.fromBufferAttribute(p, k + 2)
+    const middle = a.clone().add(b).add(c)
+    expect(b.sub(a).cross(c.sub(a)).dot(middle)).toBeGreaterThan(0)
+  }
 })

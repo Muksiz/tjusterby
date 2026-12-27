@@ -164,7 +164,7 @@ const WIN = {
     const a = SPIRAL.a0 + .3; g.put(SPIRAL.x + Math.cos(a) * 2.3, 0, SPIRAL.z + Math.sin(a) * 2.3)
     climb(false, () => g.said.length); expect(g.won('trappan')).toBe(false); climb(true)
   },
-  fyren(g) { const o = g.game('fyren'); g.put(71.4, 5.6, -29); for (let i = 0; i < 3; i++) { while (o.phase !== 'answer') g.step(); for (let k = o.want; k > 0; k--) { expect(g.use()).toContain('Blinka'); g.wait(.3) } g.wait(1.8) } },
+  fyren(g) { const o = g.game('fyren'); g.put(71.4, 5.6, -29); for (let i = 0; i < 3; i++) { let seen = 0, lit = 0; while (o.phase !== 'answer') { g.step(); if (o.things[0].on && !lit) seen++; lit = o.things[0].on } expect(seen).toBe(o.want); for (let k = o.want; k > 0; k--) { expect(g.use()).toContain('Blinka'); g.wait(.3) } g.wait(1.8) } },
   koren(g) { const o = g.game('koren'), order = o.pitch.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]); for (const [, i] of order) { g.put(CHOIR[i][0], 0, CHOIR[i][2]); g.put(75, 0, 21); } },
   aket(g) { for (let i = 0; i < 5; i++) { g.put(85.6, 7.6, 6.7); expect(nearestSpot(g.me)?.kind).toBe('slide'); g.use(); g.over(); g.step() } const long = g.rides.map(r => r.length); expect(long.toSorted((a, b) => a - b)).toEqual(long); expect(long[4]).toBeGreaterThan(long[0] * 2) },
   lyktor(g) { const o = g.game('lyktor'), S = [...o.lit()]; for (let m = 0; m < 32; m++) { const on = [...S]; for (let i = 0; i < 5; i++) if (m >> i & 1) for (const k of [i, (i + 1) % 5, (i + 4) % 5]) on[k] = !on[k]; if (!on.every(Boolean)) continue; for (let i = 0; i < 5; i++) if (m >> i & 1) { const s = o.spots[i]; reach(g, s); g.use() } break } },

@@ -34,7 +34,7 @@ export function easeLine(pts, half, keep = [END, END]) {
   const at = P => { let s = 0; return P.map((p, i) => i ? s += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0) }
   let P = pts, moved = false
   const S = at(pts), L = S[S.length - 1], first = S.findIndex(s => s >= keep[0]), last = S.findLastIndex(s => s <= L - keep[1])
-  if (last - first < 4) return null
+  if (first < 0 || last - first < 4) return null
   const left = kinks(P, half + ROOM, Math.max(1, first), last)
   while (left.length) {
     // (those close together as one)

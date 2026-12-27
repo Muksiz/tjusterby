@@ -2,7 +2,7 @@
 // and the clock and sky colour the shader reads. water.js puts it on the map's water.
 import * as THREE from 'three/webgpu'
 import {
-  uniform, renderGroup, float, vec2, vec3, vec4, sin, dot, pow, smoothstep, mix, max, saturate,
+  uniform, renderGroup, float, vec2, vec3, vec4, sin, dot, pow, smoothstep, mix, max, length, saturate,
   uv, texture, normalMap, materialOpacity, materialReference,
   positionWorld, cameraPosition, reflect, normalWorld, normalView, positionViewDirection, diffuseColor,
 } from 'three/tsl'
@@ -43,6 +43,8 @@ export const waterSky = uniform(new THREE.Color(0xcfe6ff)).setGroup(renderGroup)
 export const waterSun = uniform(new THREE.Vector3()).setGroup(renderGroup)
 export const waterGlow = uniform(new THREE.Color(0)).setGroup(renderGroup)
 export const DEPTH_MAX = 12
+// which way v points over the ground, as normalize(v.xz) but nothing, not NaN, straight up or down (0 / 0): one such pixel is black
+export const flatWay = v => v.xz.div(max(length(v.xz), 1e-5))
 
 // The water's shader, on top of WorldStandardMaterial: colour by depth (turquoise shallows, deep blue further out), a
 // soft edge where the depth runs out, wide enough that the terrain's triangles don't show along the shore, a band of foam along
@@ -94,7 +96,7 @@ export function waterShader(mat, depth, nx, nz, frame) {
       const glint = pow(saturate(dot(ray, waterSun)), 540).mul(fr)
       // On the ice the ripples are gone: a broad, dull sheen towards the sun or moon.
       const flat = reflect(positionWorld.sub(cameraPosition).normalize(), vec3(0, 1, 0))
-      const sheen = pow(saturate(dot(flat.xz.normalize(), waterSun.xz.normalize())), 45)
+      const sheen = pow(saturate(dot(flatWay(flat), flatWay(waterSun))), 45)
         .mul(pow(float(1.0).sub(saturate(flat.y.sub(waterSun.y))), 3.0)).mul(uIce).mul(0.22)
       return vec4(
         mix(outputNode.rgb, waterSky, fr.mul(0.35)).add(waterGlow.mul(glint.add(sheen))),

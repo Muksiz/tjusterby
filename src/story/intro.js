@@ -47,11 +47,13 @@ export function playIntro(video, { page = globalThis, volume = 1, silent = () =>
   video.volume = volume
   video.muted = false
   // (AbortError: it was paused again before it got going, by us or the browser. It is started again below)
-  const refused = then => err => { if (I.on && !focus.away && err?.name !== 'AbortError') return then() }
+  // (NotSupportedError: there is no such film, and no sound to ask for)
+  const refused = then => err => { if (I.on && !focus.away && err?.name !== 'AbortError') return err?.name === 'NotSupportedError' ? end('failed') : then() }
   const play = () => Promise.resolve(video.play()).catch(refused(() => { mute(true); return video.play() })).catch(refused(() => end('failed')))
   // (browsers also pause it themselves: in a hidden tab, or when its sound comes on by a key that isn't enough for them)
   video.addEventListener('pause', () => { if (I.on && !video.ended && !focus.away) play() })
-  focus.on(away => { if (!I.on) return; if (away) video.pause(); else play() })
+  const deaf = focus.on(away => { if (!I.on) return; if (away) video.pause(); else play() })
+  I.over.then(() => deaf?.())
   if (!focus.away) play()
   return I
 }
@@ -72,8 +74,8 @@ export function showFilm(box, file, volume) {
   if (video.getAttribute('src') !== src) video.src = src
   const film = playIntro(video, { volume, silent: on => { line.hidden = !on }, focus: gameFocus })
   frost(gameFocus.away)
-  gameFocus.on(away => { if (film.on) frost(away) })
-  film.over.then(() => frost(false))
+  const deaf = gameFocus.on(away => { if (film.on) frost(away) })
+  film.over.then(() => { deaf(); frost(false) })
   return film
 }
 // the black the film ends in goes, and what is behind it comes up

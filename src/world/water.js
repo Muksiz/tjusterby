@@ -176,7 +176,7 @@ function* depthSteps(rect, depthAt, { step = 2, data = null, box = null } = {}) 
 // The water's look on the sea and lakes (watershader.js waterShader: colour by depth, foam along the
 // shore, ripples, the sky reflected; and uIce, which winter.js fades it to ice with). material: the sea's (terrain.js),
 // which the lakes and rivers share; rect: the board; depthAt as depthGrid's. Returns { refresh(x0, z0, x1, z1): the
-// depth there again (the ground moved: Hammars' flood), update(t): the ripples moved on }.
+// depth there again (the ground moved: Hammars' flood), update(t): the ripples moved on, dispose() }.
 export function dressWater(material, rect, depthAt, opts) { return finish(dressWaterSteps(material, rect, depthAt, opts)) }
 // (the same a row at a time: slices.js)
 export function* dressWaterSteps(material, rect, depthAt, { step = 2 } = {}) {
@@ -198,5 +198,7 @@ export function* dressWaterSteps(material, rect, depthAt, { step = 2 } = {}) {
     ripples: wn,
     refresh(x0, z0, x1, z1) { depthGrid(rect, depthAt, { step, data: grid.data, box: [x0, z0, x1, z1] }); tex.needsUpdate = true },
     update(t) { wn.offset.set(t * .006, t * .0035) },
+    // the board gone for good (the shader holds the depth map: nothing that looks through the materials finds it)
+    dispose() { tex.dispose() },
   }
 }

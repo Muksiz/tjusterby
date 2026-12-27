@@ -1227,9 +1227,9 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const flights = []
 
   // pulse rings that point at something new
-  const rings = []
+  const rings = [], ringGeo = new THREE.RingGeometry(.86, 1, 48).rotateX(-Math.PI / 2)
   function beacon(x, z, color = 0xe4b45c) {
-    const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }))
+    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }))
     m.position.set(x, L.height(x, z) + 1.2, z)
     m.renderOrder = 4
     scene.add(m)
@@ -1382,7 +1382,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
         const k = (r.t % 1.2) / 1.2
         r.m.scale.setScalar(4 + k * 34)
         r.m.material.opacity = (1 - k) * .9
-        if (r.t > 3.6) { scene.remove(r.m); rings.splice(i, 1) }
+        if (r.t > 3.6) { scene.remove(r.m); r.m.material.dispose(); rings.splice(i, 1) }
       }
       if (airBuild) {
         airBuild.t += elapsed

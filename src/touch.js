@@ -76,10 +76,11 @@ export function createTouch({ view = () => null, page = globalThis } = {}) {
   const press = (type, code, shiftKey = false) => page.dispatchEvent(new page.KeyboardEvent(type, { code, key: code === 'Space' ? ' ' : code === 'Escape' ? code : code.startsWith('Key') ? code.slice(3).toLowerCase() : 'Shift', shiftKey, bubbles: true, cancelable: true }))
   const held = createHeld(press)
 
-  function rest() { finger = null; knob.style.transform = ''; pad.classList.remove('run'); held.clear() }
+  // (a finger or a button that is let go of while the page is away is never told of)
+  function rest() { finger = looking = null; for (const b of keys.children) b.classList.remove('on'); knob.style.transform = ''; pad.classList.remove('run'); held.clear() }
   function draw() {
     const M = using ? MODES[mode] : null
-    rest(); looking = null
+    rest()
     doc.body.classList.toggle('touching', using)
     box.hidden = !M
     if (!M) return

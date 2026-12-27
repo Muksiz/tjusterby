@@ -20,7 +20,7 @@ function closeOf(src, open) {
     const c = src[i]
     if (c === '"' || c === "'" || c === '`') { i = skipString(src, i); continue }
     if (c === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); if (i < 0) break; continue }
-    if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i + 2) + 1; continue }
+    if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i + 2) + 1; if (!i) break; continue }
     if (pairs[c]) stack.push(pairs[c])
     else if (c === ')' || c === ']' || c === '}') {
       if (stack.pop() !== c) throw new Error('unbalanced brackets')
@@ -44,6 +44,8 @@ function split(src, open, close) {
   for (let i = open + 1; i <= close; i++) {
     const c = src[i]
     if (c === '"' || c === "'" || c === '`') { i = skipString(src, i); continue }
+    if (c === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); continue }
+    if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i + 2) + 1; continue }
     if (c === '(' || c === '[' || c === '{') { i = closeOf(src, i); continue }
     if (c === ',' || i === close) {
       let a = s, b = i

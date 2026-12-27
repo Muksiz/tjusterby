@@ -99,14 +99,16 @@ export function* surroundingsSteps(map, { above, below, haze, clear, low = false
 
   // ----- houses and what else is built -----
   const bag = new Bag(), fine = new Bag(), up = new THREE.Vector3(0, 1, 0), spot = (x, y, z, a, s = [1, 1, 1]) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, a), new THREE.Vector3(...s)), paint = new THREE.Color(), own = []
+  // (a style's model and its lamps made once, however many houses have it)
+  const styles = new Map(), styleOf = s => { let k = styles.get(s); if (!k) { styles.set(s, k = { geos: homeGeos(s), lamps: homeLamps(s) }); own.push(...Object.values(k.geos)) } return k }
   const still = []
   for (const h of [...houses.near, ...houses.garages]) {
-    const garage = houses.garages.includes(h), spec = garage ? null : HOME_STYLES[h.style] ?? HOME_STYLES.torp, geos = garage ? h.hall ? hallGeos(h) : garageGeos(h, h.open) : homeGeos(HOME_STYLES[h.style] ? h.style : 'torp'), y = vista.y(...h.at), a = h.a - home.a, seed = r.int(1, 255)
+    const garage = houses.garages.includes(h), spec = garage ? null : HOME_STYLES[h.style] ?? HOME_STYLES.torp, geos = garage ? h.hall ? hallGeos(h) : garageGeos(h, h.open) : styleOf(HOME_STYLES[h.style] ? h.style : 'torp').geos, y = vista.y(...h.at), a = h.a - home.a, seed = r.int(1, 255)
     const M = spot(h.at[0], y, h.at[1], a, garage ? [PER, PER, PER] : [h.w / spec.w * PER, h.h / spec.h * PER, h.d / spec.d * PER])
-    for (const [part, g] of Object.entries(geos)) { (part === 'trim' ? fine : bag).take(g, M, { tint: h[part] >= 0 ? paint.setHex(h[part]) : null, what: part === 'lit' ? WINDOW : PLAIN, seed, foot: y }); own.push(g) }
+    for (const [part, g] of Object.entries(geos)) { (part === 'trim' ? fine : bag).take(g, M, { tint: h[part] >= 0 ? paint.setHex(h[part]) : null, what: part === 'lit' ? WINDOW : PLAIN, seed, foot: y }); if (garage) own.push(g) }
     blocks.push({ x: h.at[0], z: h.at[1], w: h.w * PER, d: h.d * PER, h: ((h.h ?? 2.5) + Math.max(0, h.rh ?? 1) * .55) * PER, a })
     // (the light of the lamps its own walls have; a house without any has none)
-    if (!garage) for (const l of homeLamps(HOME_STYLES[h.style] ? h.style : 'torp')) { const p = new THREE.Vector3(l.x, l.y, l.z).applyMatrix4(M); lights.push({ x: p.x, y: p.y, z: p.z, c: [1, .76, .44], s: .7, k: .8 }) }
+    if (!garage) for (const l of styleOf(HOME_STYLES[h.style] ? h.style : 'torp').lamps) { const p = new THREE.Vector3(l.x, l.y, l.z).applyMatrix4(M); lights.push({ x: p.x, y: p.y, z: p.z, c: [1, .76, .44], s: .7, k: .8 }) }
     if (!garage) { const o = (h.d / 2 + 2.6) * PER, e = h.w * PER * .3, x = h.at[0] + Math.sin(a) * o + Math.cos(a) * e, z = h.at[1] + Math.cos(a) * o - Math.sin(a) * e; if (r() < .7 && roadD(x, z) > .5) still.push([h, r.range(-.3, .3)]) }
   }
   const { garage } = HOME_LAYOUT
