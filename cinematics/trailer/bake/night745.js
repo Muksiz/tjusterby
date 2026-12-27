@@ -1,5 +1,5 @@
-// Bakes the trailer's opening drive (reels/night745.js) from the real map, as the game's intro film (cinematics/drive745/film/)
-// drives it: the 745's way from Hindhår to the farm, its speeds, revs and shots (cinematics/drive745/film/route.js), and
+// Bakes the trailer's opening drive (reels/night745.js) from the real map, as the game's intro film (cinematics/game-intro/film/)
+// drives it: the 745's way from Hindhår to the farm, its speeds, revs and shots (cinematics/game-intro/film/route.js), and
 // the land round it (the ground's heights, the roads, the houses, the farm, the forest's trees and Tjusterby's sign).
 // The film loads only what this writes, never the game.
 //
@@ -10,11 +10,11 @@ import '../../../scripts/lib/canvas-stub.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { mainMap, DIR } from '../../../scripts/lib/mainmap.js'
-import { filmRoute, drive, gearbox, filmShots, timeAt, TJ_SIGN, BREAK_SHORT, HOLD, SPEED } from '../../drive745/film/route.js'
+import { filmRoute, drive, gearbox, filmShots, timeAt, TJ_SIGN, BREAK_SHORT, HOLD, SPEED } from '../../game-intro/film/route.js'
 import { HOMESTEAD, homesteadHouse, homesteadHall } from '../../../src/world/homestead.js'
 import { houseList } from '../../../src/world/board.js'
 import { TYPES } from '../../../src/world/roadgraph.js'
-import { TITLE_ENDS, TITLE_TOTAL } from '../../drive745/film/titles.js'
+import { TITLE_ENDS, TITLE_TOTAL } from '../../game-intro/film/titles.js'
 
 const OUT = join(import.meta.dir, '..', 'art', 'night745.json')
 const r2 = (v) => Math.round(v * 100) / 100

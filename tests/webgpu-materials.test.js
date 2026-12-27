@@ -552,7 +552,7 @@ describe('WebGPU migration hygiene', () => {
   }
 
   test('src/ and the intro film import three from three/webgpu only, so that three is loaded once', () => {
-    const film = path.join(import.meta.dir, '../cinematics/drive745/film')
+    const film = path.join(import.meta.dir, '../cinematics/game-intro/film')
     for (const f of [...walkJs(path.join(import.meta.dir, '../src')), ...walkJs(film)]) {
       const text = fs.readFileSync(f, 'utf8')
       expect(text, f).not.toMatch(/from\s+['"]three['"]/)
