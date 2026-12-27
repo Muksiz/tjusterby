@@ -9,6 +9,7 @@ import { BOX, DECK, FLARE_AT, GATE_AT, HOUSES, LOTS, PARK, PARK_LAMPS, PARK_SIGN
 import { BODY, CLIMB, climbWay, createClimber, createEnv, grab, stepClimber } from '../src/world/oil/oilwalk.js'
 import { CONTROL, storyGround } from '../src/world/oil/oilground.js'
 import { LINKS, unitAt } from '../src/world/oil/oillinks.js'
+import { GATE_HOUSE } from '../src/world/oil/oilbensa.js'
 import { LAAVU, TRAIL } from '../src/world/oil/oilforest.js'
 import { RAIL_AT, cageBars, createSite } from '../src/world/oil/oilkit.js'
 import { fireEngine, letterEngine } from '../src/assets/oil/fireengine.js'
@@ -228,7 +229,7 @@ describe('bridges, houses and the trail', () => {
       expect(spots.filter(s => !at(s.x, s.z, s.y)).map(s => s.id)).toEqual([])
       const y = lift(q.x, q.z); expect(whereAt(q.x, q.z, y + .2)).toBe(q.name); expect(indoorsAt(q.x, q.z, y + .2)).toBe(true); expect(indoorsAt(q.x, q.z, y + 20)).toBe(false)
     }
-    const g = plan.site.spots.find(s => s.id === 'guard'), { at } = reach(env, { from: [g.x - 6, g.y, g.z], area: [g.x - 12, g.z - 8, g.x + 12, g.z + 8] }); expect(at(g.x, g.z, g.y)).toBe(true); expect(indoorsAt(g.x, g.z, g.y)).toBe(true)
+    const g = GATE_HOUSE, { at } = reach(env, { from: [g.x - 6, g.y, g.z], area: [g.x - 12, g.z - 8, g.x + 12, g.z + 8] }); expect(at(g.x, g.z, g.y)).toBe(true); expect(indoorsAt(g.x, g.z, g.y)).toBe(true)
   }, 60000)
   test('one is indoors in them, and not beside them or on their roofs', () => {
     for (const h of Object.values(HOUSES)) { const y = lift(h.x, h.z); expect(indoorsAt(h.x, h.z, y + .2)).toBe(true); expect(indoorsAt(h.x, h.z, y + 30)).toBe(false); expect(indoorsAt(h.x + h.w, h.z, y)).toBe(false) }
