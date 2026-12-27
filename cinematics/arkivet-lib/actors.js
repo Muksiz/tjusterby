@@ -142,7 +142,7 @@ export function ledger(g, lines, number) {
       0.286,
       0.037,
       c => {
-        c.fillStyle = ['#203777', '#203831', '#222441'][number - 4]
+        c.fillStyle = ['#203777', '#203831', '#222441', '#4b3a2c', '#26305c'][number - 4] ?? '#222441'
         c.font = (number === 5 ? '500' : '700') + ' 458px Handfont, cursive'
         c.save()
         c.transform(1, 0.01 * (number - 5), -0.012 * (number - 4), 1, 0, 0)
