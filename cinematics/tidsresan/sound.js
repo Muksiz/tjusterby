@@ -7,7 +7,7 @@ import { cuts, duration, impact, offset } from './plan.js'
 export async function sound(song) {
   const ctx = new OfflineAudioContext(2, Math.round(duration * 48000), 48000), rnd = random(1963)
   const music = ctx.createGain(), works = ctx.createGain()
-  works.gain.value = song ? .5 : 1
+  works.gain.value = song ? 1.1 : 2.4
   music.connect(ctx.destination)
   works.connect(ctx.destination)
   if (song) {
@@ -54,17 +54,17 @@ export async function sound(song) {
     breath('lowpass', 130, [[a, 0], [a + .5, .34], [b - .6, .3], [b, 0]])
     for (let t = a + .1; t < b - .4; t += .16 + rnd() * .5) {
       const n = 1 + Math.floor(rnd() * 3), hz = 240 + rnd() * 900
-      for (let i = 0; i < n; i++) if (t + i * .11 < duration - .7) clank(t + i * .11, hz, .012 + rnd() * .022, .14 + rnd() * .4)
+      for (let i = 0; i < n; i++) if (t + i * .11 < duration - .7) clank(t + i * .11, hz, .02 + rnd() * .035, .14 + rnd() * .4)
     }
   }
   // Trees going down
   for (let i = 0; i < 9; i++) { const t = .4 + i * .16; breath('bandpass', 700 + rnd() * 900, [[t, 0], [t + .05, .1], [t + .4, 0]]) }
   // The old yard: wind, the roof giving way, the storm and the fall
-  breath('bandpass', 520, [[cuts.forfall, 0], [cuts.forfall + 1, .07], [impact - 3, .1], [impact - 1, .3], [impact + 1.5, .1], [cuts.idag + 1, .02], [duration - .1, 0]], 1.6)
+  breath('bandpass', 520, [[cuts.forfall, 0], [cuts.forfall + 1, .07], [impact - 3, .1], [impact - 1, .2], [impact + 1.5, .08], [cuts.idag + 1, .02], [duration - .1, 0]], 1.6)
   breath('highpass', 2600, [[impact - 2.6, 0], [impact - 1.4, .07], [impact + 1.2, .05], [impact + 2.4, 0]])
   const roof = cuts.forfall + 3.7
   for (let i = 0; i < 7; i++) clank(roof + i * .13, 170 + rnd() * 240, .05, .5)
-  breath('lowpass', 210, [[impact - 2.2, 0], [impact - .3, .3], [impact, 1.3], [impact + .5, .6], [impact + 2.4, 0]])
-  for (const [dt, hz] of [[0, 61], [.03, 118], [.12, 203], [.33, 94], [.61, 262]]) clank(impact + dt, hz, .2, 1.5)
+  breath('lowpass', 210, [[impact - 2.2, 0], [impact - .3, .16], [impact, .5], [impact + .5, .25], [impact + 2.4, 0]])
+  for (const [dt, hz] of [[0, 61], [.03, 118], [.12, 203], [.33, 94], [.61, 262]]) clank(impact + dt, hz, .075, 1.5)
   return wav(await ctx.startRendering())
 }

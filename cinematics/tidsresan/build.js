@@ -59,7 +59,8 @@ export function moments(geo, from, to, { sweep = null, base = null, top = null }
     const b = boxes.get(owner[i]), o = 4 * i
     born[o] = b.start; born[o + 1] = b.takes
     born[o + 2] = b.kind === 1 ? (pos[3 * i + 1] - b.y0) / (b.y1 - b.y0) : b.kind === 2 ? (i - b.a) / Math.max(1, b.b - b.a) : 0
-    born[o + 3] = b.kind ? 0 : 5 + 4 * ((b.x1 * 7.3 + b.z1 * 3.1) % 1 + 1) / 2
+    // (only what rises shows the welders' light)
+    born[o + 3] = b.kind === 1 ? 0 : b.kind ? .002 : 5 + 4 * ((b.x1 * 7.3 + b.z1 * 3.1) % 1 + 1) / 2
   }
   geo.setAttribute('born', new T.BufferAttribute(born, 4))
   // (what hangs in the air on its way down is drawn too)

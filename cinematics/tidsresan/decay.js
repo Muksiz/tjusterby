@@ -143,7 +143,7 @@ function still(g, coat) {
 }
 
 function siding(g, coat) {
-  coat(fabricate(when(group(g), 5.8, 7.6), s => {
+  coat(fabricate(when(group(g), 5.6, 7.2), s => {
     for (const side of [-.76, .76]) s.bar(-129, .16, side-2, -86, .16, side-2, .08, C.steel, { h: .15 })
     for (const [i, v] of site.wagons.entries()) {
       const [x, z] = local(v)

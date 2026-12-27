@@ -9,7 +9,7 @@ export const impact = 65.35 - 28 * beat
 // wears. lager: warehouse 5 and the skybridge. kontroll: the south line, the control building and the gate.
 // forfall: the old yard is given up. idag: all of it
 export const cuts = {
-  skog: 0, hamn: at(13), torn: at(22), cisterner: at(33), slitage: at(42), lager: at(50), kontroll: at(57), forfall: at(66), idag: at(88),
+  skog: 0, hamn: at(12), torn: at(20), cisterner: at(32), slitage: at(40), lager: at(48), kontroll: at(56), forfall: at(64), idag: at(88),
 }
 // The only words: which year it is, over the first moments of a shot. The pump house stands silent since 1987 in the game
 const year = (from, text, to = from + 2.4) => [from, to, text, 'date']

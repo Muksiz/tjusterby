@@ -11,13 +11,13 @@ The old yard is seen from the same place three times, and the new parts are buil
 | From | Year | What |
 | --- | --- | --- |
 | 0:00 | 1963 | The forest falls. Tanks, column, Pumphus 3, basin and pipe bridge are built in the old yard |
-| 0:08 | 1965 | The jetty is laid out into the water, the first tanker comes in |
-| 0:14 | 1966 | The north line along the pipe rack: process units, stacks, crude distillation |
-| 0:21 | 1969 | The tank farm by the shore |
-| 0:26 | 1972 | The old yard: first autumn, first rust, first weeds |
-| 0:31 | 1974 | Lager 5, the skybridge, the distillation unit at its end and the harbour's flare |
-| 0:36 | 1978 | The control building, head office, gate, terminal, the south line and its flare |
-| 0:41 | 1987, 2005 | The old yard is given up. The roof falls in, the forest comes back, and one November night the column falls |
+| 0:07 | 1965 | The jetty is laid out into the water, the first tanker comes in |
+| 0:12 | 1966 | The north line along the pipe rack: process units, stacks, crude distillation |
+| 0:20 | 1969 | The tank farm by the shore |
+| 0:25 | 1972 | The old yard: first autumn, first rust, first weeds |
+| 0:30 | 1974 | Lager 5, the skybridge, the distillation unit at its end and the harbour's flare |
+| 0:35 | 1978 | The control building, head office, gate, terminal, the south line and its flare |
+| 0:40 | 1987, 2005 | The old yard is given up. The roof falls in, the forest comes back, and one November night the column falls |
 | 0:55 | Idag | The camera rises from the ruins until all of it is in view, at dusk with the flares lit |
 
 The years follow what the game says: the pump house is silent since 1987, and column 7 fell a November night.
