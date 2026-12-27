@@ -41,7 +41,7 @@ export const SIGNS = [
 
 // small place-name signs set by hand on the map (map units, not the old board's): [text, x, z, a (rotation.y, the face
 // looking along +z), kind]. Tjusterby's at the corner where Tjusterbyvägen leaves Kungsvägen, on one pole in the grass
-// between the two roads, facing traffic coming from the west (the intro film lingers on it, cinematics/drive745/film/route.js)
+// between the two roads, facing traffic coming from the west (the intro film lingers on it, cinematics/game-intro/film/route.js)
 export const MAP_SIGNS = [
   ['Tjusterby\nTyysteri', 944.9, 415.6, -2.69, 'small'],
 ]

@@ -1,19 +1,19 @@
-// The intro film's drive (cinematics/drive745/film/route.js) on the real map: the 745 from Hindhår along Kungsvägen, right onto
+// The intro film's drive (cinematics/game-intro/film/route.js) on the real map: the 745 from Hindhår along Kungsvägen, right onto
 // Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive, its speeds, gears and shots.
 import '../scripts/lib/canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
-import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, wheelTracks, halfBumps, slipAt, slideAt, limiterAt, introShots, BLACK, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD, MAX_STEER } from '../cinematics/drive745/film/route.js'
+import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, wheelTracks, halfBumps, slipAt, slideAt, limiterAt, introShots, BLACK, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD, MAX_STEER } from '../cinematics/game-intro/film/route.js'
 import { HOMESTEAD } from '../src/world/homestead.js'
-import { limiterWaves } from '../cinematics/drive745/film/diesel.js'
-import { scrapeSamples } from '../cinematics/drive745/film/scrape.js'
+import { limiterWaves } from '../cinematics/game-intro/film/diesel.js'
+import { scrapeSamples } from '../cinematics/game-intro/film/scrape.js'
 import { rng } from '../src/world/geo.js'
-import video, { DRIVE } from '../cinematics/drive745/film.js'
-import { TITLE_CARDS, TITLE_ENDS, TITLE_TOTAL, titleFrame } from '../cinematics/drive745/film/titles.js'
-import { CURTAINS, LENGTH, POINTS, foldedLine } from '../cinematics/drive745/film/aurora.js'
+import video, { DRIVE } from '../cinematics/game-intro/film.js'
+import { TITLE_CARDS, TITLE_ENDS, TITLE_TOTAL, titleFrame } from '../cinematics/game-intro/film/titles.js'
+import { CURTAINS, LENGTH, POINTS, foldedLine } from '../cinematics/game-intro/film/aurora.js'
 import { readFileSync } from 'node:fs'
 import { ROOT } from '../scripts/lib/mainmap.js'
-import { INTRO_RECT } from '../cinematics/drive745/film/rect.js'
-import { tuck, TRACK, RADIUS, HALF_TYRE, WING } from '../cinematics/drive745/film/car745.js'
+import { INTRO_RECT } from '../cinematics/game-intro/film/rect.js'
+import { tuck, TRACK, RADIUS, HALF_TYRE, WING } from '../cinematics/game-intro/film/car745.js'
 import { TYPES, nearestOn } from '../src/world/roadgraph.js'
 import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
 
@@ -21,7 +21,7 @@ afterAll(restoreMap)
 
 describe('the film', () => {
   // (on the roads it was filmed on, its own map: the farm's drive there is a small gravel road on the main map now)
-  const M = mainMap(), FILM = JSON.parse(readFileSync(ROOT + 'cinematics/drive745/map/roads.json', 'utf8')), R = filmRoute(FILM), D = drive(R), G = gearbox(D), shots = filmShots(R, D)
+  const M = mainMap(), FILM = JSON.parse(readFileSync(ROOT + 'cinematics/game-intro/map/roads.json', 'utf8')), R = filmRoute(FILM), D = drive(R), G = gearbox(D), shots = filmShots(R, D)
   test('the route runs the legs in order, on the roads, and ends on the farm drive short of the lot', () => {
     expect(R).toBeTruthy()
     let last = -1
@@ -160,7 +160,7 @@ describe('the film', () => {
     expect(mid).toBeGreaterThan(.05)
     expect(tail).toBeLessThan(mid / 2)
   })
-  test("the intro shows the turn at the sign alone, then black; the rendered video's film (cinematics/drive745/film.js) matches", () => {
+  test("the intro shows the turn at the sign alone, then black; the rendered video's film (cinematics/game-intro/film.js) matches", () => {
     const I = introShots(R, D), len = I[0].time[1] - I[0].time[0]
     expect(I.map(s => s.name)).toEqual(['turn1'])
     expect(Math.abs(video.shots.turn1[1] - len)).toBeLessThan(.02)
@@ -200,8 +200,8 @@ describe('the film', () => {
     // (faster than the other corners' grip would let it)
     expect(D.at(timeAt(D, c.s0 + 8)).v).toBeGreaterThan(5)
   })
-  test("the film's own small map (cinematics/drive745/map/, scripts/intromap.js) has the same drive as the main one, with room round it", () => {
-    const N = JSON.parse(readFileSync(ROOT + 'cinematics/drive745/map/roads.json', 'utf8')), I = filmRoute(N)
+  test("the film's own small map (cinematics/game-intro/map/, scripts/intromap.js) has the same drive as the main one, with room round it", () => {
+    const N = JSON.parse(readFileSync(ROOT + 'cinematics/game-intro/map/roads.json', 'utf8')), I = filmRoute(N)
     expect(I).toBeTruthy()
     expect(Math.abs(I.len - R.len)).toBeLessThan(.1)
     // (bun scripts/intromap.js bakes it again when the main map has changed)

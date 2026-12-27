@@ -1,7 +1,7 @@
 # Making the refinery's films
 
 For whoever (a person or an AI agent) makes or changes a film that plays in the first mission. It began as the guide to *Arkivet 1975*, a side
-mission with eight films. The side mission is gone, and so are its films but for the last two, 7 and 8, which kept their folders and file names.
+mission with eight films. The side mission is gone, and so are its films but for the last two, now `bensas-day` and `under-the-refinery`.
 What happens in a film is in its `SCRIPT.md`; the list of them is in [README.md](README.md#the-refinerys-films), and how the game plays them in
 [films.md](../docs/architecture/films.md#the-refinerys-films-srcstoryfilmsjs-reeljs-redbookjs). Read also CLAUDE.md and [nightfall's README](nightfall/README.md).
 
@@ -20,7 +20,7 @@ If something in a script turns out not to work, change the script in the same co
 
 ## The look
 
-**Drawn** is only [the safety film](sakerhet/SCRIPT.md). The rostrum, lettering and wear are in `arkivet-lib/print.js`, the people in `sakerhet/cast.js`.
+**Drawn** is only [the safety film](safety-film/SCRIPT.md). The rostrum, lettering and wear are in `arkivet-lib/print.js`, the people in `safety-film/cast.js`.
 
 **3D.** Keep the game cinematics’ existing art direction in every scene. Match Nightfall’s worker proportions, clothing, materials, lighting and lens. Sets built for the films, which should be recognised as the game's refinery: the same buildings, wagons, drums, cat and colours. The 60s cold and bleached, the 70s warm and grainy, today as in the game.
 
@@ -80,7 +80,7 @@ in `cinematics/` (`render.js`, `capture.js`, `lib/`) are used as they are, and w
 | The old part and its ruins | `src/world/oil/oilforest.js` |
 | Bensa, a fox, frogs' pond | `src/assets/oil/cat.js`, `animals.js`; `nightfall/bensa.js` and `fox.js` for close-ups |
 
-**Checking.** Use `bun run storyboard --film tidsresan` early and often, look at the sheets yourself, and `inspect` for a shot that is doubtful. Before a
+**Checking.** Use `bun run storyboard --film time-lapse` early and often, look at the sheets yourself, and `inspect` for a shot that is doubtful. Before a
 film is called finished:
 
 - every beat in the script can be recognised on the storyboard, and the last picture is the script's

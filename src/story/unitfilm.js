@@ -1,4 +1,4 @@
-// The film about how a refinery works (side.js REELS.raffinering, cinematics/raffinering/): it plays once in a game, as the player
+// The film about how a refinery works (side.js REELS.raffinering, cinematics/how-a-refinery-works/): it plays once in a game, as the player
 // comes down from the skybridge, on the landing with the furnace and the rest of the distillation unit laid out below. A film that is missing, or doesn't come, is
 // passed without a word and counts as seen. nasteworld.js says when. No DOM, no three.js (tests/films.test.js).
 import { FILM_AT } from '../world/oil/oilcrude.js'

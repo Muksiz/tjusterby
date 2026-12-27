@@ -30,18 +30,18 @@ export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 60
 // one is passed without a word. file: under public/; leaf: its page in the red book at home (redbook.js): year, text (paw: signed
 // by Bensa; loud: the line that is underlined twice). In the order they are seen
 export const REELS = {
-  // (in the changing room, with the whistleblower: tipster.js. cinematics/sakerhet/)
-  sakerhet: { title: 'Säkerhetsfilmen', file: 'films/sakerhet.mp4', leaf: { year: '1963', text: ['§1. Säkerheten kommer först.', '§2. Säkerheten är ditt eget fel.'] } },
-  // (as the doors of warehouse 5 slam: storefilm.js. cinematics/enskeri/)
-  enskeri: { title: 'Näste städar', file: 'films/enskeri.mp4', leaf: { year: '1975', text: ['§3. Lasten kom tillbaka.', 'Pressansvarig: BEHÖVS.'], loud: 1 } },
-  // (by the distillation unit, over the skybridge: unitfilm.js. cinematics/raffinering/)
-  raffinering: { title: 'Så funkar ett raffinaderi', file: 'films/raffinering.mp4', leaf: { year: '1974', text: ['§4. Hetta upp. Låt svalna. Sälj.'] } },
-  // (when the cat is home with her owner at the main gate: bensa.js. cinematics/arkivet-7-bensas-dag/, whose file keeps its name)
-  bensa: { title: 'Bensas dag', file: 'films/arkivet-7.mp4', leaf: { year: 'Idag', text: ['§7.', 'Justerat.'], paw: true } },
-  // (as the keys are taken off their hook in the old office: keys.js. cinematics/tidsresan/)
-  tidsresan: { title: 'Gamla delen', file: 'films/tidsresan.mp4', leaf: { year: '1963 till idag', text: ['§5. Gamla delen: stängd tills vidare.'] } },
-  // (on one's knees before the leader, once one is welcome: cult.js. cinematics/arkivet-8-under-raffinaderiet/, whose file keeps its name)
-  under: { title: 'Under raffinaderiet', file: 'films/arkivet-8.mp4', leaf: { year: '1966 till idag', text: ['§8. Pressansvarig: vald.'] } },
+  // (in the changing room, with the whistleblower: tipster.js. cinematics/safety-film/)
+  sakerhet: { title: 'Säkerhetsfilmen', file: 'films/safety-film.mp4', leaf: { year: '1963', text: ['§1. Säkerheten kommer först.', '§2. Säkerheten är ditt eget fel.'] } },
+  // (as the doors of warehouse 5 slam: storefilm.js. cinematics/enskeri-newsreel/)
+  enskeri: { title: 'Näste städar', file: 'films/enskeri-newsreel.mp4', leaf: { year: '1975', text: ['§3. Lasten kom tillbaka.', 'Pressansvarig: BEHÖVS.'], loud: 1 } },
+  // (by the distillation unit, over the skybridge: unitfilm.js. cinematics/how-a-refinery-works/)
+  raffinering: { title: 'Så funkar ett raffinaderi', file: 'films/how-a-refinery-works.mp4', leaf: { year: '1974', text: ['§4. Hetta upp. Låt svalna. Sälj.'] } },
+  // (when the cat is home with her owner at the main gate: bensa.js. cinematics/bensas-day/)
+  bensa: { title: 'Bensas dag', file: 'films/bensas-day.mp4', leaf: { year: 'Idag', text: ['§7.', 'Justerat.'], paw: true } },
+  // (as the keys are taken off their hook in the old office: keys.js. cinematics/time-lapse/)
+  tidsresan: { title: 'Gamla delen', file: 'films/time-lapse.mp4', leaf: { year: '1963 till idag', text: ['§5. Gamla delen: stängd tills vidare.'] } },
+  // (on one's knees before the leader, once one is welcome: cult.js. cinematics/under-the-refinery/)
+  under: { title: 'Under raffinaderiet', file: 'films/under-the-refinery.mp4', leaf: { year: '1966 till idag', text: ['§8. Pressansvarig: vald.'] } },
 }
 // a film by its name, and the book's pages: which film each shows
 export const filmOf = n => REELS[n]

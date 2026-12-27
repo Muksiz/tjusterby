@@ -1,4 +1,4 @@
-// For films drawn by the game's own worlds (drive745, nightfall): each frame read back from the canvas as soon as it is
+// For films drawn by the game's own worlds (game-intro, nightfall): each frame read back from the canvas as soon as it is
 // drawn, chance the same in every render, and a pause.
 
 // (a video's part rendered by itself, --from, goes on from the last)
