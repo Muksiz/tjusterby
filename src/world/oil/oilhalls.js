@@ -6,6 +6,7 @@ import { CONTROL } from './oilground.js'
 import {
   C, CLOTH, H, I, LED, armchair, at0, bench, bins, board, cabinet, chair, clock, coats, coffee, conference, counter, desk, divider, doorway, exit, extinguisher, flask, floorLamp, flowers, fridge, glass, hang, hood, kettle, lampOn, lockers, lowTable, microscope, monitor, oven, pantry, part, pillar, pot, raft, range, ring, rods, round, rug, shelf, shell, sofa, sprig, table, typing, vending,
 } from './oilrooms.js'
+import { FLIGHT, RUN, guard, straight } from './oilstairs.js'
 
 // (how far off what stands in a room is still drawn)
 export const NEAR = { near: 75 }, SIGN = { bg: NASTE_CSS, fg: '#ffffff', glow: .6, room: 1 }, DOOR = { bg: '#1f4b7a', fg: '#ffffff', glow: .5, room: 1 }
@@ -128,7 +129,7 @@ export function lecture(S, h, rnd) {
   // slats of wood up the walls with light behind them, and sails under the ceiling
   for (const e of [-1, 1]) { for (let k = 0; k < 7; k++) { const z = -5.6 + k * 2.72; S.rbox(e * (W - .46), y0 + .5, z, .14, 7.4 + Math.sin(k * 1.9) * .5, 2.2, .03, SLAT, { n: 1 }); for (const q of [-1.13, 1.13]) S.box(e * (W - .37), y0 + .6, z + q, .03, 7, .03, I.glim) } } for (let k = 0; k < 4; k++) { S.rbox(0, top - .96 + (k % 2) * .16, -4.6 + k * 2.9, 20, .07, 2.1, .03, I.birch, { n: 1 }); for (const q of [-7, 0, 7]) S.lathe(q, top - .97 + (k % 2) * .16, -4.6 + k * 2.9, [[.12, 0], [0, -.004]], I.lamp, { seg: 14 }) } S.rbox(0, top - 1.3, -5.6, .5, .26, .6, .04, I.white, { n: 1 }); S.lathe(0, top - 1.17, -5.28, [[.07, 0], [.07, .05], [0, .05]], LED[3], { axis: 'z', seg: 12 })
   // up from the hall along the west wall to the gallery, whose railing is open there and at the aisles
-  S.stairs(-15, 4, -15, -7, y0, g, 2, { open: false, p: I.stone }); S.rail(-W + .4, -7.05, -16, -7.05, g); S.rail(-14, -7.05, -12, -7.05, g); S.rail(12, -7.05, W - .4, -7.05, g); S.box(0, y0, -7.06, 24, g - y0 - .4, .12, SLAT); S.wall(0, -7.06, 24, .12, y0, g - .5)
+  straight(S, -15, -7 + 2 * RUN + FLIGHT.landing, y0, g, 2); guard(S, -W + .4, -7.05, -16, -7.05, g); guard(S, -14, -7.05, -12, -7.05, g); S.rail(12, -7.05, W - .4, -7.05, g); S.box(0, y0, -7.06, 24, g - y0 - .4, .12, SLAT); S.wall(0, -7.06, 24, .12, y0, g - .5)
   // the foyer under the gallery: a bar, sofas on a rug, coats, those who have spoken here
   for (let k = 0; k < 4; k++) board(S, 'poster' + k, -8 + k * 5, y0 + 1.95, -7.2, Math.PI, 1.3, 1.8, I.brass); rug(S, -4.6, y0, -11.2, 9, 3.6, I.clay, I.sand); sofa(S, -7, y0, -12.4, 0, 3, RED, CLOTH[4]); sofa(S, -2.2, y0, -12.4, 0, 3, RED, CLOTH[4]); lowTable(S, -4.6, y0, -11.4, .5, I.walnut); armchair(S, -5.6, y0, -10.2, 2.6, CLOTH[2]); armchair(S, -3.6, y0, -10.2, -2.6, CLOTH[2]); floorLamp(S, -9.2, y0, -12.4); floorLamp(S, 0, y0, -12.5)
   S.rbox(8, y0, -11.9, 5, 1.04, .6, .04, SLAT, { n: 1 }); S.box(8, y0 + .06, -11.59, 4.9, .03, .012, I.glim); S.rbox(8, y0 + 1.04, -11.85, 5.2, .05, .78, .02, I.white, { n: 1 }); S.wall(8, -11.9, 5.1, .7, y0, y0 + 1.1); S.soft(8, y0, -11.7, 5.5, 1.3, { k: .5, r: .3 }); shelf(S, 6.9, y0, -12.98, 0, 2.2, 2.2, rnd, true, I.walnut); shelf(S, 9.2, y0, -12.98, 0, 2.2, 2.2, rnd, true, I.walnut); coffee(S, 9.9, y0 + 1.09, -11.95, 0); S.spot('aulacoffee', 8, y0, -10.9, 'Ta en bulle', 1.5); for (const x of [6.5, 8, 9.5]) hang(S, x, y0 + 2.2, -11.8, { p: I.brass, r: .2, drop: 1.9, pool: y0 + 1.1 })
