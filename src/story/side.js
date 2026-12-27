@@ -1,5 +1,5 @@
 // What there is to do in the refinery besides the first mission (docs/story-mode.md, Side missions): the rules of all
-// eleven, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
+// ten, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
 // things stand is world/oil/oilside.js; sideworld.js draws and plays them. No DOM, no three.js (tests/side.test.js).
 import { BIRDS, FAULTS, FILMS_AT, LANE, RACE, SAUNA_THINGS, VALVES } from '../world/oil/oilside.js'
 import { BUMPS, HEAP, JOINT, LEAN, PUSH, TUB, TUB_START, gather, rideCurve } from '../world/oil/oiltub.js'
@@ -9,9 +9,9 @@ const { sin, cos, tan, abs, hypot, min, max, PI, exp, floor } = Math, clamp = (v
 
 export const freshSide = () => ({
   films: [], coffee: null, card: false, note: false, turned: 0, dark: false, quenched: false, race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
-  cat: null, knocked: false, sauna: [], bathed: 0, vest: false, faults: [], diploma: false, birds: [],
+  knocked: false, sauna: [], bathed: 0, vest: false, faults: [], diploma: false, birds: [],
 })
-export const COFFEE = ['fraga', 'kopp', 'klar'], CAT = ['efterlyst', 'spar1', 'spar2', 'hungrig', 'fisk', 'famnen', 'hemma']
+export const COFFEE = ['fraga', 'kopp', 'klar']
 const some = (list, all) => all.filter(id => Array.isArray(list) && list.includes(id)), num = v => Number.isFinite(+v) && +v > 0 ? +v : 0
 // (which films are seen, by the numbers of their files (FILMS' n): as many as there are in a row from the first. An old save's
 // films that are no more are dropped)
@@ -21,7 +21,7 @@ export function restoreSide(o) {
   const f = freshSide(); if (!o || typeof o !== 'object') return f
   return {
     films: filmsSeen(o.films), coffee: COFFEE.includes(o.coffee) ? o.coffee : null, card: !!o.card, note: !!o.note, turned: o.dark ? VALVES.length : 0, dark: !!o.dark, quenched: !!(o.quenched || o.dark), race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
-    tune: !!o.tune, heard: !!o.heard, cat: CAT.includes(o.cat) ? o.cat : null, knocked: !!o.knocked, sauna: some(o.sauna, SAUNA_THINGS.map(d => d.id)), bathed: num(o.bathed), vest: !!o.vest, faults: some(o.faults, FAULTS.map(d => d.id)), diploma: !!o.diploma, birds: some(o.birds, BIRDS.map(d => d.id)),
+    tune: !!o.tune, heard: !!o.heard, knocked: !!o.knocked, sauna: some(o.sauna, SAUNA_THINGS.map(d => d.id)), bathed: num(o.bathed), vest: !!o.vest, faults: some(o.faults, FAULTS.map(d => d.id)), diploma: !!o.diploma, birds: some(o.birds, BIRDS.map(d => d.id)),
   }
 }
 export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 600)}:${String(floor(c / 10) % 60).padStart(2, '0')},${c % 10}` }
@@ -35,7 +35,6 @@ export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 60
 export const FILMS = [
   { n: 3, title: 'Nattvakten', year: '1968', text: ['§3. Nytt torn i drift. Nästa blir högre.'], place: 'Råoljedestillationen', go: 'Klättra upp i den höga kolonnen vid råoljedestillationen, längst i nordväst' },
   { n: 5, title: 'Gamla delen', year: '1972', text: ['§5. Gamla delen: stängd tills vidare.'], place: 'Krackern', go: 'Klättra upp i krackern i söder' },
-  { n: 7, title: 'Bensas dag', year: 'Idag', text: ['§7.', 'Justerat.'], paw: true, place: 'Cistern T-109', go: 'Gå uppför trappan till taket på cistern T-109, längst norrut vid stranden' },
   { n: 8, title: 'Under raffinaderiet', year: '1966 till idag', text: ['§8. Pressansvarig: vald.'], place: 'Under kontrollbyggnaden', go: 'Gå ner under kontrollhuset och fram till ledaren' },
 ].map(f => ({ ...f, file: `films/arkivet-${f.n}.mp4` }))
 const LAST = FILMS.length - 1
@@ -46,6 +45,8 @@ export const REELS = {
   sakerhet: { title: 'Säkerhetsfilmen', file: 'films/sakerhet.mp4', leaf: { year: '1963', text: ['§1. Säkerheten kommer först.', '§2. Säkerheten är ditt eget fel.'] } },
   // (as the doors of warehouse 5 slam: storefilm.js. cinematics/enskeri/)
   enskeri: { title: 'Näste städar', file: 'films/enskeri.mp4', leaf: { year: '1975', text: ['§3. Lasten kom tillbaka.', 'Pressansvarig: BEHÖVS.'], loud: 1 } },
+  // (when the cat is home with her owner at the main gate: bensa.js. cinematics/arkivet-7-bensas-dag/, whose file keeps its name)
+  bensa: { title: 'Bensas dag', file: 'films/arkivet-7.mp4', leaf: { year: 'Idag', text: ['§7.', 'Justerat.'], paw: true } },
 }
 // a film by its name or its number in FILMS, and the book's pages: which film each shows
 export const filmOf = n => REELS[n] ?? FILMS[n]
@@ -59,10 +60,7 @@ export const filmText = (K, knelt) => K.films.length > LAST ? BOOK_AT_HOME : fil
 export const hasBook = K => K.films.length > LAST
 // is somebody whose feet are at me there?
 const AT = 1.2
-export const atFilm = (f, me) => {
-  const d = hypot(me.x - f.x, me.z - f.z)
-  return d < f.r && abs(me.y - f.y) < AT || !!f.inner && d < f.inner.r && me.y > f.inner.y - AT && me.y < f.y + AT
-}
+export const atFilm = (f, me) => hypot(me.x - f.x, me.z - f.z) < f.r && abs(me.y - f.y) < AT
 // STAY: how long one has to have been there (s: a moment, no more); PATIENCE: how long a film that is still on its way from the server is waited for there,
 // while the game goes on as if nothing; UP, NEAR: the next film is fetched once the player is so near, and so far up on the way (or down, or
 // anywhere when it is on the ground); FAR: and let go of when they have gone so far off without having seen it
@@ -127,32 +125,6 @@ export function turnValve(K, id) {
   if (K.dark) { K.dark = false; K.turned = 0; return 'tand' }
   if (VALVES[K.turned].id !== id) { K.turned = 0; return 'fel' }
   return ++K.turned === VALVES.length ? (K.dark = K.quenched = true, 'slut') : 'ratt'
-}
-
-// ---------- Bensa at the wheel ----------
-// carried into a van she wants to drive: now and then she hangs on to the wheel and pulls it to one side, for a second or two,
-// until the player has steered against it long enough. Never so hard that the player's own hands don't win
-// (from: the least speed, m/s; tires: how much sooner she lets go when steered against)
-export const PAWS = { from: 3, pull: [.45, .7], hold: [1.1, 2.1], rest: [1, 3.2], tires: 1.6 }
-export function createPaws(rnd = Math.random) {
-  const some = ([a, b]) => a + rnd() * (b - a)
-  let wait = 2, left = 0, to = 0, pull = 0
-  const P = {
-    // true in the frame she takes hold
-    grabbed: false, get pull() { return pull },
-    rest() { wait = 2; left = to = pull = 0; P.grabbed = false },
-    // v: the van's speed; s: what the player steers by, right over 0. Returns the same of hers
-    step(dt, v, s = 0) {
-      P.grabbed = false
-      // (standing still, or nearly, there is nothing to it)
-      if (abs(v) < PAWS.from) { to = left = 0; wait = max(wait, 1) }
-      else if (left > 0) { if ((left -= dt * (s * to < 0 ? PAWS.tires : 1)) <= 0) { to = 0; wait = some(PAWS.rest) } }
-      else if ((wait -= dt) <= 0) { to = (rnd() < .5 ? -1 : 1) * some(PAWS.pull); left = some(PAWS.hold); P.grabbed = true }
-      pull += (to - pull) * (1 - exp(-dt * 5))
-      return pull
-    },
-  }
-  return P
 }
 
 // ---------- the bicycle race ----------
@@ -335,7 +307,7 @@ export const BIRD_SAYS = {
 }
 
 // ---------- the list of them ----------
-// all eleven, each { id, met: whether the player has come across it, title, text: where to go next, done: completed once, for
+// all ten, each { id, met: whether the player has come across it, title, text: where to go next, done: completed once, for
 // good: a game played to its end, however it went (the best score and the flare lit again change nothing) }. knelt: whether the
 // player is one of the cult (naste.js metThem)
 export function sideOf(K, knelt = false) {
@@ -347,7 +319,6 @@ export function sideOf(K, knelt = false) {
   add('genvagen', K.ride || K.clean, 'Genvägen ner', `${K.clean ? 'Hela vägen utan en smäll' : 'Kom ner utan att slå i en enda ventil'}${K.ride ? `. Bästa tid ${clock(K.ride)}` : ''}`, K.ride || K.clean)
   add('bowling', K.bowl, 'Nattskiftets bowling', `Bäst ${K.bowl} poäng. Siv har ${BOWLERS[0].points}`, K.bowl)
   add('cisternerna', K.heard || K.tune, 'Cisternerna', K.tune ? 'De kan den utantill nu' : 'Spela högtalarens melodi på de sex cisternerna', K.tune)
-  add('bensa', K.cat, 'Bensa', { efterlyst: 'Följ tassavtrycken från matsalen', spar1: 'Hon sprang österut. Följ avtrycken', spar2: 'Hon sprang igen. Följ avtrycken, förbi kloten', hungrig: 'Hon vill ha något. Titta i matsalens kylrum', fisk: 'Ge henne gäddan', famnen: 'Kör hem henne till korgen vid matsalen. Försiktigt', hemma: 'Bensa ligger i sin korg' }[K.cat], K.cat === 'hemma')
   add('bastun', K.sauna.length || K.bathed || K.knocked, 'Cistern 35', K.bathed >= 3 ? 'Tre bad kastade. Ingen har sett något' : K.sauna.length === 3 ? 'Knacka på' : `De vill se handduk, skopa och vihta. ${K.sauna.length} av 3`, K.bathed >= 3)
   add('inspektoren', K.vest, 'Skyddsinspektören', K.diploma ? 'Diplomerad. Noll anmärkningar' : K.faults.length < FAULTS.length ? `${K.faults.length} av ${FAULTS.length} tokigheter fotograferade` : 'Lämna in rapporten i den röda lådan vid huvudkontoret', K.diploma)
   add('faglar', K.birds.length, 'Naturspalten', `${K.birds.length} av ${BIRDS.length} fåglar. Zooma, och smyg`, K.birds.length === BIRDS.length)

@@ -32,7 +32,7 @@ export function drawPaper(c, { head, body = [], art, kind = 'papper' }) {
 // a poster for the lost cat
 export function drawPoster(c) {
   const W = c.width = 384, H = c.height = 512, g = c.getContext('2d'); g.fillStyle = '#f4efdf'; g.fillRect(0, 0, W, H); g.fillStyle = INK; g.textAlign = 'center'; g.font = '700 50px Rubik, sans-serif'; g.fillText('BORTSPRUNGEN', W / 2, 66, W - 30)
-  g.save(); g.translate(W / 2, 226); g.scale(1.25, 1.25); ART.bensa(g); g.restore(); g.fillStyle = INK; g.font = '700 54px Rubik, sans-serif'; g.fillText('BENSA', W / 2, 402); g.font = '500 23px Rubik, sans-serif'; g.fillText('Röd, rund, lyssnar inte. Gillar gädda.', W / 2, 440, W - 30); g.fillText('Sågs senast vid matsalen.', W / 2, 474, W - 30)
+  g.save(); g.translate(W / 2, 226); g.scale(1.25, 1.25); ART.bensa(g); g.restore(); g.fillStyle = INK; g.font = '700 54px Rubik, sans-serif'; g.fillText('BENSA', W / 2, 402); g.font = '500 23px Rubik, sans-serif'; g.fillText('Röd, rund, lyssnar inte. Gillar sill.', W / 2, 440, W - 30); g.fillText('Hör hemma vid huvudporten.', W / 2, 474, W - 30)
 }
 // a board with a list on it, in chalk: rows [name, value, mine]
 export function drawBoard(c, title, rows, foot = '') {

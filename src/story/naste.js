@@ -1,10 +1,12 @@
 // Välkommen till familjen (docs/story-mode.md): the first mission, as it goes on inside Näste's refinery in Sköldvik. In
 // through the hole in the fence, up the south-west tower to the whistleblower and with them to a changing room for workwear
-// (tipster.js), past the night guard into the warehouse with the arsenic and up to its roof, where the picture of Eagle S is; down over the bridge and the pipes; to what blinks in the control building and the meeting
+// (tipster.js), past the night guard into the warehouse with the arsenic and up to its roof, where the picture of Eagle S is; down over the bridge; after the cat who
+// takes the film roll, and home with her to the main gate (bensa.js); to what blinks in the control building and the meeting
 // under it (cult.js), which one has to join; and out again, through the hole or the main gate. After that it is open to the player
 // for good, by day (state.js byDay). The way there is drive.js. No DOM, no three.js (tests/story.test.js);
 // nasteworld.js draws it, world/oil/oilstory.js is the place.
 import { freshSide } from './side.js'
+import { bensaGoal, isHome } from './bensa.js'
 import { TIP_GOALS, met } from './tipster.js'
 import { STORE, inStore, inTower, isAcross } from '../world/oil/oilstory.js'
 
@@ -14,9 +16,9 @@ export const STEPS = ['in', 'lager', 'tak', 'bron', 'torn']
 // seen: the men by the hole have been seen, so the next time the player gets into the car night falls (drive.js); cult, end:
 // how far it has gone in the control building, and how that ended (cult.js); told: that it is done has been said; tried: a
 // picture of the ship did not come out this time in there; up: has been up in the flare's tower;
-// tip: how far it has gone with the whistleblower (tipster.js); open: the night guard has opened the warehouse;
+// bensa: how far with the cat who took the pictures (bensa.js); tip: how far it has gone with the whistleblower (tipster.js); open: the night guard has opened the warehouse;
 // slept: has slept at home since, so it is no longer that night (state.js hourOf)
-export const freshNaste = () => ({ begun: false, seen: false, nightfall: false, tip: 'torn', open: false, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, tried: false, up: false, slept: false, side: freshSide() })
+export const freshNaste = () => ({ begun: false, seen: false, nightfall: false, tip: 'torn', open: false, bensa: null, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, tried: false, up: false, slept: false, side: freshSide() })
 // the pictures there are to take. Only the ship's is needed
 export const PHOTOS = [{ id: 'skepp', title: 'Eagle S' }, { id: 'fat', title: 'Lager 5' }]
 
@@ -42,7 +44,7 @@ export const BLINK = { blink: 'Se efter vad som blinkar högst upp i kontrollhus
 // what to do now, from the mission's kept state M
 export function nasteGoal(M) {
   if (M.step === 'lager') return 'Hitta en annan väg ut ur lagret'
-  if (M.photos.skepp) return M.done ? '' : metThem(M) ? 'Gå ut genom huvudporten eller hålet i staketet' : BLINK[M.cult ?? 'blink']
+  if (M.photos.skepp) return M.done ? '' : metThem(M) ? 'Gå ut genom huvudporten eller hålet i staketet' : !isHome(M) && !M.cult ? bensaGoal(M) : BLINK[M.cult ?? 'blink']
   if (M.step === 'tak') return M.tried ? 'Gå fram till takets kant mot kajen och ta en bild av Eagle S' : 'Ta en bild av Eagle S från taket'
   if (M.step === 'bron' || M.step === 'torn') return 'Ta en bild av Eagle S från taket på lager 5'
   if (!met(M)) return TIP_GOALS[M.tip]
@@ -59,7 +61,7 @@ export function createNaste(kept, { onStep = () => {} } = {}) {
     kept: M,
     // in through the hole or the gate (again: the doors stand open again, the pictures are kept)
     // on: gone on with where it was (the page loaded again by a setting: resume.js)
-    begin(on = false) { M.begun = true; if (on) return; M.step = 'in'; if (M.tip === 'vag') M.tip = 'torn'; M.tried = false; if (M.photos.skepp && !metThem(M) && !M.done) M.cult = 'blink' },
+    begin(on = false) { M.begun = true; if (on) return; M.step = 'in'; if (M.tip === 'vag') M.tip = 'torn'; M.tried = false; if (M.photos.skepp && isHome(M) && !metThem(M) && !M.done) M.cult = 'blink' },
     // where the player's feet are: true if something came of it
     at(x, z, y) {
       if (M.step === 'in' && inStore(x, z, y) && x > STORE.x0 + 5) { go('lager'); return true }

@@ -1,7 +1,7 @@
 // Sköldvik refinery from the inside: the places of what there is to do besides the story's first mission (docs/story-mode.md,
 // Side missions; the rules: src/story/side.js, what moves: src/story/sideworld.js). Where the films of Arkivet 1975 play, the
 // lift up the flare's tower, the three valves, the bicycle race's chalk, the shortcut down (oiltub.js), the bowling lane, the tanks that
-// ring, the cat's hiding places, the sauna in an old tank, the safety inspector's findings and the birds' perches. Built by
+// ring, the sauna in an old tank, the safety inspector's findings and the birds' perches. Built by
 // oilplan.js buildSteps({ story: true }) only. No DOM, no three.js (tests/side.test.js).
 import { PAINT as C, paint } from './oilkit.js'
 import { FLARES, TANKS, NASTE_CSS } from '../refineryplan.js'
@@ -19,10 +19,9 @@ const T = FLARE_TOWER
 // ---------- the archive ----------
 // where the films of Arkivet 1975 play, in order (cinematics/ARKIVET.md): { n: the film's number (story/side.js FILMS), x, z,
 // y: the floor stood on, r: how near }.
-// inner: the tank's roof floats on the oil, far down inside the rim that y is; anywhere on it will do as well
 export const FILMS_AT = [
   { n: 3, x: -171, z: -338, y: 64.6, r: 5 },
-  { n: 5, x: 23, z: 325, y: 50.8, r: 5 }, { n: 7, x: 224, z: -359, y: 20.3, r: 20, inner: { y: 15.55, r: 13.5 } }, { n: 8, x: -204.9, z: 87.5, y: -11.4, r: 1.5 },
+  { n: 5, x: 23, z: 325, y: 50.8, r: 5 }, { n: 8, x: -204.9, z: 87.5, y: -11.4, r: 1.5 },
 ]
 
 // ---------- the lift up the flare's tower ----------
@@ -53,14 +52,6 @@ export const LANE = { x: 5, z: 175, l: 30, half: 1.75, pins: 23, stand: -2.6, hi
 export const DRUMS_AT = TANKS.filter(t => t.bund === 6).map((t, i) => ({ id: `cistern${i}`, x: X(t.x), z: Z(t.z), r: t.r * 2.4, h: t.h * 1.92 }))
 const DX = DRUMS_AT.reduce((a, t) => a + t.x, 0) / 6
 export const SPEAKER = { x: DX - 45, z: DRUMS_AT[0].z + 15 }
-
-// ---------- the cat ----------
-export const POSTERS = [{ x: -168.6, z: 160.6, a: PI / 2 }, { x: -198.4, z: -3.4, a: 0 }, { x: 112, z: 75.6, a: 0 }]
-// where she hides, one after the other: y: what she lies on
-export const HIDES = [{ x: -128, z: 214, y: .95 }, { x: -52, z: 166, y: 1.25 }, { x: 60, z: 214, y: 1.05 }]
-export const CAT_BED = { x: -166.8, z: 157.4 }
-export const TRAIL = [[-166, 161], [-158, 172], [-150, 190], [-138, 206], [-129, 211.6], [-112, 206], [-92, 178], [-70, 168], [-54, 163.6], [-38, 168], [-30, 200], [0, 206], [30, 208], [58, 211.6]]
-export const TRAIL_ENDS = [4, 8, 13]
 
 // ---------- the sauna ----------
 const SAUNA_TANK = TANKS.filter(t => t.bund === 10)[3]
@@ -152,13 +143,6 @@ function drums(s) {
   DRUMS_AT.forEach((t, i) => { const y = .05; s.sign(['DO', 'RE', 'MI', 'FA', 'SO', 'LA'][i], t.x, y + 3.2, t.z + t.r + .06, 1.5, .8, 0, YELLOW); s.spot('cistern', t.x, 0, t.z, 'Slå', t.r + 1.9, { clue: true, n: i }) })
   const { x, z } = SPEAKER, y = ground(x, z); s.lathe(x, y, z, [[.1, 0], [.07, 5]], C.steel, { seg: 8 }); s.post(x, z, .14, y, y + 5); for (const a of [0, 1, 2, 3]) s.at(x, y + 4.6, z, a, () => s.lathe(.3, 0, 0, [[.05, -.2], [.12, 0], [.34, .3]], C.alu, { seg: 14, axis: 'x' })); s.lamp(x, y + 3.6, z + .3, 'warm', .8, { see: false }); s.sign('HÖGTALARE 4\nTRYCK FÖR MUSIK', x, y + 1.5, z + .13, .8, .4, 0, NASTE); s.spot('hogtalare', x, y, z + .5, 'Lyssna', 1.7, { clue: true })
 }
-function cat(s) {
-  s.chunk('cat', { near: 160 })
-  // what she lies on: a warm pipe box, a stack of pallets, a transformer that hums
-  HIDES.forEach((h, i) => { const y = ground(h.x, h.z); s.box(h.x, y - .2, h.z, 1.5, h.y + .2, 1, i === 1 ? WOOD : i ? C.green2 : C.alu2, { solid: true }); if (i === 1) for (let k = 1; k < 6; k++) s.box(h.x, y + k * .21, h.z, 1.54, .04, 1.04, DARKWOOD); s.spot('katt', h.x, y, h.z, 'Locka på Bensa', 2.2, { clue: true, n: i }) })
-  const { x, z } = CAT_BED, y = ground(x, z); s.lathe(x, y + .02, z, [[0, .06], [.3, .06], [.36, .2], [.44, .2], [.46, 0]], WOOD, { seg: 18 }); s.lathe(x, y + .02, z, [[.36, .2], [.34, .04], [0, .04]], WOOD, { seg: 18 }); s.lathe(x, y + .06, z, [[0, .05], [.28, .05], [.32, 0]], C.red, { seg: 16 }); s.sign('BENSA', x, y + .5, z - .5, .6, .2, 0, NOTE); s.bar(x, y, z - .52, x, y + .5, z - .52, .04, WOOD); s.lamp(x, y + 2, z, 'warm', .6, { see: false }); s.spot('korg', x, y, z, 'Lägg ner Bensa', 2, {})
-  for (const p of POSTERS) { const g = ground(p.x, p.z); s.bar(p.x, g, p.z, p.x, g + 1.9, p.z, .07, DARKWOOD); s.spot('affisch', p.x + sin(p.a) * .5, g, p.z + cos(p.a) * .5, 'Läs', 1.8, { clue: true }) }
-}
 // the tank with the sauna in it, in place of the plain one
 function sauna(s) {
   const { x, z, r, h, room, door } = SAUNA, y = .05, N = 28, at = k => { const a = door + (k - .5) / N * TAU; return [x + cos(a) * r, z + sin(a) * r] }
@@ -218,10 +202,10 @@ function perches(s) {
 // the gap in the railings where the lift stops, and where the pipe starts (before anything is built)
 export function sideOpenings(s) { s.open(LIFT.x, T.z + 2.5, LIFT.top, 1.4); s.open(T.x, T.z + 2.5, 57, 1.4) }
 export function sideSite(s) {
-  // (where nothing may grow: the bowling lane, before the board, the sauna's door and round the cat's hiding places)
-  const L = LANE, B = RACE_BOARD, T = SAUNA; s.bare = [[L.x - 9, L.x + L.l + 3, L.z - 5, L.z + 5], [B.x - 4, B.x + 4, B.z - 2, B.z + 7], [T.x - T.r - 4, T.x + T.r + 4, T.z - T.r - 4, T.z + T.r + 8], ...BIRDS.slice(1, 3).flatMap(b => b.at.map(([x, z]) => [x - 5, x + 5, z - 4, z + 13])), ...[...HIDES, CAT_BED].map(h => [h.x - 3, h.x + 3, h.z - 3, h.z + 3])]
+  // (where nothing may grow: the bowling lane, before the board and the sauna's door)
+  const L = LANE, B = RACE_BOARD, T = SAUNA; s.bare = [[L.x - 9, L.x + L.l + 3, L.z - 5, L.z + 5], [B.x - 4, B.x + 4, B.z - 2, B.z + 7], [T.x - T.r - 4, T.x + T.r + 4, T.z - T.r - 4, T.z + T.r + 8], ...BIRDS.slice(1, 3).flatMap(b => b.at.map(([x, z]) => [x - 5, x + 5, z - 4, z + 13]))]
   // (nor any tree where the drum swings)
   s.noTree = inRideWay
-  tower(s); coffee(s); valves(s); race(s); shortcut(s); bowling(s); drums(s); cat(s); sauna(s); safety(s); perches(s)
+  tower(s); coffee(s); valves(s); race(s); shortcut(s); bowling(s); drums(s); sauna(s); safety(s); perches(s)
 }
 export { CONE, GOLD }
