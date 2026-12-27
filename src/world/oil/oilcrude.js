@@ -116,7 +116,7 @@ function column(s) {
     s.bar(3.6 * e, y - .2, .5, 2.3 * e, y - 1.9, .5, .12, C.beam); s.bar(3.6 * e, y - .2, -.5, 2.3 * e, y - 1.9, -.5, .12, C.beam)
     // the stairs up to the gallery over it: by the south from the third, by the north from the two others
     if (k) { const up = PRODUCTS[k - 1].y - y; flight(s, y, east ? -WIND.cut : PI - WIND.cut, -(PI - WIND.cut * 2), up) }
-    for (const a of [e * -.0 + (east ? .75 : PI - .75), east ? -1.05 : PI + 1.05]) { const R = ring - .06; lampPost(s, cos(a) * R, y, sin(a) * R, 2.35, .85) }
+    for (const a of [(east ? .75 : PI - .75), east ? -1.05 : PI + 1.05]) { const R = ring - .06; lampPost(s, cos(a) * R, y, sin(a) * R, 2.35, .85) }
     // a manway on davit arms, where one can come at it
     const mz = r - .12; s.at(0, y + 1.25, 0, k === 2 ? 1 : 0, () => {
       const mx = k % 2 ? -1.1 : 1.1; if (k === 2) return
@@ -152,7 +152,7 @@ function column(s) {
 // a product's way out: from the shell, down past the galleries under it and out to its pump, a ring of its colour on every storey
 const PUMP_Z = -8.6, pumpX = k => -4.2 + k * 2.8
 function draw(s, q, k) {
-  const { r } = COLUMN, w = .15, y = q.y + 1.1, z0 = -sqrt(r * r - q.x * q.x), z = -sqrt(2.98 ** 2 - q.x * q.x), low = .95 + k * .0, px = pumpX(k)
+  const { r } = COLUMN, w = .15, y = q.y + 1.1, z0 = -sqrt(r * r - q.x * q.x), z = -sqrt(2.98 ** 2 - q.x * q.x), low = .95, px = pumpX(k)
   clad(s, [[q.x, y, z0 + .1], [q.x, y, z], [q.x, low, z], [q.x, low, z - .9 - k * .45], [px, low, z - .9 - k * .45], [px, low, PUMP_Z + 1.75]], w)
   flange(s, q.x, y, (z0 + z) / 2 + .05, w, 'z'); valve(s, q.x, q.y + .5, z, w, 'y', [0, 0, -1]); s.post(q.x, z, w + .03, 0, y + .1)
   for (let i = k; i < PRODUCTS.length; i++) { const f = PRODUCTS[i].y; if (i > k) mark(s, q.x, f + 1.45, z, w, 'y', q.id); mark(s, q.x, f - 1.2, z, w, 'y', q.id, .5) }
@@ -180,7 +180,7 @@ function pumps(s) {
   PRODUCTS.forEach((q, k) => {
     const x = pumpX(k); pumpSet(s, x, PUMP_Z, q.id); dial(s, x + .3, 1.75, PUMP_Z + 1.02, 0, 4, .1)
     // on over everybody's heads, painted from end to end: west and then south into the rack; the heavy oil east, to the cracker
-    const y = 3.7 + k * .0, z = PUMP_Z + .86
+    const y = 3.7, z = PUMP_Z + .86
     if (q.id !== 'heavy') { const u = -6.5 - k * .5, v = z - 1.2 - k * .45; s.pipe([[x, y - .2, z], [x, y, z], [x, y, v], [u, y, v], [u, y, 7.6], [u, 7.3, 7.6], [u, 7.3, 11.6]], .13, INK[q.id], { seg: 10 }); for (const w of [-2, 4]) s.lathe(u, y, w, [[.13, -.16], [.15, -.16], [.15, .16], [.13, .16]], C.white, { axis: 'z', seg: 12, sharp: true }) } else s.pipe([[x, y - .2, z], [x, y, z], [x, y, -10.4], [33.2, y, -10.4], [33.2, 2.6, -10.4], [33.2, 2.6, -11.2]], .13, INK.heavy, { seg: 10 })
     s.sign(q.name, x, .16, PUMP_Z + 1.52, 1.1, .2, 0, { bg: css(q.id), fg: q.fg, glow: .3 })
   })
