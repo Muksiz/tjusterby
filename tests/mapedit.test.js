@@ -334,6 +334,15 @@ describe('heights, ramps, roads taken away and undoing', () => {
     expect(lateRoads(N, 'main', t)).toEqual([])
     expect(N.segs.s2).toBeUndefined()
   })
+  test("a road built from another's end makes a junction of it, and taken back an end again", () => {
+    const N = { ...road(), seq: { n: 100, s: 100, v: 1 } }, seg = Object.values(N.segs)[0], end = N.nodes[seg.a]
+    end.kind = 'end'
+    const before = JSON.stringify(N), snap = netSnap(N), [x, z] = seg.pts[0], q = seg.pts.at(-1), l = Math.hypot(x - q[0], z - q[1])
+    expect(applyRoadEdit(N, { op: 'build', type: 'vag', at: [x, z], to: [x + (x - q[0]) / l * 60, z + (z - q[1]) / l * 60], on: [1, 0], under: 1 })).toBeTruthy()
+    expect(N.nodes[seg.a].kind).toBe('plain')
+    putBack(N, netDiff(N, snap).back)
+    expect(N.nodes[seg.a].kind).toBe('end'); expect(Object.keys(N.segs)).toEqual(Object.keys(JSON.parse(before).segs))
+  })
   test('a new road is built after the rest, joined to the road it ends on, and what is done to it comes after that', () => {
     const N = { ...road(), seq: { n: 100, s: 100, v: 1 } }, n = Object.keys(N.segs).length
     // (from out in the open to the middle of the road at x 200)
