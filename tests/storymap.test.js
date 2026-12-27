@@ -113,7 +113,7 @@ test('developer mode and the tools have no dark, and no shader for it', () => {
 
 test('the house opens the map and the refinery returns to its door', () => {
   const entries = []
-  const world = { host() {}, setCars() {}, enterWalk(...args) { entries.push(args) } }
+  const world = { host() {}, prepareCars() {}, setCars() {}, enterWalk(...args) { entries.push(args) } }
   goOutside(world, new URLSearchParams('at=hem'))
   expect(entries).toHaveLength(0)
   goOutside(world, new URLSearchParams('at=hal'))
