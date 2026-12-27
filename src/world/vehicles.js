@@ -368,13 +368,13 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     if (along <= 0 || along > reach + h + half || Math.abs(dx * fz - dz * fx) > lat || Math.abs(py - y) > 2.5 || hx * fx + hz * fz < -.3) return Infinity
     return along - h - half
   }
-  // laneBusy(o, half, self, back, front): is anything going o's way beside it, within its lane or the next (a bus in a
+  // besideBusy(o, self, back, front): is anything going o's way beside it, within its lane or the next (a bus in a
   // bay: the lane it pulls out into), from back behind its middle to front ahead of it?
   const besideIn = (x, y, z, fx, fz, px, py, pz, hx, hz, back, front) => {
     const dx = px - x, dz = pz - z, along = dx * fx + dz * fz
     return along > -back && along < front && Math.abs(dx * fz - dz * fx) < 5.4 && Math.abs(py - y) < 2.5 && hx * fx + hz * fz > .5
   }
-  function laneBusy(o, self, back, front) {
+  function besideBusy(o, self, back, front) {
     const x = o.position.x, y = o.position.y, z = o.position.z, fx = Math.cos(o.rotation.y), fz = -Math.sin(o.rotation.y)
     for (const m of movers) if (m.ref !== self && besideIn(x, y, z, fx, fz, m.x, m.y, m.z, m.hx, m.hz, back + m.half, front + m.half)) return true
     // (the cars from the grid, gridCars: those beside it are within its reach back or ahead and 5.4 to the side)
@@ -401,7 +401,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // within r of (x, z) either way (every one within r, and some further), in the list's order (so the first of two
   // equally near still wins, as when going through the whole list). One list for its answers, reused: not to be asked
   // again while going through it
-  const CELL = 43
+  const CELL = 43, byIndex = (a, b) => a - b
   const cellKey = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL)
   function grid() {
     // (used: the cells with something in them, so that clearing them doesn't go through every cell there ever was)
@@ -427,12 +427,12 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         out.length = 0
         const i1 = Math.floor((x + r) / CELL), j0 = Math.floor((z - r) / CELL), j1 = Math.floor((z + r) / CELL)
         for (let a = Math.floor((x - r) / CELL); a <= i1; a++) for (let b = j0; b <= j1; b++) { const L_ = cells.get(a * 65536 + b); if (L_) for (const j of L_) out.push(j) }
-        return out.length > 1 ? out.sort((a, b) => a - b) : out
+        return out.length > 1 ? out.sort(byIndex) : out
       },
     }
   }
-  // the cars on the road (c.P, not waiting off it), made at the start of each frame (for the fleets' looks) and again in
-  // updateCars; and the player's vehicles, movers, made with them (moverHalf, moverHw: the longest and widest of them)
+  // the cars on the road (c.P, not waiting off it), made at the start of each frame, and each moved
+  // on in it as it drives (updateCars); and the player's vehicles, movers, made with them (moverHalf, moverHw: the longest and widest of them)
   const carGrid = grid(), moverGrid = grid()
   let moverHalf = 0, moverHw = 0
   function gridCars() {
@@ -772,9 +772,9 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // The fleets' paths round a roundabout are their 'ring' pieces (infra.js ringWay). Before each (on its way in, either way
   // along the path) a vehicle stops at the give-way line, the ring's outer edge, while anything on the ring is coming up to
   // where it joins it, or is there (ringYield: the share of its speed it may run at)
-  const RBS = (L.map.roundabouts ?? []).map(rb => ({ C: rb.at, ro: rb.ro, ri: rb.ri, rl: (rb.ro + rb.ri) / 2 }))
-  // (the roundabouts themselves, from the road graph)
-  const RINGS = (L.net?.graph?.nodes ?? []).filter(n => n.ring).map(({ ring: g }) => ({ C: g.at, ro: g.ro, ri: g.ri, rl: (g.ro + g.ri) / 2 }))
+  // (RINGS: the roundabouts, from the road graph; read again when the roads change, retraffic)
+  const ringsNow = () => (L.net?.graph?.nodes ?? []).filter(n => n.ring).map(({ ring: g }) => ({ C: g.at, ro: g.ro, ri: g.ri, rl: (g.ro + g.ri) / 2 }))
+  let RINGS = ringsNow()
   const RING_ARM = .2
   // The dump trucks' paths are driven out and back the same way, but a roundabout only one way round: back (dir -1) over a
   // path's 'ring' pieces a truck goes on round the ring the same way, the rest of the way round from where it came
@@ -782,8 +782,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // it goes out, span, and back; ringK: how much faster its clock runs there, so it keeps its pace)
   // (not a way home of its own, P.hem: that one is laid out the right way round for the trip back)
   const rbacks = P => {
-    if (P.rback) return P.rback
-    P.rback = []
+    if (P.rback && P.rbackGen === roadGen) return P.rback
+    P.rback = []; P.rbackGen = roadGen
     if (P.isHem) return P.rback
     for (let i = 0; i < P.n; i++) {
       if (P.ids?.[i] !== 'ring' || (i > 0 && P.ids[i - 1] === 'ring')) continue
@@ -796,6 +796,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       for (let k = i + 1; k <= j; k++) span += Math.atan2(Math.sin(ang(k) - ang(k - 1)), Math.cos(ang(k) - ang(k - 1)))
       // (on by the far arm's way in and off by the near one's way out, RING_ARM round from the lanes the path runs in)
       const way = Math.sign(span) || -1, back = Math.PI * 2 - Math.abs(span) - 2 * RING_ARM
+      // (nearly all the way round going out: next to nothing left of the ring to come back by)
+      if (back < .2) continue
       P.rback.push({ a: P.s[i], b: P.s[j], rb, tB: ang(j) + way * RING_ARM, way, back, k: Math.abs(span) / back, y: P.y[i] })
     }
     return P.rback
@@ -820,14 +822,14 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     return true
   }
   function ringRuns(P) {
-    if (P.rings) return P.rings
-    P.rings = []
-    if (!RBS.length || !P.ids) return P.rings
+    if (P.rings && P.ringGen === roadGen) return P.rings
+    P.rings = []; P.ringGen = roadGen
+    if (!RINGS.length || !P.ids) return P.rings
     const d = (i, rb) => Math.hypot(P.x[i] - rb.C[0], P.z[i] - rb.C[1])
     for (let i = 0; i < P.n; i++) {
       if (P.ids[i] !== 'ring' || (i > 0 && P.ids[i - 1] === 'ring')) continue
       let j = i; while (j < P.n - 1 && P.ids[j + 1] === 'ring') j++
-      const rb = RBS.find(rb => d(i, rb) < rb.ro + 6)
+      const rb = RINGS.find(rb => d(i, rb) < rb.ro + 6)
       if (!rb) continue
       // (joining: where the way first reaches the ring's middle, and the stop line short of the ring's edge, each way)
       let eA = i; while (eA < j && Math.abs(d(eA, rb) - rb.rl) > .8) eA++
@@ -874,13 +876,15 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // off, d, whether it is on a side road, whether it goes now), for the cars. And off a ramp onto the E18 a big vehicle
   // slows down and waits for the E18's traffic to pass (mergeYield). Stuck for long (STALL) one goes anyway, for BOSS
   // seconds: through a red light if it must, the others giving way to it
-  const G = L.net.graph, JN = new Set((G?.nodes ?? []).filter(N => !N.ring && !N.side && N.m.reduce((a, m) => a + (m.end === null ? 2 : 1), 0) >= 3))
+  // (JN is made again when the roads change: retraffic)
+  const junctionsNow = () => new Set((L.net.graph?.nodes ?? []).filter(N => !N.ring && !N.side && N.m.reduce((a, m) => a + (m.end === null ? 2 : 1), 0) >= 3))
+  let JN = junctionsNow(), roadGen = 0
   const majorAt = (N, id) => { const m = N.m.find(q => q.id === id); return !m || m.end === null || !N.m.some(q => q.end === null) }
   const BIG_PATIENT = 6, STALL = 30, BOSS = 8
   // where P passes the junctions: { N, s, idB, idA: the road before it and after it along P }, cached on P
   function jPasses(P) {
-    if (P.jp) return P.jp
-    P.jp = []
+    if (P.jp && P.jpGen === roadGen) return P.jp
+    P.jp = []; P.jpGen = roadGen
     if (!P.ids) return P.jp
     for (const N of JN) {
       // (within the cars' box of it, JBOX.road, as traffic.js reads their passes: a tight turn cuts its corner further from
@@ -1194,8 +1198,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
             if (it.P.pull && c && !(v.ghost > 0)) {
               const key = c.stop != null ? c.leg * 10 + c.stop : null, pulling = it.P.pull.some(([a, b]) => c.s >= a && c.s <= b)
               if (key != null && c.wait > 0 && c.wait < BUS_BLINK && v.outOf !== key) {
-                if (laneBusy(v.obj, v, half - BUS_BESIDE, half + 8)) { f = 0; why = true; rs = 'busout' } else v.outOf = key
-              } else if (pulling && laneBusy(v.obj, v, half - BUS_BESIDE, half + 1.5)) { f = 0; rs = 'busout' }
+                if (besideBusy(v.obj, v, half - BUS_BESIDE, half + 8)) { f = 0; why = true; rs = 'busout' } else v.outOf = key
+              } else if (pulling && besideBusy(v.obj, v, half - BUS_BESIDE, half + 1.5)) { f = 0; rs = 'busout' }
               else if (key == null && !pulling) v.outOf = null
             }
           }
@@ -1522,6 +1526,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       for (const [g, u] of rigs) if (!list.includes(u)) { if (g.userData.trailer) hitch(g, null, root); root.remove(g); rigs.delete(g) }
       if (!kit || kit.phase === 'wait') return
       const K = kit, v = K.v
+      // (its truck sent elsewhere on the way out to fetch it, to coffee or home: another is called)
+      if (K.phase === 'fetch' && v && list.includes(v) && !v.stuck && !v.turn && v.P !== K.P) { useRig(v, false); K.v = null; K.phase = 'call'; return }
       // (its truck gone, or sent elsewhere while towing: the kit is back at the yard. Its way home may be another, P.hem)
       if (v && (!list.includes(v) || v.stuck || ((K.phase === 'out' || K.phase === 'home') && v.P !== K.P && !(K.phase === 'home' && v.P === K.P.hem) && !v.turn))) { if (v.rig) useRig(v, false); endKit(); return }
       K.t += dt
@@ -1907,6 +1913,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     if (!v) return null
     dumpers.list.splice(i, 1); all.splice(all.indexOf(v.obj), 1)
     const o = v.obj
+    // (out as the tractor for the excavator's trailer: the truck itself is what burns. kitStep takes its tractor away)
+    o.visible = true; v.rig = null
     // pushed onto the verge, out of the other trucks' way
     o.position.x += Math.sin(o.rotation.y) * 6; o.position.z += Math.cos(o.rotation.y) * 6; o.position.y -= .3
     const { x, y, z } = o.position
@@ -2162,6 +2170,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // (mine: the passes a car has claimed, in order; claims: node -> Map(car -> its pass there))
   const drop = (c, J) => { claims.get(J.node)?.delete(c); c.mine = c.mine.filter(K => K !== J) }
   const take = (c, J) => { if (!claims.has(J.node)) claims.set(J.node, new Map()); claims.get(J.node).set(c, J); c.mine.push(J) }
+  // (does it still wait for its turn there? Not one towed, faded out for the night, or driving through)
+  const waitsAt = (f, node) => !!f?.P && !f.stuck && !(f.wait > 0) && !(f.ghost > 0) && shown(f) && f.P.nodes[nextOpen(f)]?.node === node
   const release = c => { for (const J of c.mine) claims.get(J.node)?.delete(c); c.mine = [] }
   // the next junction on c's tour it has not claimed (one it has may be followed by another close behind)
   const nextOpen = c => { const N = c.P.nodes; let k = c.ni; while (k < N.length && (c.s > N[k].sOut || c.mine.includes(N[k]))) k++; return k }
@@ -2328,7 +2338,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       if (k0 > 0 && k1 <= AHEAD) for (let k = k0; k <= k1; k++) {
         const a = c.ahead, q = k * 3, x = a[q], z = a[q + 2]
         // (its way there, fx fz: one coming the other way is in the other lane and takes no room, signal.js carTakes)
-        const nl = Math.hypot(a[q + 3] - x, a[q + 5] - z), fx = nl > 1e-3 ? (a[q + 3] - x) / nl : c.hx, fz = nl > 1e-3 ? (a[q + 5] - z) / nl : c.hz
+        // (the last point has none after it: the way there from the one before)
+        const e = k < AHEAD ? q : q - 3, ex = a[e + 3] - a[e], ez = a[e + 5] - a[e + 2], nl = Math.hypot(ex, ez), fx = nl > 1e-3 ? ex / nl : c.hx, fz = nl > 1e-3 ? ez / nl : c.hz
         for (const j of nearCars(x, z, 2)) { const o = cars[j]; if (o !== c && o.P && o.wait <= 0 && !(o.ghost > 0) && shown(o) && o.v < 1.5 && carTakes(x, z, fx, fz, o, 1.6) && Math.abs(o.y - a[q + 1]) < 2) { c.jwhy = 'box'; return to - 1.5 } }
         // (and at traffic lights a truck or a bus there, standing or not: the box must be clear when the light turns)
         if (lt) for (const m of movers) { if (moverTakes(x, z, fx, fz, m) && Math.abs(m.y - a[q + 1]) < 3) { c.jwhy = 'box'; return to - 1.5 } }
@@ -2352,7 +2363,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     // (only with nobody in its lane before it: one in a queue waits behind the car ahead, claiming nothing; at a
     // roundabout's give-way line it may, since it is looked at again until it is over it)
     const clear = free > to - 1 || J.sL != null
-    if (!clash && !clash2 && clear && (!first || first === c || first.P?.nodes[nextOpen(first)]?.node !== J.node)) {
+    if (!clash && !clash2 && clear && (first === c || !waitsAt(first, J.node))) {
       take(c, J); if (pair) take(c, J2)
       c.jw = 0
       prio.delete(J.node)
@@ -2361,7 +2372,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     // waiting (only one that is next in its lane counts)
     if (clear) {
       c.jw = (c.jw || 0) + dt
-      if (c.jw > PATIENCE && (!first || first.P?.nodes[nextOpen(first)]?.node !== J.node || (first.jw || 0) < c.jw)) prio.set(J.node, c)
+      if (c.jw > PATIENCE && (!waitsAt(first, J.node) || (first.jw || 0) < c.jw)) prio.set(J.node, c)
     }
     return to - 1.5
   }
@@ -2471,7 +2482,6 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       for (let q = 6; q <= AHEAD * 3; q += 3) { const x = a[q], z = a[q + 2]; if (x < x0) x0 = x; else if (x > x1) x1 = x; if (z < z0) z0 = z; else if (z > z1) z1 = z }
       c.abox[0] = x0; c.abox[1] = z0; c.abox[2] = x1; c.abox[3] = z1
     }
-    gridCars()
     // then how fast each may go: as fast as the road allows, and no faster than lets it stop behind whatever is in its
     // way ahead (another car on the stretch it is about to drive, unless coming the other way)
     for (let i = 0; i < cars.length; i++) {
@@ -3094,6 +3104,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   function retraffic(gone = []) {
     L.speedLimit?.refresh?.()
     TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [], TRIPS)
+    RINGS = ringsNow(); JN = junctionsNow(); roadGen++
     const G = new Set(gone)
     for (const c of cars) {
       if (!c.P || c.ragg || c.wait > 0 || !c.P.rid?.some(id => G.has(id) || !L.net.graph.roads[id])) continue
@@ -3479,7 +3490,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     showBoxes(on) { boxesOn = on ?? !boxesOn; if (!boxesOn) boxLines.visible = false; else drawBoxes(); return boxesOn },
     // the E18 blockade: { x, z } while it stands, null when the road is open
     setGate(g) {
-      if (g && gate && g.x === gate.x && g.z === gate.z) return
+      if (g ? gate && g.x === gate.x && g.z === gate.z : !gate) return
       gate = g; gateS.clear(); gateGen++
     },
   }

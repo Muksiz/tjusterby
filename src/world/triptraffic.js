@@ -139,11 +139,11 @@ export function createTripTraffic({ rnd = Math.random, looks = 1, count = COUNT,
       }
       return out
     },
-    // the player ran into one (its ref), pushing it (nx, nz), closing at kmh
+    // the player ran into one (its ref), closing at kmh; (nx, nz) points from it towards the player: it is pushed the other way
     hit(c, nx, nz, kmh) {
       const force = Math.min(1.4, kmh / 65)
       along(c.s, _p)
-      const side = -nx * _p.dz + nz * _p.dx
+      const side = nx * _p.dz - nz * _p.dx
       c.v *= .3; c.hitT = Math.min(2.6, Math.max(c.hitT, .6 + kmh / 48))
       c.offV += side * force * 9; c.spinV += (side >= 0 ? 1 : -1) * force * 2.4
     },
