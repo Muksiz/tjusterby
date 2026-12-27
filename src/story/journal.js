@@ -15,12 +15,13 @@ const mail = S => S.mails.naste ? [{ text: 'Läs e-posten', done: S.mails.naste.
 // (there: the men by the hole have been seen, or one has been in through it)
 const there = ({ seen, begun, done }) => seen || begun || done
 const HOLE = 'Ta dig in genom hålet i staketet'
-// the first mission outside its level: the mail, and the hole once the player has been there. (No word of the drive: the game
+// the first mission outside its level: the mail, and the hole once the mail has told of it, or the player has been there. (No word of the drive: the game
 // always starts at home, so it would be struck off and have to be done again; the map shows where it is)
 function wayToNaste(S) {
   const M = S.missions.naste, arrived = there(M), items = mail(S)
+  const told = S.mails.naste?.read
   // (the men are gone once night has fallen, or whoever waited for it has been in)
-  if (arrived) items.push({ text: M.nightfall || M.begun || M.done ? HOLE : 'Kom tillbaka till hålet i staketet när det är mörkt', done: M.done })
+  if (arrived || told) items.push({ text: !arrived || M.nightfall || M.begun || M.done ? HOLE : 'Kom tillbaka till hålet i staketet när det är mörkt', done: M.done })
   if (M.done) items.push({ text: 'Åk hem och sov', done: M.slept })
   return items
 }
@@ -31,7 +32,7 @@ const wayToHall = ({ missions: { simmaren: M } }) => [{ text: 'Ta badväskan vid
 const DONE = {
   naste: S => {
     const M = S.missions.naste, { begun, photos } = M
-    return [...mail(S), ...[[begun, HOLE], [met(M), 'Träffa visselblåsaren och skaffa arbetskläder'], [photos.fat, 'Hitta tecken på vad Eagle S ska lasta'], [photos.skepp, 'Ta en bild av Eagle S'], [isHome(M) || M.bensa === 'famnen', 'Ta tillbaka bilderna från katten'], [isHome(M), 'Ta hem Bensa till hennes husse'], [isHome(M) && hasKeys(M), 'Hitta husses nycklar i gamla delen'], [isHome(M) && isOpen(M), 'Få dörren till kontrollhuset öppnad'], [M.cult || metThem(M), INSIDE.null], [metThem(M), 'Knäböj för ledaren']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
+    return [...mail(S), ...[[begun, HOLE], [met(M), 'Träffa visselblåsaren och skaffa arbetskläder'], [photos.fat, 'Ta en bild av arseniken i lager 5'], [photos.skepp, 'Ta en bild av Eagle S'], [isHome(M) || M.bensa === 'famnen', 'Ta tillbaka kameran från katten'], [isHome(M), 'Ta med dig Bensa till huvudporten'], [isHome(M) && hasKeys(M), 'Hitta husses nycklar i gamla delen'], [isHome(M) && isOpen(M), 'Få dörren till kontrollhuset öppnad'], [M.cult || metThem(M), INSIDE.null], [metThem(M), 'Knäböj för ledaren']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
   },
   simmaren: S => STEPS.slice(0, STEPS.indexOf(S.missions.simmaren.step)).map(k => ({ text: GOALS[k], done: true })),
 }
@@ -66,4 +67,13 @@ export function journalOf(S, level = null, room = null) {
       entries: [...g.all].sort((a, b) => a.done - b.done).map(a => ({ title: a.title, where: a.place, text: a.text, progress: a.progress, done: a.done, at: a.at ? a.id : null })),
     })),
   }]
+}
+
+// What is next, in words, for the line that always stands over the view in first person (main.js), or null: nothing is left.
+// In a level it is what the player has chosen to follow there (S.follow: wayfind.js), or else its mission; at home, out on the
+// map and in a level whose mission is done, the first step left of those told of at home
+export function nextOf(S, level = null) {
+  const list = level ? activitiesOf(level, S).filter(a => !a.done && a.kind !== 'other') : []
+  const now = list.find(a => a.id === S.follow[level]) ?? list.find(a => a.kind === 'main')
+  return now ? now.text : journalOf(S).flatMap(s => s.items).find(i => !i.done)?.text ?? null
 }

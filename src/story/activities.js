@@ -15,7 +15,7 @@ import { HALL } from '../world/oil/oilcult.js'
 import { DRUMS_AT, LANE, LIFT, RACE, SPEAKER } from '../world/oil/oilside.js'
 import { ROOMS as HALLS, SPIRAL } from '../world/bath/bathplan.js'
 import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
-import { bensaAt, isHome } from './bensa.js'
+import { bensaAt, hasPhotos, isHome } from './bensa.js'
 import { isOpen, keysAt } from './keys.js'
 import { metThem, nasteGoal } from './naste.js'
 import { sideOf } from './side.js'
@@ -33,8 +33,8 @@ const of = (n, all) => `${n} av ${all}`, spot = ({ x, z }, place) => ({ at: { x,
 const insideAt = M => M.cult === 'mote' || M.end ? spot(HALL, 'Under kontrollbyggnaden') : spot(CONTROL, 'Kontrollbyggnaden')
 function nasteAt(M) {
   if (M.done) return spot(HOLE, 'Hålet i staketet')
-  if (M.step === 'lager') return spot(LADDER, 'Lager 5')
-  if (M.photos.skepp) return metThem(M) ? spot(HOLE, 'Hålet i staketet') : !isHome(M) && !M.cult ? spot(bensaAt(M).goal, bensaAt(M).place)  : !isOpen(M) ? spot(keysAt(M).goal, keysAt(M).place) : insideAt(M)
+  if (M.step === 'lager' && (hasPhotos(M) || M.photos.fat)) return spot(LADDER, 'Lager 5')
+  if (hasPhotos(M)) return metThem(M) ? spot(HOLE, 'Hålet i staketet') : !isHome(M) && !M.cult ? spot(bensaAt(M).goal, bensaAt(M).place)  : !isOpen(M) ? spot(keysAt(M).goal, keysAt(M).place) : insideAt(M)
   if (M.step === 'in' && !met(M)) return M.tip === 'torn' ? spot(WAITS, 'Sydvästra tornet') : spot(ROOM, 'Omklädningen')
   return spot(middle([STORE.x0, STORE.x1, STORE.z0, STORE.z1]), 'Lager 5')
 }

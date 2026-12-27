@@ -1,5 +1,5 @@
 // Bensa in the first mission as she is seen and heard (rules: bensa.js, places: world/oil/oilbensa.js): the cat herself on her
-// way, her paw prints, the barrels, the sandwich and the film roll, her owner at the main gate, and how she is
+// way, her paw prints, the barrels, the sandwich and the player's camera, her owner at the main gate, and how she is
 // carried: in the player's arms, in a bicycle's basket or at a van's wheel. Part of nasteworld.js, loaded with the refinery. By day,
 // once the mission is done, she sleeps beside her owner.
 import * as THREE from 'three/webgpu'
@@ -11,38 +11,38 @@ import { STEERED } from '../assets/oil/van.js'
 import { createWalker } from '../assets/people/walker.js'
 import { merge } from '../world/kit.js'
 import { Buf, PAINT as C, paint } from '../world/oil/oilkit.js'
-import { BARREL, BARRELS, OWNER, PLATE_AT, TABLE, floorAt, legs, openBarrel, sandwich } from '../world/oil/oilbensa.js'
-import { BENSA_LINES, EATS, comes, createBensa, createPaws, isHome, wants } from './bensa.js'
+import { BARREL, BARRELS, CRATES, OWNER, SANDWICH, floorAt, legs, openBarrel, sandwich } from '../world/oil/oilbensa.js'
+import { BENSA_LINES, EATS, createBensa, createPaws, guards, hasCamera, isHome, sits, wants } from './bensa.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const PAW = paint(0xb5a589, .5), FAR = 110
-// how long a barrel takes to fall (s), and how long each of her lines stays
-const FALLS = .55, SAID = 5
+// how long a barrel takes to fall, how long each of her lines stays, and how long before she says no again to whoever wants past her (s)
+const FALLS = .55, SAID = 5, NO = 6
 // at the wheel of a van: on the driver's lap, across from the right, a paw on each side of the rim's top. She looks where she steers
 const LAP = { x: .87, y: .92, z: -.39, a: .4 }
 
 // M: naste.js's; hooks: nasteworld.js's: line, save, paper, films, taken(): something else has the player's hands or ears just now
 export function createBensaWorld(M, hooks) {
   const K = M.kept, say = (l, secs = SAID) => hooks.line(l, secs)
-  let ctx = null, her = null, rolf = null, tail = null, roll = null, food = null, prints = {}, held = null, bike = null, basket = null, van = null, cab = null, barrels = [], meow = 3, told = 0, vWas = 0, still = 0, dropped = false
-  const owner = { walker: null, taken: false }
+  let ctx = null, her = null, rolf = null, tail = null, cam = null, food = null, prints = {}, held = null, bike = null, basket = null, van = null, cab = null, barrels = [], meow = 3, told = 0, vWas = 0, still = 0, no = NO, had = true
+  const feet = { z: 0 }, owner = { walker: null, taken: false }
   const holds = [new THREE.Vector3(), new THREE.Vector3()], inv = new THREE.Matrix4(), drives = createPaws(), tipped = BARRELS.map(() => 0)
   const sound = (n, ...a) => ctx?.sound(n, ...a)
   const B = createBensa(K, hooks.films ?? { state: () => 'saknas', play: async () => {}, drop() {} }, (what, k) => {
-    if (BENSA_LINES[what]) say(BENSA_LINES[what], what === 'stold' || what === 'tack' ? 7 : SAID)
+    if (BENSA_LINES[what]) say(BENSA_LINES[what], what === 'stold' || what === 'tack' ? 7 : what === 'kamera' ? 3 : SAID)
     if (what === 'stold') { sound('page'); sound('meow', .8) } else if (what === 'fel') { sound('dong', 150 + k * 9, .9); sound('hiss') } else if (what === 'hittad') { sound('dong', 120, .8); sound('meow', 1) }
-    else if (what === 'gomd') sound('thud'); else if (what === 'hopp') sound('whoosh', .4); else if (what === 'tank' || what === 'hungrig' || what === 'hemma') sound('meow', .8)
-    else if (what === 'rulle') { dropped = true; sound('bump', .15) } else if (what === 'famnen') { dropped = false; sound('purr'); sound('chime'); say(BENSA_LINES.famnen, 3) } else if (what === 'slut') sound('purr')
+    else if (what === 'gomd') sound('thud'); else if (what === 'hopp') sound('whoosh', .4); else if (what === 'hungrig' || what === 'hemma') sound('meow', .8)
+    else if (what === 'kamera') { sound('purr'); sound('chime') } else if (what === 'famnen') sound('meow', .7); else if (what === 'slut') sound('purr')
     hooks.save()
   })
   const mesh = b => { const g = new THREE.Group(); for (const k of [].concat(b)) if (k.m) g.add(new THREE.Mesh(bufGeometry(k), ctx.air.solid)); return g }
   const solid = parts => new THREE.Mesh(bakeModel(new THREE.Mesh(merge(parts), new THREE.MeshBasicMaterial({ vertexColors: true })), { gloss: .15 }), ctx.air.solid)
-  // her prints along one stretch: on the ground under the pipe too, where the soot off her paws has fallen; none in a leap
+  // her prints along one stretch; none in a leap or on the stairs
   function trail(pts) {
     const b = new Buf(), dot = (x, y, z, r) => { const v = (a, d) => b.v(x + cos(a) * d, y, z + sin(a) * d, 0, 1, 0, PAW), m = v(0, 0); for (let k = 0; k < 6; k++) b.t(m, v(k / 6 * PI * 2, r), v((k + 1) / 6 * PI * 2, r)) }
     let d = 0, n = 0
     for (let i = 1; i < pts.length; i++) {
-      const p = pts[i - 1], q = pts[i], l = hypot(q.x - p.x, q.z - p.z); if (q.leap || l < .01) { d = 0; continue }
+      const p = pts[i - 1], q = pts[i], l = hypot(q.x - p.x, q.z - p.z); if (q.leap || l < .01 || abs(q.y - p.y) > l * .35) { d = 0; continue }
       const ux = (q.x - p.x) / l, uz = (q.z - p.z) / l
       for (; d < l; d += .55, n++) { const e = n % 2 ? .1 : -.1, x = p.x + ux * d - uz * e, z = p.z + uz * d + ux * e, y = (p.up && q.up ? p.y + (q.y - p.y) * d / l : floorAt(x, z)) + .05; dot(x, y, z, .062); for (const w of [-.068, -.023, .023, .068]) dot(x + ux * (.092 - abs(w) * .3) - uz * w, y, z + uz * (.092 - abs(w) * .3) + ux * w, .026) }
       d -= l
@@ -67,19 +67,23 @@ export function createBensaWorld(M, hooks) {
       const one = mesh(part(openBarrel)); barrels = BARRELS.map((b, i) => { const g = i ? one.clone() : one; g.position.set(b.x, floorAt(b.x, b.z), b.z); g.rotation.order = 'YXZ'; c.scene.add(g); return g })
       tail = mesh(catTailOut()); tail.rotation.z = -.9; c.scene.add(tail)
       food = mesh(part(sandwich)); c.scene.add(food)
-      // (a roll of 35 mm film: between her teeth, and on the ground when she lets go of it)
-      roll = mesh(part(s => { s.lathe(0, 0, 0, [[0, -.022], [.0125, -.022], [.0125, .022], [0, .022]], C.yellow, { seg: 12, axis: 'z' }); for (const e of [-1, 1]) s.lathe(0, 0, e * .023, [[0, -.002], [.0135, -.002], [.0135, .002], [0, .002]], C.black, { seg: 12, axis: 'z' }); s.box(.022, -.012, 0, .022, .002, .034, C.dark) }))
+      // (the player's camera, by its strap between her teeth)
+      cam = mesh(part(s => {
+        s.rbox(0, -.13, 0, .034, .058, .1, .008, C.black, { n: 1 }); s.box(0, -.082, 0, .035, .011, .1, C.silver); s.box(0, -.072, 0, .022, .014, .03, C.black)
+        s.lathe(.017, -.106, .006, [[.021, 0], [.021, .012], [.018, .013], [.018, .03], [.013, .031], [0, .025]], C.dark, { seg: 14, axis: 'x' }); s.cyl(0, -.072, .036, .006, .006, C.red, { seg: 8 })
+        for (const e of [-1, 1]) s.bar(0, -.082, e * .048, 0, .004, e * .014, .007, C.naste, { h: .003 }); s.bar(0, .004, -.016, 0, .004, .016, .007, C.naste, { h: .003 })
+      })); her.head.add(cam); cam.position.set(.104, -.034, 0)
     },
     // her owner, for whoever has more for him to do once her step of the mission is over: set taken, and he is no longer posed or stood in the way of here.
     // over: she is home, and the film shown or passed
     owner, get over() { return isHome(K) && !B.busy },
     // (nor may anything more be carried)
-    get full() { return K.bensa === 'famnen' || B.food === 'hand' }, get busy() { return B.busy },
+    get full() { return K.bensa === 'famnen' || K.bensa === 'mat' }, get busy() { return B.busy },
     off(s) {
       switch (s.id) {
         case 'fat': return K.bensa !== 'fat' || B.running || B.cat.how !== 'gomd' || B.fallen.includes(s.n)
-        case 'macka': return M.done || K.bensa !== 'macka' || B.food !== 'bord' || B.running
-        case 'laggmacka': return B.food !== 'hand'
+        case 'macka': return M.done || K.bensa !== 'macka' || B.running
+        case 'gemacka': return M.done || B.food !== 'hand'
         case 'husse': return K.bensa !== 'famnen'
         default: return false
       }
@@ -88,7 +92,7 @@ export function createBensaWorld(M, hooks) {
       switch (s.id) {
         case 'fat': return B.look(s.n)
         case 'macka': if (!B.take()) return false; sound('page'); return true
-        case 'laggmacka': if (!B.put()) return false; sound('bump', .1); return true
+        case 'gemacka': return B.feed()
         case 'husse': return B.give()
         default: return false
       }
@@ -100,9 +104,12 @@ export function createBensaWorld(M, hooks) {
       if (drives.grabbed) { if (!told) say(['Bensa', 'Mjau. (Det betyder: hem, tack.)']); if (told++ % 4 === 0) sound('meow', .7) }
       return pull
     },
-    // nobody walks through her owner or a barrel that stands
+    // where the player's feet are (they are moved after they have been pushed)
+    see(me) { feet.z = me.z },
+    // nobody walks through her owner or a barrel that stands, nor past her on the bridge
     push(o, y, r) {
-      let hit = false
+      let hit = guards(K, o, y, r, feet)
+      if (hit && no >= NO) { no = 0; say(BENSA_LINES.vakt, 3); sound('meow', .9) }
       const round = (x, z, q, top) => { const dx = o.x - x, dz = o.z - z, d = hypot(dx, dz); if (d < q + r && d > 1e-4 && y < top) { o.x = x + dx / d * (q + r); o.z = z + dz / d * (q + r); hit = true } }
       if (!owner.taken && abs(o.x - OWNER.x) < 9 && abs(o.z - OWNER.z) < 9) round(OWNER.x, OWNER.z, OWNER.r, OWNER.y + 1.4)
       if (!M.done && abs(o.z - BARRELS[0].z) < 6 && abs(o.x - BARRELS[3].x) < 14) BARRELS.forEach((b, i) => { if (!B.fallen.includes(i)) round(b.x, b.z, BARREL.r, floorAt(b.x, b.z) + BARREL.h) })
@@ -110,6 +117,7 @@ export function createBensaWorld(M, hooks) {
     },
     update(dt, t, eyes, camera, me, ride, keys) {
       const near = (x, z, r = FAR) => abs(eyes.x - x) < r && abs(eyes.z - z) < r
+      this.see(me); no += dt
       const v = ride ? ride.v : 0, hit = ride && !ride.brake ? abs(vWas) - abs(v) : 0; vWas = v
       B.step(M.done ? 0 : dt, me, { free: !ride && !me.on && !me.move && !hooks.taken?.() })
       const r = rolf.root; if (!owner.taken) r.visible = near(OWNER.x, OWNER.z)
@@ -127,12 +135,11 @@ export function createBensaWorld(M, hooks) {
       const b = BARRELS[B.barrel], d = hypot(me.x - b.x, me.z - b.z), up = B.tail && B.cat.how === 'gomd' && d > 2.6 ? .5 + .5 * sin(t * 1.15) : 0
       still += (up - still) * min(1, dt * 5); tail.visible = by && still > .06
       if (tail.visible) { tail.position.set(b.x + .1, floorAt(b.x, b.z) + BARREL.h - .3 + still * .36, b.z); tail.rotation.set(sin(t * 2.6) * .12, 0, -.95 + sin(t * 1.9) * .1) }
-      const F = B.food; food.visible = F === 'bord' ? near(TABLE.x, TABLE.z, 40) : F === 'hand' ? !keys?.outside : F === 'mark'
-      if (F === 'hand') { food.position.set(.17, -.2, -.42).applyQuaternion(camera.quaternion).add(camera.position); food.quaternion.copy(camera.quaternion); food.scale.setScalar(1) } else { food.rotation.set(0, .3, 0); const m = F === 'mark'; food.position.set(m ? PLATE_AT.x : TABLE.x + .12, m ? floorAt(PLATE_AT.x, PLATE_AT.z) + .01 : floorAt(TABLE.x, TABLE.z) + TABLE.top + .012, m ? PLATE_AT.z : TABLE.z + .05); food.scale.setScalar(m && B.cat.how === 'ater' ? max(.35, food.scale.x - dt / EATS * .65) : 1) }
-      // the film roll
-      const has = K.bensa && K.bensa !== 'famnen' && !isHome(K) && !dropped, to = has ? her.head : ctx.scene
-      if (roll.parent !== to) { to.add(roll); if (has) { roll.position.set(.104, -.034, 0); roll.rotation.set(0, 0, 0) } else { roll.position.set(PLATE_AT.x + .1, floorAt(PLATE_AT.x, PLATE_AT.z) + .03, PLATE_AT.z - .22); roll.rotation.set(0, .7, 0) } }
-      roll.visible = has || dropped
+      // (at the wheel or on a bicycle it is put away)
+      const F = B.food; food.visible = F === 'bord' ? near(SANDWICH.x, SANDWICH.z, 30) : F === 'hand' ? !ride : F === 'katt'
+      if (F === 'hand') { food.position.set(.17, -.2, -.42).applyQuaternion(camera.quaternion).add(camera.position); food.quaternion.copy(camera.quaternion); food.scale.setScalar(1) } else if (F === 'katt') { const c = B.cat; food.rotation.set(0, c.a + .3, 0); food.position.set(c.x + cos(c.a) * .33, floorAt(CRATES.x, CRATES.z) + CRATES.h + .01, c.z - sin(c.a) * .33); food.scale.setScalar(max(.35, food.scale.x - dt / EATS * .65)) } else { food.rotation.set(0, .3, 0); food.position.set(SANDWICH.x, SANDWICH.y + .012, SANDWICH.z); food.scale.setScalar(1) }
+      cam.visible = !hasCamera(K)
+      if (had !== !cam.visible) hooks.camera?.(had = !cam.visible)
     },
   }
   function cat(dt, t, eyes, camera, me, ride, keys, near, hit) {
@@ -149,17 +156,17 @@ export function createBensaWorld(M, hooks) {
       if (hit > 3) { sound('meow', 1); say(['Bensa', 'MJAU!'], 2.5) }
       return
     }
-    const there = K.bensa ? c.how !== 'gomd' : comes(K)
+    const there = K.bensa ? c.how !== 'gomd' : sits(K)
     g.visible = there && near(c.x, c.z, 170); if (!there) return
     if (g.visible) {
       g.position.set(c.x, c.y, c.z); g.rotation.set(0, c.a, 0)
       const close = near(c.x, c.z, 16), a = atan2(-(eyes.z - c.z), eyes.x - c.x) - c.a, look = clamp(atan2(sin(a), cos(a)), -1.2, 1.2)
-      if (c.how === 'springer' || c.how === 'smyger') { her.pose({ t, run: max(.001, c.time), near: close }); if (c.how === 'springer') g.position.y += abs(sin(c.time * 13)) * .1 }
+      if (c.how === 'springer') { her.pose({ t, run: max(.001, c.time), near: close }); g.position.y += abs(sin(c.time * 13)) * .1 }
       // (she washes a paw for a while, and looks up)
       else if (c.how === 'tvattar') her.pose({ t, sits: true, washes: hypot(me.x - c.x, me.z - c.z) < 4.5 ? 0 : clamp(sin(t * .55) * 6 + 3, 0, 1), look, near: close })
       else if (c.how === 'sover') her.pose({ t, asleep: !B.busy, look, near: close }); else her.pose({ t, sits: c.how === 'sitter', eats: c.how === 'ater', look, near: close })
     }
-    if ((meow -= dt) < 0) { meow = (K.bensa === 'tank' ? 3.5 : 7) + (t * 7 % 4); const k = clamp(1 - hypot(eyes.x - c.x, eyes.y - c.y, eyes.z - c.z) / (K.bensa === 'tank' ? 130 : 60), 0, 1) ** 1.6; if (k > .04) sound(c.how === 'sover' ? 'purr' : 'meow', k) }
+    if ((meow -= dt) < 0) { meow = 7 + (t * 7 % 4); const k = clamp(1 - hypot(eyes.x - c.x, eyes.y - c.y, eyes.z - c.z) / 60, 0, 1) ** 1.6; if (k > .04 && (K.bensa || abs(eyes.y - c.y) < 6)) sound(c.how === 'sover' ? 'purr' : 'meow', k) }
   }
   return W
 }

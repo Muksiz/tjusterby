@@ -221,10 +221,18 @@ export function homeEntryAt(x, z) {
 
 // Where the player spawns on the main map when walking out of their house/backyard:
 // just outside the front gate, facing ENE toward Tjusterbyvägen (clear of auto-enter).
+// (what the car on the drive is turned after; who comes out on foot stands at playerHomeFront)
 export function playerHomeExitPose() {
   const [x, z] = homeLocalToWorld(PLAYER_HOME.gate.u, PLAYER_HOME.gate.v + 3.2)
   // Facing away from house toward Tjusterbyvägen (+v direction -> yaw where (-sin yaw, -cos yaw) = (sin a, cos a))
   const a = PLAYER_HOME.house.a
   const yaw = Math.atan2(-Math.sin(a), -Math.cos(a))
   return { x, z, yaw }
+}
+
+// Where the player stands having left home on foot: on the grass between the front gate and the road, clear of the way in,
+// with the car on the drive before them and the house beside it
+export function playerHomeFront() {
+  const { gate, car } = PLAYER_HOME, [x, z] = homeLocalToWorld(gate.u + 2.1, gate.v + 4.7), [cx, cz] = homeLocalToWorld(car.u - 1.6, car.v)
+  return { x, z, yaw: Math.atan2(x - cx, z - cz) }
 }

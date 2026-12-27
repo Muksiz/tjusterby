@@ -408,6 +408,10 @@ export function applyRoadEdit(N, e, env = {}) {
     try {
       const c = buildJoined(N, e, env)
       for (const id of c.segs) N.segs[id].built = true
+      // (a road's end that it joined is an end no more: a junction is drawn there)
+      const met = [...new Set(c.segs.flatMap(id => [N.segs[id].a, N.segs[id].b]))].filter(id => N.nodes[id]?.kind === 'end' && Object.values(N.segs).filter(s => s.a === id || s.b === id).length > 1)
+      for (const id of met) N.nodes[id].kind = 'plain'
+      if (met.length) c.nodes = [...new Set([...(c.nodes ?? []), ...met])]
       if (e.pts) for (const p of e.via ?? []) {
         const hit = roadNear(N, p, s => c.segs.includes(s.id) ? 2 : 0)
         if (hit && reachIn(hit.seg, hit.s, [9, 9])) pointsOf(N).push(pointAlong(hit.seg, hit.s))

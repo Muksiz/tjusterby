@@ -1,11 +1,11 @@
 // Välkommen till familjen, as it is seen and walked: what moves in the refinery while the mission goes on there
-// (world/oil/oilworld.js mission:): the whistleblower and the night guard (tipworld.js), the cat with the film roll (bensaworld.js), her owner's keys and the door they open (keysworld.js), the warehouse's doors, the gate on the rack's stairs, the camera, and the piece of floor in
+// (world/oil/oilworld.js mission:): the whistleblower and the night guard (tipworld.js), the cat with the camera (bensaworld.js), her owner's keys and the door they open (keysworld.js), the warehouse's doors, the gates on the stairs that lead back up to its roof, the camera, and the piece of floor in
 // the control building that isn't always there (cultworld.js: what is under it). The rules are naste.js and cult.js, the
 // place is world/oil/oilstory.js and oilcult.js. Loaded with the refinery, on the way there.
 import * as THREE from 'three/webgpu'
 import { bufGeometry } from '../assets/oil/geometry.js'
 import { PAINT, createSite, paint } from '../world/oil/oilkit.js'
-import { DOORWAY, HOLE, HOLE_SPAWN, STORE, STORY_RACK, barred, inStore, rackStairs, shipShot } from '../world/oil/oilstory.js'
+import { DOORWAY, GATE_H, GATE_W, HOLE, HOLE_SPAWN, STORE, STORY_RACK, barred, gateFrame, inStore, rackStairs, shipShot } from '../world/oil/oilstory.js'
 import { ground, lift } from '../world/oil/oilground.js'
 import { HALL, KNEEL, PIT, UNDER } from '../world/oil/oilcult.js'
 import { I } from '../world/oil/oilfurniture.js'
@@ -14,6 +14,7 @@ import { LIFT } from '../world/oil/oilside.js'
 import { CRUDE_STAIRS } from '../world/oil/oilcrude.js'
 import { BACK, createCult } from './cult.js'
 import { createSideWorld } from './sideworld.js'
+import { hasCamera, hasPhotos } from './bensa.js'
 import { createBensaWorld } from './bensaworld.js'
 import { createKeysWorld, logbook } from './keysworld.js'
 import { createReel } from './reel.js'
@@ -47,17 +48,18 @@ const leaf = e => s => {
   s.box(-.18, 1, e * (w - .35), .1, .5, .1, PAINT.dark)
 }
 const cage = s => {
-  for (const z of [0, 1.3]) s.bar(0, .1, z, 0, 2.5, z, .07, PAINT.rail)
-  for (const y of [.1, 1.3, 2.5]) s.bar(0, y, 0, 0, y, 1.3, .06, PAINT.rail)
-  for (let k = 1; k < 10; k++) s.bar(0, .1, k * .13, 0, 2.5, k * .13, .025, PAINT.steel)
-  s.box(0, 1.05, 1.12, .12, .24, .2, PAINT.red)
+  const w = GATE_W
+  for (const z of [.03, w - .03]) s.bar(0, .1, z, 0, GATE_H, z, .07, PAINT.rail)
+  for (const y of [.1, 1.3, GATE_H]) s.bar(0, y, .03, 0, y, w - .03, .06, PAINT.rail)
+  for (let k = 1; k < 10; k++) s.bar(0, .1, k * w / 10, 0, GATE_H, k * w / 10, .025, PAINT.steel)
+  s.box(0, 1.05, w - .18, .12, .24, .2, PAINT.red)
 }
 
 // the floor over the staircase, as the control building has it round it (oilcontrol.js, oilcontrolrooms.js)
 const lid = s => { const [x0, z0, x1, z1] = PIT, x = (x0 + x1) / 2, z = (z0 + z1) / 2; s.box(x, 0, z, x1 - x0, .151, z1 - z0, PAINT.conc); s.box(x, .151, z, x1 - x0, .012, z1 - z0, I.raised) }
 
 // M: createNaste()'s; hooks: from: the way in, 'hal' (the hole) or 'port' (the main gate); line([who, text]) said, kneel(on) the
-// player kneels, or is on their feet again, photo(id or null) one taken, out(what) out by one of the two; black(0..1): how dark it is before
+// player kneels, or is on their feet again, photo(id or null) one taken, camera(on) whether the player has it: the cat may have, out(what) out by one of the two; black(0..1): how dark it is before
 // the eyes; save(); films: what shows the refinery's films (films.js); taken(): somebody speaks, or there is a paper before the eyes;
 // day: it is by day, after the mission, and the arsenic is gone: no picture is one to keep any more
 export function createNasteWorld(M, hooks) {
@@ -76,7 +78,7 @@ export function createNasteWorld(M, hooks) {
   const cult = createCult(M.kept, what => { happens[what]?.(); if (LINES[what]) hooks.line(LINES[what], what === 'kna' ? 3 : what === 'mote' ? 6 : 4.4); hooks.save() }, () => circle.busy)
   // the whistleblower, the changing room and the night guard; and what else there is to do here
   const tip = createTipWorld(M, hooks)
-  // the cat with the film roll
+  // the cat with the camera
   const bensa = createBensaWorld(M, { ...hooks, taken: () => tip.busy || side.busy !== null || cult.kneeling || cult.dark || !!hooks.taken?.() })
   // her owner's keys, and the door they open
   const keys = createKeysWorld(M, { ...hooks, over: () => bensa.over, owner: bensa.owner, taken: () => tip.busy || cult.kneeling || cult.dark || !!hooks.taken?.() })
@@ -118,8 +120,10 @@ export function createNasteWorld(M, hooks) {
       leaves = [1, -1].map(e => { const g = hung(c.air, leaf(e)); g.position.set(x0 - .24, 0, door.z - e * door.w / 2); c.scene.add(g); return g })
       stairs = rackStairs(c.site)
       gates = [stairs, CRUDE_STAIRS].map(q => {
-        const g = hung(c.air, cage); g.shut = Math.atan2(-q.uz, q.ux)
-        g.position.set(q.x - q.ux * .3 + q.uz * .65, lift(q.x, q.z), q.z - q.uz * .3 - q.ux * .65); c.scene.add(g); return g
+        // (its frame stands before the lowest step, and the leaf hangs in that by one side)
+        const g = hung(c.air, cage), f = hung(c.air, gateFrame), h = GATE_W / 2; g.shut = Math.atan2(-q.uz, q.ux)
+        f.position.set(q.x - q.ux * .3, lift(q.x, q.z), q.z - q.uz * .3); f.rotation.y = g.shut; c.scene.add(f)
+        g.position.set(q.x - q.ux * .3 + q.uz * h, lift(q.x, q.z), q.z - q.uz * .3 - q.ux * h); c.scene.add(g); return g
       })
       floor = hung(c.air, lid); c.scene.add(floor); openFloor()
       under = buildCult(c, cult)
@@ -171,12 +175,12 @@ export function createNasteWorld(M, hooks) {
     cult,
     // a picture with the player's own camera, of what they are looking at
     shoot() {
-      if (cult.kneeling || tip.seated) return null
+      if (cult.kneeling || tip.seated || !hasCamera(M.kept)) return null
       if (cult.dark || cult.open && eye.y < HALL.eaves + 2) { if (cult.flash(feet)) { hooks.photo(null, true); return 'mote' } if (cult.dark) return null }
-      const shows = hooks.day ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, keep = M.shoot(said)
+      const shows = hooks.day ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, had = hasPhotos(M.kept), keep = M.shoot(said)
       hooks.photo(keep ? said : null)
       // (it is said of one to keep; where to go for a better one is in Dagbok)
-      if (keep) { ctx?.sound('chime'); hooks.line(LINES[said], 6) }
+      if (keep) { ctx?.sound('chime'); hooks.line(LINES[!had && hasPhotos(M.kept) ? 'klart' : said], 6) }
       return said
     },
     // in the hole one is out: the ground ends at the fence, for a ride's front wheels too

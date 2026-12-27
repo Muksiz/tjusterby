@@ -81,7 +81,7 @@ describe('the refinery', () => {
     M.step = 'tak'; const up = walked(goals('naste')).at(-1); expect(up.y).toBeCloseTo(STORE.h, 0)
     // (she is seen from there)
     const [sx, sz] = fromHarbour(SHIP_AT.x, SHIP_AT.z); expect(shipShot({ x: EDGE.x, y: STORE.h + 1.66, z: EDGE.z, yaw: atan2(EDGE.x - sx, EDGE.z - sz), pitch: -.1 })).toBe('good')
-    M.photos.skepp = 'x'; walked(goals('naste'))
+    M.photos.skepp = 'x'; walked(goals('naste')); M.photos.fat = 'x'; for (const b of [null, 'flykt', 'macka', 'mat', 'famnen']) { M.bensa = b; walked(goals('naste')) }
     // (home with the cat, after the keys, and up to the logbook)
     M.bensa = 'hemma'; for (const keys of [null, ...KEYS]) { M.keys = keys; walked(goals('naste')) }
     M.end = 'kna'; walked(goals('naste'), { x: up.x, y: up.y, z: up.z })

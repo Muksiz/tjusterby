@@ -1,44 +1,33 @@
-// Sköldvik refinery from the inside, only for the story's first mission: where Bensa the cat goes with the player's film roll
-// (story/bensa.js the rules, story/bensaworld.js what moves). From the foot of the stairs after the warehouse's bridge along a
-// warm pipe, to a row of barrels, over the oil tanks up on one by the shore, and to the night shift's break spot far from the
-// main gate, where her owner sits. Her way is walked by the player too, on the ground beside or behind her. Built by oilplan.js
+// Sköldvik refinery from the inside, only for the story's first mission: where Bensa the cat goes with the player's camera
+// (story/bensa.js the rules, story/bensaworld.js what moves). From the bridge off warehouse 5's roof down the stairs of the
+// distillation unit, on the ground to a row of barrels and on to some crates far from the main gate, where her owner sits; and the
+// sandwich in the canteen's kitchen that wins her. All of her way is walked by the player too. Built by oilplan.js
 // buildSteps({ story: true }) only. No DOM, no three.js (tests/bensa.test.js).
 import { NASTE_CSS } from '../refineryplan.js'
-import { CRUDE_STAIRS } from './oilcrude.js'
-import { hill, lift, onRoad, storyIs } from './oilground.js'
+import { wayDown } from './oilcrude.js'
+import { HOUSES, hill, lift, storyIs } from './oilground.js'
 import { PAINT as C, paint } from './oilkit.js'
+import { at0 } from './oilrooms.js'
+import { THEFT } from './oilstory.js'
 
-const { sin, cos, PI, hypot, max, round } = Math
-const WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), WOOL = paint(0xd9c27a, .1), LAGGED = paint(0xb9c0c2, .6), BREAD = paint(0x6b4226, .1), HERRING = paint(0xaebcc4, .7), PLATE = paint(0xf0efe8, .5), COFFEE = paint(0x24140c, .9)
+const { PI, hypot, max, round } = Math
+const WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), BREAD = paint(0x6b4226, .1), HERRING = paint(0xaebcc4, .7), PLATE = paint(0xf0efe8, .5, { room: 1 })
 const NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }, NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }
 export const floorAt = (x, z) => lift(x, z) + hill(x, z)
-
-// ---------- where she is met ----------
-// at the foot of the stairs, washing her paw
-export const THEFT = { x: CRUDE_STAIRS.x - 2.6, z: CRUDE_STAIRS.z + 3.1 }
-
-// ---------- the pipe ----------
-// a warm one on brackets outside the rack, above what crosses there: [x, z, how high its middle is over the ground]
-export const PIPE_R = .24
-export const PIPE = [[246.5, -30, .1], [237, -30, 6.35], [199.4, -30, 6.35], [199.4, -92, 6.35], [199.4, -101.5, .1]]
 
 // ---------- the barrels ----------
 export const BARREL = { r: .32, h: .92 }
 export const BARRELS = Array.from({ length: 7 }, (_, i) => ({ x: 229.2 + i * 1.5, z: -140 + (i % 2) * .5 }))
 
-// ---------- the tank by the shore ----------
-// T-109: its middle, the gallery round its rim (r, y) and the winding stairs up to it (a0, turn: angles; y0, y1); she sits at
-// angle `sits` of the rim and jumps from there into the heap
+// ---------- a tank by the shore ----------
+// T-109, with its winding stairs: only the film Bensas dag has it (cinematics/bensas-day/refinery.js)
 export const TANK = { x: 224.4, z: -358.8, r: 13.85, y: 20.26, stairs: { r: 15.08, a0: 1.7, turn: 1.504, y0: 3.45 }, sits: 1 }
-const round_ = (a, r) => ({ x: TANK.x + cos(a) * r, z: TANK.z + sin(a) * r })
-export const RIM = { ...round_(TANK.sits, TANK.r + .45), y: TANK.y }
-export const HEAP = { ...round_(TANK.sits, 20.2), r: 1.9, h: 1.1 }
 
-// ---------- the break spot ----------
-// the table (coffee and sandwich on it), where the sandwich is put down, and the crates she sits on out of reach
-export const TABLE = { x: 155, z: -201.1, top: .74 }
-export const PLATE_AT = { x: 158.6, z: -202 }
+// ---------- the crates, and the kitchen ----------
+// the crates she sits on, hungry; and the sandwich on its plate in the canteen's kitchen (oilhalls.js), on the counter in the middle: y: the counter's top, floor: what one stands on, both with the lie of the land in them
 export const CRATES = { x: 164.6, z: -201.4, h: 1.75 }
+const COUNTER = .93
+export const SANDWICH = { x: HOUSES.canteen.x - 4.15, z: HOUSES.canteen.z + 3.88, get floor() { return lift(this.x, this.z) + at0(0) }, get y() { return this.floor + COUNTER } }
 
 // ---------- home ----------
 // her owner on his chair inside the main gate, on the island between the lanes, facing whoever comes from the refinery; her basket
@@ -51,15 +40,16 @@ export function homeward(x, z) {
 }
 
 // ---------- her way ----------
-// The four stretches she runs, each named by where it leads: points { x, y, z }, with stop: she waits there till the player has almost
-// caught up; leap: she jumps to it from the one before, so many metres up in between; pipe: she balances there
-const at = (x, z, more = {}) => ({ x, z, y: floorAt(x, z), ...more }), on = ([x, z, h], more = {}) => ({ x, z, y: lift(x, z) + h + PIPE_R, pipe: true, ...more })
+// The two stretches she runs, each named by the state she is in meanwhile or after (story/bensa.js): points { x, y, z }, with stop: she
+// waits there till the player has almost caught up; foot: the first of them on the ground; up: on the bridge or the stairs, not on the
+// ground; leap: she jumps to it from the one before, so many metres up in between
+const at = (x, z, more = {}) => ({ x, z, y: floorAt(x, z), ...more })
 // (as seldom a point as the ground allows: over a slope it follows it)
 function along(pts) {
   const out = [pts[0]]
   for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1], b = pts[i], l = hypot(b.x - a.x, b.z - a.z), n = b.leap || b.y !== undefined && b.up ? 1 : max(1, round(l / 3))
-    for (let k = 1; k < n; k++) { const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n; out.push(b.pipe && a.pipe ? { x, z, y: a.y - lift(a.x, a.z) + (b.y - lift(b.x, b.z) - a.y + lift(a.x, a.z)) * k / n + lift(x, z), pipe: true } : { x, z, y: floorAt(x, z) }) }
+    const a = pts[i - 1], b = pts[i], l = hypot(b.x - a.x, b.z - a.z), n = b.leap || b.up ? 1 : max(1, round(l / 3))
+    for (let k = 1; k < n; k++) out.push(at(a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n))
     out.push(b)
   }
   return out
@@ -68,14 +58,10 @@ function along(pts) {
 const made = new Map()
 export function legs() {
   if (made.has(storyIs())) return made.get(storyIs())
-  const { stairs: S } = TANK, N = 14, up = Array.from({ length: N + 1 }, (_, k) => ({ ...round_(S.a0 + S.turn * k / N, S.r), y: S.y0 + (TANK.y - S.y0) * k / N, up: true }))
-  const top = S.a0 + S.turn, M = 12, rim = Array.from({ length: M + 1 }, (_, k) => ({ ...round_(top + (TANK.sits - top) * k / M, TANK.r), y: TANK.y, up: true }))
-  const [p0, p1, p2, p3, p4] = PIPE
+  const down = wayDown().map(({ rest, ...p }, i, all) => ({ ...p, up: true, ...(rest ? { stop: true } : {}), ...(i === all.length - 1 ? { foot: true } : {}) }))
   const all = {
-    ror: along([at(THEFT.x, THEFT.z), at(250, -30.6), on(p0), on(p1), on([222, -30, p1[2]], { stop: true }), on(p2, { stop: true }), on([199.4, -58, p2[2]], { stop: true }), on(p3, { stop: true })]),
-    fat: along([on(p3), on(p4), at(199.6, -105), at(204.6, -110.9), at(226, -131), at(233, -136.4)]),
-    tank: along([at(234, -142), at(233.6, -156.4), at(233.6, -163, { leap: 1.9 }), at(240, -163.2), at(246.8, -166.2), at(251.4, -172), at(252.6, -179), at(251.6, -186), at(247, -194), at(240, -196.4), at(239.6, -202, { leap: 1.9 }), at(239.6, -246.9, { stop: true }), at(246.6, -253), at(247.6, -273.9), at(247.6, -337), at(248.4, -340.9), at(242, -340.4, { leap: 1.9 }), at(238, -338), at(230, -338.4), ...up, ...rim, { ...RIM, up: true }]),
-    macka: along([{ ...RIM }, at(HEAP.x, HEAP.z, { y: floorAt(HEAP.x, HEAP.z) + HEAP.h * .6, leap: 2.2 }), at(231, -337.6, { leap: .5 }), at(210, -336), at(200.4, -336, { leap: 1.9 }), at(202.4, -312), at(201.4, -275), at(201.4, -266), at(202.4, -252), at(187.6, -228.4, { stop: true }), at(172, -209), at(CRATES.x + 1.6, CRATES.z - 1.4), at(CRATES.x, CRATES.z, { y: floorAt(CRATES.x, CRATES.z) + CRATES.h, leap: .5 })]),
+    flykt: along([{ ...THEFT, up: true }, ...down, at(248.1, -52.9), at(242.8, -54.4, { stop: true }), at(243.1, -79.4), at(241.1, -87.4, { stop: true }), at(237.2, -111.5, { stop: true }), at(233.1, -136.4)]),
+    macka: along([at(234, -142), at(215.1, -158.4, { stop: true }), at(213.6, -177.4), at(212.6, -199.8, { stop: true }), at(188.1, -199.7, { stop: true }), at(175.6, -201.9), at(CRATES.x + 2, CRATES.z - 1.5), at(CRATES.x, CRATES.z, { y: floorAt(CRATES.x, CRATES.z) + CRATES.h, leap: .5 })]),
   }
   made.set(storyIs(), all)
   return all
@@ -98,40 +84,15 @@ function basket(s, x, y, z) {
   s.lathe(x, y + PAD, z, [[0, .06], [.3, .06], [.36, .2], [.44, .2], [.46, 0]], WOOD, { seg: 18 }); s.lathe(x, y + PAD, z, [[.36, .2], [.34, .04], [0, .04]], WOOD, { seg: 18 }); s.lathe(x, y + .06, z, [[0, .05], [.28, .05], [.32, 0]], C.red, { seg: 16 })
 }
 export function bensaSite(s) {
-  s.chunk('bensa-ror', { near: 260 })
-  s.pipe(PIPE.map(([x, z, h]) => [x, h, z]), PIPE_R, LAGGED, { seg: 12 })
-  for (let i = 1; i < PIPE.length; i++) {
-    const [ax, az, ah] = PIPE[i - 1], [bx, bz, bh] = PIPE[i], l = hypot(bx - ax, bz - az), n = round(l / 8)
-    // (its bands, and a post under it every eight metres, but never in a road)
-    for (let k = 0; k <= round(l / 2.4); k++) { const t = k / round(l / 2.4), x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (ah === bh) s.lathe(x, ah, z, [[PIPE_R + .012, -.04], [PIPE_R + .012, .04]], C.alu2, { seg: 12, axis: ax === bx ? 'z' : 'x', fine: true }) }
-    if (ah === bh) for (let k = 0; k < n; k++) { const t = (k + .5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (onRoad(x, z, .5)) continue; s.bar(x, 0, z, x, ah - PIPE_R, z, .16, C.steel); s.post(x, z, .1, 0, ah - PIPE_R) }
-  }
-  for (const [x, z] of [PIPE[0], PIPE[4]]) { s.box(x, -.3, z, 1, .55, 1, C.conc); s.wall(x, z, 1, 1, 0, .4) }
-
   s.chunk('bensa-fat', { near: 160 })
   { const x = (BARRELS[0].x + BARRELS[6].x) / 2, z = BARRELS[0].z; s.box(x, -.3, z + .25, 11.4, .32, 2.2, C.conc); for (const e of [-5.9, 5.9]) { s.bar(x + e, 0, z - 1.7, x + e, 3.3, z - 1.7, .08, C.steel); s.post(x + e, z - 1.7, .08, 0, 3.3); s.bar(x + e, 3.3, z - 1.7, x + e, 3.3, z - .7, .06, C.steel); s.lamp(x + e, 3.2, z - .7, 'warm', 1.5) } s.sign('TOMFAT', x, 1.9, z - 1.7, 1.6, .4, 0, { ...NASTE, double: true }); for (const e of [-.7, .7]) s.bar(x + e, 0, z - 1.7, x + e, 2.1, z - 1.7, .05, C.steel) }
   BARRELS.forEach((b, i) => s.spot('fat', b.x, 0, b.z, 'Titta i fatet', 1.35, { clue: true, n: i }))
 
-  s.chunk('bensa-tank', { near: 200 })
-  // (old wool lagging, thrown there)
-  s.lathe(HEAP.x, 0, HEAP.z, [[HEAP.r, 0], [HEAP.r * .86, HEAP.h * .45], [HEAP.r * .5, HEAP.h * .86], [0, HEAP.h]], WOOL, { seg: 16 }); s.post(HEAP.x, HEAP.z, HEAP.r * .9, 0, HEAP.h, { fall: [[0, 0], [HEAP.r * .5, HEAP.h * .14], [HEAP.r * .86, HEAP.h * .55]] })
-  for (let k = 0; k < 9; k++) { const a = k * 2.4, r = HEAP.r * (.55 + (k % 3) * .22); s.rbox(HEAP.x + cos(a) * r, HEAP.h * (.62 - (k % 3) * .25), HEAP.z + sin(a) * r, .8, .22, .5, .1, k % 2 ? WOOL : paint(0xc7ad62, .1), { turn: a }) }
+  s.chunk('bensa-kok', { near: 30 })
+  s.lathe(SANDWICH.x, at0(0) + COUNTER, SANDWICH.z, [[0, .004], [.09, .004], [.115, .016], [.112, .02], [.085, .009], [0, .009]], PLATE, { seg: 20 }); s.spot('macka', SANDWICH.x, at0(0), SANDWICH.z, 'Ta sillmackan', 1.9, { clue: true })
 
-  s.chunk('bensa-rast', { near: 160 })
-  { const { x, z, top } = TABLE
-    s.box(x, -.3, z, 5.4, .32, 2.8, C.conc)
-    for (const e of [-2.4, 2.4]) for (const q of [-1.1, 1.1]) { s.bar(x + e, 0, z + q, x + e, 2.7 - q * .12, z + q, .1, DARKWOOD); s.post(x + e, z + q, .08, 0, 2.7) }
-    s.bar(x, 2.86, z - 1.5, x, 2.56, z + 1.5, 5.4, C.iron, { h: .06 }); s.wall(x, z, 5.4, 3, 2.6, 2.8)
-    s.box(x, top - .05, z, 1.7, .05, .75, WOOD); for (const e of [-.7, .7]) s.box(x + e, 0, z, .08, top - .05, .6, DARKWOOD); s.wall(x, z, 1.7, .75, 0, top)
-    for (const q of [-.78, .78]) { s.box(x, .4, z + q, 1.7, .05, .3, WOOD); for (const e of [-.65, .65]) s.box(x + e, 0, z + q, .06, .4, .26, DARKWOOD); s.wall(x, z + q, 1.7, .3, 0, .45) }
-    // the coffee, still hot, an evening paper and a helmet: whoever sat here is soon back
-    s.lathe(x - .35, top, z - .1, [[0, .004], [.032, .004], [.04, .09], [.037, .09], [.03, .012], [0, .012]], C.white, { seg: 16 }); s.lathe(x - .35, top + .075, z - .1, [[.036, 0], [0, 0]], COFFEE, { seg: 14 }); s.steam(x - .35, top + .1, z - .1, .16, { rise: .35, size: .16 })
-    s.lathe(x + .12, top, z + .05, [[0, .004], [.09, .004], [.115, .016], [.112, .02], [.085, .009], [0, .009]], PLATE, { seg: 20 })
-    s.rbox(x - .42, top, z + .17, .3, .01, .22, .004, paint(0xe8e4d6, .1), { n: 1, turn: .3 }); s.lathe(x + .62, top, z - .14, [[.15, 0], [.13, .08], [.08, .13], [0, .145]], C.yellow, { seg: 16 })
-    s.bar(x, 2.66, z, x, 2.45, z, .03, C.dark); s.lamp(x, 2.4, z, 'warm', 2.2); s.sign('RASTPLATS NORD', x, 2.5, z - 1.52, 2.2, .3, 0, { ...NASTE, double: true })
-    s.spot('macka', x + .12, 0, z, 'Ta sillmackan', 1.9, { clue: true }) }
-  { const { x, z } = PLATE_AT; s.spot('laggmacka', x, 0, z, 'Lägg ner mackan', 1.7) }
-  { const { x, z, h } = CRATES; for (const [dx, y, w, d, p] of [[-.35, 0, 1.1, 1, WOOD], [.75, 0, .9, .9, DARKWOOD], [0, .875, 1.1, 1, WOOD]]) { const k = h / 2; s.box(x + dx, y, z, w, k, d, p, { solid: true }); for (const t of [.12, .5, .88]) s.box(x + dx, y + k * t - .05, z, w + .04, .08, d + .04, p === WOOD ? DARKWOOD : WOOD, { fine: true }) } }
+  s.chunk('bensa-lador', { near: 160 })
+  { const { x, z, h } = CRATES; for (const [dx, y, w, d, p] of [[-.35, 0, 1.1, 1, WOOD], [.75, 0, .9, .9, DARKWOOD], [0, .875, 1.1, 1, WOOD]]) { const k = h / 2; s.box(x + dx, y, z, w, k, d, p, { solid: true }); for (const t of [.12, .5, .88]) s.box(x + dx, y + k * t - .05, z, w + .04, .08, d + .04, p === WOOD ? DARKWOOD : WOOD, { fine: true }) } s.spot('gemacka', x, 0, z, 'Ge Bensa sillmackan', 2.7, { clue: true }) }
 
   s.chunk('bensa-hem', { near: 160 })
   { const { x, z, y } = OWNER, b = BED; for (const [dx, dz] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) s.bar(x + dx, y, z + dz, x + dx, y + .45, z + dz, .04, DARKWOOD); s.box(x, y + .42, z, .48, .05, .48, WOOD); s.box(x - .24, y + .5, z, .04, .55, .48, WOOD)
@@ -140,5 +101,5 @@ export function bensaSite(s) {
 
   // (where nothing may grow)
   const bare = (x, z, r) => [x - r, x + r, z - r, z + r]
-  s.bare = [...s.bare ?? [], bare(THEFT.x, THEFT.z, 3), [BARRELS[0].x - 3, BARRELS[6].x + 3, BARRELS[0].z - 5, BARRELS[0].z + 5], [TABLE.x - 5, CRATES.x + 3, TABLE.z - 3, TABLE.z + 3]]
+  s.bare = [...s.bare ?? [], [BARRELS[0].x - 3, BARRELS[6].x + 3, BARRELS[0].z - 5, BARRELS[0].z + 5], bare(CRATES.x, CRATES.z, 3)]
 }

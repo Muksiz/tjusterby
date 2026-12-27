@@ -127,7 +127,7 @@ export function createEnv(site, ground) {
           const t = ((r.ax - x0) * ez - (r.az - z0) * ex) / det, u = ((r.ax - x0) * dz - (r.az - z0) * dx) / det
           if (t < 0 || t > 1 || u < 0 || u > 1) continue
           const foot = r.a + (r.b - r.a) * u
-          if (y < foot + JUMP.rail - JUMP.under && y + BODY.head > foot) return true
+          if (y < foot + (r.h || JUMP.rail) - JUMP.under && y + BODY.head > foot) return true
         }
       }
       return false
