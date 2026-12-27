@@ -19,8 +19,7 @@ const HOLE = 'Ta dig in genom hålet i staketet'
 // always starts at home, so it would be struck off and have to be done again; the map shows where it is)
 function wayToNaste(S) {
   const M = S.missions.naste, arrived = there(M), items = mail(S)
-  // (the men are gone once night has fallen, or whoever waited for it has been in)
-  if (arrived) items.push({ text: M.nightfall || M.begun || M.done ? HOLE : 'Kom tillbaka till hålet i staketet när det är mörkt', done: M.done })
+  if (arrived) items.push({ text: HOLE, done: M.done })
   if (M.done) items.push({ text: 'Åk hem och sov', done: M.slept })
   return items
 }
@@ -31,7 +30,7 @@ const wayToHall = ({ missions: { simmaren: M } }) => [{ text: 'Ta badväskan vid
 const DONE = {
   naste: S => {
     const M = S.missions.naste, { begun, photos } = M
-    return [...mail(S), ...[[begun, HOLE], [met(M), 'Träffa visselblåsaren och skaffa arbetskläder'], [photos.fat, 'Hitta tecken på vad Eagle S ska lasta'], [photos.skepp, 'Ta en bild av Eagle S'], [isHome(M) || M.bensa === 'famnen', 'Ta tillbaka bilderna från katten'], [isHome(M), 'Ta hem Bensa till hennes husse'], [isHome(M) && hasKeys(M), 'Hitta husses nycklar i gamla delen'], [isHome(M) && isOpen(M), 'Få dörren till kontrollhuset öppnad'], [M.cult || metThem(M), INSIDE.null], [metThem(M), 'Knäböj för ledaren']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
+    return [...mail(S), ...[[begun, HOLE], [met(M), 'Ta på dig arbetskläder'], [photos.fat, 'Hitta tecken på vad Eagle S ska lasta'], [photos.skepp, 'Ta en bild av Eagle S'], [isHome(M) || M.bensa === 'famnen', 'Ta tillbaka bilderna från katten'], [isHome(M), 'Ta hem Bensa till hennes husse'], [isHome(M) && hasKeys(M), 'Hämta nycklarna i gamla kontoret'], [isHome(M) && isOpen(M), 'Lås upp kontrollhuset'], [M.cult || metThem(M), INSIDE.null], [metThem(M), 'Knäböj för ledaren']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
   },
   simmaren: S => STEPS.slice(0, STEPS.indexOf(S.missions.simmaren.step)).map(k => ({ text: GOALS[k], done: true })),
 }

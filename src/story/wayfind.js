@@ -4,7 +4,7 @@
 // said here. No DOM, no three.js (tests/wayfind.test.js).
 import { GATE_AT } from '../world/oil/oilground.js'
 import { LANE, RACE, SAUNA_THINGS } from '../world/oil/oilside.js'
-import { CLOTHES, DOOR, GUARD, SEAT, WAITS } from '../world/oil/oilsafety.js'
+import { CLOTHES, GUARD, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { spotGoals } from '../world/oil/oilway.js'
 import { FLOAT, PORTALS, ROOMS, SPOTS, poolAt } from '../world/bath/bathplan.js'
@@ -32,11 +32,13 @@ const EXITS = [{ x: HOLE.x, z: HOLE.z - 1.4, y: null, r: 1 }, { x: GATE_AT.x + 1
 const near = ({ x, z }, r, y = null) => ({ x, z, y, r })
 function mission(M) {
   if (M.done) return []
+  if (metThem(M)) return EXITS
+  if (M.cult) return [{ spot: 'kna' }]
   if (M.step === 'lager') return [near(LADDER, 2, STORE.h)]
-  if (M.photos.skepp) return metThem(M) ? EXITS : !isHome(M) && !M.cult ? [bensaAt(M).goal] : !isOpen(M) ? [keysAt(M).goal] : [M.cult ? { spot: 'kna' } : { spot: 'loggbok' }]
+  if (M.photos.skepp) return !isHome(M) ? [bensaAt(M).goal] : !isOpen(M) ? [keysAt(M).goal] : [{ spot: 'loggbok' }]
   if (M.step !== 'in') return [EDGE]
-  // (to the whistleblower, whom one follows from there; in the changing room to what is next; and to the night guard)
-  if (!met(M)) return [M.tip === 'torn' ? near(WAITS, 1.6, WAITS.y) : M.tip === 'rum' ? near({ x: CLOTHES.x, z: CLOTHES.z + .9 }, .5) : M.tip === 'klader' ? near({ x: SEAT.x - .9, z: SEAT.z }, .5) : near({ x: DOOR.x, z: DOOR.z + 1.3 }, .6)]
+  // (to the whistleblower, to the clothes on their hook, and to the night guard)
+  if (!met(M)) return [M.tip === 'torn' ? near(WAITS, 1.6, WAITS.y) : near({ x: CLOTHES.x, z: CLOTHES.z + .9 }, .5)]
   return [M.open ? { x: STORE.x0 + 6.5, z: STORE.door.z, y: null, r: .8 } : near({ x: GUARD.x - 1.6, z: GUARD.z }, 1)]
 }
 const left = (all, have) => all.filter(q => !have.includes(q.id))

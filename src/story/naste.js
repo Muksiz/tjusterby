@@ -29,16 +29,18 @@ export const LINES = {
   fat: ['', 'Du har en bild på arseniken'],
   skepp: ['', 'Du har en bild på Eagle S. Fotouppdraget är klart'],
   mote: ['Kören', 'Oleum nostrum. Oleum aeternum.'],
-  kna: ['Ledaren', 'Du kom ändå.'],
-  sett: ['Ledaren', 'Du har sett fartyget. Du har sett oss. Och ändå knäböjer du.'],
-  svar: ['Ledaren', 'Då är det avgjort. Du är en av oss nu.'],
-  kor: ['Kören', 'Oleum nostrum. Oleum aeternum.'],
+  kna: ['Ledaren', 'Du kom hit för att avslöja oss.'],
+  sett: ['Ledaren', 'Det gjorde de andra också.'],
+  svar: ['Ledaren', 'I dag äger flera av dem de företag de en gång granskade.'],
+  kapital: ['Ledaren', 'Vi har inflytande. Vi har kapital. Vi har tålamod. Och nu har vi dig.'],
   sagt: ['Ledaren', 'Välkommen till familjen.'],
   kapa: ['Ledaren', 'Res dig. Porten är öppen för dig nu. Kåpan hänger redan i ditt skåp.'],
 }
 
 // the player is one of them
 export const metThem = M => !!M.end
+// what is said of it once it is done: whether there were pictures to bring home
+export const overText = M => M.photos.skepp ? 'Redaktören får sina bilder' : 'Redaktören får inga bilder'
 // what there is in the control building, once its door is open, as far as one has come (null, or cult.js STAGES)
 export const INSIDE = { null: 'Läs loggboken i kontrollrummet, högst upp i kontrollhuset', boken: 'Du har sett vad som står i loggboken. Ta trappan ner igen', tomt: 'Något har öppnat sig längst ner i kontrollhuset. Ta trappan ner', mote: 'Åtta personer i kåpa under kontrollhuset. Gå fram till ledaren och knäböj' }
 

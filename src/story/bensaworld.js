@@ -32,8 +32,8 @@ export function createBensaWorld(M, hooks) {
   const B = createBensa(K, (what, k) => {
     if (BENSA_LINES[what]) say(BENSA_LINES[what], what === 'stold' ? 7 : SAID)
     if (what === 'stold') { sound('page'); sound('meow', .8) } else if (what === 'fel') { sound('dong', 150 + k * 9, .9); sound('hiss') } else if (what === 'hittad') { sound('dong', 120, .8); sound('meow', 1) }
-    else if (what === 'gomd') sound('thud'); else if (what === 'hopp') sound('whoosh', .4); else if (what === 'tank' || what === 'hungrig' || what === 'hemma') sound('meow', .8)
-    else if (what === 'rulle') { dropped = true; sound('bump', .15) } else if (what === 'famnen') { dropped = false; sound('purr'); sound('chime'); say(BENSA_LINES.famnen, 3) } else if (what === 'hemma') { sound('purr'); hooks.home?.() }
+    else if (what === 'gomd') sound('thud'); else if (what === 'hopp') sound('whoosh', .4); else if (what === 'tank' || what === 'hungrig') sound('meow', .8)
+    else if (what === 'rulle') { dropped = true; sound('bump', .15) } else if (what === 'famnen') { dropped = false; sound('purr'); sound('chime'); say(BENSA_LINES.famnen, 3) } else if (what === 'hemma') { sound('meow', .8); sound('purr'); hooks.home?.() }
     hooks.save()
   })
   const mesh = b => { const g = new THREE.Group(); for (const k of [].concat(b)) if (k.m) g.add(new THREE.Mesh(bufGeometry(k), ctx.air.solid)); return g }

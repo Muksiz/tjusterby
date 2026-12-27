@@ -1,8 +1,8 @@
-// Bakes the intro film's own small map (cinematics/drive745/map/) from the main one: the strip from Hindhår to the farm at
-// Storkärr that cinematics/drive745/film/route.js drives through, with room round it for what its cameras see, as the game builds it
+// Bakes the intro film's own small map (cinematics/game-intro/map/) from the main one: the strip from Hindhår to the farm at
+// Storkärr that cinematics/game-intro/film/route.js drives through, with room round it for what its cameras see, as the game builds it
 // (its ground levelled, its junctions tuned, its houses moved), in the format of the other boards (src/world/board.js
 // loadBoard) and extras.json for what the game works out itself: the garages, the signs, the fields, the boulders, and
-// where no tree stands. cinematics/drive745/film/world.js builds the film's world from it.
+// where no tree stands. cinematics/game-intro/film/world.js builds the film's world from it.
 //
 //   bun scripts/intromap.js
 //
@@ -12,8 +12,8 @@ import './lib/canvas-stub.js'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { deflateSync, inflateSync, crc32 } from 'node:zlib'
 import { mainMap, mainTown, mainSea, pictureKinds, restoreMap, DIR, ROOT, S } from './lib/mainmap.js'
-import { filmRoute } from '../cinematics/drive745/film/route.js'
-import { INTRO_RECT as RECT } from '../cinematics/drive745/film/rect.js'
+import { filmRoute } from '../cinematics/game-intro/film/route.js'
+import { INTRO_RECT as RECT } from '../cinematics/game-intro/film/rect.js'
 import { packHeights } from '../src/world/ground.js'
 import { KINDS } from '../src/world/paint.js'
 import { waterOf } from '../src/world/board.js'
@@ -28,7 +28,7 @@ import { oldAt } from '../src/world/land.js'
 import { lotPoints } from '../src/world/lots.js'
 import { SIGNS, MAP_SIGNS } from '../src/world/data.js'
 
-const OUT = ROOT + 'cinematics/drive745/map/'
+const OUT = ROOT + 'cinematics/game-intro/map/'
 const inside = (x, z, m = 0) => x > RECT.x0 - m && x < RECT.x1 + m && z > RECT.z0 - m && z < RECT.z1 + m
 const json = (name, v) => writeFileSync(OUT + name, JSON.stringify(v))
 mkdirSync(OUT, { recursive: true })
@@ -36,7 +36,7 @@ mkdirSync(OUT, { recursive: true })
 const M = mainMap()
 // (the map check has since made the farm's drive a small gravel road: the film keeps the map it was rendered from until
 // its last leg is given another way in)
-if (!filmRoute(M.N)) { console.log('The film\'s route (cinematics/drive745/film/route.js LEGS) is not on the main map any more: its own map is left as it is.'); process.exit(0) }
+if (!filmRoute(M.N)) { console.log('The film\'s route (cinematics/game-intro/film/route.js LEGS) is not on the main map any more: its own map is left as it is.'); process.exit(0) }
 const { meta, N, natural, places, L } = M, KIND = Object.fromEntries(KINDS.map((k, i) => [k, i]))
 const { idx, G } = pictureKinds(meta)
 visitPlot(G, 0, k => { idx[k] = KIND.meadow })

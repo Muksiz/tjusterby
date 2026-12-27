@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import film from '../cinematics/drive745/film.js'
+import film from '../cinematics/game-intro/film.js'
 import nightfall from '../cinematics/nightfall/film.js'
 import { FILE } from '../src/story/nightfall.js'
 import { ONCE, STUCK, playIntro, skipOnce, wantsIntro } from '../src/story/intro.js'
@@ -122,7 +122,7 @@ describe('the pages', () => {
   })
   test('the film in which night falls is the one that is rendered for it, in the intro\'s format, by the same command', () => {
     expect(nightfall.ship).toBe('public/' + FILE); expect([nightfall.size, nightfall.fps]).toEqual([film.size, film.fps])
-    for (const name of ['drive745', 'nightfall']) expect(JSON.parse(read('package.json')).scripts.films).toContain(`--film ${name}`)
+    for (const name of ['game-intro', 'nightfall']) expect(JSON.parse(read('package.json')).scripts.films).toContain(`--film ${name}`)
   })
   // (the scripts in the pages' heads that send one on: where they go for an address, or null)
   const goes = (page, start, search, framed = false) => {

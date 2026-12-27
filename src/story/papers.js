@@ -62,13 +62,6 @@ export function drawBoard(c, title, rows, foot = '') {
   rows.slice(0, 4).forEach(([a, b, mine], i) => { const y = 128 + i * 56; g.fillStyle = mine ? '#8fe0a8' : '#efeadb'; g.font = '600 38px Rubik, sans-serif'; g.textAlign = 'left'; g.fillText(`${i + 1}. ${a}`, 54, y); g.textAlign = 'right'; g.fillText(b, W - 54, y) })
   g.fillStyle = '#b9b4a4'; g.font = '500 25px Rubik, sans-serif'; g.textAlign = 'center'; g.fillText(foot, W / 2, H - 28, W - 40)
 }
-// what the television in the changing room shows: the safety film about to begin, or its last picture, left on (tipworld.js)
-export function drawTelly(c, over = false) {
-  const W = c.width = 640, H = c.height = 360, g = c.getContext('2d'); g.fillStyle = over ? '#bc372a' : '#f1e6c8'; g.fillRect(0, 0, W, H)
-  g.textAlign = 'center'; g.fillStyle = over ? '#f1e6c8' : '#1f4f9c'; g.font = '800 84px Rubik, sans-serif'; g.fillText('SÄKERHET', W / 2, 150, W - 60)
-  g.font = '700 34px Rubik, sans-serif'; g.fillStyle = over ? '#f1e6c8' : '#e0762c'; g.fillText(over ? 'Det är ditt eget fel.' : 'En film för alla som ska hem', W / 2, 220, W - 60)
-  g.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2)
-}
 // the photograph in the old office: the old part in 1965, when it was new, with those who had built it before it (keysworld.js)
 export function drawPhoto(c) {
   const W = c.width = 720, H = c.height = 512, g = c.getContext('2d'), grey = v => `rgb(${v},${v * .93 | 0},${v * .8 | 0})`
@@ -82,4 +75,26 @@ export function drawPhoto(c) {
   for (let r = 0; r < 2; r++) for (let k = 0; k < 13 - r; k++) { const x = 108 + r * 21 + k * 42, y = 372 + r * 34, s = 9 + r; g.fillStyle = grey(52 + (k * 31 + r * 17) % 46); g.beginPath(); g.roundRect(x - s * 1.5, y + s, s * 3, 74, 7); g.fill(); g.fillStyle = grey(k === 9 && r ? 70 : 206); g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); g.fillStyle = grey(240); g.beginPath(); g.arc(x, y - 3, s * 1.15, PI, 0); g.fill() }
   const v = g.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 460); v.addColorStop(0, 'rgba(60,40,10,0)'); v.addColorStop(1, 'rgba(50,32,8,.6)'); g.fillStyle = v; g.fillRect(0, 0, W, H)
   g.fillStyle = grey(236); g.fillRect(0, H - 44, W, 44); g.fillStyle = INK; g.textAlign = 'center'; g.font = '600 25px "Courier New", monospace'; g.fillText('Nya delen, 1965', W / 2, H - 14)
+}
+
+// During play the scoreboard doubles as a pin diagram. Its bottom dot is the head cone.
+export function drawBowling(c, game, rounds) {
+  const g = c.getContext('2d')
+  g.fillStyle = '#101e25'; g.fillRect(0, 0, 640, 400)
+  g.textAlign = 'center'
+  g.font = 'bold 46px Rubik, sans-serif'; g.fillStyle = '#f6c167'
+  g.fillText('POÄNG', 163, 75)
+  g.font = 'bold 126px Rubik, sans-serif'; g.fillStyle = '#fff8db'
+  g.fillText(game.points, 163, 207)
+  for (const p of game.pins) {
+    g.fillStyle = p.down ? '#34434a' : '#ffae55'
+    g.beginPath(); g.arc(465 + p.v0 * 76, 222 - (p.u0 - game.pins[0].u0) * 77, 23, 0, PI * 2); g.fill()
+  }
+  g.font = 'bold 50px Rubik, sans-serif'
+  for (let i = 0; i < rounds; i++) {
+    const x = 20 + i * 120, current = i === game.round - 1
+    g.fillStyle = current ? '#7aefcf' : '#273944'; g.fillRect(x, 282, 114, 94)
+    g.fillStyle = current ? '#101e25' : '#fff8db'
+    g.fillText(game.rows[i]?.join(' ') ?? '·', x + 57, 348, 104)
+  }
 }

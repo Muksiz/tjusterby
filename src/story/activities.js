@@ -9,7 +9,7 @@
 //
 // All is told of from the start, but for this: the achievement (kind 'prize') comes with the first violation photographed; Cistern 35 is a secret, and comes once the player has found it;
 // the simhall's games come when its rooms open, as they can't be played before; and the data center tells only of rooms one has been in. A mark stands where one goes next, one for each activity, never at all its parts.
-import { ROOM, WAITS } from '../world/oil/oilsafety.js'
+import { CLOTHES, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { CONTROL } from '../world/oil/oilground.js'
 import { HALL } from '../world/oil/oilcult.js'
@@ -20,7 +20,7 @@ import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
 import { bensaAt, isHome } from './bensa.js'
 import { isOpen, keysAt } from './keys.js'
 import { PRIZE, allFound } from './faults.js'
-import { metThem, nasteGoal } from './naste.js'
+import { metThem, nasteGoal, overText } from './naste.js'
 import { sideOf } from './side.js'
 import { MISSIONS } from './state.js'
 import { met } from './tipster.js'
@@ -36,9 +36,11 @@ const of = (n, all) => `${n} av ${all}`, spot = ({ x, z }, place) => ({ at: { x,
 const insideAt = M => M.cult === 'mote' || M.end ? spot(HALL, 'Under kontrollbyggnaden') : spot(CONTROL, 'Kontrollbyggnaden')
 function nasteAt(M) {
   if (M.done) return spot(HOLE, 'Hålet i staketet')
+  if (metThem(M)) return spot(HOLE, 'Hålet i staketet')
+  if (M.cult) return insideAt(M)
   if (M.step === 'lager') return spot(LADDER, 'Lager 5')
-  if (M.photos.skepp) return metThem(M) ? spot(HOLE, 'Hålet i staketet') : !isHome(M) && !M.cult ? spot(bensaAt(M).goal, bensaAt(M).place)  : !isOpen(M) ? spot(keysAt(M).goal, keysAt(M).place) : insideAt(M)
-  if (M.step === 'in' && !met(M)) return M.tip === 'torn' ? spot(WAITS, 'Sydvästra tornet') : spot(ROOM, 'Omklädningen')
+  if (M.photos.skepp) return !isHome(M) ? spot(bensaAt(M).goal, bensaAt(M).place) : !isOpen(M) ? spot(keysAt(M).goal, keysAt(M).place) : insideAt(M)
+  if (M.step === 'in' && !met(M)) return M.tip === 'torn' ? spot(WAITS, 'Sydvästra tornet') : spot(CLOTHES, 'Omklädningen')
   return spot(middle([STORE.x0, STORE.x1, STORE.z0, STORE.z1]), 'Lager 5')
 }
 const GAMES_THERE = ['loppet', 'genvagen', 'bowling', 'cisternerna'], SECRET = ['bastun']
@@ -55,7 +57,7 @@ const SIDE_AT = {
   bastun: K => { const t = K.bathed ? null : missing(SAUNA_THINGS, K.sauna); return t ? spot(t, THING_IN[t.id]) : spot(SAUNA, 'Cistern 35') },
 }
 function refinery(S) {
-  const M = S.missions.naste, K = M.side, out = [{ id: 'naste', kind: 'main', title: MISSIONS.naste.title, text: M.done ? 'Redaktören får sina bilder' : nasteGoal(M), progress: '', done: M.done, ...nasteAt(M) }]
+  const M = S.missions.naste, K = M.side, out = [{ id: 'naste', kind: 'main', title: MISSIONS.naste.title, text: M.done ? overText(M) : nasteGoal(M), progress: '', done: M.done, ...nasteAt(M) }]
   for (const { id, met, title, text, done } of sideOf(K)) {
     if (SECRET.includes(id) && !met) continue
     out.push({ id, kind: GAMES_THERE.includes(id) ? 'game' : 'side', title, text: met ? text : NEW[id] ?? text, progress: '', done, ...SIDE_AT[id](K) })

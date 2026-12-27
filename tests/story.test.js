@@ -484,7 +484,7 @@ describe('under the control building', () => {
     const kept = freshNaste(), q = begin(kept); expect(q.C.may).toBe(false); expect(q.C.kneel()).toBe(false)
     const d = down(), me = { ...KNEEL, yaw: Math.PI }; expect(d.C.may).toBe(true); expect(d.C.kneel()).toBe(true); expect(d.C.kneel()).toBe(false); expect(d.C.flash(me)).toBe(false)
     d.run(KNEELING.up - .5, me); expect(d.C.kneeling).toBe(true); expect(d.kept.end).toBeNull()
-    d.run(.7, me); expect(d.said.slice(-8)).toEqual(['kna', 'sett', 'svar', 'kor', 'sagt', 'film', 'kapa', 'upp']); expect(d.kept.end).toBe('kna'); expect(d.C.kneeling).toBe(false); expect(d.C.black).toBe(0)
+    d.run(.7, me); expect(d.said.slice(-8)).toEqual(['kna', 'sett', 'svar', 'kapital', 'sagt', 'film', 'kapa', 'upp']); expect(d.kept.end).toBe('kna'); expect(d.C.kneeling).toBe(false); expect(d.C.black).toBe(0)
     for (const what of d.said.slice(-8, -1).filter(s => s !== 'film')) expect(LINES[what]).toHaveLength(2)
     // (nothing more comes of it, nor of a picture; and the way up is open now and on every visit after)
     const n = d.said.length; d.run(5, me); expect(d.C.flash(me)).toBe(false); d.run(5, out); expect(d.said).toHaveLength(n); expect(d.C.open).toBe(true); expect(d.C.may).toBe(false)

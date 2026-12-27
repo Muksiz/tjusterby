@@ -32,7 +32,7 @@ import '../entry.css'
 import { createTouch } from '../touch.js'
 import '../touch.css'
 import '../tycoon/bladet.css'
-import { createNaste } from './naste.js'
+import { createNaste, overText } from './naste.js'
 import { CAR, carHome, place, recall } from './cars.js'
 import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
@@ -117,7 +117,7 @@ async function paper(what) {
 }
 // an achievement won: at the top, clear of what is said
 function prize({ title, text: about }) { text($('#prizet'), title); text($('#prizeb'), about); $('#prize').hidden = false; timers.after(() => { $('#prize').hidden = true }, 9e3) }
-function meter(m) { const e = $('#meter'); e.hidden = !m; if (!m) return; text($('#metert'), m.text); $('#meterk').style.scale = `${m.k ?? 0} 1`; e.classList.toggle('low', !!m.low) }
+function meter(m) { const e = $('#meter'); e.hidden = !m; e.classList.toggle('bowling', !!m?.bowling); if (!m) return; text($('#metert'), m.text); $('#meterk').style.scale = `${m.k ?? 0} 1`; e.classList.toggle('low', !!m.low) }
 function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; return true } if ($('#note').hidden) return false; timers.cancel(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
 const queued = []
 // (walking: in first person out there, not over the map; atWheel: the car driven, or null)
@@ -252,7 +252,7 @@ async function sleep() {
 const OVER = 'Välkommen till familjen · Uppdraget är klart'
 function arrived(to) {
   if (to === 'ute' && after) {
-    if (S.missions.naste.done && !S.missions.naste.told) { S.missions.naste.told = true; save(); timers.after(() => line([OVER, 'Redaktören får sina bilder.'], 9), 1200) }
+    if (S.missions.naste.done && !S.missions.naste.told) { S.missions.naste.told = true; save(); timers.after(() => line([OVER, `${overText(S.missions.naste)}.`], 9), 1200) }
     after = false
   }
 }

@@ -12,7 +12,7 @@ Keep the recording and scored exports outside Git.
 
 ## Edit
 
-The trailer opens as the game does (`cinematics/drive745/`): *Gupi Games Presents* on black (*Tjusterby Tycoon* is kept for the end), then the
+The trailer opens as the game does (`cinematics/game-intro/`): *Gupi Games Presents* on black (*Tjusterby Tycoon* is kept for the end), then the
 game's intro film rebuilt as a set of the trailer's own (`night745`). The old maroon Volvo 745 drives from Hindhår along
 Kungsvägen, past the Tjusterby sign and into the farm's drive on a winter night, where its engine seizes. The cut to the
 model comes as the smoke rises, and from there on the music plays alone. At 0:38.50, `sound.js` starts the recording at its first note and
@@ -59,8 +59,8 @@ raised fist and the grip around the lower rim of the wheel. Cars have no aerials
 to WebGL for `aurora` and `nightrun` (not in the cut), the last driven by `src/world/m5drive.js` (`art/openingTiming.js`).
 `buildGameM5Cockpit` is unused since `nightdrive` was cut.
 
-`reels/night745.js` is the game's intro (`cinematics/drive745/film/`) as a set: the land, roads, houses, trees and the sign come from
-`art/night745.json`, which `bake/night745.js` writes from the real map and `cinematics/drive745/film/route.js`
+`reels/night745.js` is the game's intro (`cinematics/game-intro/film/`) as a set: the land, roads, houses, trees and the sign come from
+`art/night745.json`, which `bake/night745.js` writes from the real map and `cinematics/game-intro/film/route.js`
 (`bun cinematics/trailer/bake/night745.js`; run it again when the intro's route or shots change). `art/night745.js` works out the
 car's pose and the five shots' cameras. The shots are trimmed
 (`TRIM`), the sign's shot holds on the corner without pushing in on the sign, and Kungsvägen is a crane shot gliding
@@ -75,7 +75,7 @@ light from higher than the moon so the shadows don't lie 20 m long), the crust w
 crystals flashing in the moonlight and the headlamps (`crusted()`). `sound.js` renders the drive's sound
 offline on the film's clock. A real Volvo D24 leads it (`engine745.js`): loops cut at known revs from two YouTube
 recordings, played and crossfaded with the revs as the game plays its M5 and Supra (`src/audio/enginesound.js`), under power
-or coasting. The game's synthesised diesel (`cinematics/drive745/film/diesel.js`) stays quietly under it for the injectors' clatter;
+or coasting. The game's synthesised diesel (`cinematics/game-intro/film/diesel.js`) stays quietly under it for the injectors' clatter;
 as the engine seizes, the recording fades and the diesel comes up, so the seizure sounds as it does in the game.
 `bake/dieselaudio.py` makes the bank, `audio/745.wav` and `audio/745bank.json`, from the recordings, as
 `scripts/m5audio.py` does the M5's (see its docstring for the two videos; keep them outside Git):

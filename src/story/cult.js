@@ -1,4 +1,4 @@
-// Under the control building (docs/story-mode.md): once the guard has opened its door (keys.js) and one has read the logbook up in the
+// Under the control building (docs/story-mode.md): once its door is unlocked (keys.js) and one has read the logbook up in the
 // control room, a staircase opens behind one's back, and Näste's innermost circle at its meeting. One gets no further without joining them: kneel before the leader, hear
 // what he has to say, get up and walk out. Whoever goes up again without it finds the staircase still there, and a picture puts
 // the lights out for a while. No DOM, no three.js (tests/story.test.js); cultworld.js draws it, world/oil/oilcult.js is the
@@ -21,7 +21,7 @@ export const FLASHES = [0, 6.4, 4.4, 2.9, 1.7, .85], GAP = .75, ALONE = 7, LAST 
 export const BACK = { x: HALL.x + .8, z: HALL.z - HALL.r + 3.4, y: HALL.y, yaw: PI }
 // kneeling: what is said when (s, naste.js LINES), and when one may get up again. The lights sink until sworn, and flare up at it.
 // film: when the film about them all is shown (side.js REELS.under), once one has been made welcome; the rest waits for it
-export const KNEELING = { says: [[4, 'sett'], [9, 'svar'], [14, 'kor'], [18.5, 'sagt'], [24, 'kapa']], low: 9, sworn: 18.5, film: 22.8, up: 29 }
+export const KNEELING = { says: [[4, 'sett'], [9, 'svar'], [14, 'kapital'], [18.5, 'sagt'], [24, 'kapa']], low: 9, sworn: 18.5, film: 22.8, up: 29 }
 // how much of the light is left k seconds into it
 export function lightAt(k) {
   if (k >= KNEELING.sworn) return 1 + .3 * Math.exp(-(k - KNEELING.sworn) * .7) * min(1, (k - KNEELING.sworn) * 4)

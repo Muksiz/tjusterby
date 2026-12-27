@@ -28,7 +28,7 @@ function limb(r0, r1, len, color, { x, y, rx = 0, rz = 0 }) {
 }
 
 // a cylinder from a to b (its thickness r0 at a, r1 at b)
-function between(a, b, r0, r1, color) {
+export function between(a, b, r0, r1, color) {
   const d = b.clone().sub(a), l = d.length()
   return part(new THREE.CylinderGeometry(r1, r0, l, 7).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), color, {})
 }

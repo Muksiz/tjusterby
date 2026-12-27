@@ -85,6 +85,9 @@ points to `Muksiz/tjusterby` instead (often `upstream`; see `git remote -v`). Is
     `jani-antigravity`. Their worktrees are `~/Cyan/tjusterby-codex` and `-antigravity`.
 - **Language.** Commit messages, code comments and pull request text in English; player-facing text in Swedish except for
   the in-car instrument displays (M5 and Supra), which use English.
+- **Development films stay at 720p, 30 fps until further notice.** This includes every working copy in `public/films/`.
+  Use `bun run preview-film --film <folder> --out public/films/<folder>.mp4` for a whole working copy.
+  Keep shot previews in the film's `out/` folder. Reserve `bun run films` for production at 1080p, 30 fps.
 - **Rendered films stay out of git.** The videos the game plays are rendered for production (`bun run films`, then `bun run
   build`; [cinematics/README.md](cinematics/README.md)). Where one is missing, the game must skip it without a word and go on to
   what comes after it.
@@ -190,7 +193,7 @@ bun run sim [clicks/s] [ostbanan|googol]   # headless playthrough, prints a time
 bun run test --parallel="$(($(nproc) - 2))" --timeout 120000  # parallel by file, on all threads but two
 bun run lint                       # Oxlint; warnings fail it
 bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<board>/ from scripts/osm-tiles/ and the git-ignored scripts/.osm-cache/ (missing in a new checkout: run osm-import.js first); downloads elevation data that isn't cached
-bun scripts/intromap.js                    # cut the intro film's small map (cinematics/drive745/map/) out of the main one again (after the map or the route changes)
+bun scripts/intromap.js                    # cut the intro film's small map (cinematics/game-intro/map/) out of the main one again (after the map or the route changes)
 bun scripts/osm-import.js [main|lovisa] [--refetch]   # rebuild scripts/osm-tiles/ from OpenStreetMap; reuses scripts/.osm-cache/ unless --refetch
 python3 scripts/m5audio.py ~/Downloads/bmw_m5_sound.m4a  # rebuild M5 audio with NumPy and FFmpeg
 python3 scripts/supraaudio.py ~/Downloads/supra_sound.m4a  # rebuild GR Supra audio with NumPy and FFmpeg
@@ -211,7 +214,7 @@ bun scripts/model-import.js <obj> <mtl> --name <n> --length <units>   # Tinkerca
 bun run storyboard --film example  # sheets and report in cinematics/example/out/storyboard/
 bun run inspect interior --every 0.25   # sample one section of the film
 bun run inspect-model driver --time 14.8 --rig   # six views with arm targets
-bun run preview-film [shot]        # low-resolution video with sound
+bun run preview-film [shot] --film <folder>  # 720p at 30 fps for in-game films
 bun run render-film --song <file>  # full intro MP4
 bun cinematics/render.js --film intro --still 4,21.8   # individual PNGs
 ```

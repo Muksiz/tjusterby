@@ -9,7 +9,7 @@ import { hill, lift } from '../world/oil/oilground.js'
 const { sin, cos, tan, abs, hypot, min, max, PI, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 export const freshSide = () => ({
-  reels: {}, race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
+  race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
   knocked: false, sauna: [], bathed: 0, faults: [],
 })
 const some = (list, all) => all.filter(id => Array.isArray(list) && list.includes(id)), num = v => Number.isFinite(+v) && +v > 0 ? +v : 0
@@ -17,7 +17,7 @@ const some = (list, all) => all.filter(id => Array.isArray(list) && list.include
 export function restoreSide(o) {
   const f = freshSide(); if (!o || typeof o !== 'object') return f
   return {
-    reels: Object.fromEntries(Object.keys(REELS).filter(k => o.reels?.[k]).map(k => [k, true])), race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
+    race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
     tune: !!o.tune, heard: !!o.heard, knocked: !!o.knocked, sauna: some(o.sauna, SAUNA_THINGS.map(d => d.id)), bathed: num(o.bathed),
     // (whoever had the diploma of before, for ten of them, has them all)
     faults: some(o.diploma ? FAULTS.map(d => d.id) : o.faults, FAULTS.map(d => d.id)),
@@ -28,20 +28,20 @@ export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 60
 // ---------- the films ----------
 // The films of the main mission, by name (films.js shows them). How many exist as videos is nobody's business here: a missing
 // one is passed without a word. file: under public/; leaf: its page in the red book at home (redbook.js): year, text (paw: signed
-// by Bensa; loud: the line that is underlined twice). In the order they are seen
+// by Bensa; loud: the line that is underlined twice). Each is shown by a camcorder at its place (camcorders.js), but the last, which plays by itself
 export const REELS = {
-  // (in the changing room, with the whistleblower: tipster.js. cinematics/sakerhet/)
-  sakerhet: { title: 'Säkerhetsfilmen', file: 'films/sakerhet.mp4', leaf: { year: '1963', text: ['§1. Säkerheten kommer först.', '§2. Säkerheten är ditt eget fel.'] } },
-  // (as the doors of warehouse 5 slam: storefilm.js. cinematics/enskeri/)
-  enskeri: { title: 'Näste städar', file: 'films/enskeri.mp4', leaf: { year: '1975', text: ['§3. Lasten kom tillbaka.', 'Pressansvarig: BEHÖVS.'], loud: 1 } },
-  // (by the distillation unit, over the skybridge: unitfilm.js. cinematics/raffinering/)
-  raffinering: { title: 'Så funkar ett raffinaderi', file: 'films/raffinering.mp4', leaf: { year: '1974', text: ['§4. Hetta upp. Låt svalna. Sälj.'] } },
-  // (when the cat is home with her owner at the main gate: bensa.js. cinematics/arkivet-7-bensas-dag/, whose file keeps its name)
-  bensa: { title: 'Bensas dag', file: 'films/arkivet-7.mp4', leaf: { year: 'Idag', text: ['§7.', 'Justerat.'], paw: true } },
-  // (as the keys are taken off their hook in the old office: keys.js. cinematics/tidsresan/)
-  tidsresan: { title: 'Gamla delen', file: 'films/tidsresan.mp4', leaf: { year: '1963 till idag', text: ['§5. Gamla delen: stängd tills vidare.'] } },
-  // (on one's knees before the leader, once one is welcome: cult.js. cinematics/arkivet-8-under-raffinaderiet/, whose file keeps its name)
-  under: { title: 'Under raffinaderiet', file: 'films/arkivet-8.mp4', leaf: { year: '1966 till idag', text: ['§8. Pressansvarig: vald.'] } },
+  // (in the changing room. cinematics/safety-film/)
+  sakerhet: { title: 'Säkerhetsfilmen', file: 'films/safety-film.mp4', leaf: { year: '1963', text: ['§1. Säkerheten kommer först.', '§2. Säkerheten är ditt eget fel.'] } },
+  // (in warehouse 5. cinematics/enskeri-newsreel/)
+  enskeri: { title: 'Näste städar', file: 'films/enskeri-newsreel.mp4', leaf: { year: '1975', text: ['§3. Lasten kom tillbaka.', 'Pressansvarig: BEHÖVS.'], loud: 1 } },
+  // (by the distillation unit, over the skybridge. cinematics/how-a-refinery-works/)
+  raffinering: { title: 'Så funkar ett raffinaderi', file: 'films/how-a-refinery-works.mp4', leaf: { year: '1974', text: ['§4. Hetta upp. Låt svalna. Sälj.'] } },
+  // (in the main gate's house, with the cat's owner. cinematics/bensas-day/)
+  bensa: { title: 'Bensas dag', file: 'films/bensas-day.mp4', leaf: { year: 'Idag', text: ['§7.', 'Justerat.'], paw: true } },
+  // (in the old office. cinematics/time-lapse/)
+  tidsresan: { title: 'Gamla delen', file: 'films/time-lapse.mp4', leaf: { year: '1963 till idag', text: ['§5. Gamla delen: stängd tills vidare.'] } },
+  // (on one's knees before the leader, once one is welcome: cult.js. cinematics/under-the-refinery/)
+  under: { title: 'Under raffinaderiet', file: 'films/under-the-refinery.mp4', leaf: { year: '1974 till i dag', text: ['§8. Tjusterby.', 'Yrke: journalist.', 'Framtida befattning: magnat.'], loud: 2 } },
 }
 // a film by its name, and the book's pages: which film each shows
 export const filmOf = n => REELS[n]
@@ -141,53 +141,96 @@ export function createTub(on) {
 // ---------- barrel bowling ----------
 export const ROUNDS = 5, BOWLERS = [{ name: 'Siv', points: 78 }, { name: 'Göran', points: 54 }, { name: 'Kaj', points: 9 }]
 export const bowlTable = best => [...BOWLERS, ...(best ? [{ name: 'Du', points: best, you: true }] : [])].sort((a, b) => b.points - a.points)
-export const PIN_R = .17, BARREL = { r: .3, half: .34 }
+export const PIN_R = .17, BARREL = { r: .3, half: .34, start: -1.9 }
+const GUTTER = LANE.half + .12 - BARREL.half * .8
 const PINS = (() => { const o = []; for (let r = 0; r < 4; r++) for (let k = 0; k <= r; k++) o.push([LANE.pins + r * .78, (k - r / 2) * .86]); return o })()
 // the lane: u along it, v across (+ to the right as one looks down it)
 export function createBowling(on) {
-  const pin = ([u, v]) => ({ u, v, u0: u, v0: v, du: 0, dv: 0, down: false, tip: 0, dir: 0 })
+  const tick = 1 / 300, drag = exp(-1.9 * tick)
+  let pending = 0
+  const pin = ([u, v]) => ({ u, v, u0: u, v0: v, du: 0, dv: 0, down: false, cleared: false, tip: 0, dir: 0 })
   const B = {
-    phase: null, round: 0, throw: 0, points: 0, pins: PINS.map(pin), aim: 0, side: 0, power: 0, t: 0, barrel: { u: -.4, v: 0, du: 0, dv: 0, spin: 0, turn: 0, gone: false }, before: 0, rows: [],
-    get up() { return B.pins.reduce((n, p) => n + (p.down ? 0 : 1), 0) },
+    phase: null, round: 0, throw: 0, points: 0, pins: PINS.map(pin), aim: 0, side: 0, power: 0, t: 0, barrel: { u: BARREL.start, v: 0, du: 0, dv: 0, spin: 0, gone: false }, before: 0, rows: [],
+    get up() { let n = 0; for (const p of B.pins) if (!p.down) n++; return n },
     get playing() { return B.phase !== null },
-    start() { B.round = 1; B.throw = 1; B.points = 0; B.rows = []; B.set(); B.ready() },
-    set() { B.pins = PINS.map(pin) }, ready() { B.phase = 'sikta'; B.t = 0; Object.assign(B.barrel, { u: -.4, v: B.side, du: 0, dv: 0, spin: 0, turn: 0, gone: false, stopped: false }) },
-    stop() { B.phase = null },
+    get guideEnd() {
+      const slope = tan(B.aim)
+      return slope ? min(LANE.pins, BARREL.start + (Math.sign(slope) * GUTTER - B.side) / slope) : LANE.pins
+    },
+    start() { B.side = B.aim = B.power = 0; B.round = 1; B.throw = 1; B.points = 0; B.rows = []; B.set(); B.ready() },
+    set() { B.pins = PINS.map(pin) },
+    ready() {
+      B.phase = 'sikta'; B.t = B.power = 0
+      Object.assign(B.barrel, { u: BARREL.start, v: B.side, du: 0, dv: 0, spin: 0, gone: false, stopped: false })
+    },
+    stop() { B.phase = null; B.set() },
     // step across the ramp (side -1..1) and aim (rad off straight ahead)
     steer(dt, side, aim) { if (B.phase !== 'sikta') return; B.t += dt; B.side = clamp(B.side + side * dt * 1.5, -LANE.half + .55, LANE.half - .55); B.aim = clamp(aim, -.16, .16); B.power = .5 - .5 * cos(B.t * 2.3); B.barrel.v = B.side },
     roll() {
       if (B.phase !== 'sikta') return false
-      const v = 6.5 + B.power * 7; B.phase = 'rullar'; B.t = 0; B.before = B.up
-      // (a barrel never rolls quite straight: the harder thrown, the more its bung shows)
-      B.barrel.du = v * cos(B.aim); B.barrel.dv = v * sin(B.aim); B.barrel.turn = (B.power - .62) * .5 - B.aim * .6; on('rulla', v)
+      const v = 9 + B.power * 7; B.phase = 'rullar'; pending = B.t = 0; B.before = B.up
+      // Power changes impact speed. Both components slow equally so the sight line holds until contact.
+      B.barrel.du = v * cos(B.aim); B.barrel.dv = v * sin(B.aim); on('rulla', v)
       return true
     },
     step(dt) {
-      if (B.phase === 'visar') { B.t += dt; if (B.t > 2.3) B.next(); return }
+      if (B.phase === 'visar') { B.t += dt; if (B.t > 1.15) B.next(); return }
       if (B.phase !== 'rullar') return
       B.t += dt
-      const b = B.barrel, n = Math.ceil(dt / .004), h = dt / n
+      // The same contact geometry for a throw at 30, 60 or 144 fps.
+      pending += dt
+      const b = B.barrel, h = tick, n = floor(pending / h)
+      pending -= n * h
       let hit = 0
       for (let i = 0; i < n; i++) {
-        if (!b.gone) {
-          b.dv += b.turn * h * 1.6; b.u += b.du * h; b.v += b.dv * h; b.spin += b.du / BARREL.r * h; b.du -= b.du * .035 * h
-          if (abs(b.v) + BARREL.half * .8 > LANE.half + .12) { b.gone = true; b.dv = 0; b.v = Math.sign(b.v) * (LANE.half + .42); on('ranna') }
-        } else b.u += b.du * h
+        if (!b.stopped) {
+          const travel = min(b.du * h, LANE.l - BARREL.r - b.u)
+          b.u += travel; b.spin += travel / BARREL.r
+          b.du *= 1 - .035 * h
+          if (!b.gone) {
+            b.v += b.dv * h; b.dv *= 1 - .035 * h
+            if (abs(b.v) > GUTTER) { b.gone = true; b.dv = 0; on('ranna') }
+          } else b.v += (Math.sign(b.v) * (LANE.half + .42) - b.v) * min(1, h * 13)
+          if (b.u >= LANE.l - BARREL.r) { b.du = b.dv = 0; b.stopped = true; on('vagg') }
+        }
         for (const p of B.pins) {
+          if (p.cleared) continue
           if (!b.gone && !p.down) { const v = clamp(p.v, b.v - BARREL.half, b.v + BARREL.half), du = p.u - b.u, dv = p.v - v, d = hypot(du, dv); if (d < PIN_R + BARREL.r) { const nu = du / (d || 1), nv = d ? dv / d : 0, k = max(0, b.du * nu + b.dv * nv); p.down = true; p.dir = Math.atan2(nv, nu); p.du = nu * k * 1.05 + b.du * .25; p.dv = nv * k * 1.05 + (p.v - b.v) * 2.2; b.du *= .955; b.dv -= nv * .16; hit = max(hit, k) } }
           if (p.down && (p.du || p.dv)) {
-            p.u += p.du * h; p.v += p.dv * h; const s = exp(-1.9 * h); p.du *= s; p.dv *= s; p.tip = min(1, p.tip + h * 5)
-            for (const q of B.pins) if (!q.down) { const du = q.u - p.u, dv = q.v - p.v, d = hypot(du, dv), sp = hypot(p.du, p.dv); if (d < PIN_R * 2.75 && sp > 1) { q.down = true; q.dir = Math.atan2(dv, du); q.du = du / (d || 1) * sp * .66; q.dv = dv / (d || 1) * sp * .66; p.du *= .7; p.dv *= .7; hit = max(hit, sp * .6) } }
+            p.u += p.du * h; p.v += p.dv * h; p.du *= drag; p.dv *= drag; p.tip = min(1, p.tip + h * 5)
+            if (p.u > LANE.l - .4) { p.u = LANE.l - .4; p.du *= -.28 }
+            if (abs(p.v) > LANE.half + .57) { p.v = Math.sign(p.v) * (LANE.half + .57); p.dv *= -.24 }
+            // A cone sliding slowly across the deck cannot knock down another one.
+            let speed = hypot(p.du, p.dv)
+            for (const q of B.pins) {
+              if (speed <= 5.5) break
+              if (q.down) continue
+              const du = q.u - p.u, dv = q.v - p.v, d = hypot(du, dv)
+              if (d >= PIN_R * 2.75) continue
+              q.down = true; q.dir = Math.atan2(dv, du)
+              q.du = du / (d || 1) * speed * .66; q.dv = dv / (d || 1) * speed * .66
+              hit = max(hit, speed * .6); p.du *= .7; p.dv *= .7; speed *= .7
+            }
           }
         }
       }
       if (hit) on('kagla', hit)
-      if (b.u > LANE.l - .3 && !b.stopped) { b.du = 0; b.stopped = true; on('vagg') }
-      if (B.t > 1.2 && (b.du < .5 || B.t > 9) && B.pins.every(p => hypot(p.du, p.dv) < .5)) { b.stopped = false; B.phase = 'visar'; B.t = 0; const fell = B.before - B.up, all = B.up === 0, got = fell + (all ? B.throw === 1 ? 10 : 5 : 0); B.points += got; (B.rows[B.round - 1] ??= []).push(all ? B.throw === 1 ? 'X' : '/' : String(fell)); on('slag', fell, all ? B.throw === 1 ? 'strike' : 'sparr' : null) }
+      if (b.stopped && B.pins.every(p => hypot(p.du, p.dv) < 1.35)) {
+        B.phase = 'visar'; B.t = 0
+        const left = B.up, fell = B.before - left, strike = !left && B.throw === 1
+        B.points += fell + (strike ? 10 : left ? 0 : 5)
+        const row = B.rows[B.round - 1] ??= []
+        row.push(strike ? 'X' : left ? String(fell) : '/')
+        on('slag', fell, strike ? 'strike' : left ? null : 'sparr')
+      }
     },
     next() {
-      if (B.throw === 1 && B.up) { B.throw = 2; return B.ready() }
-      if (B.round >= ROUNDS) { B.phase = null; on('klar', B.points); return }
+      if (B.throw === 1 && B.up) {
+        for (const p of B.pins) p.cleared = p.down
+        B.throw = 2
+        return B.ready()
+      }
+      if (B.round >= ROUNDS) { B.stop(); on('klar', B.points); return }
       B.round++; B.throw = 1; B.set(); B.ready()
     },
   }
