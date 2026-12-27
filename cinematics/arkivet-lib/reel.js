@@ -167,6 +167,7 @@ function weather(scene, shadows) {
       fogColor,
       shadowCenter,
       shadowRange = 18,
+      sunDistance = 75,
       envIntensity,
     },
   ) => {
@@ -181,7 +182,7 @@ function weather(scene, shadows) {
       state.sunDir.value.set(...sunDir).normalize()
       const c = shadowCenter ?? [0, 0, 0]
       sun.target.position.set(c[0], c[1], c[2])
-      sun.position.set(c[0] + state.sunDir.value.x * 75, c[1] + Math.max(state.sunDir.value.y, 0.08) * 75, c[2] + state.sunDir.value.z * 75)
+      sun.position.set(c[0] + state.sunDir.value.x * sunDistance, c[1] + Math.max(state.sunDir.value.y, 0.08) * sunDistance, c[2] + state.sunDir.value.z * sunDistance)
     } else {
       state.sunDir.value.copy(defaultSun)
       const c = shadowCenter ?? [0, 0, 0]
@@ -193,6 +194,8 @@ function weather(scene, shadows) {
       sun.shadow.camera.right = shadowRange
       sun.shadow.camera.top = shadowRange
       sun.shadow.camera.bottom = -shadowRange
+      // (a whole site in one picture needs its sun further off)
+      sun.shadow.camera.far = Math.max(220, sunDistance * 2.4)
       sun.shadow.camera.updateProjectionMatrix()
       sun.target.updateMatrixWorld()
     }
