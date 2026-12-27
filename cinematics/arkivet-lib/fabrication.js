@@ -6,7 +6,7 @@ import { unit, chimney, tank } from './oilunits.js'
 import { buildShip } from './oilship.js'
 
 // Copied from src/world/geo.js so each unit gets the level's fittings.
-function rng(seed) {
+export function rng(seed) {
   let s = seed % 2147483647
   if (s <= 0) s += 2147483646
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647

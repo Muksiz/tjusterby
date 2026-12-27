@@ -606,6 +606,8 @@ export function createBensa() {
   function pose({
     mode = 'walk',
     phase = 0,
+    rise = 0,
+    run = 0,
     amount = 0,
     leftEye = 1,
     rightEye = 1,
@@ -813,6 +815,34 @@ export function createBensa() {
           [hip[0] + 0.04, 0.095, z],
           [hip[0] - 0.01, 0.022, z],
           0,
+        ]
+      }
+    } else if (mode === 'climb') {
+      // Phase is distance along the helix in treads. Each pair bounds one tread,
+      // forefeet first, lifting above the next steel edge before reaching forward.
+      const bob = .025 * sin(TAU * phase)
+      hip = [-.14, .16 + bob, 0]
+      mid = [0, .28 + bob, 0]
+      shoulder = [.14, .37 + bob, 0]
+      neck = [.21, .46 + bob, 0]
+      headPos = [.25, .495 + bob, 0]
+      for (let i = 0; i < 4; i++) {
+        const { side, front } = legs[i]
+        const base = front ? shoulder : hip
+        const cycle = phase + (front ? 0 : -1) + side * .09
+        const from = Math.floor(cycle)
+        const swing = max(0, min(1, (cycle - from - .22) / .56))
+        const reach = swing * swing * (3 - 2 * swing)
+        const lift = sin(PI * swing)
+        const offset = from + .5 - phase
+        const footX = (offset + reach) * run - .014
+        const footY = (offset + reach) * rise + .022 + .118 * lift
+        const z = side * .056
+        legTargets[i] = [
+          [base[0], base[1] - .02, z],
+          [(base[0] + footX) / 2 + (front ? -.05 : .055), (base[1] + footY) / 2 + .03 * lift, z],
+          [footX, footY, z],
+          .18 * lift,
         ]
       }
     } else {

@@ -72,10 +72,10 @@ export function light({ air, scene }) {
     return vec4(base.rgb.add(light).add(edge), 1)
   })()
   return (t, shot) => {
-    const u = lapse(t)
+    const u = shot.lapse ?? lapse(t)
     dome.visible = u < .6
     dome.position.set(...shot.eye)
-    day.value = daylight(t)
+    day.value = shot.daylight ?? daylight(t)
     dusk.value = ease(u / .31) * (1 - ease((u - .31) / .29))
     sun.value.set(.31 - .4 * u, .48 - 1.47 * u, -.9).normalize()
     air.u.lamps.value = .17 + .83 * ease((u - .18) / .31)
@@ -136,11 +136,11 @@ export function lens(renderer, width, height) {
     const [x, y, z] = shot.target
     const distance = Math.hypot(x - cam.position.x, y - cam.position.y, z - cam.position.z)
     focus.value = 1 / (distance - (shot.name === 'sleep' ? .07 : shot.name === 'fox' ? .12 : 0))
-    iris.value = ({ fox: 2, sleep: 1, bensa: 3, sample: 3, cad: 2, director: 3, smoke: 3, van: 13, bikes: 6, gauges: 2, cargo: .55, car: 9, return: 9, model: 1.3 })[shot.name] ?? 0
-    mist.value = daylight(t)
-    exposure.value = ({ flare: .51, aerial: .72, drums: .68, bensa: 1.24, control: .76, cargo: .73, fox: .95, sleep: .95, cad: .72, meeting: .78, director: .85, sample: .75 })[shot.name] ?? 1
+    iris.value = shot.iris ?? ({ fox: 2, sleep: 1, bensa: 3, sample: 3, cad: 2, director: 3, smoke: 3, van: 13, bikes: 6, gauges: 2, cargo: .55, car: 9, return: 9, model: 1.3 })[shot.name] ?? 0
+    mist.value = shot.daylight ?? daylight(t)
+    exposure.value = shot.exposure ?? ({ flare: .51, aerial: .72, drums: .68, bensa: 1.24, control: .76, cargo: .73, fox: .95, sleep: .95, cad: .72, meeting: .78, director: .85, sample: .75 })[shot.name] ?? 1
     clock.value = t * 57
-    visibility.value = fadeAt(t) ** 2
+    visibility.value = shot.visibility ?? fadeAt(t) ** 2
     renderer.setRenderTarget(sceneTarget)
     renderer.render(scene, cam)
     renderer.setRenderTarget(target)

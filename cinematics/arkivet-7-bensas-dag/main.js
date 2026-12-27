@@ -2,12 +2,11 @@
 // Goes with film.js, plan.js, bensa.js, animals.js, sets.js, and sound.js.
 import { ease, mix, shoot } from '../arkivet-lib/reel.js'
 import { clamp } from '../arkivet-lib/print.js'
+import { refinery } from './refinery.js'
 import { createBensa } from './bensa.js'
 import { createFox, createPike, createFrog } from './animals.js'
 import {
   buildBasket,
-  buildGate,
-  buildRack,
   buildValve,
   buildConsole,
   buildLunch,
@@ -16,7 +15,6 @@ import {
   buildColumn,
   buildPond,
   buildPumphus,
-  buildTank,
   buildStairs,
   buildBook,
 } from './sets.js'
@@ -24,7 +22,7 @@ import { audio } from './sound.js'
 import * as plan from './plan.js'
 import config from './film.js'
 
-const { sin, cos, PI } = Math
+const { sin, PI } = Math
 const TAU = PI * 2
 
 // Inspectable hero and supporting models for `bun run inspect-model <name> --film arkivet-7-bensas-dag`
@@ -53,12 +51,13 @@ const models = {
   },
 }
 
-export const init = size => shoot(size, config, plan, build, { shadows: true, env: true, audio, models })
+export async function init(size) {
+  const location = size.plan?.model ? null : await refinery(size)
+  return shoot(size, config, plan, build, { shadows: true, env: true, audio, models, location })
+}
 
 function build(stage) {
   const sBasket = buildBasket(stage)
-  const sGate = buildGate(stage)
-  const sRack = buildRack(stage)
   const sValve = buildValve(stage)
   const sConsole = buildConsole(stage)
   const sLunch = buildLunch(stage)
@@ -67,7 +66,6 @@ function build(stage) {
   const sColumn = buildColumn(stage)
   const sPond = buildPond(stage)
   const sPumphus = buildPumphus(stage)
-  const sTank = buildTank(stage)
   const sStairs = buildStairs(stage)
   const sBook = buildBook(stage)
 
@@ -97,7 +95,7 @@ function build(stage) {
           const st = sin(clamp((u - 4.25) / 1.55) * PI)
           bensa.pose({ mode: 'stretchBack', amount: st, leftEye: 1, rightEye: 1, breath: t })
         }
-        return view(sBasket.g, mix([0.84, 0.34, 1.12], [0.76, 0.36, 1.18], ease(p)), [-0.08, 0.26, -0.02], 42, {
+        return view(sBasket.g, mix([1.04, .98, 1.2], [.91, .61, .8], ease(p)), [-.04, .32, 0], 41, {
           sunDir: [0.65, 0.52, 0.55],
           shadowCenter: [0, 0.2, 0],
           shadowRange: 4.5,
@@ -105,55 +103,6 @@ function build(stage) {
           focus: 1 / 1.35,
           iris: 1.4,
           haze: 0.0018,
-        })
-      }
-
-      case 'gate': {
-        sGate.barrier.rotation.x = -ease(p * 1.8) * 1.32
-        const z = -1.45 + p * 3.1
-        placeBensa(sGate.g, -0.15, 0, z, -PI / 2)
-        bensa.pose({ mode: 'walk', phase: t * 0.9, tailUp: 0.8, tailWag: t, headYaw: 0.15, breath: t })
-        return view(sGate.g, mix([2.5, 0.27, 1.82], [2.25, 0.28, 2.05], ease(p)), [-0.85, 0.68, -0.4], 46, {
-          sunDir: [0.55, 0.68, 0.48],
-          shadowCenter: [-1, 0.5, 0],
-          shadowRange: 14,
-          warmth: 0.32,
-          haze: 0.0022,
-        })
-      }
-
-      case 'rack': {
-        // Puffing steam trap every 1.4 s (*pff*)
-        const puffCycle = (u + 0.3) % 1.4
-        const puffLife = clamp(puffCycle / 0.55)
-        sRack.puffs.forEach((m, i) => {
-          const a = clamp((puffCycle - i * 0.04) / 0.48)
-          m.visible = a > 0 && a < 1
-          m.position.set(sin(i * 1.7) * 0.06 * a, a * 0.45 + i * 0.02, cos(i * 2.1) * 0.06 * a)
-          m.scale.setScalar(0.5 + a * 1.45)
-        })
-        sRack.worker.g.position.x = -2.8 + p * 5.8
-        sRack.worker.walk(t * 4.5)
-        // Bensa walks along top of warm insulated pipe, pausing to stalk the puffing steam trap
-        const walkP = ease(clamp(p / 0.62)) * 0.72 + ease(clamp((p - 0.78) / 0.22)) * 0.28
-        const bx = -1.75 + walkP * 2.35
-        placeBensa(sRack.g, bx, 0.27, 0, 0)
-        const stalking = p > 0.52 && p < 0.84
-        bensa.pose({
-          mode: stalking ? 'sit' : 'walk',
-          phase: t * 0.95,
-          tailUp: stalking ? 0.35 : 0.78,
-          tailWag: t * (stalking ? 1.8 : 0.9),
-          headYaw: stalking ? -0.58 : -0.18 * puffLife,
-          headPitch: stalking ? 0.14 : 0,
-          breath: t,
-        })
-        return view(sRack.g, mix([1.95, 0.54, 1.38], [1.72, 0.48, 1.24], ease(p)), [0.22, 0.52, -0.02], 46, {
-          sunDir: [0.48, 0.74, 0.48],
-          shadowCenter: [0, 0.5, 0],
-          shadowRange: 10,
-          warmth: 0.28,
-          haze: 0.0024,
         })
       }
 
@@ -406,55 +355,6 @@ function build(stage) {
             haze: 0.0018,
           },
         )
-      }
-
-      case 'tank': {
-        sTank.wave(t)
-        // Passing tanker glides from right to center-right past red-and-white buoy 8!
-        sTank.ship.position.set(28 - p * 26, 0, -48)
-        // Deeper dusk-to-night time-lapse in the second half so the flare truly reads as "a very big stove"!
-        const dusk = ease(clamp((u - 4.0) / 2.6))
-        const night = ease(clamp((u - 5.8) / 3.2))
-        const light = 1.0 - night * 0.9
-        const gold = dusk * (1 - night * 0.52)
-        sTank.nightLamps.visible = u > 5.8
-        sTank.flareGlow.intensity = night * 4.5 + dusk * 1.4
-        sTank.flare(t, 0.75 + dusk * 0.95 + night * 1.15)
-
-        // Shadows visibly sweep across the aluminum roof as the sun arcs low!
-        const sunAz = 0.5 + u * 0.18
-        const sunEl = Math.max(0.05, 0.62 - dusk * 0.48 - night * 0.09)
-        const sunDir = [cos(sunAz), sunEl, sin(sunAz)]
-
-        const bz = -7.8
-        if (u < 2.5) {
-          placeBensa(sTank.g, 0, 20.01, bz, 0.42)
-          bensa.pose({ mode: 'sit', earTrack: sin(u * 1.5) * 0.85, headYaw: -0.25, tailUp: 0.35, breath: t })
-        } else if (u < 4.7) {
-          const cp = (u - 2.5) / 2.2
-          const ang = 0.42 + cp * TAU * 3
-          placeBensa(sTank.g, cos(ang) * 0.12, 20.01, bz + sin(ang) * 0.12, -ang)
-          bensa.pose({ mode: 'circle', phase: t * 1.15, tailUp: 0.45, breath: t })
-        } else if (u < 8.3) {
-          // Settle down & HUGE luxurious yawn matching Lovely Day's long note!
-          placeBensa(sTank.g, 0, 20.01, bz, 0.18)
-          const yawnAmt = sin(clamp((u - 5.05) / 2.65) * PI) ** 0.72
-          bensa.pose({ mode: 'yawn', yawn: yawnAmt, leftEye: 0.6, rightEye: 0.6, headYaw: -0.22, breath: t })
-        } else {
-          placeBensa(sTank.g, 0, 20.01, bz, 0.18)
-          bensa.pose({ mode: 'loaf', leftEye: 0.15, rightEye: 0.15, breath: t })
-        }
-        return view(sTank.g, mix([0.95, 20.52, bz + 1.48], [1.12, 20.48, bz + 1.38], ease(p)), [-0.15, 20.12, bz - 3.6], 54, {
-          light,
-          gold,
-          sunDir,
-          shadowCenter: [0, 20, bz],
-          shadowRange: 10,
-          warmth: 0.35 + gold * 0.45 + night * 0.2,
-          mist: gold * 0.6 + night * 0.25,
-          haze: 0.0012,
-          exposure: 1.0 + night * 0.15,
-        })
       }
 
       case 'stairs': {
