@@ -5,6 +5,7 @@
 // of the place, over its fence or into the sea, nobody comes. No DOM, no three.js (tests/oil.test.js).
 import { CELL } from './oilkit.js'
 import { LADDER_TOP_TIME } from './oilanim.js'
+import { oilDeep } from './oilground.js'
 import { UP, glideStep } from '../carride.js'
 import { HIGH_LEGS as LEGS, createLegs, legsStep, legsFall, legsFloor, legsPace } from '../legs.js'
 
@@ -21,6 +22,9 @@ export function climbWay(pitch) {
   const u = Math.sin(pitch) + CLIMB.level
   return (u >= 0 ? 1 : -1) * clamp(Math.abs(u) / CLIMB.full, CLIMB.slow, 1)
 }
+// the pace's share left in the pond of oil, as deep as it gets
+export const WADE = .4
+const wading = (x, z, y) => 1 - (1 - WADE) * Math.min(1, oilDeep(x, z, y) / .7)
 const TAU = Math.PI * 2, TURNS = [0, .6, -.6, 1.15, -1.15]
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
@@ -31,7 +35,7 @@ export function createEnv(site, ground) {
     for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
       const k = key(i + 2048, j + 2048)
       let c = cells.get(k)
-      if (!c) cells.set(k, c = { decks: [], ramps: [], helixes: [], solids: [], ladders: [], rails: [] })
+      if (!c) cells.set(k, c = { decks: [], ramps: [], helixes: [], solids: [], ladders: [], rails: [], wheels: [] })
       c[kind].push(o)
     }
   }
@@ -39,6 +43,8 @@ export function createEnv(site, ground) {
   for (const r of site.ramps) { const l = Math.hypot(r.x1 - r.x0, r.z1 - r.z0), mx = Math.abs(r.z1 - r.z0) / l * r.w / 2, mz = Math.abs(r.x1 - r.x0) / l * r.w / 2; file('ramps', r, Math.min(r.x0, r.x1) - mx, Math.max(r.x0, r.x1) + mx, Math.min(r.z0, r.z1) - mz, Math.max(r.z0, r.z1) + mz) }
   for (const h of site.helixes) file('helixes', h, h.x - h.r1, h.x + h.r1, h.z - h.r1, h.z + h.r1)
   const R = BODY.r + .05
+  // (what only stops wheels: pushWide)
+  for (const s of site.wheels ?? []) file('wheels', s, s.x - s.hw - R, s.x + s.hw + R, s.z - s.hd - R, s.z + s.hd + R)
   for (const s of site.solids) {
     if (s.ax !== undefined) {
       // (a long fence: filed piece by piece along it)
@@ -179,7 +185,7 @@ export function createEnv(site, ground) {
         const i1 = Math.floor((x + m) / CELL), j1 = Math.floor((z + m) / CELL)
         for (let i = Math.floor((x - m) / CELL); i <= i1; i++) for (let j = Math.floor((z - m) / CELL); j <= j1; j++) {
           const c = cells.get(key(i + 2048, j + 2048))
-          if (c) for (const s of c.solids) if (s.y1 > lo && s.y0 < hi) { out.x = x; out.z = z; if (clear(s, out, r)) { x = out.x; z = out.z; moved = true } }
+          if (c) for (let w = 0; w < 2; w++) for (const s of w ? c.wheels : c.solids) if (s.y1 > lo && s.y0 < hi) { out.x = x; out.z = z; if (clear(s, out, r)) { x = out.x; z = out.z; moved = true } }
         }
         if (!moved) break
       }
@@ -295,7 +301,7 @@ export function stepClimber(me, input, dt, env) {
   }
   const push = (x, z) => env.push(x, z, me.y + legs.h, _p, BODY.r, legs.up ? JUMP.reach : JUMP.kerb, legs.up ? BODY.head - low : BODY.head, legs.up ? UP.reach : upTo())
   if (len > 1e-4 || me.gx || me.gz) {
-    const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw), own = len > 1e-4 ? (input.run ? BODY.run : BODY.speed) * legsPace(legs) * foot * dt / len : 0
+    const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw), own = len > 1e-4 ? (input.run ? BODY.run : BODY.speed) * legsPace(legs) * foot * wading(me.x, me.z, me.y + legs.h) * dt / len : 0
     let vx = (-sin * f + cos * s) * own + me.gx * dt, vz = (-cos * f - sin * s) * own + me.gz * dt
     const far = Math.hypot(vx, vz) || 1e-9; vx /= far; vz /= far
     // (long steps are taken in pieces, so nothing thin is stepped through)

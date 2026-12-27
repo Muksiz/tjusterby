@@ -115,7 +115,7 @@ describe('the area map on the walls', () => {
     expect(b.shapes.some(q => q.s === 'hidden')).toBe(false)
     const names = b.names.map(n => n.lines.join(' '))
     expect(names).toContain('Lastningen'); expect(names).toContain('Kajen'); expect(new Set(names).size).toBe(names.length)
-    for (const n of ['Cistern 35', 'Finns inte på ritningen']) expect(names).not.toContain(n)
+    expect(names).not.toContain('Finns inte på ritningen')
   })
   test('Lager 5 is on it only where it stands', () => {
     const has = () => siteBoard(W, H, { x: -188, z: 123 }, wide).names.some(n => n.id === 'store')

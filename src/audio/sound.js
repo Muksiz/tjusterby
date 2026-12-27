@@ -225,7 +225,7 @@ const FX = {
   flame() { noise({ f: 1500, to: 500, q: .7, a: .03, d: .5, vol: .16 }) },
   float() { const t = now(), l = lowpass(1600);[0, 4, 7, 11].forEach((k, i) => tone(degree(k), { a: .4, d: 2.6, vol: .045, t: t + i * .16, out: l })) },
   truckHorn() { const t = now(); for (const f of [185, 233]) tone(f, { type: 'sawtooth', a: .03, d: .7, vol: .05, t }) },
-  // the refinery's side missions (story/sideworld.js): paper, a lift, a pipe to slide on, barrels and cones
+  // the refinery's minigames (story/sideworld.js): paper, a lift, a pipe to slide on, barrels and cones
   page() { const t = now(); noise({ f: 3200, q: .7, d: .09, vol: .09, t }); noise({ f: 4600, q: .8, d: .12, vol: .07, t: t + .08 }) },
   liftOn() { const t = now(); noise({ type: 'lowpass', f: 420, d: .16, vol: .3, t }); tone(58, { type: 'sawtooth', a: .4, d: 3.2, vol: .05, t: t + .1, out: lowpass(320) }) },
   ding() { tone(1175, { d: .9, vol: .09 }); tone(2350, { d: .5, vol: .03 }) },
@@ -242,10 +242,7 @@ const FX = {
   meow(k = 1) { const t = now(), l = lowpass(2600); tone(520, { type: 'sawtooth', to: 760, glide: .16, a: .05, d: .2, vol: .07 * k, t, out: l }); tone(760, { type: 'sawtooth', to: 430, glide: .42, a: .04, d: .44, vol: .08 * k, t: t + .17, out: l }) },
   purr(k = 1) { const t = now(), l = lowpass(420); for (let i = 0; i < 44; i++) tone(27 + (i % 22 < 11 ? 0 : 4), { type: 'sawtooth', d: .035, vol: .16 * k, t: t + i * .045, out: l }) },
   hiss() { noise({ type: 'highpass', f: 4200, a: .03, d: .5, vol: .16 }) },
-  stamp() { const t = now(); tone(120, { to: 60, d: .1, vol: .4, t }); noise({ f: 900, d: .06, vol: .25, t }) },
   keys() { const t = now(); for (const [f, d, v] of [[3100, 0, .05], [4350, .05, .04], [2750, .11, .05], [5200, .16, .03], [3700, .24, .035]]) { tone(f, { t: t + d, d: .16, vol: v }); noise({ f: f * 1.3, q: 7, d: .04, vol: v, t: t + d }) } },
-  // a welding torch on a wet pipe
-  crackle(k = 1) { const t = now(); noise({ type: 'highpass', f: 3000, d: .35, vol: .05 * k, t }); for (let i = 0; i < 9; i++) noise({ f: rand(2400, 5200), q: 3, d: .018, vol: rand(.04, .12) * k, t: t + Math.random() * .4 }) },
   zip() { noise({ f: 1500, to: 4200, q: 6, a: .02, d: .38, vol: .16 }) },
   tick2() { const t = now(); tone(988, { type: 'triangle', d: .12, vol: .1, t }); tone(1480, { type: 'triangle', d: .22, vol: .1, t: t + .07 }) },
   // Näste's vans and bicycles: a door, a horn, the bell, a bump, a freewheel's tick

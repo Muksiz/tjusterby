@@ -34,7 +34,7 @@ export function goOutside(world, params) {
   // where the GPS leads when no mission does: home for whoever comes out of a level with it done, else nowhere
   const homeward = kept ? kept.homeward ? HOME_SLOTS.supra : null : params.get('done') === '1' && start !== START.hem && start !== START.grind ? HOME_SLOTS.supra : null
   let gps = null
-  world.host(({ scene, emit, ground, board, renew, map }) => {
+  world.host(({ scene, emit, ground, board, map }) => {
     // (at the wheel on the main map only, not on the way to Lovisa past its edge)
     const navigate = (dt, car) => {
       if (!car || car.sunk || board() !== 'main' || car.x < RECT.x0 || car.x > RECT.x1 || car.z < RECT.z0 || car.z > RECT.z1) return gps?.hide()
@@ -47,7 +47,6 @@ export function goOutside(world, params) {
       // (the film is the page's: nightfall.js. It has the view black before 'night', and then leaves here for the refinery behind it)
       if (e === 'film') tellParent({ film: 'fade' })
       if (e === 'night') { const cars = world.cars(), kind = me.drive ?? CAR; gone = true; tellParent({ film: 'play', tod: out.tod, seen: out.seen, cars: { ...cars, [kind]: waitsByHole(cars[kind]) } }) }
-      if (e === 'open') { men.show(false); renew() }
     }
     return guest = {
       // (null: the world's own clock runs)

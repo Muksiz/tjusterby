@@ -1,26 +1,22 @@
-// The refinery's side missions as they are seen, heard and played (rules: side.js, places: world/oil/oilside.js): what moves of
+// The refinery's minigames as they are seen, heard and played (rules: side.js, places: world/oil/oilside.js): what moves of
 // them, what E does at each, and what the player does while in the drum under the pipe or on the bowling ramp (control). Part of
 // nasteworld.js, loaded with the refinery. Whatever stands far off isn't drawn, and each game does its work only when near.
 import * as THREE from 'three/webgpu'
 import { texture, vec4 } from 'three/tsl'
-import { bakeModel, bufGeometry } from '../assets/oil/geometry.js'
+import { bufGeometry } from '../assets/oil/geometry.js'
 import { buildPoints } from '../assets/oil/glows.js'
 import { part } from '../assets/oil/animals.js'
-import { workerParts, WORKER_H } from '../assets/people/worker.js'
-import { merge } from '../world/kit.js'
 import { PAINT as C, paint } from '../world/oil/oilkit.js'
 import { hill, lift } from '../world/oil/oilground.js'
-import { barred } from '../world/oil/oilstory.js'
-import { CONE, DRUMS_AT, LANE, LIFT, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, saunaThing } from '../world/oil/oilside.js'
+import { CONE, DRUMS_AT, LANE, LIFT, RACE, RACE_BOARD, SPEAKER } from '../world/oil/oilside.js'
 import { HEAP, TUB, bogie, tub as tubParts } from '../world/oil/oiltub.js'
 import { HEAP_START_PITCH, HEAP_UP_TIME, TUB_IN_TIME, heapGetUp, tubClimbIn } from '../world/oil/oilanim.js'
 import { BARREL, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createDrums, createRace, createTub, paceAt, raceTable } from './side.js'
-import { createFaultsWorld } from './faultsworld.js'
 import { drawBoard, drawBowling } from './papers.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs, tan } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
-// K: kept.side; hooks: line, paper(what or null), meter(null or { text, k }), save, dust(colour, ms), black, prize({ title, text }): an achievement won, taken(): the mission or
+// K: kept.side; hooks: line, paper(what or null), meter(null or { text, k }), save, dust(colour, ms), black, taken(): the mission or
 // something said has the player just now, full(): the player has the cat in their arms
 export function createSideWorld(K, hooks) {
   let ctx = null, S = null, points = null, clockNow = 0, me = null, eye = null, tolled = 0, meterWas = null
@@ -31,7 +27,6 @@ export function createSideWorld(K, hooks) {
   // meshes of the refinery's own stuff
   const mesh = b => { const g = new THREE.Group(); for (const k of [].concat(b)) if (k.m) g.add(new THREE.Mesh(bufGeometry(k), ctx.air.solid)); return g }
   const put = (g, x, y, z, a = 0) => { g.position.set(x, y, z); g.rotation.y = a; ctx.scene.add(g); return g }
-  const person = (i, pose, x, y, z, a) => put(new THREE.Mesh(bakeModel(new THREE.Mesh(merge(workerParts(i, pose).map(g => g.scale(1.8 / WORKER_H, 1.8 / WORKER_H, 1.8 / WORKER_H))), new THREE.MeshBasicMaterial({ vertexColors: true })), { gloss: .15 }), ctx.air.solid), x, y, z, a)
   // a picture on a board
   function board(w, h, draw, x, y, z, a, glow = .62) {
     const c = document.createElement('canvas'); draw(c)
@@ -127,35 +122,10 @@ export function createSideWorld(K, hooks) {
   // (from: 1 on the drums, 0 out of the loudspeaker, one tune at a time)
   function play(gap, from) { for (let i = waits.length - 1; i >= 0; i--) if (waits[i][2] !== false) waits.splice(i, 1); TUNE.forEach((n, k) => later(k * gap + (k >= 7 ? gap : 0), () => { if (from) strike(n, max(.25, loud(DRUMS_AT[n].x, DRUMS_AT[n].z, 160))); else { sound('speaker', NOTES[n]); ringing[n] = max(ringing[n], .45) } }, from ? 'drums' : 'speaker')) }
 
-  // ----- the sauna -----
-  const sauna = { door: null, open: 0, things: {}, people: [], steam: 0 }
-  function knock() {
-    if (K.bathed || K.sauna.length === SAUNA_THINGS.length) { if (!sauna.want) { sauna.want = true; sound('grind'); tell('Handduk, skopa, vihta. Kom in, stäng dörren, det drar.', 6) } return }
-    K.knocked = true; kept(); sound('dong', 140, .5); const miss = SAUNA_THINGS.filter(t => !K.sauna.includes(t.id)).map(t => ({ handduk: 'handduk', skopa: 'skopa', vihta: 'björkvihta' }[t.id]))
-    later(.9, () => tell(`Det är tomt här. ${K.sauna.length ? 'Och du saknar' : 'Man behöver'} ${miss.join(miss.length === 2 ? ' och ' : ', ').replace(/, ([^,]*)$/, ' och $1')}.`, 7))
-  }
-  const STONES = { x: SAUNA.x + 3.4, z: SAUNA.z + 1.6 }
-  const BASTU = ['Bra bad. Ett till.', 'Känner du? Så luktar 1975.', 'Tre bad! Nu är du en av oss. Alltså i bastun. Inte det andra gänget.']
-  function throwWater() { if (sauna.steam > .2) return; sauna.steam = 1; K.bathed++; kept(); sound('loyly'); hooks.dust('#f4f1ea', 5200, .8); later(2.4, () => say('Kalle', BASTU[min(K.bathed, 3) - 1], 6)); if (K.bathed === 3) later(3, () => sound('win')) }
-
-  // ----- the camera: what breaks the rules out there -----
-  const faults = createFaultsWorld(K, hooks)
-  // a picture taken: true if it was of something here
-  function shoot(camera) {
-    if (!eye) return false
-    const e = { x: eye.x, y: eye.y, z: eye.z, yaw: me.yaw, pitch: me.pitch, fov: camera?.fov ?? 68 }
-    return faults.shoot(e)
-  }
-
   // ---------- begun ----------
   function start(c) {
     ctx = c; S = c.site; points = buildPoints(c.air, 52); c.scene.add(points.mesh); points.off = () => { for (let i = 0; i < 52; i++) points.set(i, 0, -50, 0, 0, 0, 0, 0); points.send() }; points.off()
     for (const s of S.spots) (spots[s.id] ??= []).push(s)
-    faults.start(c)
-    // the ones in the sauna
-    for (const [i, x, z, y, a] of [[2, -2.4, -4.6, .9, .4], [3, .6, -5, .9, 0], [0, 2.7, -3.6, .45, -.6]]) sauna.people.push(person(i, 'stand', SAUNA.x + x, lift(SAUNA.x, SAUNA.z) + y, SAUNA.z + z, a))
-    sauna.door = put(mesh(part(s => { s.box(-.82, 0, 0, 1.62, 2.12, .12, C.white); for (const y of [.3, 1.7]) s.box(-.82, y, .08, 1.5, .1, .06, C.dark); s.lathe(-1.35, 1.1, .1, [[.11, 0], [.11, .03], [0, .03]], C.red, { seg: 12, axis: 'z' }); s.box(-.82, 1.45, .07, .4, .08, .02, C.black) })), SAUNA.x + .81, lift(SAUNA.x, SAUNA.z) + .05, SAUNA.z + SAUNA.r - .05)
-    for (const t of SAUNA_THINGS) { const y = t.y ?? y0(t.x, t.z), g = put(mesh(part(s => saunaThing(s, t.id))), t.x, y, t.z, t.id === 'vihta' ? .6 : 0); g.visible = !K.sauna.includes(t.id); sauna.things[t.id] = g; const s = { id: 'bastusak', x: t.x, y, z: t.z, label: { handduk: 'Ta handduken', skopa: 'Ta skopan', vihta: 'Ta björkvihtan' }[t.id], r: 1.7, clue: true, n: t.id }; S.spots.push(s) }
     // the lift
     lifted.cage = put(mesh(part(s => { const h = LIFT.half - .06; s.box(0, -.04, 0, h * 2, .08, h * 2, C.grate); s.box(0, 2.3, 0, h * 2, .08, h * 2, C.yellow); for (const x of [-h, h]) { for (const z of [-h, h]) s.bar(x, 0, z, x, 2.3, z, .06, C.yellow); s.bar(x, 1.05, -h, x, 1.05, h, .05, C.yellow) } s.box(h - .06, 1.1, .3, .06, .3, .2, C.dark); s.box(h - .1, 1.25, .3, .03, .06, .06, C.hot) })), LIFT.x, S.cage.y, LIFT.z)
     { const g = tub.group = new THREE.Group(); g.add(tub.bogie = mesh(part(bogie)), tub.swing = mesh(part(tubParts))); c.scene.add(g) }
@@ -186,9 +156,6 @@ export function createSideWorld(K, hooks) {
   // is a spot not for now?
   function off(s) {
     switch (s.id) {
-      case 'bastu': return !!sauna.want
-      case 'loyly': return !sauna.want || sauna.steam > .2
-      case 'bastusak': return K.sauna.includes(s.n)
       case 'hiss': return abs(S.cage.y - (lifted.to ? S.cage.y1 : S.cage.y0)) > .01
       case 'rutsch': return !!hooks.full?.() || !down.home
       case 'bowla': return !!hooks.full?.()
@@ -214,9 +181,6 @@ export function createSideWorld(K, hooks) {
       case 'bowla': bowl.start(); me.yaw = -PI / 2; me.pitch = -.14; boards.bowl.again(bowlBoard); return true
       case 'cistern': strike(s.n); if (!waits.some(w => w[2] === 'drums')) drums.hit(s.n); return true
       case 'hogtalare': K.heard = true; kept(); play(.5, 0); tell('Och nu, för nattskiftet: Blinka lilla fackla.', 6); return true
-      case 'bastu': knock(); return true
-      case 'loyly': throwWater(); return true
-      case 'bastusak': K.sauna.push(s.n); sauna.things[s.n].visible = false; kept(); sound('chime'); return true
       default: return false
     }
   }
@@ -281,7 +245,7 @@ export function createSideWorld(K, hooks) {
   }
   const busy = { prompt: null }
   const world = {
-    start, off, use, control, shoot,
+    start, off, use, control,
     get bowling() { return bowl.playing },
     // what the prompt says while it lasts, or null
     get busy() {
@@ -291,13 +255,10 @@ export function createSideWorld(K, hooks) {
     },
     press() { if (bowl.phase === 'sikta') bowl.roll(); return true },
     quit() { if (!bowl.playing) return false; bowl.stop(); boards.bowl.again(bowlBoard); return true },
-    // the sauna's door
-    push: (o, y, r) => sauna.open < .7 && y < lift(SAUNA.x, SAUNA.z) + 3 && barred(o, { x: SAUNA.x, z: SAUNA.z + SAUNA.r, ux: 0, uz: -1 }, -.1, .1, .9, r),
     update(dt, t, eyes, camera, body, ride, keys) {
       clockNow = t; me = body; eye = eyes
       for (let i = waits.length; i--;) if ((waits[i][0] -= dt) <= 0) waits.splice(i, 1)[0][1]()
       if (bowl.playing && keys?.back) world.quit()
-      faults.update(dt, t, eyes, camera)
       // the lift
       { const c = S.cage, to = lifted.to ? c.y1 : c.y0, d = to - c.y; if (abs(d) > .005) { c.y += clamp(d, -LIFT.speed * dt, LIFT.speed * dt); if (abs(to - c.y) <= .005) { c.y = to; if (lifted.ding) { lifted.ding = false; sound('ding') } } } lifted.cage.position.y = c.y; lifted.cage.visible = near(LIFT.x, LIFT.z, 190) }
       // the race: rings of light at the next gate, Siv's lamp ahead
@@ -308,8 +269,6 @@ export function createSideWorld(K, hooks) {
       let any = false
       for (let i = 0; i < 6; i++) if (ringing[i] > 0) { any = true; ringing[i] = max(0, ringing[i] - dt * .9) }
       if (any || world.rang) { let i = 0, b = 0; for (let k = 0; k < 6; k++) if (ringing[k] > b) { b = ringing[k]; i = k } const d = DRUMS_AT[i], y = lift(d.x, d.z); for (let k = 0; k < 20; k++) { const a = k / 20 * PI * 2 + t, r = d.r + .4 + (1 - b) * 3; points.set(14 + k, d.x + cos(a) * r, y + d.h * (.35 + .6 * (1 - b)), d.z + sin(a) * r, any ? 1.6 * b : 0, 1.8 * b, 1.4 * b, .5 * b) } world.rang = any; send = true }
-      // the steam off the sauna's stones: rolls up under the roof and out over the benches
-      if (sauna.steam > 0 || world.damp) { const y = lift(SAUNA.x, SAUNA.z), k = 1 - sauna.steam; for (let i = 0; i < 12; i++) { const a = i * 2.4, r = (.3 + k * 3.6) * (.5 + (i % 4) * .22), b = sauna.steam > 0 ? .16 * Math.sqrt(sauna.steam) : 0; points.set(40 + i, STONES.x + cos(a) * r - k * 1.5, y + 1.1 + min(1.5, k * 5) + (i % 3) * .3, STONES.z + sin(a) * r - k * 1.2, b ? 1.6 + k * 3.4 : 0, b, b * .94, b * .84) } world.damp = sauna.steam > 0; send = true }
       // the drum: back up when nobody is in it; steam out of a valve that was hit
       down.back(dt); placeTub(t)
       if (hiss.left > 0 || hiss.wet) { hiss.left = max(0, hiss.left - dt * .55); const k = 1 - hiss.left; for (let i = 0; i < 12; i++) { const a = i * 2.4, r = (.15 + k * 1.6) * (.4 + (i % 4) * .2), b = hiss.left > 0 ? .3 * hiss.left : 0; points.set(i, hiss.x + cos(a) * r, hiss.y - .3 + k * 1.4 + (i % 3) * .2, hiss.z + sin(a) * r, b ? .5 + k * 2 : 0, b, b, b * .95) } hiss.wet = hiss.left > 0; send = true }
@@ -329,9 +288,6 @@ export function createSideWorld(K, hooks) {
         lane.barrel.position.set(LANE.x + b.u, lane.base + BARREL.r + LANE.high * ramp - (b.gone ? .1 : 0), LANE.z + b.v)
         lane.barrel.rotation.set(0, bowl.phase === 'sikta' ? -bowl.aim : -atan2(b.dv, max(b.du, 1)), -b.spin, 'YXZ')
       }
-      // the sauna
-      { const by = near(SAUNA.x, SAUNA.z, 70); if (sauna.want && sauna.open < 1) sauna.open = min(1, sauna.open + dt / 1.1); const k = sauna.open * sauna.open * (3 - 2 * sauna.open); sauna.door.rotation.y = -k * 1.9; sauna.door.visible = by; sauna.people.forEach((p, i) => { p.visible = by; p.rotation.z = sin(t * .7 + i) * .02 }); sauna.steam = max(0, sauna.steam - dt * .2) }
-      for (const id in sauna.things) if (!K.sauna.includes(id)) sauna.things[id].visible = near(sauna.things[id].position.x, sauna.things[id].position.z, 60)
       // what is counted on the screen
       const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : bowl.playing ? bowlingMeter() : down.on && !down.boarding ? { text: `${clock(down.t)} · ${Math.round(down.v * 3.6)} km/h`, k: down.k } : null
       if (m || meterWas) hooks.meter(m); meterWas = m

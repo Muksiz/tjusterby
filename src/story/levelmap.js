@@ -10,7 +10,7 @@ import { boardOf, placeNames, reach, reachOf, spread } from './mapsheet.js'
 
 const FONT = 'Rubik, sans-serif', MARGIN = [74, 30, 46], KEYED = [74, 30, 104], GAP = 21
 // (told apart by their shapes too, not only by colour)
-const SHAPE = { main: '<path d="M12 1.5l3.1 6.9 7.4.8-5.5 5 1.5 7.4L12 17.9l-6.5 3.7 1.5-7.4-5.5-5 7.4-.8z"/>', side: '<circle cx="12" cy="12" r="8.5"/>', game: '<path d="M12 3l9.5 16.5h-19z"/>', other: '<path d="M12 2l10 10-10 10L2 12z"/>' }
+const SHAPE = { main: '<path d="M12 1.5l3.1 6.9 7.4.8-5.5 5 1.5 7.4L12 17.9l-6.5 3.7 1.5-7.4-5.5-5 7.4-.8z"/>', game: '<path d="M12 3l9.5 16.5h-19z"/>', other: '<path d="M12 2l10 10-10 10L2 12z"/>' }
 const TICK = '<path class="tick" d="M7.5 12.3l3.2 3.2 5.8-6.5"/>'
 const icon = (kind, done) => `<svg class="sign ${kind}${done ? ' done' : ''}" viewBox="0 0 24 24" aria-hidden="true">${done ? `<circle cx="12" cy="12" r="9"/>${TICK}` : SHAPE[kind]}</svg>`
 const rgb = h => { const s = h.trim().replace('#', ''), f = s.length < 6 ? s.slice(0, 3).split('').map(c => c + c).join('') : s; return [0, 2, 4].map(i => parseInt(f.slice(i, i + 2), 16)) }

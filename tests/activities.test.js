@@ -15,7 +15,7 @@ import { ROOMS as DC } from '../src/world/datacenter/dcrooms.js'
 import { HALL } from '../src/world/oil/oilcult.js'
 import { CONTROL } from '../src/world/oil/oilground.js'
 import { OWNER } from '../src/world/oil/oilbensa.js'
-import { KEYS_AT } from '../src/world/oil/oilkeys.js'
+import { KEYS_AT, UNLOCKS } from '../src/world/oil/oilkeys.js'
 import { DRUMS_AT, SPEAKER } from '../src/world/oil/oilside.js'
 import { HOLE, STORE, THEFT } from '../src/world/oil/oilstory.js'
 import * as oil from '../src/world/oil/oilmap.js'
@@ -24,21 +24,20 @@ const get = (level, S, id) => activitiesOf(level, S).find(a => a.id === id), ids
 const whole = list => { expect(new Set(list.map(a => a.id)).size).toBe(list.length); for (const a of list) { expect(Object.keys(KINDS)).toContain(a.kind); for (const k of ['title', 'text', 'place']) expect([a.id, k, !!a[k]]).toEqual([a.id, k, true]); if (a.at) expect([a.id, Number.isFinite(a.at.x + a.at.z)]).toEqual([a.id, true]) } }
 
 describe('the refinery', () => {
-  test('all of it from the start, but the secrets', () => {
+  test('all of it from the start, but the blinking control building', () => {
     const S = freshStory(), list = activitiesOf('raffinaderi', S), K = S.missions.naste.side
     whole(list); expect(list[0]).toMatchObject({ id: 'naste', kind: 'main', done: false })
-    expect(list).toHaveLength(sideOf(K).length); expect(JSON.stringify(list)).not.toMatch(/Cistern 35|blinkar/)
-    K.knocked = true; expect(ids('raffinaderi', S)).toContain('bastun'); whole(activitiesOf('raffinaderi', S))
+    expect(list).toHaveLength(sideOf(K).length + 1); expect(JSON.stringify(list)).not.toMatch(/blinkar/)
   })
   test('the main mission is where its step is', () => {
     const S = freshStory(), M = S.missions.naste, at = () => get('raffinaderi', S, 'naste').at
     for (const step of STEPS) { M.step = step; whole(activitiesOf('raffinaderi', S)) }
     M.step = 'lager'; expect(at().x > STORE.x0 && at().x < STORE.x1 && at().z > STORE.z0 && at().z < STORE.z1).toBe(true)
-    M.step = 'tak'; M.photos.skepp = 'x'; const n = at(); expect(n.x > STORE.x0 && n.z > STORE.z0).toBe(true); M.photos.fat = 'x'; expect(Math.hypot(at().x - THEFT.x, at().z - THEFT.z)).toBeLessThan(3); M.bensa = 'famnen'; expect(Math.hypot(at().x - OWNER.x, at().z - OWNER.z)).toBeLessThan(2); M.bensa = 'hemma'; expect(Math.hypot(at().x - OWNER.x, at().z - OWNER.z)).toBeLessThan(2); M.keys = 'leta'; expect(Math.hypot(at().x - KEYS_AT.x, at().z - KEYS_AT.z)).toBeLessThan(2); M.keys = 'oppen'; expect(at()).toEqual({ x: CONTROL.x, z: CONTROL.z }); M.cult = 'mote'; expect(at()).toEqual({ x: HALL.x, z: HALL.z })
+    M.step = 'tak'; M.photos.skepp = 'x'; const n = at(); expect(n.x > STORE.x0 && n.z > STORE.z0).toBe(true); M.photos.fat = 'x'; expect(Math.hypot(at().x - THEFT.x, at().z - THEFT.z)).toBeLessThan(3); M.bensa = 'famnen'; expect(Math.hypot(at().x - OWNER.x, at().z - OWNER.z)).toBeLessThan(2); M.bensa = 'hemma'; expect(Math.hypot(at().x - KEYS_AT.x, at().z - KEYS_AT.z)).toBeLessThan(2); M.keys = 'har'; expect(Math.hypot(at().x - UNLOCKS.x, at().z - UNLOCKS.z)).toBeLessThan(2); M.keys = 'oppen'; expect(at()).toEqual({ x: CONTROL.x, z: CONTROL.z }); M.cult = 'mote'; expect(at()).toEqual({ x: HALL.x, z: HALL.z })
     M.end = 'kna'; expect(at()).toEqual({ x: HOLE.x, z: HOLE.z })
     M.done = true; expect(get('raffinaderi', S, 'naste')).toMatchObject({ done: true, text: 'Redaktören får sina bilder' })
   })
-  test('a side mission is where one goes next', () => {
+  test('a game is where one goes next', () => {
     const S = freshStory(), K = S.missions.naste.side, xz = ({ x, z }) => ({ x, z })
     const tune = () => get('raffinaderi', S, 'cisternerna').at; expect(tune()).toEqual(xz(SPEAKER)); K.heard = true; expect(tune()).toEqual(xz(DRUMS_AT[0]))
   })

@@ -1,6 +1,6 @@
-// Sköldvik refinery from the inside, only for the story's first mission: the changing room between the south-west tower and
-// the lab, where the whistleblower leads the player for workwear and they watch the safety film (story/tipster.js,
-// story/tipworld.js), and what of that film is found again in warehouse 5 a while later: a safety net nobody may use, a row
+// Sköldvik refinery from the inside, only for the story's first mission: the tower the whistleblower stands in, the changing room
+// between it and the lab, open, where the workwear hangs (story/tipster.js, story/tipworld.js) and the safety film has its
+// camcorder (oilcams.js), and what of that film is found again in warehouse 5: a safety net nobody may use, a row
 // of helmets by a tank that is shut, and that no pictures may be taken. Built by oilplan.js buildSteps({ story: true })
 // only. No DOM, no three.js (tests/tipster.test.js).
 import { NASTE_CSS } from '../refineryplan.js'
@@ -12,7 +12,7 @@ const NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }, RED = { bg: '#b8291f',
 const WALL = paint(0xa9b0ae, .2), ROOF = paint(0x59615f, .3)
 
 // ---------- the tower ----------
-// where the whistleblower waits, at the top of the south-west flare's tower (it has been cold for years)
+// where the whistleblower stands, at the top of the south-west flare's tower (it has been cold for years)
 export const WAITS = { x: -190.4, y: 63, z: 413.8 }
 
 // ---------- the changing room ----------
@@ -21,12 +21,9 @@ export const ROOM = { x: -183, z: 367.5, w: 9, d: 6.6, h: 2.8, floor: .15 }
 const T = .2, W = ROOM.w / 2, D = ROOM.d / 2
 // the door, in the south wall: where its middle is, how wide and high
 export const DOOR = { x: ROOM.x + 3, z: ROOM.z + D - T / 2, w: 1.1, h: 2.15 }
-// the same as a way that can be barred (oilstory.js barred): in through it
-export const DOORWAY = { x: DOOR.x, z: DOOR.z, ux: 0, uz: -1 }
-// the clothes on their hook, the sofa's two seats (the player's and the other's) and the television's picture
+// the clothes on their hook, and the sofa, turned to the west
 export const CLOTHES = { x: ROOM.x + 2.2, z: ROOM.z - D + T + .1 }
-export const SEAT = { x: ROOM.x - .72, z: ROOM.z - .5 }, HIS = { x: ROOM.x - .72, z: ROOM.z + .5 }
-export const TV = { x: ROOM.x - W + T + .085, z: ROOM.z, y: 1.5, w: 1.6, h: .9 }
+const SOFA = ROOM.x - .72
 // is one in there (well inside the door)
 export const inRoom = (x, z, y = null) => Math.abs(x - ROOM.x) < W - T && Math.abs(z - ROOM.z) < D - T - .25 && (y === null || y < ROOM.h)
 
@@ -50,6 +47,8 @@ function changing(s) {
     for (const x of [WINDOW.x0, (WINDOW.x0 + WINDOW.x1) / 2, WINDOW.x1]) s.bar(x, WINDOW.y0, D - .1, x, WINDOW.y1, D - .1, .07, C.dark)
     for (const v of [WINDOW.y0, WINDOW.y1]) s.bar(WINDOW.x0, v, D - .08, WINDOW.x1, v, D - .08, .07, C.dark)
     for (const x of [d0 - .03, d1 + .03]) s.box(x, y, D - .1, .06, DOOR.h + .04, .24, C.dark); s.box(dx, y + DOOR.h, D - .1, DOOR.w + .12, .06, .24, C.dark)
+    // the door itself stands wide open, out into the yard
+    { const at = (u, v = 0) => [d0 - .178 * u + .98 * v, D - .1 + .984 * u + .178 * v], l = DOOR.w - .04, [ex, ez] = at(l); s.bar(d0, y + DOOR.h / 2, D - .1, ex, y + DOOR.h / 2, ez, .06, I.blue, { h: DOOR.h - .04 }); for (const e of [-1, 1]) { const [ax, az] = at(l - .18, e * .07), [bx, bz] = at(l - .06, e * .07); s.bar(ax, y + 1.02, az, bx, y + 1.02, bz, .03, I.chrome) } }
     // the roof, with an edge to it, and a canopy over the door with its lamp
     s.box(0, top, 0, ROOM.w + .5, .16, ROOM.d + .5, ROOF); s.box(0, top - .02, 0, ROOM.w - .3, .02, ROOM.d - .3, I.ceil); s.wall(0, 0, ROOM.w + .5, ROOM.d + .5, top, top + .16)
     s.box(dx, y + 2.5, D + .55, 1.9, .08, 1.2, C.steel); s.wall(dx, D + .55, 1.9, 1.2, y + 2.5, y + 2.58)
@@ -63,9 +62,8 @@ function changing(s) {
     s.sign('LÅNA GÄRNA.\nLÄMNA TILLBAKA DIG SJÄLV', 2.2, y + 2.22, -D + T + .02, 1.5, .4, 0, NOTE)
     for (const x of [2.95, 4]) s.box(x, y, -D + T + .55, .06, .42, .34, C.dark); s.rbox(3.48, y + .42, -D + T + .55, 1.3, .05, .38, .015, I.birch, { n: 1 }); s.wall(3.48, -D + T + .55, 1.3, .38, y, y + .47)
     // the sofa with its back to the room, and what it is turned to
-    rug(s, SEAT.x - ROOM.x - 1.2, y + .008, 0, 2.2, 2.6)
-    sofa(s, SEAT.x - ROOM.x + .12, y, 0, 3, 2.3)
-    s.rbox(TV.x - ROOM.x - .035, TV.y - TV.h / 2 - .05, 0, .07, TV.h + .1, TV.w + .1, .02, I.black, { n: 1 })
+    rug(s, SOFA - ROOM.x - 1.2, y + .008, 0, 2.2, 2.6)
+    sofa(s, SOFA - ROOM.x + .12, y, 0, 3, 2.3)
     s.rbox(-W + T + .24, y, 0, .42, .5, 1.7, .02, I.birch, { n: 1 }); s.wall(-W + T + .24, 0, .42, 1.7, y, y + .5); mug(s, -W + T + .25, y + .5, .6, 2)
     pot(s, -W + .6, y, D - .65)
     s.sign('DUSCHA EFTER SKIFTET', W - T - .01, y + 1.75, -.6, 1.6, .34, -PI / 2, RED)

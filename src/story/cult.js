@@ -1,4 +1,4 @@
-// Under the control building (docs/story-mode.md): once the guard has opened its door (keys.js) and one has read the logbook up in the
+// Under the control building (docs/story-mode.md): once its door is unlocked (keys.js) and one has read the logbook up in the
 // control room, a staircase opens behind one's back, and Näste's innermost circle at its meeting. One gets no further without joining them: kneel before the leader, hear
 // what he has to say, get up and walk out. Whoever goes up again without it finds the staircase still there, and a picture puts
 // the lights out for a while. No DOM, no three.js (tests/story.test.js); cultworld.js draws it, world/oil/oilcult.js is the

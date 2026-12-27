@@ -1,6 +1,6 @@
 # The safety film
 
-What the player and the whistleblower watch in the changing room ([story-mode.md](../../docs/story-mode.md#välkommen-till-familjen)): Näste's own film about safety and well-being at work, in the
+What the camcorder in the changing room shows ([story-mode.md](../../docs/story-mode.md#välkommen-till-familjen)): Näste's own film about safety and well-being at work, in the
 look of the drawn information films of the sixties. Everything it says is reasonable, and nothing it shows is.
 
 - **Length:** as long as its jokes, now 2 min 53 s. 1920 × 1080, 30 fps. Jani will shorten it later.

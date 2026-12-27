@@ -3,7 +3,7 @@
 For whoever (a person or an AI agent) makes or changes a film that plays in the first mission. It began as the guide to *Arkivet 1975*, a side
 mission with eight films. The side mission is gone, and so are its films but for the last two, now `bensas-day` and `under-the-refinery`.
 What happens in a film is in its `SCRIPT.md`; the list of them is in [README.md](README.md#the-refinerys-films), and how the game plays them in
-[films.md](../docs/architecture/films.md#the-refinerys-films-srcstoryfilmsjs-reeljs-redbookjs). Read also CLAUDE.md and [nightfall's README](nightfall/README.md).
+[films.md](../docs/architecture/films.md#the-refinerys-films-srcstoryfilmsjs-camcordersjs-reeljs-redbookjs). Read also CLAUDE.md and [nightfall's README](nightfall/README.md).
 
 ## What is decided
 

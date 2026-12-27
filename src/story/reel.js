@@ -1,6 +1,6 @@
-// One film of the main mission's (side.js REELS) shown in the middle of a level: fetched in good time, shown when its moment comes,
+// One film (side.js REELS) that plays by itself in the middle of a level, the one about the cult: fetched in good time, shown when its moment comes,
 // and passed without a word where it is missing or doesn't come. When its moment is, is said by whoever has it
-// (keys.js, cult.js by way of nasteworld.js). No DOM, no three.js (tests/films.test.js).
+// (cult.js by way of nasteworld.js). No DOM, no three.js (tests/films.test.js).
 import { PATIENCE } from './side.js'
 
 // films: films.js's, or null; n: its name; over(shown): when it is over, or passed

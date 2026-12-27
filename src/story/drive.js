@@ -1,10 +1,9 @@
 // The drive to the refinery on the real map, for Välkommen till familjen (docs/story-mode.md): how the day goes, the men who
-// smoke by the hole in the fence until it is dark, and stand aside for one of their own once the mission is done, when night falls, in a film (nightfall.js plays it; it is rendered by
-// cinematics/nightfall/). outside.js draws it on the map (map.html?story=ute). No DOM, and nothing drawn here
+// smoke by the hole in the fence, and stand aside for one of their own once the mission is done. Night falls in a film, as the player walks up to them
+// (nightfall.js plays it; it is rendered by cinematics/nightfall/). outside.js draws it on the map (map.html?story=ute). No DOM, and nothing drawn here
 // (tests/story.test.js).
-import { daylight } from '../world/sky.js'
 import { climateOf } from '../climate.js'
-import { NIGHT_T, stepTod } from '../world/daytime.js'
+import { NIGHT_T } from '../world/daytime.js'
 import { OIL_PARKED, oilDriveIn, oilEntryAt, oilExitPose } from '../world/oilentry.js'
 import { bathDoor, bathEntryAt, bathExitPose } from '../world/bathentry.js'
 import { HOLE_ON_MAP as HOLE } from '../world/oil/oilstory.js'
@@ -14,8 +13,6 @@ export { HOLE, OIL_PARKED }
 const { hypot, PI } = Math
 
 export const START_T = climateOf('ute').tod
-// so dark that nobody is left by the fence
-export const isDark = tod => daylight(tod).night >= .5
 // where one stands coming out: before the house (hem: seen from above first, the map as Tycoon has it; grind: on foot at once),
 // outside the hole or before the main gate. (Or at the wheel of a car: cars.js)
 export const START = {
@@ -38,6 +35,8 @@ export const TRAVEL = {
 // ---------- by the hole ----------
 // so near, one sees them there
 export const SEEN = 26
+// and so near, on foot, one has walked up to them: the film begins
+export const MEETS = 4.5
 // the smokers, shoulder to shoulder in front of it (the refinery is to the north): { x, z, r }
 export const SMOKERS = [[-.86, .95], [.02, .7], [.88, 1.05]].map(([x, z]) => ({ x: HOLE.x + x, z: HOLE.z + z, r: .5 }))
 // and where they stand once the player is one of Näste's: along the fence on both sides of it, the way in free. The first three
@@ -61,32 +60,26 @@ export const FADE = .5
 // editor's mail has come, so the hole is there to be used; done: whether the mission is, so nothing sends the player there,
 // no film plays and the clock stands still, but the hole and the main gate are open at any hour and the men stand aside (cars:
 // those left out there); nightfall: whether night has fallen in the film. That happens once in a
-// game: from then on the men are gone whatever the hour, and the clock is left alone; swim: on the way to a morning swim
+// game, and from then on the men are gone whatever the hour; swim: on the way to a morning swim
 // instead (swim.js), so its doors are open; swum: come out from it again, so nothing leads there any more
 export function createOuting({ tod = START_T, seen = false, job = true, done = false, nightfall = false, swim = false, swum = false, cars = [] } = {}) {
   // (open: there is nobody in the hole)
-  const aside = done ? standAside(cars) : []
-  let was = null, by = false, fading = 0, open = done || nightfall || isDark(tod) || tod >= NIGHT_T
+  const open = done || nightfall, aside = done ? standAside(cars) : []
+  let fading = 0
   const o = {
     get tod() { return tod }, get seen() { return seen }, get open() { return open }, get nightfall() { return nightfall },
     // the men there are to see
     get men() { return done ? aside : open ? [] : SMOKERS },
     // dt seconds on; me: where the player is { x, z }, mode: 'walk', 'drive'...; what came of it: 'seen', 'film' (the view
-    // goes black for it), 'night' (behind the black, FADE later: the film can play, and the refinery is loaded behind it), 'open'
+    // goes black for it), 'night' (behind the black, FADE later: the film can play, and the refinery is loaded behind it). The clock
+    // stands still but for that
     step(dt, me, mode) {
       const out = []
-      by = !!me && hypot(me.x - HOLE.x, me.z - HOLE.z) < SEEN
-      if (fading) {
-        if ((fading -= dt) <= 0) { fading = 0; tod = NIGHT_T; out.push('night') }
-      } else if (job && !done && seen && by && !nightfall && tod !== NIGHT_T) {
-        // (the clock stands still but for whoever waits by the men: to them night comes too, and once it is midnight it stays so)
-        const next = stepTod(tod, 'cycle', dt, { season: 'autumn' }).tod
-        tod = next < tod || next > NIGHT_T ? NIGHT_T : next
-      }
-      if (!open && isDark(tod)) { open = true; out.push('open') }
-      if (!open && job && !seen && by) { seen = true; out.push('seen') }
-      if (!open && !nightfall && job && !done && seen && mode === 'drive' && was === 'walk') { nightfall = true; fading = FADE; out.push('film') }
-      if (mode === 'walk' || mode === 'drive') was = mode
+      if (fading) { if ((fading -= dt) <= 0) { fading = 0; tod = NIGHT_T; out.push('night') } return out }
+      if (open || nightfall || !job || !me) return out
+      const d = hypot(me.x - HOLE.x, me.z - HOLE.z)
+      if (!seen && d < SEEN) { seen = true; out.push('seen') }
+      if (mode === 'walk' && d < MEETS) { nightfall = true; fading = FADE; out.push('film') }
       return out
     },
     // what blocks the way (walk.js solidGrid's): the men, and the hole they bar
@@ -102,7 +95,7 @@ export function createOuting({ tod = START_T, seen = false, job = true, done = f
     // the one a car goes in by (h: its heading), likewise
     driveAt: (x, z, h) => done && oilDriveIn(x, z, h) ? { id: 'raffinaderi', by: 'port', near: false, enter: true } : null,
     // where the player is to go now, or null
-    get target() { return swim && !swum ? poolDoor() : job && !done && (open || !seen) ? HOLE : null },
+    get target() { return swim && !swum ? poolDoor() : job && !done ? HOLE : null },
   }
   return o
 }

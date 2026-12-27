@@ -1,5 +1,5 @@
 // Dagbok in the pause menu (docs/story-mode.md), which is what drives the story: a section for each mission told of and, inside
-// a level, that level's own instead: how far its mission has come and, folded in groups, its side missions and minigames.
+// a level, that level's own instead: how far its mission has come and, folded in groups, its minigames.
 // The list of those is activities.js's, which the level's map shows too, with the odd thing more; pause.js draws it. No DOM, no three.js (tests/journal.test.js).
 import { ROOMS, UP } from '../world/bath/bathplan.js'
 import { KINDS, activitiesOf } from './activities.js'
@@ -19,9 +19,7 @@ const HOLE = 'Ta dig in genom hålet i staketet'
 // always starts at home, so it would be struck off and have to be done again; the map shows where it is)
 function wayToNaste(S) {
   const M = S.missions.naste, arrived = there(M), items = mail(S)
-  const told = S.mails.naste?.read
-  // (the men are gone once night has fallen, or whoever waited for it has been in)
-  if (arrived || told) items.push({ text: !arrived || M.nightfall || M.begun || M.done ? HOLE : 'Kom tillbaka till hålet i staketet när det är mörkt', done: M.done })
+  if (arrived || S.mails.naste?.read) items.push({ text: HOLE, done: M.done })
   if (M.done) items.push({ text: 'Åk hem och sov', done: M.slept })
   return items
 }
@@ -33,7 +31,7 @@ const wayToHall = ({ missions: { simmaren: M } }) => [{ text: 'Ta badväskan vid
 const DONE = {
   naste: S => {
     const M = S.missions.naste, { begun, photos } = M
-    return [...mail(S), ...[[begun, HOLE], [met(M), 'Träffa visselblåsaren och skaffa arbetskläder'], [photos.fat, 'Ta en bild av arseniken i lager 5'], [photos.skepp, 'Ta en bild av Eagle S'], [isHome(M) || M.bensa === 'famnen', 'Ta tillbaka kameran från katten'], [isHome(M), 'Ta med dig Bensa till huvudporten'], [isHome(M) && hasKeys(M), 'Hitta husses nycklar i gamla delen'], [isHome(M) && isOpen(M), 'Få dörren till kontrollhuset öppnad'], [M.cult || metThem(M), INSIDE.null], [metThem(M), 'Knäböj för ledaren']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
+    return [...mail(S), ...[[begun, HOLE], [met(M), 'Ta på dig arbetskläder'], [photos.fat, 'Ta en bild av arseniken i lager 5'], [photos.skepp, 'Ta en bild av Eagle S'], [isHome(M) || M.bensa === 'famnen', 'Ta tillbaka kameran från katten'], [isHome(M), 'Ta med dig Bensa till huvudporten'], [isHome(M) && hasKeys(M), 'Hämta nycklarna i gamla kontoret'], [isHome(M) && isOpen(M), 'Lås upp kontrollhuset'], [M.cult || metThem(M), INSIDE.null], [metThem(M), 'Knäböj för ledaren']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
   },
   simmaren: S => STEPS.slice(0, STEPS.indexOf(S.missions.simmaren.step)).map(k => ({ text: GOALS[k], done: true })),
 }

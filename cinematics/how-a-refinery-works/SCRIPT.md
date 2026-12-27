@@ -1,8 +1,8 @@
 # Så funkar ett raffinaderi
 
 One minute, in Three.js, about how crude oil becomes petrol and diesel. Jani's idea: an educational film that is simple and right,
-and that follows one drop of oil. It plays once, by the distillation unit where the skybridge from warehouse 5 ends
-(`src/story/unitfilm.js`), so that the furnace and the column the film ends on are the ones the player then stands before.
+and that follows one drop of oil. Its camcorder stands by the distillation unit where the skybridge from warehouse 5 ends
+(`src/world/oil/oilcams.js`), so that the furnace and the column the film ends on are the ones the player then stands before.
 
 **The look.** A painted model on a long table in a science museum of the 1970s: enamel, glass pipes, cotton-wool vapour, warm lamps and
 striped wallpaper. It is one long take from left to right, the way the oil goes, but for three seconds in a kitchen. The hero is a black drop with two

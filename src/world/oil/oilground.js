@@ -116,6 +116,24 @@ export function hill(x, z) { if (!hills) grids(); return sample(hills, x, z) }
 const APRON = [GATE_AT.x - 44, GATE_AT.z0 - 2, GATE_AT.x + 1, GATE_AT.z1 + 2]
 export function ground(x, z) { return inside(x, z) ? hill(x, z) + lift(x, z) : inR(APRON, x, z) ? 0 : -30 }
 
+// ---------- the pond of oil ----------
+// the old settling basin in the woods (oilforest.js): its middle, and out to the middle of its concrete rim, which is as wide
+// as POND_RIM and level all round. The oil stands OIL under its top; under it the bed slopes from the rim, a step down, to the
+// deep, waist high, so that one walks out again anywhere
+export const POND = { x: -34, z: 424, w: 17, d: 13 }, POND_RIM = .5, OIL = .12
+const SHALLOW = .22, DEEP = .95, SLOPE = 2.4
+export function pondTop() {
+  let top = -Infinity
+  for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const x = POND.x + i * POND.w / 2, z = POND.z + j * POND.d / 2; top = Math.max(top, hill(x, z) + lift(x, z)) }
+  return top + .12
+}
+// how far in from the rim, along the shorter way (under 0: not in it)
+const pondIn = (x, z) => Math.min(POND.w / 2 - Math.abs(x - POND.x), POND.d / 2 - Math.abs(z - POND.z)) - POND_RIM / 2
+// its bed at (x, z), or null outside it
+export function pondBed(x, z) { const e = pondIn(x, z); return e < 0 ? null : pondTop() - SHALLOW - (DEEP - SHALLOW) * smooth(0, SLOPE, e) }
+// how deep in the oil feet at y are (metres), 0 outside it or over it
+export const oilDeep = (x, z, y) => pondIn(x, z) < 0 ? 0 : Math.max(0, pondTop() - OIL - y)
+
 // ---------- the pipe racks' lines ----------
 const SP = 818
 export const RACK_PATHS = [

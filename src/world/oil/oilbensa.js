@@ -3,21 +3,17 @@
 // distillation unit, on the ground to a row of barrels and on to some crates far from the main gate, where her owner sits; and the
 // sandwich in the canteen's kitchen that wins her. All of her way is walked by the player too. Built by oilplan.js
 // buildSteps({ story: true }) only. No DOM, no three.js (tests/bensa.test.js).
-import { NASTE_CSS } from '../refineryplan.js'
+import { GUARD, NASTE_CSS } from '../refineryplan.js'
 import { wayDown } from './oilcrude.js'
-import { HOUSES, hill, lift, storyIs } from './oilground.js'
+import { GATE_AT, HOUSES, X, hill, lift, storyIs } from './oilground.js'
 import { PAINT as C, paint } from './oilkit.js'
 import { at0 } from './oilrooms.js'
 import { THEFT } from './oilstory.js'
 
-const { sin, cos, PI, hypot, max, round } = Math
+const { PI, hypot, max, round } = Math
 const WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), BREAD = paint(0x6b4226, .1), HERRING = paint(0xaebcc4, .7), PLATE = paint(0xf0efe8, .5, { room: 1 })
 const NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }, NOTE = { bg: '#f4f0e2', fg: '#2a2620', glow: .35 }
 export const floorAt = (x, z) => lift(x, z) + hill(x, z)
-
-// ---------- the posters ----------
-// the posters that tell who she is, on the player's way: a: which way each is turned
-export const POSTERS = [{ x: -176.6, z: 374.4, a: 0 }, { x: -168.6, z: 160.6, a: PI / 2 }, { x: 226.5, z: 16, a: -PI / 2 }, { x: 112, z: 75.6, a: 0 }]
 
 // ---------- the barrels ----------
 export const BARREL = { r: .32, h: .92 }
@@ -34,9 +30,12 @@ const COUNTER = .93
 export const SANDWICH = { x: HOUSES.canteen.x - 4.15, z: HOUSES.canteen.z + 3.88, get floor() { return lift(this.x, this.z) + at0(0) }, get y() { return this.floor + COUNTER } }
 
 // ---------- home ----------
-// her owner on his chair inside the main gate, on the island between the lanes, facing whoever comes from the refinery; her basket
-export const OWNER = { x: -192.4, z: -6.3, y: .2, a: PI / 2, r: .5 }
-export const BED = { x: -192.1, z: -4.5, y: .2 }
+// the guards' house on the island between the main gate's lanes (oilsheds.js guards): its middle and its floor. In there her owner on his
+// chair, facing its door, which is to the west; her basket under the desk beside him; and where one stands before him
+export const GATE_HOUSE = { x: X(GUARD.x), y: .2, z: GATE_AT.z }
+export const OWNER = { x: GATE_HOUSE.x + 2.3, z: GATE_HOUSE.z, y: GATE_HOUSE.y, a: -PI / 2, r: .4 }
+export const BED = { x: GATE_HOUSE.x + .9, z: GATE_HOUSE.z - .95, y: GATE_HOUSE.y }
+export const BY_OWNER = { x: OWNER.x - 1.5, z: OWNER.z, y: null, r: .6 }
 // how one drives home from (x, z): the next corner to make for (roads 3 and 2 and the avenue)
 export function homeward(x, z) {
   if (z > -30 || x < 20) return x > 20 || z > -30 ? OWNER : { x: -40, z: -6 }
@@ -98,14 +97,12 @@ export function bensaSite(s) {
   s.chunk('bensa-lador', { near: 160 })
   { const { x, z, h } = CRATES; for (const [dx, y, w, d, p] of [[-.35, 0, 1.1, 1, WOOD], [.75, 0, .9, .9, DARKWOOD], [0, .875, 1.1, 1, WOOD]]) { const k = h / 2; s.box(x + dx, y, z, w, k, d, p, { solid: true }); for (const t of [.12, .5, .88]) s.box(x + dx, y + k * t - .05, z, w + .04, .08, d + .04, p === WOOD ? DARKWOOD : WOOD, { fine: true }) } s.spot('gemacka', x, 0, z, 'Ge Bensa sillmackan', 2.7, { clue: true }) }
 
-  s.chunk('bensa-hem', { near: 160 })
-  { const { x, z, y } = OWNER, b = BED; for (const [dx, dz] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) s.bar(x + dx, y, z + dz, x + dx, y + .45, z + dz, .04, DARKWOOD); s.box(x, y + .42, z, .48, .05, .48, WOOD); s.box(x - .24, y + .5, z, .04, .55, .48, WOOD)
-    basket(s, b.x, b.y, b.z); s.sign('BENSA', b.x, b.y + .55, b.z + .52, .6, .2, PI / 2, NOTE); s.bar(b.x - .01, b.y, b.z + .52, b.x - .01, b.y + .5, b.z + .52, .04, WOOD); s.lamp(x, y + 2.3, z + .9, 'warm', 1.1); s.bar(x - .7, y, z + .9, x - .7, y + 2.5, z + .9, .06, C.dark); s.bar(x - .7, y + 2.5, z + .9, x, y + 2.42, z + .9, .05, C.dark)
-    s.spot('husse', x, y, z, 'Ge tillbaka Bensa', 2.8) }
+  s.chunk('bensa-hem', { near: 60 })
+  { const { x, z, y } = OWNER, b = BED; for (const [dx, dz] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) s.bar(x + dx, y, z + dz, x + dx, y + .45, z + dz, .04, DARKWOOD); s.box(x, y + .42, z, .48, .05, .48, WOOD); s.box(x + .24, y + .5, z, .04, .55, .48, WOOD)
+    basket(s, b.x, b.y, b.z); s.sign('BENSA', b.x - .1, b.y + .1, b.z + .475, .3, .1, 0, NOTE)
+    s.spot('husse', x, y, z, 'Ge tillbaka Bensa', 2.2) }
 
-  s.chunk('bensa-affisch', { near: 160 })
-  for (const p of POSTERS) { const g = hill(p.x, p.z); s.bar(p.x, g, p.z, p.x, g + 1.9, p.z, .07, DARKWOOD); s.post(p.x, p.z, .07, g, g + 1.9); s.spot('affisch', p.x + sin(p.a) * .5, g, p.z + cos(p.a) * .5, 'Läs', 1.8, { clue: true }) }
   // (where nothing may grow)
   const bare = (x, z, r) => [x - r, x + r, z - r, z + r]
-  s.bare = [...s.bare ?? [], [BARRELS[0].x - 3, BARRELS[6].x + 3, BARRELS[0].z - 5, BARRELS[0].z + 5], bare(CRATES.x, CRATES.z, 3), ...POSTERS.map(p => bare(p.x, p.z, 2))]
+  s.bare = [...s.bare ?? [], [BARRELS[0].x - 3, BARRELS[6].x + 3, BARRELS[0].z - 5, BARRELS[0].z + 5], bare(CRATES.x, CRATES.z, 3)]
 }
