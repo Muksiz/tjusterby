@@ -4,10 +4,11 @@ import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { BIRDS, DRUMS_AT, FAULTS, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES } from '../src/world/oil/oilside.js'
-import { BIRD_SAYS, BOWLERS, ENOUGH, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createCup, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
+import { DRUMS_AT, FAULTS, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS } from '../src/world/oil/oilside.js'
+import { BOWLERS, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, shows, sideOf } from '../src/story/side.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
+import { followed } from '../src/story/wayfind.js'
 import { BRIDGE, STORE, STORY_RACK } from '../src/world/oil/oilstory.js'
 import { cultGround } from '../src/world/oil/oilcult.js'
 import { hill, lift } from '../src/world/oil/oilground.js'
@@ -15,67 +16,49 @@ import { BOTTLE, CRATE, GRATE, buildGrill } from '../src/world/oil/oilgrill.js'
 import { createSite } from '../src/world/oil/oilkit.js'
 import { buildPlan, indoorsAt } from '../src/world/oil/oilplan.js'
 import { createEnv } from '../src/world/oil/oilwalk.js'
-import { KINDS, createRides } from '../src/world/oil/oildrive.js'
+import { createRides } from '../src/world/oil/oildrive.js'
 import { reach } from '../src/world/oil/oilreach.js'
 
 const { site } = buildPlan({ story: true }), env = createEnv(site, cultGround)
-const IDS = ['hiss', 'goran', 'lapp', 'ventil', 'rutsch', 'bowla', 'cistern', 'hogtalare', 'loyly', 'bastu', 'vast', 'rapport'], ofSide = site.spots.filter(s => IDS.includes(s.id))
+const IDS = ['hiss', 'rutsch', 'bowla', 'cistern', 'hogtalare', 'loyly', 'bastu', 'vast', 'rapport'], ofSide = site.spots.filter(s => IDS.includes(s.id))
 
 describe('what is kept', () => {
   test('a new one holds nothing, and what is stored comes back', () => {
     expect(sideOf(freshSide()).filter(b => b.met)).toEqual([])
-    const K = { ...freshSide(), coffee: 'klar', card: true, race: 91.4, sauna: ['skopa'], birds: ['berguv'] }
+    const K = { ...freshSide(), race: 91.4, sauna: ['skopa'] }
     const R = restoreSide(JSON.parse(JSON.stringify(K))); expect(R).toEqual(K)
   })
   test('nonsense is mended', () => {
     for (const bad of [null, 5, 'x', []]) expect(restoreSide(bad)).toEqual(freshSide())
-    const R = restoreSide({ race: -4, ride: 'NaN', coffee: 7, turned: 2, birds: 'berguv' })
+    const R = restoreSide({ race: -4, ride: 'NaN' })
     expect(R).toEqual(freshSide())
   })
   test('what is met is only what one has come across, and ticks it off', () => {
     const K = freshSide(); K.vest = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
-    Object.assign(K, { coffee: 'klar', note: true, dark: true, quenched: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
-    const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(9); expect(all.every(b => b.done && b.text)).toBe(true)
+    Object.assign(K, { race: 80, ride: 30, clean: true, bowl: 90, tune: true, sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true })
+    const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(6); expect(all.every(b => b.done && b.text)).toBe(true)
   })
-  test('done once is done: a game played to its end without beating anyone, the flare lit again', () => {
-    const K = freshSide(), done = () => sideOf(K).filter(b => b.done).map(b => b.id)
-    K.race = 300; K.ride = 60; K.bowl = 1; expect(done()).toEqual(['loppet', 'genvagen', 'bowling'])
-    for (const v of VALVES) { expect(done()).not.toContain('facklan'); turnValve(K, v.id) }
-    expect(done()).toContain('facklan'); turnValve(K, VALVES[0].id); expect(K.dark).toBe(false); expect(done()).toContain('facklan')
-    expect(sideOf(restoreSide(JSON.parse(JSON.stringify(K)))).find(b => b.id === 'facklan').done).toBe(true)
-    // (a save from before this was kept)
-    expect(sideOf(restoreSide({ dark: true })).find(b => b.id === 'facklan').done).toBe(true)
+  test('done once is done: a game played to its end without beating anyone', () => {
+    const K = freshSide(); K.race = 300; K.ride = 60; K.bowl = 1; expect(sideOf(K).filter(b => b.done).map(b => b.id)).toEqual(['loppet', 'genvagen', 'bowling'])
   })
   test('a save from when the films, or the boxes of papers before them, were a side mission loads without them', () => {
-    const old = JSON.parse(JSON.stringify(freshStory())); Object.assign(old.missions.naste.side, { films: [3, 5], docs: ['vagn', 'pump'], coffee: 'klar' })
-    expect(restoreStory(old).missions.naste.side).toEqual({ ...freshSide(), coffee: 'klar' })
+    const old = JSON.parse(JSON.stringify(freshStory())); Object.assign(old.missions.naste.side, { films: [3, 5], docs: ['vagn', 'pump'], race: 91.4 })
+    expect(restoreStory(old).missions.naste.side).toEqual({ ...freshSide(), race: 91.4 })
   })
-  test('all the birds photographed bring a mail from the editor, once', () => {
-    const S = freshStory(); tickStory(S, 1e4); const n = S.missions.naste.side; expect(tickStory(S, 1)).toEqual([])
-    n.birds = BIRDS.map(b => b.id); expect(tickStory(S, .1).map(m => m.id)).toEqual(['faglar']); expect(tickStory(S, .1)).toEqual([])
-    expect(restoreStory(JSON.parse(JSON.stringify(S))).missions.naste.side.birds.length).toBe(BIRDS.length)
+  test('a save from when there was coffee to fetch, a flare to put out and birds to photograph loads without them', () => {
+    const S = freshStory(); tickStory(S, 1e4); const old = JSON.parse(JSON.stringify(S))
+    Object.assign(old.missions.naste.side, { coffee: 'kopp', card: true, note: true, turned: 2, dark: true, quenched: true, birds: ['berguv', 'slaguggla', 'lappuggla', 'hornuggla', 'parluggla', 'havsorn'], race: 91.4 })
+    old.mails.faglar = { read: false }; old.follow.raffinaderi = 'facklan'
+    const N = restoreStory(old); expect(N.missions.naste.side).toEqual({ ...freshSide(), race: 91.4 }); expect(Object.keys(N.mails)).toEqual(['naste']); expect(tickStory(N, 1)).toEqual([])
+    expect(followed(N, 'raffinaderi').id).toBe('naste')
   })
   test('there are words for everything', () => {
     for (const f of FAULTS) expect(FAULT_SAYS[f.id].length).toBe(2)
-    for (const b of BIRDS) expect(BIRD_SAYS[b.id].length).toBe(2)
     expect(clock(88)).toBe('1:28,0'); expect(clock(59.96)).toBe('1:00,0')
   })
 })
 
 describe('the rules', () => {
-  test('the coffee: carried calmly it is all there, run with it is not', () => {
-    const c = createCup(); c.step(1, { run: true }); expect(c.warm).toBe(false)
-    c.fill(); for (let t = 0; t < 200; t += .1) c.step(.1, { speed: 5 }); expect(c.full).toBe(1)
-    // (300 m by bicycle is no worse than a sip)
-    for (let t = 0; t < 300 / KINDS.bike.top; t += .1) c.step(.1, { speed: KINDS.bike.top }); expect(c.full).toBeGreaterThan(.8)
-    for (let t = 0; t < 40; t += .1) c.step(.1, { run: true }); expect(c.full).toBeLessThan(ENOUGH); expect(c.full).toBeGreaterThan(0)
-    c.fill(); expect(c.step(.016, { hit: 6 })).toBe(true)
-  })
-  test('the valves: only in their order, and one more turn lights it again', () => {
-    const K = freshSide(), [a, b, c] = VALVES.map(v => v.id)
-    expect(turnValve(K, b)).toBe('fel'); expect(turnValve(K, a)).toBe('ratt'); expect(turnValve(K, c)).toBe('fel')
-    expect([a, b, c].map(v => turnValve(K, v))).toEqual(['ratt', 'ratt', 'slut']); expect(K.dark).toBe(true); expect(turnValve(K, b)).toBe('tand'); expect(K.dark).toBe(false)
-  })
   test('the tune: a wrong tank takes one back to the start of the line', () => {
     const got = [], d = createDrums((w, k) => got.push(w + (k ?? ''))); expect(Math.max(...TUNE)).toBeLessThan(DRUMS_AT.length); expect(NOTES.length).toBe(DRUMS_AT.length)
     for (const n of TUNE.slice(0, 9)) d.hit(n); d.hit(0); expect(d.at).toBe(7); for (const n of TUNE.slice(7)) d.hit(n); expect(got.at(-1)).toBe('spelad'); expect(got.filter(g => g.startsWith('fel')).length).toBe(1)
@@ -129,22 +112,14 @@ describe('played', () => {
     w.start({ scene: new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: mat, glow: mat, material: () => new THREE.MeshBasicNodeMaterial() }, site, reduce: false, sound: (...a) => heard.push(a[0]) })
   }
   const spot = (id, n) => site.spots.find(s => s.id === id && (n === undefined || s.n === n)), stand = s => { me.x = s.x; me.z = s.z; me.y = s.y; eyes.set(me.x, me.y + 1.7, me.z) }
-  function go(secs, { on = null, keys = null, input = { s: 0 }, until = () => false } = {}) { for (let k = 0; k < secs * 60 && !until(); k++) { t += 1 / 60; w.control(1 / 60, input, eyes, view); cam.position.copy(eyes); w.breath(1 / 60); w.update(1 / 60, t, eyes, cam, me, on, keys) } }
+  function go(secs, { on = null, keys = null, input = { s: 0 }, until = () => false } = {}) { for (let k = 0; k < secs * 60 && !until(); k++) { t += 1 / 60; w.control(1 / 60, input, eyes, view); cam.position.copy(eyes); w.update(1 / 60, t, eyes, cam, me, on, keys) } }
   const use = (id, n) => { const s = spot(id, n); stand(s); expect([id, w.off(s)]).toEqual([id, false]); const r = w.use(s); go(.05); return r }
   begin()
 
-  test('the coffee: asked for, spilt, fetched again, and paid with a card for the lift', () => {
-    expect(use('coffee')).toBe(false); use('hiss'); expect(site.cage.y).toBe(site.cage.y0)
-    use('goran'); expect(use('coffee')).toBe(true); expect(w.off(spot('coffee'))).toBe(true)
-    for (let k = 0; k < 900; k++) { me.x += .13; go(.017) } const spilt = use('goran'); expect(spilt).toBe(true); expect(K.card).toBe(false)
-    use('coffee'); go(1); use('goran'); expect(K.card).toBe(true); expect(K.coffee).toBe('klar')
-    use('hiss'); go(1); expect(site.cage.y).toBe(site.cage.y0) // (not before one has been up the other way)
+  test("the staff's lift: once one has been up the other way", () => {
+    use('hiss'); go(1); expect(site.cage.y).toBe(site.cage.y0); expect(said.at(-1)).toContain('låst')
     topped = true; const s = spot('hiss'); stand(s); me.x = LIFT.x; me.z = LIFT.z; w.use(s); go(20); expect(site.cage.y).toBe(site.cage.y1)
     const top = site.spots.find(q => q.id === 'hiss' && q.up); stand(top); expect(w.off(top)).toBe(false); me.x = LIFT.x; me.z = LIFT.z; w.use(top); go(20); expect(site.cage.y).toBe(site.cage.y0)
-  })
-  test('the flare: goes out, and lights again', () => {
-    use('lapp'); go(1); expect(w.breath(.01)).toBeGreaterThan(.95); use('ventil', VALVES[2].id); expect(w.breath(.01)).toBeGreaterThan(1.3); go(8)
-    for (const v of VALVES) use('ventil', v.id); go(8); expect(w.breath(.01)).toBeLessThan(.02); use('ventil', VALVES[0].id); go(6); expect(w.breath(.01)).toBeGreaterThan(.9)
   })
   test('the shortcut: down in the drum, the look one\'s own, into the heap, and the drum back up by itself', () => {
     use('rutsch'); expect(w.busy).toEqual({ prompt: null }); go(3); expect(Math.hypot(me.x - LIFT.x, me.z - LIFT.z)).toBeGreaterThan(3)
@@ -169,18 +144,14 @@ describe('played', () => {
     const f = FAULTS[0], snap = q => { aimAt(q.x, lift(q.x, q.z) + hill(q.x, q.z) + q.y, q.z, 5); return w.shoot({ fov: 68 }) }
     snap(f); expect(K.faults.length).toBe(0); use('vast'); use('rapport'); expect(K.diploma).toBe(false); for (const q of FAULTS) { expect(snap(q)).toBe(true) } snap(f); expect(K.faults.length).toBe(FAULTS.length); use('rapport'); expect(K.diploma).toBe(true); expect(papers.at(-1).kind).toBe('diplom')
   })
-  test('the birds: too small from afar, taken with the zoom, away when one runs at them', () => {
-    const b = BIRDS[0], [x, z, h] = b.at[0], y = lift(x, z) + hill(x, z) + h; go(5); aimAt(x, y, z, 30); go(1); expect(w.shoot({ fov: 68 })).toBe(true); expect(K.birds.length).toBe(0); expect(w.shoot({ fov: 12 })).toBe(true); expect(K.birds).toEqual([b.id])
-    for (const q of BIRDS.slice(1)) { const [bx, bz, bh] = q.at[0]; aimAt(bx, lift(bx, bz) + hill(bx, bz) + bh, bz, 14); go(.3); w.shoot({ fov: 14 }) } expect(BIRDS.filter(q => !K.birds.includes(q.id)).map(q => q.id)).toEqual([])
-  })
-  test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), coffee: 'kopp', dark: true, sauna: ['skopa'], vest: true }); expect(K.coffee).toBe('fraga'); go(6); expect(w.breath(.01)).toBeLessThan(.05); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); w.dispose() })
+  test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), sauna: ['skopa'], vest: true }); go(6); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); w.dispose() })
   test('only those who can speak get a name over their words: no lift, board or tank', () => {
-    begin(); said.length = 0; const s = spot('hiss'); stand(s); w.use(s); expect(said.at(-1)).toBe(': Kortläsaren blinkar rött.')
-    use('hogtalare'); use('bastu'); go(1.2); use('goran'); expect(said.at(-1)).toStartWith('Göran: ')
-    expect(everSaid.length).toBeGreaterThan(20); expect([...new Set(everSaid.map(l => l[0]))].sort()).toEqual(['', 'Göran', 'Kalle'])
+    begin(); said.length = 0; topped = false; const s = spot('hiss'); stand(s); go(.1); w.use(s); expect(said.at(-1)).toStartWith(': Hissen är låst')
+    use('hogtalare'); use('bastu'); go(1.2);
+    expect(everSaid.length).toBeGreaterThan(20); expect([...new Set(everSaid.map(l => l[0]))].sort()).toEqual(['', 'Kalle'])
   })
   test('in all of it the player never thinks aloud', () => { expect(everSaid.length).toBeGreaterThan(5); expect(everSaid.filter(l => l[0] === 'Du')).toEqual([]) })
-  test('Göran and the lane are where they can be', () => { expect(Number.isFinite(env.floorAt(GORAN.x + 1, GORAN.z, 1))).toBe(true); expect(LANE.pins).toBeLessThan(LANE.l) })
+  test('the lane is longer than its cones stand', () => { expect(LANE.pins).toBeLessThan(LANE.l) })
 })
 
 describe('the grill among the violations', () => {

@@ -11,7 +11,6 @@ import { BENSA } from './bensa.js'
 import { KEYS } from './keys.js'
 import { TIP } from './tipster.js'
 import { climateOf } from '../climate.js'
-import { BIRDS } from '../world/oil/oilside.js'
 
 export const SAVE = 'tjusterby-story'
 export const TIP_AT = 14 // seconds at home before the first mission's mail comes
@@ -31,17 +30,6 @@ export const MAILS = [
       'Visselblåsaren väntar på dig högst upp i tornet i raffinaderiets sydvästra hörn. Gå dit först.',
       '/Redaktören',
       'PS. Rör ingenting. Slicka inte på något heller.',
-    ],
-  },
-  {
-    id: 'faglar', from: 'Redaktören', address: 'redaktoren@borgabladet.fi', subject: 'Naturspalten!', when: S => S.missions.naste.side.birds.length === BIRDS.length,
-    body: [
-      'Hej!',
-      'Berguv, slaguggla, lappuggla, hornuggla, pärluggla och ett bebott havsörnsbo. I ett oljeraffinaderi. Jag tappade glasögonen i bubbelpoolen.',
-      'Det blir ett helt uppslag. Rubriken blir ”De ser dig också”. Naturspalten handlade i förra veckan om en gråsparv.',
-      'Arsenikhistorien får sidan tre.',
-      '/Redaktören',
-      'PS. Det är ett skämt. Den får sidan två.',
     ],
   },
 ]

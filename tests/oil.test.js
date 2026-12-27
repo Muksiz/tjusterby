@@ -15,7 +15,6 @@ import { fireEngine, letterEngine } from '../src/assets/oil/fireengine.js'
 import { createLand } from '../src/assets/oil/land.js'
 import { reach } from '../src/world/oil/oilreach.js'
 import { PARKED, TRUCK, createTrucks, meetings } from '../src/world/oil/oiltrucks.js'
-import { VALVES } from '../src/world/oil/oilside.js'
 import { LAMPS, lightSteps, reachOf } from '../src/world/oil/oillight.js'
 import { oilDoor, oilEntryAt, oilExitPose } from '../src/world/oilentry.js'
 import { FLARES, GATE, MASTS, STACKS, TANKS, UNITS } from '../src/world/refineryplan.js'
@@ -417,15 +416,6 @@ describe('the light', () => {
     for (const [name, s] of Object.entries(S)) {
       const odd = s.lamps.filter(l => { const [r, g, b] = LAMPS[l.kind].c; return b > r * .6 || g > r })
       expect(odd.length).toBe(name === 'ship' ? 1 : 0)
-    }
-  })
-  test('the flare\'s valves stand in the ground on every side', () => {
-    const { site } = buildPlan({ story: true })
-    for (const o of VALVES) for (const e of [-1, 1]) for (const q of [-1, 1]) {
-      const x = o.x + e * 1.3, z = o.z + q * .8, { pos, n } = site.chunks.get('valves').main
-      let low = Infinity
-      for (let i = 0; i < n; i++) if (Math.abs(pos[i * 3] - x) < .01 && Math.abs(pos[i * 3 + 2] - z) < .01) low = Math.min(low, pos[i * 3 + 1])
-      expect(low).toBeLessThan(ground(x, z) - .05)
     }
   })
   test('a sign with something to say leaves out whose refinery it is', () => {

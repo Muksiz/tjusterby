@@ -1,24 +1,23 @@
 // What there is to do in the refinery besides the first mission (docs/story-mode.md, Side missions): the rules of all
-// nine, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
+// six, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
 // things stand is world/oil/oilside.js; sideworld.js draws and plays them. No DOM, no three.js (tests/side.test.js).
-import { BIRDS, FAULTS, LANE, RACE, SAUNA_THINGS, VALVES } from '../world/oil/oilside.js'
+import { FAULTS, LANE, RACE, SAUNA_THINGS } from '../world/oil/oilside.js'
 import { BUMPS, HEAP, JOINT, LEAN, PUSH, TUB, TUB_START, gather, rideCurve } from '../world/oil/oiltub.js'
 import { hill, lift } from '../world/oil/oilground.js'
 
 const { sin, cos, tan, abs, hypot, min, max, PI, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 export const freshSide = () => ({
-  coffee: null, card: false, note: false, turned: 0, dark: false, quenched: false, race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
-  knocked: false, sauna: [], bathed: 0, vest: false, faults: [], diploma: false, birds: [],
+  race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
+  knocked: false, sauna: [], bathed: 0, vest: false, faults: [], diploma: false,
 })
-export const COFFEE = ['fraga', 'kopp', 'klar']
 const some = (list, all) => all.filter(id => Array.isArray(list) && list.includes(id)), num = v => Number.isFinite(+v) && +v > 0 ? +v : 0
-// a kept one made whole (films, docs: from when the films were a side mission of their own, Arkivet 1975, and before that boxes of papers: an old save's are dropped)
+// a kept one made whole (what an old save has of side missions that are no more is dropped: the films of Arkivet 1975 and the boxes of papers before them, the coffee, the flare's valves, the birds)
 export function restoreSide(o) {
   const f = freshSide(); if (!o || typeof o !== 'object') return f
   return {
-    coffee: COFFEE.includes(o.coffee) ? o.coffee : null, card: !!o.card, note: !!o.note, turned: o.dark ? VALVES.length : 0, dark: !!o.dark, quenched: !!(o.quenched || o.dark), race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
-    tune: !!o.tune, heard: !!o.heard, knocked: !!o.knocked, sauna: some(o.sauna, SAUNA_THINGS.map(d => d.id)), bathed: num(o.bathed), vest: !!o.vest, faults: some(o.faults, FAULTS.map(d => d.id)), diploma: !!o.diploma, birds: some(o.birds, BIRDS.map(d => d.id)),
+    race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
+    tune: !!o.tune, heard: !!o.heard, knocked: !!o.knocked, sauna: some(o.sauna, SAUNA_THINGS.map(d => d.id)), bathed: num(o.bathed), vest: !!o.vest, faults: some(o.faults, FAULTS.map(d => d.id)), diploma: !!o.diploma,
   }
 }
 export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 600)}:${String(floor(c / 10) % 60).padStart(2, '0')},${c % 10}` }
@@ -44,34 +43,6 @@ export const filmOf = n => REELS[n]
 export const PAGES = Object.keys(REELS).filter(k => REELS[k].leaf)
 // how long a film that is still on its way from the server is waited for, while the game goes on as if nothing (s)
 export const PATIENCE = 6
-
-// ---------- the coffee ----------
-// how full the cup is, 1 full: walking spills nothing, but running, jumping, ladders and a rough ride do
-export function createCup() {
-  let full = 0, bump = 0
-  return {
-    get full() { return full }, get warm() { return full > 0 },
-    fill() { full = 1; bump = 0 }, drop() { full = 0 },
-    // how: { run, land, climb, speed: of what is ridden, hit }; returns true when a good splash went
-    step(dt, { run = false, land = false, climb = false, speed = 0, hit = 0 } = {}) {
-      if (!full) return false
-      const was = full
-      full -= dt * ((run ? .034 : 0) + (climb ? .06 : 0) + max(0, speed - 9.8) * .008) + (land ? .1 : 0) + (hit ? min(.3, .06 + hit * .03) : 0)
-      full = max(.02, full); bump += was - full
-      if (bump > .09) { bump = 0; return true }
-      return false
-    },
-  }
-}
-export const ENOUGH = .5
-
-// ---------- the flare ----------
-// one valve turned: 'ratt', 'fel' (the flare roars, and it starts over) or 'slut'
-export function turnValve(K, id) {
-  if (K.dark) { K.dark = false; K.turned = 0; return 'tand' }
-  if (VALVES[K.turned].id !== id) { K.turned = 0; return 'fel' }
-  return ++K.turned === VALVES.length ? (K.dark = K.quenched = true, 'slut') : 'ratt'
-}
 
 // ---------- the bicycle race ----------
 export const RIDERS = [{ name: 'Siv', time: 94 }, { name: 'Göran', time: 111.5 }, { name: 'Kaj', time: 146.2 }]
@@ -234,7 +205,7 @@ export function createDrums(on) {
   }
 }
 
-// ---------- pictures: birds and what is unsafe ----------
+// ---------- pictures: what is unsafe ----------
 // does a picture from the eye (x, y, z, yaw, pitch, fov in degrees) show something `size` metres big at (at): 'bra', 'liten' (too
 // far away for the zoom) or null
 export function shows(eye, at, size, least = .05) {
@@ -247,24 +218,16 @@ export const FAULT_SAYS = {
   studsmatta: ['Fallskyddet', 'En studsmatta. Den är godkänd för barn upp till tolv år.'], stege: ['Stegen', 'Står på en stol, som står på en vagn, som har hjul.'], badring: ['Badplatsen', 'En oljepöl med badring och anka.'],
   brodrost: ['Brödrosten', 'Står på gasledningen. Sladden ligger i en pöl.'], hangmatta: ['Hängmattan', 'Mellan två ventiler. Skylten säger att de stänger sig själva.'], dagar: ['Tavlan', 'Dagar utan olycka: 0. Rekordet: 1.'], domino: ['Rastplatsen', 'En stol, högst upp på nio fat.'],
 }
-export const BIRD_SAYS = {
-  berguv: ['Berguv', 'Bubo bubo. Sitter i en belysningsmast och ser besviken ut.'], slaguggla: ['Slaguggla', 'Strix uralensis. Slår den som kommer för nära. Därav namnet.'], lappuggla: ['Lappuggla', 'Strix nebulosa. Skogens största huvud, nästan bara fjädrar.'],
-  hornuggla: ['Hornuggla', 'Asio otus. Hornen är inte öron. Ingen vet vad de är till för.'], parluggla: ['Pärluggla', 'Aegolius funereus. Bor i en holk märkt ”El”.'], havsorn: ['Havsörn', 'Haliaeetus albicilla. Två ägg, ett bo och utsikt över hela industrin.'],
-}
-
 // ---------- the list of them ----------
-// all nine, each { id, met: whether the player has come across it, title, text: where to go next, done: completed once, for
-// good: a game played to its end, however it went (the best score and the flare lit again change nothing) }
+// all six, each { id, met: whether the player has come across it, title, text: where to go next, done: completed once, for
+// good: a game played to its end, however it went (the best score changes nothing) }
 export function sideOf(K) {
   const o = [], add = (id, met, title, text, done) => o.push({ id, met: !!met, title, text, done: !!done })
-  add('kaffe', K.coffee, 'Nattskiftets kaffe', K.coffee === 'klar' ? 'Göran gav mig kortet till personalhissen vid facklan' : K.coffee === 'kopp' ? 'Bär koppen till Göran i Södra kontrollen. Spring inte' : 'Göran vill ha kaffe från automaten högst upp i huvudkontoret, längst i väster', K.coffee === 'klar')
-  add('facklan', K.note, 'Släck facklan', K.dark ? 'Äntligen mörkt' : `Först den som sjunger, söder om kloten. Sen den som gråter, bakom aulan. Sist den som fryser, öster om lastbilarna${K.turned ? `. ${K.turned} av 3` : ''}`, K.quenched)
   add('loppet', K.race, 'Cykelloppet', `Bästa tid ${clock(K.race)}. Siv har ${clock(RIDERS[0].time)}`, K.race)
   add('genvagen', K.ride || K.clean, 'Genvägen ner', `${K.clean ? 'Hela vägen utan en smäll' : 'Kom ner utan att slå i en enda ventil'}${K.ride ? `. Bästa tid ${clock(K.ride)}` : ''}`, K.ride || K.clean)
   add('bowling', K.bowl, 'Nattskiftets bowling', `Bäst ${K.bowl} poäng. Siv har ${BOWLERS[0].points}`, K.bowl)
   add('cisternerna', K.heard || K.tune, 'Cisternerna', K.tune ? 'De kan den utantill nu' : 'Spela högtalarens melodi på de sex cisternerna', K.tune)
   add('bastun', K.sauna.length || K.bathed || K.knocked, 'Cistern 35', K.bathed >= 3 ? 'Tre bad kastade. Ingen har sett något' : K.sauna.length === 3 ? 'Knacka på' : `De vill se handduk, skopa och vihta. ${K.sauna.length} av 3`, K.bathed >= 3)
   add('inspektoren', K.vest, 'Skyddsinspektören', K.diploma ? 'Diplomerad. Noll anmärkningar' : K.faults.length < FAULTS.length ? `${K.faults.length} av ${FAULTS.length} tokigheter fotograferade` : 'Lämna in rapporten i den röda lådan vid huvudkontoret', K.diploma)
-  add('faglar', K.birds.length, 'Naturspalten', `${K.birds.length} av ${BIRDS.length} fåglar. Zooma, och smyg`, K.birds.length === BIRDS.length)
   return o
 }

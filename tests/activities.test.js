@@ -16,7 +16,7 @@ import { HALL } from '../src/world/oil/oilcult.js'
 import { CONTROL } from '../src/world/oil/oilground.js'
 import { OWNER, THEFT } from '../src/world/oil/oilbensa.js'
 import { KEYS_AT } from '../src/world/oil/oilkeys.js'
-import { VALVES } from '../src/world/oil/oilside.js'
+import { DRUMS_AT, SPEAKER } from '../src/world/oil/oilside.js'
 import { HOLE, STORE } from '../src/world/oil/oilstory.js'
 import * as oil from '../src/world/oil/oilmap.js'
 
@@ -40,7 +40,7 @@ describe('the refinery', () => {
   })
   test('a side mission is where one goes next', () => {
     const S = freshStory(), K = S.missions.naste.side, xz = ({ x, z }) => ({ x, z })
-    K.note = true; K.turned = 1; expect(get('raffinaderi', S, 'facklan').at).toEqual(xz(VALVES[1]))
+    const tune = () => get('raffinaderi', S, 'cisternerna').at; expect(tune()).toEqual(xz(SPEAKER)); K.heard = true; expect(tune()).toEqual(xz(DRUMS_AT[0]))
   })
 })
 

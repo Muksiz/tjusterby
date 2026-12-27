@@ -46,7 +46,7 @@ Missions do not yet open vehicles.
 Inside a level *Dagbok* (`src/story/journal.js`) shows only that level: its mission's steps, those done struck through and what to do now last, and under them its side missions and minigames, from the same list as the level's map (`src/story/activities.js`).
 
 - **Groups** fold, each with a count (*1 av 6*): *Sidouppdrag*, *Minispel*. The simhall's 35 games are parted by where in the building they are instead (*Entréplan*, *Runt stora hallen*, *Under entréplanet*, *Längst bort*), and only the group the player is in is open. With twelve entries or fewer in all, every group is open.
-- **An entry** is only its name, and how far one has come if it has begun. Pressed, it unfolds: where it is, one line of what to do and *Visa på kartan*, which opens the level's map there. One is unfolded at a time. What has been completed once lies last, struck through with the green line for good: a race, a ride or a game played to its end counts however it went, and the flare may be lit again.
+- **An entry** is only its name, and how far one has come if it has begun. Pressed, it unfolds: where it is, one line of what to do and *Visa på kartan*, which opens the level's map there. One is unfolded at a time. What has been completed once lies last, struck through with the green line for good: a race, a ride or a game played to its end counts however it went.
 - **Secrets** are not there before they are found, and a level with no mission yet (Emsalö, the data center) shows the same as at home.
 
 ### The way there
@@ -231,16 +231,13 @@ The staircase and the meeting are there for good, on later visits too.
 
 ### Side missions
 
-Ten things to do in the refinery, in any order and all optional (`src/story/side.js`). *Dagbok* and the level's map tell of them and where to go next. Progress is saved.
+Six things to do in the refinery, in any order and all optional (`src/story/side.js`). *Dagbok* and the level's map tell of them and where to go next. Progress is saved.
 
 | Side mission | How it plays | Reward |
 |---|---|---|
-| **Nattskiftets kaffe** | Göran, alone in Södra kontrollen, takes the player for the new guy and wants coffee from the top floor of the head office. Running, jumping, climbing and crashing spill it; under half a cup, and it's back for more. | A card for the staff lift in the flare's tower. It works once the player has been up the other way. |
-| **Släck facklan** | A note in the shelter in the forest asks for three valves in order: the one that sings, the one that weeps, the one that freezes. A wrong one makes the flare roar and starts it over. | The flame goes out and the refinery turns darker. Any valve lights it again. |
 | **Rörloppet** | A chalked bicycle course of 17 gates round the site. A lamp rides ahead at the pace of the best time. | The board: Siv 1:34,0, Göran 1:51,5, Kaj 2:26,2. |
-| **Genvägen ner** | Half an oil drum on rollers under an old pipe, 490 m from the top of the flare's tower: one and a half times round the tower, over the woods and between the tankers in the truck park, and off the end into a heap of sulphur. The look is free all the way. The drum swings: the bends throw it out, A and D swing it past 23 drain valves. Nobody brakes or drives it: it gathers speed all the way (about 100 km/h at the end, 26 s in all, if none is hit), and each valve hit takes a third of it. The valves hang further apart the faster it goes there. The empty drum goes back up by itself. | The fast way down. Coming down is enough for the tick; without a knock is for one's honour. |
+| **Genvägen ner** | Half an oil drum on rollers under an old pipe, 490 m from the top of the flare's tower: one and a half times round the tower, over the woods and between the tankers in the truck park, and off the end into a heap of sulphur. The look is free all the way. The drum swings: the bends throw it out, A and D swing it past 23 drain valves. Nobody brakes or drives it: it gathers speed all the way (about 100 km/h at the end, 26 s in all, if none is hit), and each valve hit takes a third of it. The valves hang further apart the faster it goes there. The empty drum goes back up by itself. | The fast way down, and the staff's lift up the tower from then on (it works once the player has been up the other way). Coming down is enough for the tick; without a knock is for one's honour. |
 | **Nattskiftets bowling** | Barrels down a ramp at ten traffic cones, five rounds of two throws. Mouse aims, A and D move, E rolls at the power shown. | The board: Siv 78, Göran 54, Kaj 9. |
 | **Cisternerna** | Six tanks ring at a note each. A loudspeaker plays the tune; a wrong tank takes one back to the start of the line. | The tanks play it by themselves. |
 | **Cistern 35** | An empty tank in the forest answers when one knocks. It wants to see a towel, a ladle and a birch whisk. | The night shift's secret sauna. Three throws of water make one a member. |
 | **Skyddsinspektören** | A vest and helmet on a post; ten absurd violations to photograph. | A diploma for having reported none of them. |
-| **Naturspalten** | Five owls and a sea eagle to photograph, with the zoom. They fly if one runs at them. | A mail from the editor. |
