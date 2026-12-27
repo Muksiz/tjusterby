@@ -4,23 +4,21 @@ import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { DRUMS_AT, FAULTS, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS } from '../src/world/oil/oilside.js'
-import { BOWLERS, FAULT_SAYS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, shows, sideOf } from '../src/story/side.js'
+import { DRUMS_AT, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS } from '../src/world/oil/oilside.js'
+import { BOWLERS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, shows, sideOf } from '../src/story/side.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
 import { followed } from '../src/story/wayfind.js'
 import { BRIDGE, STORE, STORY_RACK } from '../src/world/oil/oilstory.js'
 import { cultGround } from '../src/world/oil/oilcult.js'
-import { hill, lift } from '../src/world/oil/oilground.js'
-import { BOTTLE, CRATE, GRATE, buildGrill } from '../src/world/oil/oilgrill.js'
-import { createSite } from '../src/world/oil/oilkit.js'
+import { lift } from '../src/world/oil/oilground.js'
 import { buildPlan, indoorsAt } from '../src/world/oil/oilplan.js'
 import { createEnv } from '../src/world/oil/oilwalk.js'
 import { createRides } from '../src/world/oil/oildrive.js'
 import { reach } from '../src/world/oil/oilreach.js'
 
 const { site } = buildPlan({ story: true }), env = createEnv(site, cultGround)
-const IDS = ['hiss', 'rutsch', 'bowla', 'cistern', 'hogtalare', 'loyly', 'bastu', 'vast', 'rapport'], ofSide = site.spots.filter(s => IDS.includes(s.id))
+const IDS = ['hiss', 'rutsch', 'bowla', 'cistern', 'hogtalare', 'loyly', 'bastu'], ofSide = site.spots.filter(s => IDS.includes(s.id))
 
 describe('what is kept', () => {
   test('a new one holds nothing, and what is stored comes back', () => {
@@ -34,9 +32,9 @@ describe('what is kept', () => {
     expect(R).toEqual(freshSide())
   })
   test('what is met is only what one has come across, and ticks it off', () => {
-    const K = freshSide(); K.vest = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
-    Object.assign(K, { race: 80, ride: 30, clean: true, bowl: 90, tune: true, sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true })
-    const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(6); expect(all.every(b => b.done && b.text)).toBe(true)
+    const K = freshSide(); K.sauna = ['skopa']; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
+    Object.assign(K, { race: 80, ride: 30, clean: true, bowl: 90, tune: true, sauna: SAUNA_THINGS.map(t => t.id), bathed: 3 })
+    const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(5); expect(all.every(b => b.done && b.text)).toBe(true)
   })
   test('done once is done: a game played to its end without beating anyone', () => {
     const K = freshSide(); K.race = 300; K.ride = 60; K.bowl = 1; expect(sideOf(K).filter(b => b.done).map(b => b.id)).toEqual(['loppet', 'genvagen', 'bowling'])
@@ -53,7 +51,6 @@ describe('what is kept', () => {
     expect(followed(N, 'raffinaderi').id).toBe('naste')
   })
   test('there are words for everything', () => {
-    for (const f of FAULTS) expect(FAULT_SAYS[f.id].length).toBe(2)
     expect(clock(88)).toBe('1:28,0'); expect(clock(59.96)).toBe('1:00,0')
   })
 })
@@ -114,7 +111,7 @@ describe('played', () => {
   const spot = (id, n) => site.spots.find(s => s.id === id && (n === undefined || s.n === n)), stand = s => { me.x = s.x; me.z = s.z; me.y = s.y; eyes.set(me.x, me.y + 1.7, me.z) }
   function go(secs, { on = null, keys = null, input = { s: 0 }, until = () => false } = {}) { for (let k = 0; k < secs * 60 && !until(); k++) { t += 1 / 60; w.control(1 / 60, input, eyes, view); cam.position.copy(eyes); w.update(1 / 60, t, eyes, cam, me, on, keys) } }
   const use = (id, n) => { const s = spot(id, n); stand(s); expect([id, w.off(s)]).toEqual([id, false]); const r = w.use(s); go(.05); return r }
-  begin()
+  begin(); go(.1)
 
   test("the staff's lift: once one has been up the other way", () => {
     use('hiss'); go(1); expect(site.cage.y).toBe(site.cage.y0); expect(said.at(-1)).toContain('låst')
@@ -139,12 +136,7 @@ describe('played', () => {
     use('bastu'); go(1.2); expect(said.at(-1)).toContain('handduk'); expect(door()).toBeTruthy(); expect(w.off(spot('loyly'))).toBe(true)
     for (const s of SAUNA_THINGS) use('bastusak', s.id); use('bastu'); go(2); expect(door()).toBeFalsy(); for (let k = 0; k < 3; k++) { use('loyly'); go(6) } expect(K.bathed).toBe(3)
   })
-  const aimAt = (x, y, z, back) => { me.x = x; me.z = z + back; eyes.set(me.x, y + .4, me.z); me.yaw = 0; me.pitch = Math.atan2(-.4, back) }
-  test('the inspector: nothing without the vest, ten with it, then the diploma', () => {
-    const f = FAULTS[0], snap = q => { aimAt(q.x, lift(q.x, q.z) + hill(q.x, q.z) + q.y, q.z, 5); return w.shoot({ fov: 68 }) }
-    snap(f); expect(K.faults.length).toBe(0); use('vast'); use('rapport'); expect(K.diploma).toBe(false); for (const q of FAULTS) { expect(snap(q)).toBe(true) } snap(f); expect(K.faults.length).toBe(FAULTS.length); use('rapport'); expect(K.diploma).toBe(true); expect(papers.at(-1).kind).toBe('diplom')
-  })
-  test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), sauna: ['skopa'], vest: true }); go(6); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); w.dispose() })
+  test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), sauna: ['skopa'] }); go(6); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); w.dispose() })
   test('only those who can speak get a name over their words: no lift, board or tank', () => {
     begin(); said.length = 0; topped = false; const s = spot('hiss'); stand(s); go(.1); w.use(s); expect(said.at(-1)).toStartWith(': Hissen är låst')
     use('hogtalare'); use('bastu'); go(1.2);
@@ -152,23 +144,4 @@ describe('played', () => {
   })
   test('in all of it the player never thinks aloud', () => { expect(everSaid.length).toBeGreaterThan(5); expect(everSaid.filter(l => l[0] === 'Du')).toEqual([]) })
   test('the lane is longer than its cones stand', () => { expect(LANE.pins).toBeLessThan(LANE.l) })
-})
-
-describe('the grill among the violations', () => {
-  const s = createSite(); s.chunk('safety'); buildGrill(s)
-  test('its embers give light without a lamp hanging in the air over it', () => {
-    expect(s.lamps.map(l => l.kind)).toEqual(['ember'])
-    // (over the grate there is only the lid, the grips and the sign's side: nothing right over the fire)
-    for (const c of s.chunks.values()) for (const b of [c.main, c.fine]) for (let i = 0; i < b.n; i++) if (Math.hypot(b.pos[i * 3], b.pos[i * 3 + 2]) < .25) expect(b.pos[i * 3 + 1]).toBeLessThan(GRATE + .05)
-  })
-  test('nothing is out of shape or under the ground, and it stays cheap: the small things only from near', () => {
-    let n = 0
-    for (const c of s.chunks.values()) for (const b of [c.main, c.fine]) { n += b.m / 3; for (let i = 0; i < b.n * 3; i++) if (!(Math.abs(b.pos[i]) < 3) || i % 3 === 1 && b.pos[i] < -.001) throw new Error(`${c.name}: ${b.pos.slice(i - i % 3, i - i % 3 + 3)}`) }
-    expect(n).toBeLessThan(20000); expect(s.chunks.get('grill').near).toBeLessThan(60); expect(s.chunks.get('safety').main.m / 3).toBeLessThan(6000)
-  })
-  test('one bumps into it, the bottle and the crate, and can still stand by it for the picture', () => {
-    const f = FAULTS.find(q => q.id === 'grill'), y = lift(f.x, f.z) + hill(f.x, f.z), moved = (dx, dz) => { const o = { x: f.x + dx, z: f.z + dz }; env.push(o.x, o.z, y, o); return Math.hypot(o.x - f.x - dx, o.z - f.z - dz) }
-    for (const [x, z] of [[.1, 0], [BOTTLE.x + .02, BOTTLE.z], [CRATE.x, CRATE.z + .05], [-.88, 0]]) expect(moved(x, z)).toBeGreaterThan(.1)
-    for (const [x, z] of [[0, 1.6], [0, -2], [-2, .5]]) expect(moved(x, z)).toBeLessThan(.01)
-  })
 })

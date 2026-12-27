@@ -8,21 +8,22 @@ import { buildPoints } from '../assets/oil/glows.js'
 import { part } from '../assets/oil/animals.js'
 import { workerParts, WORKER_H } from '../assets/people/worker.js'
 import { merge } from '../world/kit.js'
-import { Buf, PAINT as C, paint } from '../world/oil/oilkit.js'
+import { PAINT as C } from '../world/oil/oilkit.js'
 import { hill, lift } from '../world/oil/oilground.js'
 import { barred } from '../world/oil/oilstory.js'
-import { CONE, DRUMS_AT, FAULTS, GOLD, LANE, LIFT, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, VEST, saunaThing } from '../world/oil/oilside.js'
+import { CONE, DRUMS_AT, LANE, LIFT, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, saunaThing } from '../world/oil/oilside.js'
 import { HEAP, TUB, bogie, tub as tubParts } from '../world/oil/oiltub.js'
 import { HEAP_START_PITCH, HEAP_UP_TIME, TUB_IN_TIME, heapGetUp, tubClimbIn } from '../world/oil/oilanim.js'
-import { BARREL, FAULT_SAYS, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createDrums, createRace, createTub, paceAt, raceTable, shows } from './side.js'
+import { BARREL, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createDrums, createRace, createTub, paceAt, raceTable } from './side.js'
+import { createFaultsWorld } from './faultsworld.js'
 import { drawBoard } from './papers.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
-// K: kept.side; hooks: line, paper(what or null), meter(null or { text, k }), save, dust(colour, ms), black, taken(): the mission or
+// K: kept.side; hooks: line, paper(what or null), meter(null or { text, k }), save, dust(colour, ms), black, prize({ title, text }): an achievement won, taken(): the mission or
 // something said has the player just now, full(): the player has the cat in their arms
 export function createSideWorld(K, hooks) {
-  let ctx = null, S = null, points = null, clockNow = 0, me = null, eye = null, tolled = 0, meterWas = null, brim = null
+  let ctx = null, S = null, points = null, clockNow = 0, me = null, eye = null, tolled = 0, meterWas = null
   const throws = [], spots = {}, say = (who, text, secs = 6) => hooks.line([who, text], secs), tell = (text, secs = 6) => say('', text, secs), sound = (n, ...a) => ctx.sound(n, ...a), kept = () => hooks.save()
   const near = (x, z, r) => abs(eye.x - x) < r && abs(eye.z - z) < r
   const loud = (x, z, r) => clamp(1 - hypot(eye.x - x, eye.z - z) / r, 0, 1) ** 1.6
@@ -110,32 +111,20 @@ export function createSideWorld(K, hooks) {
   const BASTU = ['Bra bad. Ett till.', 'Känner du? Så luktar 1975.', 'Tre bad! Nu är du en av oss. Alltså i bastun. Inte det andra gänget.']
   function throwWater() { if (sauna.steam > .2) return; sauna.steam = 1; K.bathed++; kept(); sound('loyly'); hooks.dust('#f4f1ea', 5200, .8); later(2.4, () => say('Kalle', BASTU[min(K.bathed, 3) - 1], 6)); if (K.bathed === 3) later(3, () => sound('win')) }
 
-  // ----- the inspector, and the camera -----
-  const vest = { mesh: null }
-  function report() {
-    if (K.diploma) return hooks.paper(DIPLOMA)
-    if (K.faults.length < FAULTS.length) return tell(`Rapporten ska ha ${FAULTS.length} bilder. Du har ${K.faults.length}.`, 5)
-    sound('page'); K.diploma = true; kept(); later(.8, () => sound('win')); hooks.paper(DIPLOMA)
-  }
-  const DIPLOMA = { kind: 'diplom', head: 'Årets skyddsinspektör', body: ['Tio tokigheter fotograferade.', 'Antal rapporterade: 0.', 'Näste tackar för gott samarbete.', 'Rapporten har arkiverats i pannan.'], art: 'helmet' }
+  // ----- the camera: what breaks the rules out there -----
+  const faults = createFaultsWorld(K, hooks)
   // a picture taken: true if it was of something here
   function shoot(camera) {
     if (!eye) return false
     const e = { x: eye.x, y: eye.y, z: eye.z, yaw: me.yaw, pitch: me.pitch, fov: camera?.fov ?? 68 }
-    if (K.vest) for (const f of FAULTS) {
-      const s = shows(e, { x: f.x, y: y0(f.x, f.z) + f.y, z: f.z }, 1.7, .11); if (!s || s === 'liten') continue
-      const first = !K.faults.includes(f.id); if (first) { K.faults.push(f.id); kept(); sound('stamp') }
-      const [n, t] = FAULT_SAYS[f.id]; tell(`${n}, ${K.faults.length} av ${FAULTS.length}. ${first ? t : 'Redan noterad.'}`, 7); return true
-    }
-    return false
+    return faults.shoot(e)
   }
 
   // ---------- begun ----------
   function start(c) {
     ctx = c; S = c.site; points = buildPoints(c.air, 52); c.scene.add(points.mesh); points.off = () => { for (let i = 0; i < 52; i++) points.set(i, 0, -50, 0, 0, 0, 0, 0); points.send() }; points.off()
     for (const s of S.spots) (spots[s.id] ??= []).push(s)
-    { const b = new Buf(), at = (k, r, y) => b.v(cos(PI * k / 24) * r, y, -sin(PI * k / 24) * r, 0, -1, 0, GOLD); for (let k = 3; k < 21; k++) { b.q(at(k, .15, .012), at(k + 1, .15, .012), at(k + 1, .215, 0), at(k, .215, 0)); b.q(at(k, .215, 0), at(k + 1, .215, 0), at(k + 1, .222, .014), at(k, .222, .014)) } brim = mesh(b) }
-    brim.visible = false; c.scene.add(brim)
+    faults.start(c)
     // the ones in the sauna
     for (const [i, x, z, y, a] of [[2, -2.4, -4.6, .9, .4], [3, .6, -5, .9, 0], [0, 2.7, -3.6, .45, -.6]]) sauna.people.push(person(i, 'stand', SAUNA.x + x, lift(SAUNA.x, SAUNA.z) + y, SAUNA.z + z, a))
     sauna.door = put(mesh(part(s => { s.box(-.82, 0, 0, 1.62, 2.12, .12, C.white); for (const y of [.3, 1.7]) s.box(-.82, y, .08, 1.5, .1, .06, C.dark); s.lathe(-1.35, 1.1, .1, [[.11, 0], [.11, .03], [0, .03]], C.red, { seg: 12, axis: 'z' }); s.box(-.82, 1.45, .07, .4, .08, .02, C.black) })), SAUNA.x + .81, lift(SAUNA.x, SAUNA.z) + .05, SAUNA.z + SAUNA.r - .05)
@@ -150,16 +139,12 @@ export function createSideWorld(K, hooks) {
     lane.barrel = put(mesh(rollG), 0, -50, 0); lane.barrel.visible = false
     const cone = part(s => { s.box(0, 0, 0, .4, .035, .4, C.black); s.lathe(0, .03, 0, [[.15, 0], [.035, .62], [0, .63]], CONE, { seg: 14 }); s.lathe(0, .03, 0, [[.112, .22], [.083, .37]], C.white, { seg: 14, fine: true }) }), one = mesh(cone)
     for (let k = 0; k < 10; k++) { const g = k ? one.clone() : one; pins.push(put(g, 0, -50, 0)) }
-    // the vest on its post
-    vest.mesh = put(mesh(part(s => { s.rbox(0, 1.25, .1, .46, .6, .14, .06, paint(0xf0dc1e, .3)); for (const y of [1.12, 1.32]) s.box(0, y, .1, .47, .05, .15, C.silver); s.lathe(0, 1.72, .08, [[.17, 0], [.14, .1], [.07, .15], [0, .16]], GOLD, { seg: 18 }); s.lathe(0, 1.71, .1, [[0, 0], [.21, .012]], GOLD, { seg: 18 }) })), VEST.x, y0(VEST.x, VEST.z), VEST.z)
     c.scene.updateMatrixWorld(true)
   }
 
   // is a spot not for now?
   function off(s) {
     switch (s.id) {
-      case 'vast': return K.vest
-      case 'rapport': return !K.vest
       case 'bastu': return !!sauna.want
       case 'loyly': return !sauna.want || sauna.steam > .2
       case 'bastusak': return K.sauna.includes(s.n)
@@ -191,8 +176,6 @@ export function createSideWorld(K, hooks) {
       case 'bastu': knock(); return true
       case 'loyly': throwWater(); return true
       case 'bastusak': K.sauna.push(s.n); sauna.things[s.n].visible = false; kept(); sound('chime'); return true
-      case 'vast': K.vest = true; vest.mesh.visible = false; kept(); sound('zip'); return true
-      case 'rapport': report(); return true
       default: return false
     }
   }
@@ -269,10 +252,11 @@ export function createSideWorld(K, hooks) {
       clockNow = t; me = body; eye = eyes
       for (let i = waits.length; i--;) if ((waits[i][0] -= dt) <= 0) waits.splice(i, 1)[0][1]()
       if (bowl.playing && keys?.back) world.quit()
+      faults.update(dt, t, eyes, camera)
       // the lift
       { const c = S.cage, to = lifted.to ? c.y1 : c.y0, d = to - c.y; if (abs(d) > .005) { c.y += clamp(d, -LIFT.speed * dt, LIFT.speed * dt); if (abs(to - c.y) <= .005) { c.y = to; if (lifted.ding) { lifted.ding = false; sound('ding') } } } lifted.cage.position.y = c.y; lifted.cage.visible = near(LIFT.x, LIFT.z, 190) }
       // the race: rings of light at the next gate, Siv's lamp ahead
-      race.step(dt, me, ride?.kind === 'bike', v)
+      race.step(dt, me, ride?.kind === 'bike', ride ? ride.v : 0)
       let send = false
       if (race.on) { const g = RACE[race.next], y = y0(g.x, g.z), time = min(raceTable(K.race)[0].time, 1e3); for (let k = 0; k < 12; k++) { const a = k / 12 * PI * 2 + t * .8, r = g.r * .8; points.set(k, g.x + cos(a) * r, y + .5 + (k % 3) * .7 + sin(t * 3 + k) * .1, g.z + sin(a) * r, .8, 2.2, 1.7, .9) } paceAt(race.time, time, pace); points.set(12, pace.x, y0(pace.x, pace.z) + 1, pace.z, race.time < time ? 2.6 : 0, 1.6, 2.4, 1.6); send = true; world.lit = true } else if (world.lit) { world.lit = false; points.off() }
       // the tanks that ring: light runs round them
@@ -292,10 +276,6 @@ export function createSideWorld(K, hooks) {
       // the sauna
       { const by = near(SAUNA.x, SAUNA.z, 70); if (sauna.want && sauna.open < 1) sauna.open = min(1, sauna.open + dt / 1.1); const k = sauna.open * sauna.open * (3 - 2 * sauna.open); sauna.door.rotation.y = -k * 1.9; sauna.door.visible = by; sauna.people.forEach((p, i) => { p.visible = by; p.rotation.z = sin(t * .7 + i) * .02 }); sauna.steam = max(0, sauna.steam - dt * .2) }
       for (const id in sauna.things) if (!K.sauna.includes(id)) sauna.things[id].visible = near(sauna.things[id].position.x, sauna.things[id].position.z, 60)
-      vest.mesh.visible = !K.vest && near(VEST.x, VEST.z, 90)
-      // the hands
-      // (not before the camera behind a van)
-      brim.visible = K.vest && !K.diploma && !down.on && !keys?.outside; if (brim.visible) { brim.quaternion.copy(camera.quaternion); brim.position.copy(camera.position).add(v3.set(0, .155, -.03).applyQuaternion(camera.quaternion)) }
       // what is counted on the screen
       const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : bowl.playing ? { text: `Omgång ${bowl.round} av ${ROUNDS} · ${bowl.points} poäng${bowl.phase === 'sikta' ? ' · Kraft' : ''}`, k: bowl.phase === 'sikta' ? bowl.power : 0 } : down.on && !down.boarding ? { text: `${clock(down.t)} · ${Math.round(down.v * 3.6)} km/h`, k: down.k } : null
       if (m || meterWas) hooks.meter(m); meterWas = m

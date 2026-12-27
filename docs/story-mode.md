@@ -231,7 +231,7 @@ The staircase and the meeting are there for good, on later visits too.
 
 ### Side missions
 
-Six things to do in the refinery, in any order and all optional (`src/story/side.js`). *Dagbok* and the level's map tell of them and where to go next. Progress is saved.
+Five things to do in the refinery, in any order and all optional (`src/story/side.js`). *Dagbok* and the level's map tell of them and where to go next. Progress is saved.
 
 | Side mission | How it plays | Reward |
 |---|---|---|
@@ -240,4 +240,9 @@ Six things to do in the refinery, in any order and all optional (`src/story/side
 | **Nattskiftets bowling** | Barrels down a ramp at ten traffic cones, five rounds of two throws. Mouse aims, A and D move, E rolls at the power shown. | The board: Siv 78, Göran 54, Kaj 9. |
 | **Cisternerna** | Six tanks ring at a note each. A loudspeaker plays the tune; a wrong tank takes one back to the start of the line. | The tanks play it by themselves. |
 | **Cistern 35** | An empty tank in the forest answers when one knocks. It wants to see a towel, a ladle and a birch whisk. | The night shift's secret sauna. Three throws of water make one a member. |
-| **Skyddsinspektören** | A vest and helmet on a post; ten absurd violations to photograph. | A diploma for having reported none of them. |
+
+### Tokigheterna
+
+Twelve things in the refinery break the safety rules, by night and by day (`src/story/faults.js`, `faultsworld.js`, `src/world/oil/oilfaults.js`). Nobody asks for them, nothing starts them and no part of the mission needs them: whoever comes upon one and photographs it (P) gets its name, how many are found and a word about it. The first one found puts the achievement *Årets skyddsinspektör* in *Dagbok*, under *Prestationer*, with the count but never with where the rest are, and no mark on the map. The twelfth wins it: *Alla tokigheter fotograferade. Antal rapporterade: 0*.
+
+Six are live, with seven people in all, spread out so that the refinery still feels empty; most are jokes from the safety film. One tests the fall protection, a trampoline. One changes a lamp on a ladder that stands on a colleague, who gives a thumbs up. The fire guard grills sausages under the gas spheres. One has his break on a chair on top of nine drums. One welds a leaking gas pipe under the sign *RÖKNING DÖDAR*. One sits on the emergency stop with a sandwich. They look at whoever comes near, and those with a hand free wave at the camera. The others are a fire door, a painted emergency exit, a pool of oil to bathe in, a toaster on the gas pipe, a hammock between two valves and the board of days without an accident.

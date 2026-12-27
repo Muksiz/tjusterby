@@ -32,6 +32,12 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 /* (what is said stands low, as a film's subtitles; over a note or a question it moves up) */
 .line{left:50%;bottom:132px;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100vw - 36px));display:grid;text-align:center;font-size:16px;line-height:1.35}
 .line b{font-size:12.5px;font-weight:500;color:var(--tint)}
+.prize{left:50%;top:14%;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100vw - 36px));display:grid;gap:2px;text-align:center;line-height:1.35;animation:won .7s ease-out}
+.prize small{font-size:12.5px;font-weight:500;color:var(--tint)}
+.prize b{font-size:24px;font-weight:600}
+.prize span{font-size:14px}
+@keyframes won{from{opacity:0;translate:0 -10px}}
+@media (prefers-reduced-motion:reduce){.prize{animation:none}}
 body:has(:is(#note,#ask):not([hidden])) .line{top:15%;bottom:auto}
 .note,.ask{left:50%;bottom:80px;transform:translateX(-50%);width:min(480px,calc(100vw - 36px));text-align:center;pointer-events:auto}
 .note{cursor:pointer;font-size:14.5px}

@@ -1,4 +1,4 @@
-// The night shift's grill, one of the safety inspector's findings (oilside.js FAULTS 'grill'): a kettle grill with glowing coals
+// The night shift's grill, one of what breaks the safety rules out there (oilfaults.js FAULTS 'grill'): a kettle grill with glowing coals
 // and sausages, its lid hung on its side, fed by a hose from a gas bottle, by a sign that forbids open fire. A crate beside it holds the
 // mustard. Built with the kit (oilkit.js) round the origin, 0 y on the ground. No DOM, no three.js (tests/side.test.js).
 import { PAINT as C, createModel, paint } from './oilkit.js'

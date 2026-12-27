@@ -3,7 +3,7 @@
 // to do is activities.js's list; a mark on the map may lie out in the sea or in a wall, so what one has to walk up to is
 // said here. No DOM, no three.js (tests/wayfind.test.js).
 import { GATE_AT } from '../world/oil/oilground.js'
-import { LANE, RACE, SAUNA_THINGS, FAULTS } from '../world/oil/oilside.js'
+import { LANE, RACE, SAUNA_THINGS } from '../world/oil/oilside.js'
 import { CLOTHES, DOOR, GUARD, SEAT, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { spotGoals } from '../world/oil/oilway.js'
@@ -48,7 +48,6 @@ const SIDE = {
   bowling: () => [{ spot: 'bowla', by: LANE }],
   cisternerna: (K, a) => [K.heard || K.tune ? { spot: 'cistern', by: a.at } : { spot: 'hogtalare' }],
   bastun: K => { const t = K.bathed ? [] : left(SAUNA_THINGS, K.sauna); return t.length ? [near(t[0], 1.3, t[0].y)] : [{ spot: 'bastu' }] },
-  inspektoren: K => { const f = left(FAULTS, K.faults)[0]; return !K.vest ? [{ spot: 'vast' }] : f && !K.diploma ? [near(f, 4)] : [{ spot: 'rapport' }] },
 }
 
 // ---------- the simhall ----------

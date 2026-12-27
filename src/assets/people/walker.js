@@ -41,13 +41,16 @@ export function createWalker(mesh, i = 0, look = {}) {
   const arm = (a, t, k, out = .1) => { a.upper.rotation.set(-t, 0, a.e * out); a.fore.rotation.x = -k }
   const ease = k => k * k * (3 - 2 * k), swell = (k, a, b) => ease(max(0, min(1, k / a))) * ease(max(0, min(1, (1 - k) / b)))
   const S = {
-    root, head,
+    root, head, arms,
     // how: 'stand', 'walk' (gone: how far, metres; v: how fast), 'climb' (gone: how far down) or 'sit' (on a seat .45 high);
+    // limbs: how the joints stand instead of a how: { legs: [[thigh, knee], ...], arms: [[shoulder, elbow, out], ...], low, lean } (story/faults.js);
     // does: what tipster.js createGuard's guard does, k: how far into it, 0..1; t: the clock, for breathing; turn, nod: the head
-    pose({ how = 'stand', gone = 0, v = 0, does = null, k = 0, t = 0, turn = 0, nod = 0 }) {
+    pose({ limbs = null, how = limbs ? 'limbs' : 'stand', gone = 0, v = 0, does = null, k = 0, t = 0, turn = 0, nod = 0 }) {
       let low = 0, lean = 0
       const breath = sin(t * 1.7 + i) * .012
-      if (how === 'walk') {
+      if (limbs) {
+        legs.forEach((l, n) => leg(l, ...limbs.legs[n])); arms.forEach((a, n) => arm(a, ...limbs.arms[n])); low = limbs.low ?? 0; lean = limbs.lean ?? 0; body.rotation.y = 0
+      } else if (how === 'walk') {
         const run = max(0, min(1, (v - 3.4) / 2.4)), stride = .78 + run * .5, w = gone / stride * PI, wide = .42 + run * .24
         legs.forEach((l, n) => { const a = w + n * PI, s = sin(a); leg(l, s * wide, max(0, cos(a)) * (.75 + run * .7) + .06) })
         arms.forEach((a, n) => arm(a, -sin(w + n * PI) * (.36 + run * .4), .25 + run * 1.1))
