@@ -20,11 +20,11 @@ function rig() {
 describe('the films', () => {
   test('a missing one is known without anything on the screen or the world stopped', () => {
     const { F, made, log, body, says } = rig()
-    expect(F.state(0)).toBe('hamtas'); expect(made[0].src).toBe('/films/arkivet-1.mp4'); says('error'); expect(F.state(0)).toBe('saknas')
+    expect(F.state(0)).toBe('hamtas'); expect(made[0].src).toBe('/films/arkivet-3.mp4'); says('error'); expect(F.state(0)).toBe('saknas')
     expect([made.length, log, body.kids, F.on]).toEqual([1, [], [], false])
   })
   test('never more than one is fetched, and the one let go of stops coming', () => {
-    const { F, made } = rig(); F.state(0); F.state(0); F.state(1); expect(made.length).toBe(2); expect([made[0].src, made[0].loads]).toEqual([undefined, 1]); expect(made[1].src).toContain('arkivet-2')
+    const { F, made } = rig(); F.state(0); F.state(0); F.state(1); expect(made.length).toBe(2); expect([made[0].src, made[0].loads]).toEqual([undefined, 1]); expect(made[1].src).toContain('arkivet-4')
     F.drop(); expect(made[1].src).toBeUndefined()
   })
   test('the world stands still while it plays, and goes on after its end, Esc or a video that breaks half way', async () => {

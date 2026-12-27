@@ -5,8 +5,9 @@ import { describe, expect, test } from 'bun:test'
 import { activitiesOf } from '../src/story/activities.js'
 import { atFilm } from '../src/story/side.js'
 import { freshStory } from '../src/story/state.js'
+import { TIP } from '../src/story/tipster.js'
 import { GAMES } from '../src/story/swimgames.js'
-import { EDGE, QUAY, goalsOf } from '../src/story/wayfind.js'
+import { EDGE, goalsOf } from '../src/story/wayfind.js'
 import { SPAWN as DOOR, createBather, stepBather } from '../src/world/bath/bathplan.js'
 import { createBathEnv } from '../src/world/bath/bathsolids.js'
 import { bathWalk } from '../src/world/bath/bathway.js'
@@ -73,8 +74,9 @@ describe('the refinery', () => {
   }, 60000)
   test('and to each step of the mission, on foot', () => {
     const walked = (g, start = from, by = walk) => { const w = find(by, start, g); expect(w.there).toBe(true); expect(off(w.points, createClimber, (me, input) => stepClimber(me, input, 1 / 30, env))).toBeLessThan(.6); return w.points }
-    expect(goals('naste')).toEqual([QUAY]); walked(goals('naste'))
-    M.tried = true; walked(goals('naste'))
+    // (up to the whistleblower, to the changing room and what is in it, to the guard, and in)
+    for (const tip of TIP) { M.tip = tip; walked(goals('naste')) }
+    M.open = true; walked(goals('naste'))
     M.step = 'lager'; walked(goals('naste'))
     M.step = 'tak'; const up = walked(goals('naste')).at(-1); expect(up.y).toBeCloseTo(STORE.h, 0)
     // (she is seen from there)
@@ -91,7 +93,7 @@ describe('the refinery', () => {
       expect([n, w.there, atFilm(f, w.points.at(-1))]).toEqual([n, true, true])
       // (looking down, or who walks past a ladder's foot goes up it again)
       expect([n, off(w.points, p => createClimber({ ...p, pitch: -.6 }), (me, input) => stepClimber(me, input, 1 / 30, env)) < .6]).toEqual([n, true])
-      at = w.points.at(-1); K.films.push(n + 1)
+      at = w.points.at(-1); K.films.push(n + 3)
     })
     site.under.lid.y = lid
   }, 120000)

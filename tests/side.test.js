@@ -26,17 +26,17 @@ const IDS = ['hiss', 'goran', 'lapp', 'ventil', 'rutsch', 'bowla', 'cistern', 'h
 describe('what is kept', () => {
   test('a new one holds nothing, and what is stored comes back', () => {
     expect(sideOf(freshSide()).filter(b => b.met)).toEqual([])
-    const K = { ...freshSide(), films: [1, 2], coffee: 'klar', card: true, race: 91.4, cat: 'famnen', sauna: ['skopa'], birds: ['berguv'] }
+    const K = { ...freshSide(), films: [3, 4], coffee: 'klar', card: true, race: 91.4, cat: 'famnen', sauna: ['skopa'], birds: ['berguv'] }
     const R = restoreSide(JSON.parse(JSON.stringify(K))); expect(R).toEqual(K)
   })
   test('nonsense is mended', () => {
     for (const bad of [null, 5, 'x', []]) expect(restoreSide(bad)).toEqual(freshSide())
-    const R = restoreSide({ films: [2, 1, 1, 4, 'hopp', 9], race: -4, ride: 'NaN', cat: 'hund', coffee: 7, turned: 2, birds: 'berguv' })
-    expect(R).toEqual({ ...freshSide(), films: [1, 2] })
+    const R = restoreSide({ films: [4, 3, 3, 6, 'hopp', 9], race: -4, ride: 'NaN', cat: 'hund', coffee: 7, turned: 2, birds: 'berguv' })
+    expect(R).toEqual({ ...freshSide(), films: [3, 4] })
   })
   test('what is met is only what one has come across, and ticks it off', () => {
     const K = freshSide(); K.vest = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
-    Object.assign(K, { films: FILMS.map((f, i) => i + 1), coffee: 'klar', note: true, dark: true, quenched: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
+    Object.assign(K, { films: FILMS.map((f, i) => i + 3), coffee: 'klar', note: true, dark: true, quenched: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
     const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(11); expect(all.every(b => b.done && b.text)).toBe(true)
   })
   test('done once is done: a game played to its end without beating anyone, the flare lit again', () => {
@@ -141,30 +141,30 @@ describe('the films of Arkivet 1975', () => {
     return { K: kept, A, log, seen, at, stay(me, secs, how) { for (let t = 0; t < secs - 1e-6; t += .05) A.step(.05, me, how) }, async over(how) { const e = end; e[how](how === 'no' ? new Error('mitt i') : 'end'); await soon() } }
   }
   const JOINED = { knelt: true }
-  test('only the next one, after two seconds in a row', () => {
+  test('only the next one, after a moment without a break', () => {
     const r = rig()
-    for (let n = 1; n < 8; n++) r.stay(r.at(n), 5, JOINED)
+    for (let n = 1; n < 6; n++) r.stay(r.at(n), 5, JOINED)
     expect(r.K.films).toEqual([])
-    r.stay(r.at(0), STAY - .2); expect(r.K.films).toEqual([]); r.stay(r.at(0, 0, 9), .1); r.stay(r.at(0), STAY - .2); expect(r.K.films).toEqual([])
-    r.stay(r.at(0), .3); expect(r.K.films).toEqual([1]); r.stay(r.at(0), 9); expect(r.K.films).toEqual([1])
+    r.stay(r.at(0), STAY - .1); expect(r.K.films).toEqual([]); r.stay(r.at(0, 0, 9), .1); r.stay(r.at(0), STAY - .1); expect(r.K.films).toEqual([])
+    r.stay(r.at(0), .3); expect(r.K.films).toEqual([3]); r.stay(r.at(0), 9); expect(r.K.films).toEqual([3])
   })
   test('at the right height: neither from the ground under it nor from the floor below', () => {
-    for (let n = 0; n < 8; n++) { if (n === 5) continue; const r = rig(undefined, { ...freshSide(), films: FILMS.slice(0, n).map((f, i) => i + 1) }); r.stay(r.at(n, 0, 60), .1, JOINED); r.stay({ ...r.at(n), y: hill(FILMS_AT[n].x, FILMS_AT[n].z) + lift(FILMS_AT[n].x, FILMS_AT[n].z) }, 5, JOINED); r.stay(r.at(n, -6), 5, JOINED); expect([n, r.K.films.length]).toEqual([n, n]) }
+    for (let n = 0; n < 6; n++) { if (n === 3) continue; const r = rig(undefined, { ...freshSide(), films: FILMS.slice(0, n).map((f, i) => i + 3) }); r.stay(r.at(n, 0, 60), .1, JOINED); r.stay({ ...r.at(n), y: hill(FILMS_AT[n].x, FILMS_AT[n].z) + lift(FILMS_AT[n].x, FILMS_AT[n].z) }, 5, JOINED); r.stay(r.at(n, -6), 5, JOINED); expect([n, r.K.films.length]).toEqual([n, n]) }
   })
   test("the tank's roof floats far down inside its rim, and is as good a place", () => {
-    const r = rig(undefined, { ...freshSide(), films: [1, 2, 3, 4, 5, 6] }), f = FILMS_AT[6]
+    const r = rig(undefined, { ...freshSide(), films: [3, 4, 5, 6] }), f = FILMS_AT[4]
     // (half way up the stairs round it is not up there)
-    r.stay({ x: f.x + 14.8, z: f.z, y: 15.6 }, 5); expect(r.K.films.length).toBe(6)
-    const h = env.floorAt(f.x, f.z, f.y); expect(h).toBeLessThan(f.y - 2); r.stay({ x: f.x, z: f.z, y: h }, STAY + .1); expect(r.K.films.length).toBe(7)
+    r.stay({ x: f.x + 14.8, z: f.z, y: 15.6 }, 5); expect(r.K.films.length).toBe(4)
+    const h = env.floorAt(f.x, f.z, f.y); expect(h).toBeLessThan(f.y - 2); r.stay({ x: f.x, z: f.z, y: h }, STAY + .1); expect(r.K.films.length).toBe(5)
   })
-  test('not at the wheel or while somebody speaks, and the two seconds begin after it; not in the middle of a jump', () => {
+  test('not at the wheel or while somebody speaks, and the moment begins after it; not in the middle of a jump', () => {
     const r = rig(() => 'finns'); r.stay(r.at(0), 9, { free: false }); expect(r.log.filter(l => l.startsWith('visa'))).toEqual([])
-    r.stay(r.at(0), STAY - .2); r.stay(r.at(0), 1, { air: true }); expect(r.A.playing).toBe(false); r.stay(r.at(0), .1); expect(r.A.playing).toBe(true)
+    r.stay(r.at(0), STAY - .1); r.stay(r.at(0), 1, { air: true }); expect(r.A.playing).toBe(false); r.stay(r.at(0), .1); expect(r.A.playing).toBe(true)
   })
-  test('all eight without one film there, each at once, and the book is won', () => {
+  test('all six without one film there, each at once, and the book is won', () => {
     const r = rig()
-    for (let n = 0; n < 8; n++) { expect(nextFilm(r.K)).toBe(n); if (n === 7) r.stay(r.at(7, 0, 8), .1, JOINED); r.stay(r.at(n), STAY + .1, JOINED) }
-    expect(r.seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7]); expect(r.log.some(l => l.startsWith('visa'))).toBe(false); expect(hasBook(r.K)).toBe(true); r.stay(r.at(7), 5, JOINED); expect(r.seen.length).toBe(8)
+    for (let n = 0; n < 6; n++) { expect(nextFilm(r.K)).toBe(n); if (n === 5) r.stay(r.at(5, 0, 8), .1, JOINED); r.stay(r.at(n), STAY + .1, JOINED) }
+    expect(r.seen).toEqual([0, 1, 2, 3, 4, 5]); expect(r.log.some(l => l.startsWith('visa'))).toBe(false); expect(hasBook(r.K)).toBe(true); r.stay(r.at(5), 5, JOINED); expect(r.seen.length).toBe(6)
   })
   test('a film that is there is seen when it is over, however it ends: Esc and one that fails half way too', async () => {
     const r = rig(() => 'finns')
@@ -173,20 +173,20 @@ describe('the films of Arkivet 1975', () => {
       await soon(); expect(r.log.filter(l => l === `visa ${n}`).length).toBe(1); await r.over(how); expect(r.A.playing).toBe(false); expect(r.K.films.length).toBe(n + 1)
     }
   })
-  test('one that never comes is not waited for', () => { const r = rig(() => 'hamtas'); r.stay(r.at(0), STAY + PATIENCE - .3); expect(r.K.films).toEqual([]); r.stay(r.at(0), .6); expect(r.K.films).toEqual([1]) })
+  test('one that never comes is not waited for', () => { const r = rig(() => 'hamtas'); r.stay(r.at(0), STAY + PATIENCE - .3); expect(r.K.films).toEqual([]); r.stay(r.at(0), .6); expect(r.K.films).toEqual([3]) })
   test('fetched on the way up to it and no sooner, one at a time, and let go of far off', () => {
     const r = rig(() => 'finns'), f = FILMS_AT[0], foot = hill(f.x, f.z) + lift(f.x, f.z)
     r.stay({ x: 0, z: 0, y: 0 }, 1); r.stay({ x: f.x, z: f.z + 5, y: foot }, 9); expect(r.log).toEqual([])
     r.stay({ x: f.x, z: f.z + 5, y: foot + 9 }, 1); expect(r.log).toEqual(['hamta 0'])
     r.stay({ x: 0, z: 0, y: 0 }, 1); expect(r.log).toEqual(['hamta 0', 'slapp'])
   })
-  test('the last waits for the seven and the kneeling, and never begins on it', () => {
-    const r = rig(undefined, { ...freshSide(), films: [1, 2, 3, 4, 5, 6] })
-    r.stay(r.at(7, 0, 9), 1, JOINED); r.stay(r.at(7), 9, JOINED); expect(r.K.films.length).toBe(6)
+  test('the last waits for the others and the kneeling, and never begins on it', () => {
+    const r = rig(undefined, { ...freshSide(), films: [3, 4, 5, 6] })
+    r.stay(r.at(5, 0, 9), 1, JOINED); r.stay(r.at(5), 9, JOINED); expect(r.K.films.length).toBe(4)
     r.K.films.push(7); const arkivet = knelt => sideOf(r.K, knelt).find(b => b.id === 'arkivet')
-    expect(arkivet(false).text).toBe(FILM_WAITS); expect(arkivet(true).text).toBe(FILMS[7].go)
-    r.stay(r.at(7, 0, 9), 1); r.stay(r.at(7), 20); r.stay(r.at(7), 20, JOINED); expect(r.K.films.length).toBe(7)
-    r.stay(r.at(7, 0, 4), .1, JOINED); r.stay(r.at(7), STAY + .1, JOINED); expect(r.K.films.length).toBe(8); expect(arkivet(true).done).toBe(true)
+    expect(arkivet(false).text).toBe(FILM_WAITS); expect(arkivet(true).text).toBe(FILMS[5].go)
+    r.stay(r.at(5, 0, 9), 1); r.stay(r.at(5), 20); r.stay(r.at(5), 20, JOINED); expect(r.K.films.length).toBe(5)
+    r.stay(r.at(5, 0, 4), .1, JOINED); r.stay(r.at(5), STAY + .1, JOINED); expect(r.K.films.length).toBe(6); expect(arkivet(true).done).toBe(true)
   })
   test('a save with the old boxes loads, and starts the films from the beginning', () => {
     const S = freshStory(), old = JSON.parse(JSON.stringify(S)); delete old.missions.naste.side.films
@@ -225,14 +225,14 @@ describe('played', () => {
 
 test('the archive: film after film as one stands there, with nothing in the way of the hands, and nothing rendered', () => {
     const at = n => { const f = FILMS_AT[n]; stand(f) }
-    at(0); go(1); expect(K.films).toEqual([]); go(3, { on: { ...ride } }); expect(K.films).toEqual([])
+    at(0); go(.1); expect(K.films).toEqual([]); me.x += 60; go(.1); at(0); go(3, { on: { ...ride } }); expect(K.films).toEqual([])
     me.on = {}; go(3); me.on = null; expect(K.films).toEqual([])
     talking = true; go(3); talking = false; expect(K.films).toEqual([])
-    go(2.1); expect(K.films).toEqual([1]); expect(said.at(-1)).toBe(': Arkivet 1975 — 1 av 8'); expect(w.off(spot('goran'))).toBe(false)
-    for (let n = 1; n < 7; n++) { at(n); go(2.1) } expect(K.films.length).toBe(7)
-    at(7); go(5); expect(K.films.length).toBe(7)
+    go(2.1); expect(K.films).toEqual([3]); expect(said.at(-1)).toBe(': Arkivet 1975 — 1 av 6'); expect(w.off(spot('goran'))).toBe(false)
+    for (let n = 1; n < 5; n++) { at(n); go(2.1) } expect(K.films.length).toBe(5)
+    at(5); go(5); expect(K.films.length).toBe(5)
     // (knelt: not on the spot, but as one comes back to it)
-    knelt = true; go(5); expect(K.films.length).toBe(7); me.z -= 6; go(.1); at(7); go(2.1); expect(K.films.length).toBe(8); expect(papers).toEqual([])
+    knelt = true; go(5); expect(K.films.length).toBe(5); me.z -= 6; go(.1); at(5); go(2.1); expect(K.films.length).toBe(6); expect(papers).toEqual([])
   })
   test('the coffee: asked for, spilt, fetched again, and paid with a card for the lift', () => {
     expect(use('coffee')).toBe(false); use('hiss'); expect(site.cage.y).toBe(site.cage.y0)

@@ -9,16 +9,17 @@
 //
 // All is told of from the start, but for this: Cistern 35 is a secret, and comes once the player has found it;
 // the simhall's games come when its rooms open, as they can't be played before; and the data center tells only of rooms one has been in. A mark stands where one goes next, one for each activity, never at all its parts.
+import { ROOM, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { CONTROL, HOUSES } from '../world/oil/oilground.js'
 import { HALL } from '../world/oil/oilcult.js'
-import { SHIP_AT, fromHarbour } from '../world/oil/oilplan.js'
 import { BIRDS, CAT_BED, DRUMS_AT, FAULTS, FILMS_AT, GORAN, HIDES, LANE, LIFT, NOTE_AT, POSTERS, RACE, REPORT, SAUNA, SAUNA_THINGS, SPEAKER, VALVES, VEST } from '../world/oil/oilside.js'
 import { ROOMS as HALLS, SPIRAL } from '../world/bath/bathplan.js'
 import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
 import { metThem, nasteGoal } from './naste.js'
 import { FILMS, nextFilm, sideOf } from './side.js'
 import { MISSIONS } from './state.js'
+import { met } from './tipster.js'
 import { CLOCK, DRAINS, LEDGE, LENGTHS, swimGoal } from './swim.js'
 import { CHOIR, GAMES, HATCH, HOOPS, LANE_Z, PRINTS, WRONG } from './swimgames.js'
 
@@ -27,15 +28,14 @@ export const KINDS = { main: 'Uppdrag', side: 'Sidouppdrag', game: 'Minispel', o
 const of = (n, all) => `${n} av ${all}`, spot = ({ x, z }, place) => ({ at: { x, z }, place }), middle = ([x0, x1, z0, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
 
 // ---------- the refinery ----------
-const [SX, SZ] = fromHarbour(SHIP_AT.x, SHIP_AT.z), SHIP = { x: SX, z: SZ }
 // (the staircase that opens, and the meeting it leads to)
 const blinkAt = M => M.cult === 'mote' || M.end ? spot(HALL, 'Under kontrollbyggnaden') : spot(CONTROL, 'Kontrollbyggnaden')
 function nasteAt(M) {
   if (M.done) return spot(HOLE, 'Hålet i staketet')
   if (M.step === 'lager') return spot(LADDER, 'Lager 5')
   if (M.photos.skepp) return metThem(M) ? spot(HOLE, 'Hålet i staketet') : blinkAt(M)
-  if (M.step !== 'in' || M.tried) return spot(middle([STORE.x0, STORE.x1, STORE.z0, STORE.z1]), 'Lager 5')
-  return spot(SHIP, 'Kajen')
+  if (M.step === 'in' && !met(M)) return M.tip === 'torn' ? spot(WAITS, 'Sydvästra tornet') : spot(ROOM, 'Omklädningen')
+  return spot(middle([STORE.x0, STORE.x1, STORE.z0, STORE.z1]), 'Lager 5')
 }
 const GAMES_THERE = ['loppet', 'genvagen', 'bowling', 'cisternerna'], SECRET = ['bastun']
 // what to do about one the player has not come across yet (Arkivet 1975 says itself where it begins)
