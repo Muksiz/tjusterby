@@ -50,6 +50,8 @@ The film ([script](../../cinematics/enskeri-newsreel/SCRIPT.md)) is shot with th
 
 It belongs to the first mission (`side.js` `REELS.raffinering`) and plays once, on the landing of the distillation unit's second gallery, which whoever comes down from the skybridge walks over (`world/oil/oilcrude.js` `FILM_AT`), when the player is there on foot after having come over the bridge (step `bron` or later). It is fetched from `NEAR` m off. Seen, skipped or missing, `missions.naste.side.reels.raffinering` is then true, for whatever comes after it. The video is `public/films/how-a-refinery-works.mp4`, 2560 × 1440 at 60 frames a second, in Three.js: a museum model made for the film alone, with its own light, lens and synthesised sound ([script and facts](../../cinematics/how-a-refinery-works/SCRIPT.md)).
 
+In the film folder, `table.js` builds the main model and `fittings.js` adds the smaller parts, including the moving gauges, tray downcomers and the carbon chain that splits in the cracker. `plan.js` supplies the Swedish captions and names the fractions. The toys on the trays show possible uses after processing. Only the rendered MP4 loads in the game.
+
 ## The refinery's films (`src/story/films.js`, `reel.js`, `redbook.js`)
 
 The first mission's films are `REELS` in `src/story/side.js`: a name, a file under `public/`, and a page of the red book each. None of them is in git, and the game needs no change when one is rendered. No video is named in HTML, or the build would stop at a missing one.

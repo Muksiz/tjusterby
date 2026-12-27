@@ -6,15 +6,16 @@ export const cuts = { title: 0, ship: 4, pipe: 10, bath: 12, furnace: 18, pot: 2
 export const lines = [
   [4.3, 6.1, 'Det här är råolja.'],
   [6.3, 9.7, 'Den har väntat på dig i miljoner år.'],
-  [12.8, 17.4, 'Först ett bad. Vattnet tar med sig saltet.'],
-  [18.7, 22.6, 'Sedan bastu. 350 grader.'],
-  [24.2, 26.9, 'Samma sak händer under ett kastrullock.'],
-  [28, 31.8, 'Oljan blir ånga. Ångan stiger och svalnar.'],
-  [37.4, 41, 'Varje sort blir flytande på sin egen våning.'],
-  [41.5, 44, 'Den tyngsta oljan är för stor för din bil.'],
-  [44.2, 46.7, 'Så vi knäcker den.'],
-  [47.4, 50.8, 'Till sist ryker svavlet. Det luktade ändå ägg.'],
-  [51.4, 54.4, 'Sedan är det bara att tanka.'],
+  [12.8, 15.9, 'Först ett bad. Vattnet tar med sig saltet.'],
+  [18.7, 22.6, 'Sedan bastu. Ungefär 350 grader.'],
+  [24.2, 26.9, 'På ett svalt lock blir ånga till droppar.'],
+  [28, 31.8, 'En del av oljan förångas. Ångan stiger.'],
+  [32, 35.6, 'Ju högre upp, desto svalare.'],
+  [37.4, 41, 'Lätta ämnen kondenserar högre upp.'],
+  [41.5, 44, 'Tung olja har långa molekyler.'],
+  [44.2, 46.7, 'Vi knäcker dem till kortare bitar.'],
+  [47.4, 50.8, 'Med vätgas får vi bort svavel.'],
+  [51.4, 54.4, 'Vi blandar till bensin. Dags att tanka!'],
   [54.8, 56.9, 'Den väntade i miljoner år.'],
   [57.2, 58.9, 'Nu är den slut.'],
 ]
@@ -26,9 +27,9 @@ export const ink = { crude: 0x17130f, gas: 0xe8dcc0, petrol: 0xe8b23a, jet: 0x6f
 // The tower's floors from the bottom up. y: the floor; at: when its product comes to rest there; label's temperature: about
 // where that product is drawn off in a real one (SCRIPT.md, Facts)
 export const floors = [
-  { id: 'heavy', name: 'Tjockolja', temp: '350°', y: 1.4, at: 30 },
-  { id: 'diesel', name: 'Diesel', temp: '300°', y: 6.6, at: 31.5 },
-  { id: 'jet', name: 'Flygbränsle', temp: '200°', y: 11.4, at: 33 },
-  { id: 'petrol', name: 'Bensin', temp: '120°', y: 16.2, at: 34.5 },
+  { id: 'heavy', name: 'Återstod', temp: 'ca 350°', y: 1.4, at: 30 },
+  { id: 'diesel', name: 'Gasolja', temp: 'ca 300°', y: 6.6, at: 31.5 },
+  { id: 'jet', name: 'Fotogen', temp: 'ca 200°', y: 11.4, at: 33 },
+  { id: 'petrol', name: 'Nafta', temp: 'ca 120°', y: 16.2, at: 34.5 },
   { id: 'gas', name: 'Gas', temp: 'ut i toppen', y: 21, at: 36 },
 ]

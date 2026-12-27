@@ -4,11 +4,12 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { ball, blue, box, brown, clear, cotton, cream, cyl, dark, glass, group, lathe, mesh, mustard, orange, paint, pipe, plate, red, rod, route, sage, sand, sign, steel, swarm, walnut, white } from './kit.js'
+import * as fittings from './fittings.js'
 import { floors, ink } from './plan.js'
 import { clamp, ease, mix, ramp, random } from './studio.js'
 
 const { sin, cos, PI, abs, min, max } = Math
-export const WASH = { x: -15, y: 4.3, r: 2.6, l: 10 }, OVEN = { x: 1.5, w: 11, d: 6, y: 1.6, h: 8.4 }, TOWER = { x: 18, r: 3.3, top: 25.6 }
+export const WASH = { x: -15, y: 4.3, r: 2.6, l: 10, saddles: [-3.75, 3.75] }, OVEN = { x: 1.5, w: 11, d: 6, y: 1.6, h: 8.4 }, TOWER = { x: 18, r: 3.3, top: 25.6 }
 export const CRACK = { x: 33, r: 2.7, y: 3.4, h: 9.6 }, SULPHUR = { x: 44, y: 4, r: 1.7, l: 7 }, ROAD = 8.6, LORRY = 52, PUMP = 66
 
 // ---------- the ways the oil takes ----------
@@ -44,6 +45,7 @@ function ground(g) {
   // the tanks behind, each with its product's colour round it
   ;[[-28, ink.crude], [-6.4, ink.crude], [26, ink.heavy], [41, ink.diesel], [49.6, ink.jet], [58.2, ink.petrol]].forEach(([x, c], i) => {
     const r = 3.5, h = 4 + (i % 2)
+    fittings.tank(g, x, h, r, c, i)
     cyl(g, white, x, 0, -7.4, r, h, r, 64)
     cyl(g, c, x, h * 0.62, -7.4, r + 0.03, h * 0.17, r + 0.03, 64)
     lathe(g, 0xe6dcc4, [[r + 0.08, 0], [r + 0.08, 0.16], [r * 0.6, 0.55], [0, 0.7]], x, h, -7.4)
@@ -109,6 +111,7 @@ function ship(g) {
   for (const x of [-44.6, -41.4, -38.2]) for (const z of [-4.8, -2.8]) cyl(g, brown, x, -0.5, z, 0.22, 1.8)
   rod(g, blue, [-42, 1.6, -3.6], [-42, 8.4, -1], 0.24)
   rod(g, blue, [-42, 8.4, -1], [-42, 8.4, 1], 0.18)
+  fittings.deck(s)
   return s
 }
 
@@ -125,11 +128,12 @@ function lines(g) {
 
 function bath(g) {
   const w = group(g, WASH.x, WASH.y, 0.8), { r, l } = WASH
-  for (const x of [-3.2, 3.2]) box(w, blue, x, -WASH.y, 0, 1, WASH.y - 1.7, 4, 0.12)
-  for (const x of [-3.2, 3.2]) { const m = mesh(w, new T.TorusGeometry(r + 0.05, 0.16, 12, 64), blue, x, 0, 0); m.rotation.y = PI / 2 }
+  for (const x of WASH.saddles) box(w, blue, x, -WASH.y, 0, 1, WASH.y - 1.7, 4, 0.12)
+  for (const x of WASH.saddles) { const m = mesh(w, new T.TorusGeometry(r + 0.05, 0.16, 12, 64), blue, x, 0, 0); m.rotation.y = PI / 2 }
   const shell = mesh(w, new T.CylinderGeometry(r, r, l, 64, 1, true), clear)
   shell.rotation.z = PI / 2
   for (const s of [-1, 1]) lathe(w, white, [[r + 0.14, -0.3], [r + 0.14, 0.16], [r, 0.16], [r * 0.82, 0.8], [r * 0.45, 1.12], [0, 1.22]], (s * l) / 2, 0, 0).rotation.z = (-s * PI) / 2
+  const gauge = fittings.washer(w, WASH)
   // the water: a slice of the drum's round, lying down
   const a = 0.13, bow = new T.Shape()
   bow.absarc(0, 0, r - 0.09, PI - a, 2 * PI + a, false)
@@ -138,19 +142,21 @@ function bath(g) {
   // showers under the roof
   rod(w, steel, [-3.6, r - 0.42, 0], [3.6, r - 0.42, 0], 0.09)
   for (let i = 0; i < 4; i++) lathe(w, steel, [[0.09, 0.2], [0.34, -0.1], [0.34, -0.18], [0, -0.18]], -3 + i * 2, r - 0.56, 0)
+  const drainage = swarm(w, new T.SphereGeometry(1, 12, 8), paint(ink.water, { coat: 1 }), 12)
   const rain = swarm(w, new T.SphereGeometry(1, 8, 6), paint(0x9cc6e6, { rough: 0.1, coat: 1 }), 110), rnd = random(4)
   const at = Array.from({ length: 110 }, (_, i) => [-3 + (i % 4) * 2, rnd() * 2 - 1, rnd() * 2 - 1, rnd()])
   const salt = swarm(w, new RoundedBoxGeometry(1, 1, 1, 2, 0.12), paint(0xffffff, { rough: 0.25, coat: 0.6 }), 60)
   const fall = Array.from({ length: 60 }, () => [rnd(), rnd() * 2 - 1, rnd() * 2 - 1, 0.7 + rnd() * 0.6])
-  // the salt goes out below, into a bowl
+  // The crystals dissolve as they reach the water. Brine drains out below.
   rod(w, ink.water, [1.2, -r, 0], [1.2, -3.2, 0], 0.32)
   rod(w, ink.water, [1.2, -3.2, 0], [1.2, -3.2, 2.7], 0.32)
-  const heap = group(g, WASH.x + 1.2, 0.1, 4.9)
-  lathe(heap, blue, [[0, 0], [0.9, 0], [1.55, 0.8], [1.42, 0.8], [0.8, 0.16], [0, 0.16]])
-  const hill = lathe(heap, 0xffffff, [[1.25, 0], [0.8, 0.45], [0.25, 0.8], [0, 0.85]], 0, 0.4, 0)
-  sign(g, 'SALT', WASH.x + 1.2, 0.72, 6.42, 1.7, 0.5)
+  const bowl = group(g, WASH.x + 1.2, 0.1, 4.9)
+  lathe(bowl, blue, [[0, 0], [0.9, 0], [1.55, 0.8], [1.42, 0.8], [0.8, 0.16], [0, 0.16]])
+  const brine = cyl(bowl, paint(ink.water, { coat: 1 }), 0, 0.24, 0, 0.87, 0.54, 1.41)
+  sign(g, 'SALTVATTEN', WASH.x + 1.2, 0.72, 6.42, 3.2, 0.5)
   // hero: where the drop is, in the drum's own metres
   return (t, hero) => {
+    gauge(t)
     at.forEach(([x, u, v, k], i) => {
       const f = (t * 1.7 + k) % 1, on = t > 11.6 && t < 18.4
       rain.set(i, x + u * 0.32 * (1 + f * 1.6), mix(r - 0.75, 0.32, f * (0.4 + 0.6 * f)), v * 0.32 * (1 + f * 1.6), on ? 0.05 : 0)
@@ -161,9 +167,13 @@ function bath(g) {
       const h = hero(born)
       const x = h[0] - w.position.x + u * (0.55 + f * 0.9), z = h[2] - w.position.z + v * 0.7
       const y = max(-sqrt0(r - 0.25, z), h[1] - WASH.y - 0.1 - f * 1.5 + 0.5 * f * (1 - f))
-      salt.set(i, x, y, z, 0.2 * s * min(1, f * 8) * min(1, (1.6 - f) * 3), k * 6 + f * 3)
+      salt.set(i, x, y, z, 0.2 * s * min(1, f * 8) * min(1, (1.6 - f) * 3, max(0, y + 0.45) * 2), k * 6 + f * 3)
     })
-    hill.scale.setScalar(max(0.01, ramp(t, 13.6, 17.4)))
+    for (let i = 0; i < 12; i++) {
+      const f = (t * 2.4 + i / 12) % 1
+      drainage.set(i, 1.2, -3.18 - f * 0.62, 2.7 + f * 1.08, t > 13.5 && t < 17.4 ? 0.16 : 0)
+    }
+    brine.scale.y = max(0.01, ramp(t, 13.6, 17.4))
   }
 }
 const sqrt0 = (r, z) => Math.sqrt(max(0, r * r - z * z))
@@ -186,6 +196,7 @@ function furnace(g) {
   box(o, blue, 0, h, 0, w + 0.3, 0.3, d + 0.3)
   lathe(o, cream, [[2.4, 0], [1.05, 1.5], [0.95, 8.6], [1.15, 8.6], [1.15, 9], [0.8, 9]], 1.4, h + 0.3, -0.6)
   for (const k of [0, 1]) lathe(o, red, [[1.0, 0], [0.99, 0.7]], 1.4, h + 6 + k * 1.5, -0.6)
+  fittings.firebox(o, h)
   // two doors along its front, each with a row of peepholes
   const glow = new T.MeshBasicMaterial({ color: new T.Color(0xff9a35).multiplyScalar(1.2) })
   const doors = [-1, 1].map(s => {
@@ -207,7 +218,7 @@ function furnace(g) {
     const f = group(o, -4 + i * 1.6, 0.42, z)
     lathe(f, dark, [[0.5, 0], [0.5, 0.2], [0.3, 0.3]])
     const a = mesh(f, tongue, outer, 0, 0.2, 0), b = mesh(f, tongue, inner, 0, 0.22, 0.3)
-    fire.push([a, b, i * 1.7 + z])
+    fire.push([a, b, i * 1.7 + z, z > 0 ? 0.38 : 1])
   }
   pipe(g, clear, ways.hot, 0.62, { rings: 5.2, ring: steel })
   const heat = new T.PointLight(0xff7a2a, 0, 26, 1.4)
@@ -218,8 +229,8 @@ function furnace(g) {
     for (const { leaf, s } of doors) leaf.rotation.y = s * open * 2.05
     const on = 0.35 + 0.65 * ramp(t, 18, 20)
     heat.intensity = open * on * (30 + 3 * sin(t * 17) + 2.5 * sin(t * 29.3))
-    for (const [a, b, k] of fire) {
-      const q = 1 + 0.16 * sin(t * 13 + k) + 0.1 * sin(t * 23.7 + k * 3)
+    for (const [a, b, k, height] of fire) {
+      const q = height * (1 + 0.16 * sin(t * 13 + k) + 0.1 * sin(t * 23.7 + k * 3))
       a.scale.set(1, on * q * 1.15, 1); b.scale.set(0.55, on * q * 0.62, 0.55)
       a.rotation.z = 0.06 * sin(t * 9 + k * 2)
     }
@@ -243,9 +254,11 @@ function tower(g) {
   const doors = [-1, 1].map(s => {
     const hinge = group(o, s * r, 0, 0), leaf = group(hinge, -s * r, 0, 0), from = s > 0 ? 0 : -PI / 2
     lathe(leaf, skin, [[r + 0.02, 1.2], [r + 0.02, top]], 0, 0, 0, from, PI / 2, 28)
+    fittings.hinges(leaf, r, top, s)
     rails(leaf, from, PI / 2)
     return { hinge, s }
   })
+  const downflow = fittings.trays(o, floors, r)
   // the rooms: a wall in the product's own colour, a floor with a hole in the middle, a pool that fills
   const rooms = floors.map((f, i) => {
     const up = floors[i + 1]?.y ?? top, tone = new T.Color(ink[f.id]).lerp(new T.Color(cream), i ? 0.45 : 0.3)
@@ -271,6 +284,7 @@ function tower(g) {
   const wool = swarm(o, cotton, paint(0xfffdf6, { rough: 1 }), 90)
   const puffs = Array.from({ length: 90 }, () => ({ a: rnd() * 6.3, d: rnd(), k: rnd(), s: 0.3 + rnd() * 0.42 }))
   return t => {
+    downflow(t)
     const open = ramp(t, 27.8, 29.6) * (1 - ramp(t, 56.8, 58.2))
     for (const { hinge, s } of doors) hinge.rotation.y = s * open * 2.25
     for (const { f, back, pool, toy } of rooms) {
@@ -306,6 +320,8 @@ const toys = {
     const g = group(o), hull = new T.Shape().moveTo(-1, 0.1).lineTo(1.2, 0.1).lineTo(0.85, -0.5).lineTo(-0.85, -0.5).lineTo(-1, 0.1)
     mesh(g, new T.ExtrudeGeometry(hull, { depth: 0.6, bevelSize: 0.04, bevelThickness: 0.04 }), red, 0, 1, -0.3)
     box(g, white, -0.55, 1.1, 0, 0.55, 0.65, 0.5); cyl(g, blue, -0.6, 1.75, 0, 0.14, 0.4)
+    box(g, dark, -0.55, 1.51, 0.26, 0.45, 0.13, 0.035)
+    for (let i = 0; i < 5; i++) ball(g, cream, -0.66 + i * 0.34, 0.91, 0.345, 0.062)
     for (let i = 0; i < 3; i++) box(g, [mustard, blue, orange][i], 0.05 + i * 0.36, 1.12, 0, 0.32, 0.32, 0.5, 0.03)
     return (t, here) => { g.position.y = -0.4 + 0.3 * min(1, here / 4) + 0.05 * sin(t * 3); g.rotation.z = 0.06 * sin(t * 2.3) }
   },
@@ -318,6 +334,11 @@ const toys = {
     hull.rotation.z = PI / 2
     const wing = new T.Shape().moveTo(-0.35, 0).lineTo(0.2, 0).lineTo(-0.3, 1.3).lineTo(-0.6, 1.3).lineTo(-0.35, 0)
     for (const s of [-1, 1]) { const m = mesh(g, new T.ExtrudeGeometry(wing, { depth: 0.07, bevelEnabled: false }), blue, 0, -0.05, 0); m.rotation.x = (s * PI) / 2 }
+    for (const s of [-1, 1]) {
+      cyl(g, steel, -0.24, -0.39, s * 0.73, 0.118, 0.42).rotation.z = PI / 2
+      ball(g, dark, -0.028, -0.18, s * 0.73, 0.088).scale.x = 0.2
+      ball(g, s > 0 ? red : sage, -0.42, -0.05, s * 1.29, 0.057)
+    }
     const fin = new T.Shape().moveTo(-1, 0.1).lineTo(-0.55, 0.1).lineTo(-0.95, 0.75).lineTo(-1.2, 0.75).lineTo(-1, 0.1)
     mesh(g, new T.ExtrudeGeometry(fin, { depth: 0.08, bevelEnabled: false }), blue, 0, 0.1, -0.04)
     for (let i = 0; i < 5; i++) ball(g, dark, -0.45 + i * 0.25, 0.08, 0.25, 0.055)
@@ -359,6 +380,7 @@ export function car(g, color) {
   const front = mesh(body, new T.BoxGeometry(0.04, 0.62, 1.3), pane, 0.97, 1.47, 0); front.rotation.z = 0.6
   const rear = mesh(body, new T.BoxGeometry(0.04, 0.6, 1.3), pane, -1.0, 1.46, 0); rear.rotation.z = -0.6
   for (const x of [-2.08, 2.1]) box(body, steel, x, 0.42, 0, 0.14, 0.18, 1.8, 0.05)
+  fittings.trim(body)
   const wheels = [-1.2, 1.24].flatMap(x => [-0.78, 0.78].map(z => wheel(g, x, z, 0.42)))
   return { g, body, wheels }
 }
@@ -371,6 +393,7 @@ export function lorry(g, color, label) {
   for (const x of [-2.9, 0.2]) { const m = mesh(g, new T.TorusGeometry(1.03, 0.05, 8, 48), color, x, 1.95, 0); m.rotation.y = PI / 2 }
   lathe(g, steel, [[0.5, 0], [0.5, 0.25], [0.38, 0.25], [0.38, 0]], -1.35, 2.88, 0)
   if (label) sign(g, label, -1.35, 1.98, 1.045, 2.4, 0.6, '#fbf4e4', '#1f4f9c')
+  fittings.tanker(g)
   g.userData.wheels = [-3, -1.9, 2.5].flatMap(x => [-0.85, 0.85].map(z => wheel(g, x, z, 0.5, 0.36)))
   return g
 }
@@ -386,6 +409,7 @@ function cracker(g) {
   for (const k of [0, h]) lathe(o, blue, [[r, -0.16], [r + 0.2, -0.16], [r + 0.2, 0.16], [r, 0.16]], 0, y + k, 0)
   const lining = new T.MeshStandardMaterial({ color: 0xb0603c, roughness: 0.85, side: T.DoubleSide, emissive: 0xff5a1c, emissiveIntensity: 0 })
   lathe(o, lining, [[r - 0.06, 0], [r - 0.06, h]], 0, y, 0, PI / 2, PI, 40)
+  const gauge = fittings.reactor(o, r, y, h)
   // the anvil in the middle: a warm iron
   lathe(o, paint(0x3a3434, { rough: 0.4, metal: 0.5 }), [[0, 0], [1.2, 0], [0.7, 0.6], [0.7, 1], [1.5, 1.4], [1.5, 1.8], [0, 1.8]], 0, y - 0.1, 0)
   // hot grains: what the oil is cracked on
@@ -394,6 +418,7 @@ function cracker(g) {
   sign(g, 'KRACKERN', CRACK.x, 1.35, 3.9, 3.6, 0.8)
   for (const x of [-1.5, 1.5]) rod(g, brown, [CRACK.x + x, 0, 3.8], [CRACK.x + x, 1.2, 3.8], 0.09)
   return t => {
+    gauge(t)
     const on = ramp(t, 40.6, 42)
     lining.emissiveIntensity = 0.16 * on + 0.8 * max(0, 1 - abs(t - 45) * 2.4)
     grain.forEach((q, i) => {
@@ -409,6 +434,7 @@ function desulphur(g, light) {
   const shell = mesh(o, new T.CylinderGeometry(r, r, l, 56, 1, true), clear); shell.rotation.z = PI / 2
   for (const s of [-1, 1]) lathe(o, mustard, [[r + 0.12, -0.3], [r + 0.12, 0.14], [r, 0.14], [r * 0.8, 0.5], [0.72, 0.7], [0.72, 0.9]], (s * l) / 2, 0, 0).rotation.z = (-s * PI) / 2
   for (const x of [-2.4, 2.4]) { box(o, blue, x, -SULPHUR.y, 0, 0.7, SULPHUR.y - 1.2, 2.6, 0.1); const m = mesh(o, new T.TorusGeometry(r + 0.04, 0.13, 12, 56), blue, x, 0, 0); m.rotation.y = PI / 2 }
+  fittings.recovery(o, r, l)
   // a chute out of its roof, and the yellow heap it makes
   const chute = route([[0, r - 0.1, 0], [0, r + 1.7, 0], [0, r + 1.7, 3.6], [0, r + 0.4, 3.9]], 0.8)
   pipe(o, clear, chute, 0.4, { rings: 2.2, ring: mustard })
@@ -426,6 +452,7 @@ function desulphur(g, light) {
       if (f < 0.5) p = from.map((a, j) => mix(a, mouth[j], ease(f / 0.5)) + 0.14 * sin(e.a + j * 2 + f * 9) * (1 - f))
       else if (f < 1.25) { const q = chute.getPointAt(min(1, (f - 0.5) / 0.75)); p = [q.x + SULPHUR.x + 0.16 * cos(e.a), q.y + SULPHUR.y + 0.16 * sin(e.a), q.z + 0.6] }
       else p = [SULPHUR.x + (f - 1.25) * 2 * cos(e.a), SULPHUR.y + r + 0.4 - (f - 1.25) * 14, 4.5 + (f - 1.25) * 2 * sin(e.a)]
+      spark.tint(i, f < 0.72 ? 0xf3ebd2 : ink.sulphur)
       spark.set(i, ...p, e.s, e.a + f * 6)
     })
     const k = max(0.01, ramp(t, 48.2, 51)); heap.scale.set(k ** 0.5, k, k ** 0.5)
@@ -441,6 +468,7 @@ function station(g) {
   sign(o, 'SNIGEL', 0, 5.5, 3.44, 4.6, 0.62, '#ffd21f', '#e1251b')
   // the pump
   box(o, red, 0, 0.1, 1.2, 1.2, 2.3, 0.8, 0.12); box(o, cream, 0, 1.35, 1.63, 0.9, 0.7, 0.06, 0.02); box(o, 0xffd21f, 0, 2.4, 1.2, 1.3, 0.4, 0.9, 0.1)
+  fittings.forecourt(o)
   // the snail on its pole by the road
   const s = group(o, -8.6, 0, 1.6); cyl(s, white, 0, 0, 0, 0.16, 7)
   plate(s, 2.7, 2.7, 512, c => {
