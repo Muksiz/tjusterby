@@ -3,6 +3,7 @@
 // them together). A piece's own front is +z. No DOM, no three.js.
 import { PAINT as C } from './oilkit.js'
 import { I, LED, exit, panelLamp, radiator, sensor, skirt, vent } from './oilfurniture.js'
+import { WELL, staircase } from './oilstairs.js'
 export * from './oilfurniture.js'
 
 export const H = 4.6, at0 = k => .15 + k * H
@@ -10,7 +11,7 @@ const cut = (list, h) => list.flatMap(([a, b, c, d]) => { const [x0, z0, x1, z1]
 
 // ---------- a house ----------
 // w (x) by d (z), `floors` storeys. doors: openings [{ side, at, k (storey), w }]; blind: walls without windows ('n0': the
-// north one's ground floor, 'n': all of it); stairs: { x, z } its corner (3.4 by 7.2, up from its +z end); voids: { k: [rects] } (a fifth item: no railing round it)
+// north one's ground floor, 'n': all of it); stairs: { x, z } its corner (3.4 by WELL, up from its +z end: oilstairs.js); voids: { k: [rects] } (a fifth item: no railing round it)
 export function shell(S, { w, d, floors, wall, band = C.naste, doors = [], blind = [], stairs = null, voids = {}, floor = [I.tile, I.carpet], inner = [], lamps = true, warm = true }) {
   // (inner: each storey's own colour on the inside of its walls; floor: a floor for each storey, or two that take turns)
   const laid = k => floor.length > 2 ? floor[k] : floor[k % 2], paintOf = k => inner[k] ?? I.wall
@@ -43,7 +44,7 @@ export function shell(S, { w, d, floors, wall, band = C.naste, doors = [], blind
     }
     side(s, -L - .06, L + .06, y + H - .5, y + H - .16, .02, .06, k === floors - 1 ? band : wall)
   }
-  const hole = stairs && [stairs.x, stairs.z, stairs.x + 3.4, stairs.z + 7.2]
+  const hole = stairs && [stairs.x, stairs.z, stairs.x + 3.4, stairs.z + WELL]
   for (let k = 1; k <= floors; k++) {
     const y = at0(k); let parts = [[-W + .3, -D + .3, W - .3, D - .3]]
     if (k < floors) for (const v of [...(hole ? [hole] : []), ...(voids[k] ?? [])]) parts = cut(parts, v)
@@ -52,19 +53,13 @@ export function shell(S, { w, d, floors, wall, band = C.naste, doors = [], blind
     for (let x = -W + 3; x < W - 1.5; x += 4.8) for (let z = -D + 2.6; z < D - 1.5; z += 4.4) if (k === floors || ![...(hole ? [hole] : []), ...(voids[k] ?? [])].some(v => x > v[0] - 1.3 && x < v[2] + 1.3 && z > v[1] - .3 && z < v[3] + .3)) { if (lamps === true || lamps.includes(k - 1)) panelLamp(S, x, y - .36, z, 2.4, .6); S.at(0, 0, 0, 0, () => { if (x + 2.4 < W - 1) { if (Math.round(x + z) % 2) vent(S, x + 2.4, y - .36, z); else sensor(S, x + 2.4, y - .36, z) } }) }
     if (k < floors) for (const [a, b, c, e, bare] of voids[k] ?? []) { if (bare) continue; for (const [q, r, t, u] of [[a, b, c, b], [a, e, c, e], [a, b, a, e], [c, b, c, e]]) { if (Math.abs(q) > W - .5 && q === t || Math.abs(r) > D - .5 && r === u) continue; S.rail(q, r, t, u, y); S.line(q, r, t, u, y, y + 1.1, .05) } }
   }
-  if (stairs) for (let k = 0; k < floors - 1; k++) dogleg(S, stairs.x, stairs.z, at0(k), at0(k + 1), k === floors - 2)
+  if (stairs) staircase(S, stairs.x, stairs.z, 3.4, Array.from({ length: floors }, (_, k) => at0(k)))
   // the roof: its edge, its plant
   const top = at0(floors); S.box(0, top, 0, w, .12, d, C.conc2); for (const e of [-1, 1]) { S.box(0, top, e * (D - .15), w, .6, .3, wall); S.box(e * (W - .15), top, 0, .3, .6, d, wall); S.wall(0, e * (D - .15), w, .3, top, top + .6); S.wall(e * (W - .15), 0, .3, d, top, top + .6) } S.wall(0, 0, w, d, top - .3, top + .12)
   for (const [x, z] of [[-W * .5, -D * .3], [-W * .1, D * .35], [W * .45, -D * .1]]) { S.box(x, top, z, 3.4, 1.9, 2.4, C.alu2, { solid: true }); S.post(x, z, .9, top + 1.9, top + 2.2); S.lathe(x, top + 1.9, z, [[.9, 0], [.9, .35], [.8, .35], [.8, 0]], C.steel, { seg: 14 }); S.fan(x, top + 2.1, z, .78); S.pipe([[x + 1.7, top + 1, z], [x + 4, top + 1, z], [x + 4, top, z]], .3, C.silver) }
   for (const [x, z] of [[W * .8, D * .7], [-W * .8, D * .7]]) { S.bar(x, top, z, x, top + 3.4, z, .07, C.steel); S.lamp(x, top + 3.4, z, 'warm', 1.6) }
   // lamps on its walls, at the corners
   for (const [x, z] of [[-W - .2, -D * .6], [-W - .2, D * .6], [W + .2, -D * .7], [W + .2, D * .7]]) S.lamp(x, 3.6, z, 'warm', 1.1)
-}
-function dogleg(S, x, z, a, e, last) {
-  const m = (a + e) / 2, z1 = z + 7.2
-  S.stairs(x + .8, z1, x + .8, z + 1.8, a, m, 1.4, { open: false, p: I.grey, rails: 1 }); S.stairs(x + 2.6, z + 1.8, x + 2.6, z1, m, e, 1.4, { open: false, p: I.grey, rails: 1 }); S.floor(x, z + .1, x + 3.4, z + 1.85, m, { see: false, p: I.grey, thick: .2, rail: { n: true, e: true } })
-  S.rail(x + 3.4, z, x + 3.4, z1, e); S.wall(x + 3.42, z + 3.6, .1, 7.2, e, e + 1.1); S.rail(x, z, x + 3.4, z, e); S.wall(x + 1.7, z - .02, 3.4, .1, e, e + 1.1)
-  if (last) { S.rail(x, z1 + .05, x + 1.7, z1 + .05, e); S.wall(x + .85, z1 + .05, 1.7, .1, e, e + 1.1) }
 }
 // an inner wall along x or z, of glass in frames or solid, with doorways at `doors` (metres from its start)
 export function part(S, x0, z0, x1, z1, y, { glass = false, doors = [], h = H - .4, p = I.wall } = {}) {

@@ -31,7 +31,7 @@ export function createKeysWorld(M, hooks) {
   const keys = createKeys(K, what => {
     // (nothing is said as they are taken)
     if (KEYS_LINES[what]) hooks.line(KEYS_LINES[what], 6.5); else ctx?.sound('keys')
-    if (what === 'last') ctx?.sound('locker')
+    if (what === 'last') ctx?.sound('unlock')
     hooks.save()
   })
   const thing = fn => { const g = new THREE.Group(); for (const b of part(fn)) if (b.m) g.add(new THREE.Mesh(bufGeometry(b), ctx.air.solid)); ctx.scene.add(g); return g }

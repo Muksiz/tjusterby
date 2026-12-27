@@ -91,6 +91,27 @@ test('C goes out of the van and in again, only in a van; the next van is seen th
   expect(driver(b)).toBeUndefined()
   b.dispose()
 }, 180e3)
+test('a truck is driven like the vans: from its cab, or from behind the whole of it with C, with its lights on E and its own horn on Q', async () => {
+  const heard = [], held = new Set(), w = await make(file, fn, { onSound: n => heard.push(n), keys: { held, fast: false } }), q = w.ride('truck', 0), v = new THREE.Vector3(), cam = new THREE.PerspectiveCamera(66, 1.8, .06, 900); run(w)
+  const cab = w.scene.getObjectByName('truckCab'), shell = cab.parent.children.find(o => o !== cab)
+  // (its windows can't be looked through, so from the seat the cab is drawn and not the outside)
+  expect([cab.visible, shell.visible, w.speedo]).toEqual([true, false, null])
+  const lit = q.lights; w.interact(); expect(q.lights).toBe(!lit)
+  held.add('turnL'); run(w); held.clear(); expect(heard).toContain('truckHorn'); expect(heard).not.toContain('vanHorn')
+  expect(w.toggleView()).toBe(true); run(w); expect([cab.visible, shell.visible, w.speedo]).toEqual([false, true, { speed: '0', gear: 'N' }])
+  // (behind its trailer's end and over it)
+  w.update(0, 1 / 30, cam, {}); expect(cam.position.z).toBeLessThan(q.z - 16); expect(cam.position.y).toBeGreaterThan(5)
+  // its wheels stand on the ground, one at each corner of it, and the trailer's under the trailer
+  const at = []; w.scene.traverse(o => { if (o.isGroup && o.rotation.order === 'YZX' && Math.abs(o.position.y - .67) < 1e-6) at.push(o.getWorldPosition(new THREE.Vector3())) })
+  expect(at).toHaveLength(5); for (const p of at) { expect(p.y).toBeCloseTo(.67, 1); expect(Math.abs(p.x - q.x)).toBeLessThan(1.5) }
+  expect(Math.min(...at.map(p => p.z))).toBeLessThan(q.tz + .5)
+  // left askew, and there again after a reload
+  for (let i = 0; i < 150; i++) w.rides.drive({ f: 1, s: i > 90 ? -1 : 0 }, 1 / 30); run(w)
+  const k = json(w.keep()), was = w.state(), { x, z, th } = q; w.dispose()
+  const b = await make(file, fn); b.back(k); run(b); near(b.state(), was); const o = b.rides.on; expect([o.kind, b.speedo?.gear]).toEqual(['truck', 'N']); expect(Math.hypot(o.x - x, o.z - z) + Math.abs(o.th - th)).toBeLessThan(.01)
+  b.getInOut(); run(b); expect(b.state().ride).toBeNull(); expect(b.scene.getObjectByName('truckCab')).toBeUndefined(); expect(v.set(b.state().x - x, 0, b.state().z - z).length()).toBeLessThan(6)
+  b.dispose()
+}, 180e3)
 // how far the right side of a thing with that turn is up, in radians; its right is +z in the van's frame, +x in the camera's
 const rightUp = (o, x, z) => Math.asin(new THREE.Vector3(x, 0, z).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion())).y)
 // a van's own group in the scene (rides.js), its hull the first in it

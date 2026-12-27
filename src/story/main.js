@@ -12,7 +12,7 @@ import { TYCOON_SAVE, editions } from '../tycoon/bladet.js'
 import { climateOf, readClock, seasonOf, stepClock } from '../climate.js'
 import { skyMaps } from './skymaps.js'
 import { storyTimers } from './timers.js'
-import { ambient, engineAudio, pauseAudio, setVolume, sfx } from '../audio/sound.js'
+import { ambient, engineAudio, levelAudio, pauseAudio, setVolume, sfx, silenceAmbient } from '../audio/sound.js'
 import { createVanSound } from '../audio/vansound.js'
 import { RES_STEPS, createBudget, stepsFor } from '../world/budget.js'
 import { PREFS, prefsOf } from '../prefs.js'
@@ -178,7 +178,7 @@ const switcher = createPlaceSwitch(PLACES, {
     })
     naste.begin(!!backTo); save()
     nasteWorld = null
-    return make({ ...common, naste, day, carView, onExit: () => {}, hooks: { from: wayIn, ready: w => nasteWorld = w, line, kneel: on => { $('#shoot').hidden = on || !hasCamera(S.missions.naste) }, camera: on => { $('#shoot').hidden = !on }, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, films, taken: () => busy || !$('#paper').hidden || !$('#note').hidden || !$('#line').hidden && !!$('#who').textContent, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = true; leaveFor('ute', how) } } })
+    return make({ ...common, audio: levelAudio, onSound: null, naste, day, carView, onExit: () => {}, hooks: { from: wayIn, ready: w => nasteWorld = w, line, kneel: on => { $('#shoot').hidden = on || !hasCamera(S.missions.naste) }, camera: on => { $('#shoot').hidden = !on }, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, films, taken: () => busy || !$('#paper').hidden || !$('#note').hidden || !$('#line').hidden && !!$('#who').textContent, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = true; leaveFor('ute', how) } } })
   },
   async prepare(p) {
     if (p.frame) return
@@ -424,7 +424,8 @@ function frame(now) {
 }
 // the picture just drawn, small, for the article (id: null for one not worth keeping)
 function photo(id, dark = false) {
-  sfx('shutter')
+  if (switcher.place?.playSound) switcher.place.playSound('shutter')
+  else sfx('shutter')
   // (down in the dark the flash is in the place itself)
   if (!reduce && !dark) $('#flash').animate([{ opacity: .85 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' })
   if (!id) return
@@ -453,6 +454,7 @@ setInterval(() => {
   lookRound()
   const scape = p.hear?.(camera.position, sky)
   if (scape) ambient({ night: sky.night, winter: sky.winterK, scape, trains: false }, dt)
+  else silenceAmbient()
 }, 100)
 setInterval(save, 5000)
 document.addEventListener('visibilitychange', () => { tick = last = performance.now(); if (document.hidden) { keys.clear(); save() } })
