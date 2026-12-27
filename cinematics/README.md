@@ -130,7 +130,7 @@ bun cinematics/render.js --film arkivet-3-nattvakten --out ~/Videos/arkivet-3-na
 | 2 [Nya delen](arkivet-2-nya-delen/SCRIPT.md) | 1964–66 | Hydrogen unit's column, 32 m (−172, −95) | The first crude cargo comes ashore and the plant produces petrol and diesel |
 | 3 [Nattvakten](arkivet-3-nattvakten/SCRIPT.md) | 1968 | Crude distillation column, 65 m (−171, −338) | A chase up a tower while it is being built |
 | 5 [Gamla delen](arkivet-5-gamla-delen/SCRIPT.md) | 1972 to today | Catalytic cracker, 50 m (23, 325) | The old works rust and the forest returns over fifty years in one shot |
-| 7 [Bensas dag](arkivet-7-bensas-dag/SCRIPT.md) | Today | Roof of tank T-109, 20 m (224, −359) | The canteen's cat has a good day |
+| 7 [Bensas dag](arkivet-7-bensas-dag/SCRIPT.md) | Today | Main gate, when Bensa is home (−192, −6); part of the main mission | The canteen's cat has a good day |
 | 8 [Under raffinaderiet](arkivet-8-under-raffinaderiet/SCRIPT.md) | 1966 to today | The round hall under the control building | The cult, what is down there, and a post for the player |
 
 **How it plays.** Film 1 plays when the player has climbed the south-west flare tower. After that each film plays when the player has been at

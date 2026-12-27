@@ -8,7 +8,7 @@ import { BODY, createEnv } from '../src/world/oil/oilwalk.js'
 import { BIKES, RACKS, VANS } from '../src/world/oil/oilstands.js'
 import { KINDS, createRides, outOf } from '../src/world/oil/oildrive.js'
 import { reach } from '../src/world/oil/oilreach.js'
-import { PAWS } from '../src/story/side.js'
+import { PAWS } from '../src/story/bensa.js'
 import { createTrucks } from '../src/world/oil/oiltrucks.js'
 
 let plan, env

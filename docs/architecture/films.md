@@ -46,6 +46,10 @@ Played once in a game ([story-mode.md](../story-mode.md)), as the intro is and b
 
 The film ([script](../../cinematics/enskeri/SCRIPT.md)) is shot with the archive's `reel.js`. `wear.js` then photographs each picture once more as a worn print, black and white but for Africa, and holds it for a twentieth of a second. `sets.js` and `props.js` are its rooms and things, `lettering.js` its cards and captions, `plan.js` every cut, cue and line. `sound.js` writes the band's music and all the noises itself, and takes Africa from a recording.
 
+## Bensas dag (`src/story/bensa.js`)
+
+`createBensa` plays `REELS.bensa` (`side.js`, the file `films/arkivet-7.mp4`) when the cat has been given to her owner at the main gate. It is fetched while the player carries her there. A missing film is passed without a word.
+
 ## The films of Arkivet 1975 (`src/story/films.js`, `redbook.js`)
 
 Eight films that play at eight places in the refinery ([story-mode.md](../story-mode.md#side-missions)). Built to [their own plan](../../cinematics/ARKIVET.md), their rendered videos go into `public/films/arkivet-1.mp4` to `arkivet-8.mp4` (not in git). The game needs no change when one is rendered.
