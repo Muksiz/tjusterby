@@ -17,6 +17,7 @@ import { bridges, feeds, openings, rackDoors, twins } from './oillinks.js'
 import { details } from './oildetail.js'
 import { stands } from './oilstands.js'
 import { quayPlant } from './oilquay.js'
+import { bensaSite } from './oilbensa.js'
 import { inRoom, safetySite } from './oilsafety.js'
 import { HOLE, HOLE_PATH, STORE, STORY_RACK, inStore, shipLoad, storyOpenings, storySite } from './oilstory.js'
 import { PIT, UNDER, cultSite } from './oilcult.js'
@@ -169,7 +170,7 @@ export function* buildSteps({ story = false, empty = false, models } = {}) {
   yield 'control'
   houses(site, rng(1964))
   yield 'houses'
-  terminal(site); gate(site); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) { storySite(site, models?.pallet, empty); safetySite(site, STORE); cultSite(site); sideSite(site) } roads(site); tracks(site)
+  terminal(site); gate(site); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) { storySite(site, models?.pallet, empty); safetySite(site, STORE); cultSite(site); sideSite(site); bensaSite(site) } roads(site); tracks(site)
   yield 'roads'
   const harbour = createSite()
   jetty(harbour); adopt(site, harbour)
