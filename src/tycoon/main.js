@@ -156,78 +156,78 @@ const mmss = t => `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`
 
 // ---------- copy ----------
 // Radio Gupi bought after Hammars has sunk (game.js GUPI_LATE): the mast is forgotten, and comes by boat
-const GUPI_FORGOT = 'Radio Gupis station på Teleberget är klar, men byggarna glömde masten på stranden i Gammelbacka. Den kommer med roddbåt.'
+const GUPI_FORGOT = 'Radio Gupis station på Teleberget är klar, men byggarna glömde masten på stranden i Gammelbacka.'
 let gupiWaiting = false
-const GUPI_MAST = 'Masten har kommit fram till Teleberget i en roddbåt från Hammars båtuthyrning. Radio Gupi sänder! ”Radio Gupi, your local gupi dealer.”'
+const GUPI_MAST = 'Masten har kommit fram till Teleberget i en roddbåt från Hammars båtuthyrning. Radio Gupi sänder!'
 const MSG = {
-  p_press: 'Höpressen väser. Dubbla balar per traktor.',
+  p_press: 'Dubbla balar per traktor.',
   p_lastbil: 'Åkeriet i Kullo öppnar. Köp lastbilar!',
   p_turbo: 'Turbotraktorerna väcker hela byn klockan fem.',
   p_buss: 'Bengt skrev under busstillståndet i bastun.',
-  p_kuvert: 'Kuverten blir tjockare. Politikerna gladare.',
-  p_diesel: 'Sköldvik säljer diesel billigt. Ingen frågar varför.',
-  p_hockey: 'Hockeylaget spelar i din logga. Byn lugnar sig.',
-  p_kaffe: 'Gratis kaffe på bussen! Pensionärerna jublar.',
-  p_ensilage: 'Ensilaget går på export till Sverige. Svenskarna tycker att det luktar finskt.',
-  p_strom: 'Fisktrappan i Strömsberg är din. Laxen klättrar, och fullmäktige minns vem som betalade.',
-  p_haxvag: 'Haxvägen är asfalterad! Dumprarna glider fram, och Haxborna betalar mer för gruset.',
-  p_damm: 'Googol dämmer Borgå å vid Strömsberg. Kylvattnet är gratis, laxen är död, och Saxby står vid dammen med plakat.',
-  p_benkku: 'Benkku står i guld i Vårberga. Tel Aviv är imponerat!',
-  p_gupi: 'Radio Gupi sänder från Teleberget! ”Radio Gupi, your local gupi dealer.”',
-  p_biltema: 'Biltema öppnar i Kungsporten. Dumperförarna har äntligen någonstans att dricka kaffe.',
-  p_kross: 'Bergkrossen dånar i Box. Grävmaskinerna säljer sitt eget grus.',
-  p_plog: 'Kommunen betalar dina lastbilar för att ploga E18. Det har inte snöat än.',
-  p_nattbuss: 'Nattbussen från Borgå går halv tre. Hela Tjusterby hör när den bromsar.',
-  p_godstag: 'Godstågen från Sköldvik dånar förbi hela natten. Byborna räknar vagnar i stället för får.',
-  p_dubbel: 'Dubbelspåret till Kervo är klart. Tågen möts utan att vänta på varandra.',
-  p_snabb: 'Snabbtåget till Kotka susar genom Tjusterby i 200 km/h. Korna har slutat titta upp.',
-  p_bastu: 'Bastukväll med fullmäktige. Googol bjuder på allt. Ulf glömmer att det var ett möte.',
-  p_kylning: 'Datacentren kyls med vatten från Borgåfjärden. Abborrarna simmar baklänges.',
-  p_val: 'Bengt blir omvald med 104 % av rösterna. Googol tackar för förtroendet.',
-  p_ostbanan: 'Östbanan byggs! Rälsen läggs från Helsingfors mot Kotka.',
-  p_pendel: 'Pendeltåget går var tionde minut. Helsingforsarna upptäcker Tjusterby.',
-  p_arskort: 'Hela fullmäktige får årskort i första klass. Ulf åker till Helsingfors varje dag bara för kaffets skull.',
-  p_station: 'Tjusterby C öppnar. Byborna klipper bandet, motvilligt.',
-  p_kiosk: 'Hökiosken säljer slut på en timme. Turister vill ha hö som souvenir.',
+  p_kuvert: 'Kuverten blir tjockare.',
+  p_diesel: 'Sköldvik säljer diesel billigt.',
+  p_hockey: 'Hockeylaget spelar i din logga.',
+  p_kaffe: 'Gratis kaffe på bussen!',
+  p_ensilage: 'Ensilaget går på export till Sverige.',
+  p_strom: 'Fisktrappan i Strömsberg är din.',
+  p_haxvag: 'Haxvägen är asfalterad!',
+  p_damm: 'Googol dämmer Borgå å vid Strömsberg.',
+  p_benkku: 'Benkku står i guld i Vårberga.',
+  p_gupi: 'Radio Gupi sänder från Teleberget!',
+  p_biltema: 'Biltema öppnar i Kungsporten.',
+  p_kross: 'Bergkrossen dånar i Box.',
+  p_plog: 'Kommunen betalar dina lastbilar för att ploga E18.',
+  p_nattbuss: 'Nattbussen från Borgå går halv tre.',
+  p_godstag: 'Godstågen från Sköldvik dånar förbi hela natten.',
+  p_dubbel: 'Dubbelspåret till Kervo är klart.',
+  p_snabb: 'Snabbtåget till Kotka susar genom Tjusterby i 200 km/h.',
+  p_bastu: 'Bastukväll med fullmäktige. Googol bjuder på allt.',
+  p_kylning: 'Datacentren kyls med vatten från Borgåfjärden.',
+  p_val: 'Bengt blir omvald med 104 % av rösterna.',
+  p_ostbanan: 'Östbanan byggs!',
+  p_pendel: 'Pendeltåget går var tionde minut.',
+  p_arskort: 'Hela fullmäktige får årskort i första klass.',
+  p_station: 'Tjusterby C öppnar.',
+  p_kiosk: 'Hökiosken säljer slut på en timme.',
   p_air0: 'Motorsågarna går i Hindhår: skogen fälls för flygplatsen.',
-  p_air1: 'Grävmaskinerna rullar in på hygget. Kullbert står vid staketet och räknar dem.',
-  p_air2: 'Landningsbanan asfalteras. 2,5 kilometer, rakt över hygget där Kullberts skog stod.',
-  p_air3: 'Terminalen reser sig. Kaffet i caféet kommer att kosta 9 euro.',
-  p_air4: 'Flygledartornet är klart. Flygledarna ser hela Tjusterby, och Tjusterby ser dem.',
-  p_flyg: 'Bandet klipps. Första planet till Tel Aviv taxar ut…',
+  p_air1: 'Grävmaskinerna rullar in på hygget.',
+  p_air2: 'Landningsbanan asfalteras.',
+  p_air3: 'Terminalen reser sig.',
+  p_air4: 'Flygledartornet är klart.',
+  p_flyg: 'Bandet klipps.',
   p_googol: 'Avtalet är klart. Googol bygger datacenter i granskogen, och fullmäktige ska godkänna vart och ett.',
-  p_klickai: 'En AI säljer ditt hö dygnet runt. Den klagar aldrig.',
-  p_marbella: 'Fullmäktige spelar golf i Marbella. Pirjo vinner, som vanligt.',
-  p_varme: 'Simhallen i Borgå håller 31 grader. Tack, servrar.',
-  p_styrelse: 'Hela fullmäktige sitter nu i Googols styrelse. Mötena hålls på samma ställe.',
-  p_lobby: 'Googols lobbyist flyttar in i stadshuset. Hon har egen nyckel.',
-  p_hk: 'Tjusterby Hö flyttar huvudkontoret till Kreppelby. Grannarna undrar varför ett höföretag behöver glasfasad.',
-  p_krep1: 'Kreppelby Tower reser sig över åkrarna vid Jackarbyvägen. Korna i Kreppelby har fått hiss.',
-  p_krep2: 'Jackarby Trade Center invigs. Två torn, en parkeringsplats och ett lågt tak av moln.',
-  p_krep3: 'Kreppelby Heights står klart. Lägenheterna på översta våningen ser ända till Kotka, och E18.',
-  p_krepst: 'Kreppelby station öppnar. Första tåget har 400 pendlare med portföljer. Korna tittar upp.',
-  p_krep4: 'Burj Kreppelby är Nordens högsta hus. Kreppelby är officiellt en metropol. Borgå är förort nu.',
-  p_ville: 'Ville putsar taxin och köper en ny portfölj. Han väntar bara på att du ska skicka honom till Gupittaa.',
+  p_klickai: 'En AI säljer ditt hö dygnet runt.',
+  p_marbella: 'Fullmäktige spelar golf i Marbella.',
+  p_varme: 'Simhallen i Borgå håller 31 grader.',
+  p_styrelse: 'Hela fullmäktige sitter nu i Googols styrelse.',
+  p_lobby: 'Googols lobbyist flyttar in i stadshuset.',
+  p_hk: 'Tjusterby Hö flyttar huvudkontoret till Kreppelby.',
+  p_krep1: 'Kreppelby Tower reser sig över åkrarna vid Jackarbyvägen.',
+  p_krep2: 'Jackarby Trade Center invigs.',
+  p_krep3: 'Kreppelby Heights står klart.',
+  p_krepst: 'Kreppelby station öppnar. Första tåget har 400 pendlare med portföljer.',
+  p_krep4: 'Burj Kreppelby är Nordens högsta hus.',
+  p_ville: 'Ville putsar taxin och köper en ny portfölj.',
   p_lovisa: 'Östbanan går nu ända till Lovisa. Åk dit och se dig om: kraftverket på Hästholmen är till salu.',
-  p_karn: 'Kärnkraftverket i Lovisa är ditt, och datacentret bredvid surrar igång. På torget börjar man muttra.',
-  p_sophamn: 'Valkom tar emot hela Nylands sopor. Köp sopbilar, så kör de dit. Måsarna jublar, Lovisaborna inte.',
-  p_sopsort: 'Valkom sorterar soporna. Plasten på ett fartyg, papperet på ett annat, måsarna på alla.',
+  p_karn: 'Kärnkraftverket i Lovisa är ditt, och datacentret bredvid surrar igång.',
+  p_sophamn: 'Valkom tar emot hela Nylands sopor. Köp sopbilar, så kör de dit.',
+  p_sopsort: 'Valkom sorterar soporna.',
 }
 // Neste's cargo: what it is, where it goes
 const CARGO_TO = { diesel: 'diesel till Kotka hamn', bensin: 'bensin till Helsingfors', flygbränsle: 'flygbränsle till flygplatsen', asfalt: 'asfalt till landningsbanan', propan: 'propan till Kervo' }
-const ELECTION = 'Kommunalvalet är avgjort! Byborna får inte säga något på fyra år. Från och med nu är det fullmäktige som räknas, och de vill ha kuvert och hummer, inte korv.'
-const FLOOD_BOX = 'Box Schakts expanderande gruvverksamhet har orsakat höjningar i havsnivån. Men bara i Hammars. Box Schakt säger att gropen ”inte är så djup”.'
-const FLOOD = 'Datacentren har värmt upp klimatet. Havet stiger, men av någon anledning bara i Hammars. Googol säger att det inte har med dem att göra.'
+const ELECTION = 'Kommunalvalet är avgjort! Byborna får inte säga något på fyra år. Från och med nu är det fullmäktige som räknas.'
+const FLOOD_BOX = 'Box Schakts expanderande gruvverksamhet har orsakat höjningar i havsnivån. Men bara i Hammars.'
+const FLOOD = 'Datacentren har värmt upp klimatet. Havet stiger, men av någon anledning bara i Hammars.'
 const TRIAL = 'Åklagaren har läst Borgåbladet och inlett en förundersökning om kuverten. Ett avslöjande till, och det blir rättegång.'
-const BOYCOTT = 'Fullmäktige bojkottar dig. Ulf svarar inte i telefon, och Greta har bytt lås till stadshuset.'
+const BOYCOTT = 'Fullmäktige bojkottar dig.'
 const DINNER = [
-  'Hummermiddag på Wärdshuset. Bengt beställer två.',
-  'Pirjo får sin hummer flamberad. Fullmäktige applåderar.',
-  'Rauno tar med sig resten i en doggybag. Och silverbesticken.',
-  'Ulf håller tal om transparens med smör på hakan.',
-  'Greta låtsas inte känna dig, men äter upp sin hummer.',
+  'Hummermiddag på Wärdshuset.',
+  'Pirjo får sin hummer flamberad.',
+  'Rauno tar med sig resten i en doggybag.',
+  'Ulf håller tal om transparens.',
+  'Greta låtsas inte känna dig.',
 ]
-const FIRST = { lastbil: 'Första lastbilen kör från Sköldvik.', grav: 'Box Schakt har fått sin första grävmaskin. Den stora bygget kan börja.', dumper: 'Första dumpern rullar ut från Box, med IFK:s dekal på dörren.', buss: 'Bussen till Borgå går nu från Tjusterby.', dc: 'Googols första datacenter surrar i granskogen. Byborna gillar int’ ljudet.', tag: 'Första tåget susar förbi Tjusterby.' }
+const FIRST = { lastbil: 'Första lastbilen kör från Sköldvik.', grav: 'Box Schakt har fått sin första grävmaskin.', dumper: 'Första dumpern rullar ut från Box.', buss: 'Bussen till Borgå går nu från Tjusterby.', dc: 'Googols första datacenter surrar i granskogen.', tag: 'Första tåget susar förbi Tjusterby.' }
 const NAMES = { traktor: 'Traktor', lastbil: 'Lastbil', grav: 'Grävmaskin', dumper: 'Dumper', buss: 'Buss', tag: 'Tåg', dc: 'Datacenter', flyg: 'Flygplan', sopbil: 'Sopbil' }
 
 // ---------- news ----------
@@ -243,7 +243,8 @@ const digChip = p => (p.dig ? `<span class="cost dig" data-d="${p.id}"></span>` 
 function desc(p) {
   const ang = p.fx?.ang || 0, mood = moodFx(ang, p.fx?.mood || 0, projSrc(p))
   const t = [councilOn(S) ? (mood ? `Fullmäktige ${signed(mood)}` : '') : (ang ? `Ilskan ${signed(ang)}` : ''), p.fx?.susp ? `Granskningen ${signed(p.fx.susp)}` : ''].filter(Boolean).join(', ')
-  return t ? `${p.d}. ${t}` : p.d
+  if (!p.d || !t) return p.d || t
+  return p.d.endsWith('.') ? `${p.d} ${t}` : `${p.d}. ${t}`
 }
 let facesSig = ''
 function faces() {
@@ -285,7 +286,7 @@ function structure() {
     : G.offer
       ? `<div class="gcard${G.offer.place === 'hax' && haxRisky(S) ? ' risky' : ''}"><b>${G.offer.from} vill ha grus</b><span id="htext"></span><span class="gbar offer"><i id="hbar"></i></span>
           <span class="gbtns"><button class="btn" id="hyes" type="button">Kör dit</button><button class="btn ghost" id="hno" type="button">Nej tack</button></span></div>`
-      : `<p class="gnote">Byarna ringer när de behöver grus. Hax betalar bäst${S.done.p_haxvag ? ', och vägen dit är ny.' : ', men vägen dit är full av gropar.'}</p>`
+    : '<p class="gnote">Byarna ringer när de behöver grus.</p>'
 
   // Lovisa: its own anger, crayfish parties, and complaints about the rubbish
   const K = S.klag
@@ -303,7 +304,7 @@ function structure() {
     : K.offer
       ? `<div class="gcard risky"><b>${K.offer.from} klagar</b><span class="kq">”${K.offer.what}.”</span><span id="ktext"></span><span class="gbar offer"><i id="kbar"></i></span>
           <span class="gbtns"><button class="btn" id="kyes" type="button">Städa upp</button><button class="btn ghost" id="kno" type="button">Strunta i det</button></span></div>`
-      : '<p class="gnote">Lovisaborna hör av sig när soporna stör dem. Och det gör de.</p>'
+      : '<p class="gnote">Lovisaborna hör av sig när soporna stör dem.</p>'
 
   // projects
   $('#projsec').hidden = !plain.length
@@ -448,7 +449,7 @@ function update() {
   if (rioting(S) && !S.jailed) warn.push(`Kravaller i Lovisa! Albert har setts nära kärnkraftverket. Lugna staden inom ${Math.max(0, Math.ceil(ALBERT_T - S.riotT))} s, annars saboterar han det.`)
   else if (lovisaRise(S) && S.lang >= RIOT - 15) warn.push('Lovisaborna är nära kravaller. Bjud på kräftskiva eller städa upp soporna!')
   if (blocked(S)) warn.push(`Bara ${yesCount(S)} av 5 i fullmäktige röstar ja, så inget som kräver inflytande går igenom. Bjud på hummer eller ge kuvert!`)
-  if (!S.won && S.susp >= SUSP_CLOSE) warn.push(`Borgåbladet har nästan hela historien om kuverten. ${S.ads ? 'Inte ens annonsen hjälper nu. Håll inne med kuverten!' : 'Köp en annons innan de publicerar!'}`)
+  if (!S.won && S.susp >= SUSP_CLOSE) warn.push(`Borgåbladet har nästan hela historien om kuverten. ${S.ads ? 'Håll inne med kuverten!' : 'Köp en annons innan de publicerar!'}`)
   if (!S.won && S.exposed >= EXPOSE_JAIL - 1 && S.susp >= SUSP_DIG) warn.push('Åklagaren läser Borgåbladet. Ett avslöjande till, och du hamnar i fängelse.')
   if (loss >= 5) warn.push(council ? `Fullmäktige drar ut på dina tillstånd. Det kostar ${loss} % av inkomsten.` : `Protesterna kostar ${loss} % av inkomsten. Ordna en korvgrillfest!`)
   hidden($('#warn'), !warn.length)
@@ -474,7 +475,7 @@ function update() {
   for (const el of document.querySelectorAll('[data-i]')) text(el, `${projInfl(S, PROJECTS.find(p => p.id === el.dataset.i))} inflytande`)
   if (S.route === 'googol') {
     const lob = lobbyRate(S)
-    text($('#dcnote'), `Googol bygger gratis, men fullmäktige måste godkänna varje datacenter. Nästa kräver ${dcInfl(S)} inflytande.${lob ? ` Lobbyisten ger ${nf1.format(lob * 60)} inflytande per minut.` : ''}${council ? ' Ju gladare fullmäktige, desto billigare röster.' : ''}`)
+    text($('#dcnote'), `Googol bygger gratis, men fullmäktige måste godkänna varje datacenter. Nästa kräver ${dcInfl(S)} inflytande.${lob ? ` Lobbyisten ger ${nf1.format(lob * 60)} inflytande per minut.` : ''}`)
   }
   // the single envelope button, before the election (after it each councillor has their own: see faces above)
   if (!council) {
@@ -525,14 +526,14 @@ const shift = () => {
   if (!S.own.dumper) return ''
   if (m === 'tired') return '<br>Förarna har lagt av: ingen kaffe'
   if (m === 'break') return '<br>Kaffepaus vid Biltema'
-  return `<br>Kaffepaus om ${Math.ceil((DUMP_SHIFT - S.dumpT) / 60)} min${S.done.p_biltema ? '' : ', men var?'}`
+  return `<br>Kaffepaus om ${Math.ceil((DUMP_SHIFT - S.dumpT) / 60)} min`
 }
 // what Borgå torg sells through the year (world/marketplan.js)
 const MARKET_TIPS = {
-  spring: 'Tulpaner, plantor och vappenballonger. Kommunens planer säljs över en kopp kaffe.',
-  summer: 'Jordgubbar säljs per liter. Kommunens planer säljs över en kopp kaffe.',
-  autumn: 'Lingon, kantareller och pumpor. Kommunens planer säljs över en kopp kaffe.',
-  winter: 'Julmarknad kring granen: glögg, pepparkakor och ullsockor. Kommunens planer säljs över en kopp glögg.',
+  spring: 'Tulpaner, plantor och vappenballonger.',
+  summer: 'Jordgubbar säljs per liter.',
+  autumn: 'Lingon, kantareller och pumpor.',
+  winter: 'Julmarknad kring granen: glögg, pepparkakor och ullsockor.',
 }
 function tip(kind, h) {
   const own = k => `${S.own[k]} st · +${eur(unitRate(S, k) * incomeFactor(S))}/s var`
@@ -540,51 +541,51 @@ function tip(kind, h) {
     case 'playerHome': return '<b>Ditt hus</b>'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
     case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
-    case 'ville': return `<b>Ville</b>${h?.obj?.userData.out ? 'På väg till Gupittaa med en portfölj i baksätet' : 'På väg hem från Gupittaa'} · ${S.villes} ${S.villes === 1 ? 'resa' : 'resor'} hittills<i>Klicka för att följa</i>`
-    case 'cruise': return `<b>Nattcruising i Kreppelby</b>Fenor, krom och dansband på Jackarbyvägen · ${S.cruises} ${S.cruises === 1 ? 'kväll' : 'kvällar'} hittills<i>Klicka för att följa</i>`
-    case 'mås': return '<b>Gråtrut</b>Håller koll på fiskebåtarna<i>Klicka för att följa</i>'
-    case 'tanker': return '<b>Tankern</b>Lastar vid Sköldvik och går ut längs fjärden<i>Klicka för att följa</i>'
-    case 'segelbåt': return '<b>Segelbåt</b>Kryssar ute på fjärden<i>Klicka för att följa</i>'
-    case 'motorbåt': return '<b>Motorbåt</b>Ute på en sväng<i>Klicka för att följa</i>'
-    case 'kanot': return '<b>Kanot</b>Paddlar i lugnt insjövatten<i>Klicka för att följa</i>'
-    case 'roddbåt': return '<b>Roddbåt</b>Ankrad för fiske<i>Klicka för att följa</i>'
-    case 'flyg': return '<b>Tjusterby Air</b>Till Tel Aviv, avgång var tredje minut<i>Klicka för att följa</i>'
-    case 'dc': return h?.obj?.userData.brand === 'microslop' ? `<b>Microslop datacenter</b>Googol hyr ut platsen den inte behöver<br>${own('dc')}` : `<b>Googol datacenter</b>${own('dc')}`
-    case 'depot': return '<b>Åkeri i Kullo</b>Här bor dina lastbilar'
-    case 'strom': return S.done.p_damm ? '<b>Strömsbergs kraftverk</b>Googols damm stänger Borgå å. Ingen lax kommer förbi, och Saxby protesterar'
+    case 'ville': return `<b>Ville</b>${h?.obj?.userData.out ? 'På väg till Gupittaa' : 'På väg hem från Gupittaa'} · ${S.villes} ${S.villes === 1 ? 'resa' : 'resor'} hittills<i>Klicka för att följa</i>`
+    case 'cruise': return `<b>Nattcruising i Kreppelby</b>${S.cruises} ${S.cruises === 1 ? 'kväll' : 'kvällar'} hittills<i>Klicka för att följa</i>`
+    case 'mås': return '<b>Gråtrut</b><i>Klicka för att följa</i>'
+    case 'tanker': return '<b>Tankern</b>Lastar vid Sköldvik<i>Klicka för att följa</i>'
+    case 'segelbåt': return '<b>Segelbåt</b><i>Klicka för att följa</i>'
+    case 'motorbåt': return '<b>Motorbåt</b><i>Klicka för att följa</i>'
+    case 'kanot': return '<b>Kanot</b><i>Klicka för att följa</i>'
+    case 'roddbåt': return '<b>Roddbåt</b><i>Klicka för att följa</i>'
+    case 'flyg': return '<b>Tjusterby Air</b>Till Tel Aviv<i>Klicka för att följa</i>'
+    case 'dc': return h?.obj?.userData.brand === 'microslop' ? `<b>Microslop datacenter</b>Googol hyr ut platsen<br>${own('dc')}` : `<b>Googol datacenter</b>${own('dc')}`
+    case 'depot': return '<b>Åkeri i Kullo</b>'
+    case 'strom': return S.done.p_damm ? '<b>Strömsbergs kraftverk</b>Googols damm stänger Borgå å.'
       : `<b>Strömsbergs kraftverk</b>Fisktrappan i Borgå å, i Saxby${S.done.p_strom ? (stromOn(S) ? ` · du betalar underhållet, +${nf1.format(stromRate(S) * 60)} inflytande/min` : ' · underhållet är stoppat') : ''}${S.lax >= 1 ? `<br>${Math.floor(S.lax)} laxar har klättrat` : ''}`
-    case 'dumper': return `<b>Dumper</b>${h?.obj?.userData.jokerit ? 'Sponsrad av Jokerit. Pedro har ögonen på den.' : 'Sponsrad av IFK'}<br>${own('dumper')}${shift()}<i>Klicka för att följa</i>`
-    case 'benkku': return 'ett guld staty, måå benu'
-    case 'gupi': return S.gupiLate > 0 ? '<b>Radio Gupi 104,2</b>Utan mast. Den kommer med roddbåt' : `<b>Radio Gupi 104,2</b>Your local gupi dealer. Från Teleberget${flooded(S) ? '. Teleberget är en ö nu, men masten står' : ''}`
-    case 'biltema': return `<b>Biltema</b>I Kungsporten. Dumperförarnas kaffe${shift()}`
+    case 'dumper': return `<b>Dumper</b>${h?.obj?.userData.jokerit ? 'Sponsrad av Jokerit.' : 'Sponsrad av IFK'}<br>${own('dumper')}${shift()}<i>Klicka för att följa</i>`
+    case 'benkku': return '<b>Benkku-statyn</b>'
+    case 'gupi': return S.gupiLate > 0 ? '<b>Radio Gupi 104,2</b>Utan mast.' : '<b>Radio Gupi 104,2</b>Your local gupi dealer. Från Teleberget'
+    case 'biltema': return `<b>Biltema</b>I Kungsporten.${shift()}`
     case 'schakt': return `<b>Box Schakt</b>${S.own.grav} grävmaskiner · +${eur(unitRate(S, 'grav') * incomeFactor(S))}/s var${S.done.p_kross ? '<br>Med egen bergkross' : ''}`
     case 'rink': return '<b>Hinthaaran Junnut</b>Hockeylaget med din logga på tröjan'
-    case 'refinery': return '<b>Sköldviks raffinaderi</b>Nattskiftet pågår, dygnet runt'
-    case 'swim': return `<b>Simhallen</b>${S.done.p_varme ? '31 grader, uppvärmd av servrarna' : 'Borgå Simhall, större än den ser ut'}`
-    case 'football': return '<b>Tolkis bollplaner</b>På sommaren spelar byn fotboll här. På vintern ligger snön orörd'
+    case 'refinery': return '<b>Sköldviks raffinaderi</b>Nattskiftet pågår'
+    case 'swim': return `<b>Simhallen</b>${S.done.p_varme ? '31 grader' : 'Borgå Simhall'}`
+    case 'football': return '<b>Tolkis bollplaner</b>På sommaren spelar byn fotboll här.'
     case 'station': return '<b>Tjusterby C</b>23 minuter till Helsingfors'
-    case 'snigel': return '<b>Snigel</b>Bensinstationen vid E18. Kaffe, korv och diesel dygnet runt'
-    case 'globe': return '<b>Snäckviken</b>Här är det alltid vinter. Nu är den åtminstone inglasad'
+    case 'snigel': return '<b>Snigel</b>Bensinstationen vid E18.'
+    case 'globe': return '<b>Snäckviken</b>Här är det alltid vinter.'
     case 'sight': { const s = sightOf(h?.obj?.userData.sight); return s ? `<b>${s.name}</b>${s.tip}` : null }
     case 'market': return `<b>Borgå torg</b>${MARKET_TIPS[world?.season] ?? MARKET_TIPS.summer}`
-    case 'kungsporten': return '<b>Kungsporten</b>Kuninkaanportti, köpcentret vid E18. Korven till dina korvfester kommer härifrån'
+    case 'kungsporten': return '<b>Kungsporten</b>Kuninkaanportti, köpcentret vid E18.'
     case 'gods': return S.contract ? `<b>Nestes godståg</b>${S.contract.n} av dina tåg kör ${CARGO_TO[S.contract.cargo]} · leverans om ${Math.ceil(S.contract.left)} s<i>Klicka för att följa</i>` : '<b>Godståg</b>På väg hem till depån'
-    case 'hq': return '<b>Tjusterby Hö</b>Huvudkontoret i Kreppelby. Glasfasad, höbal i receptionen'
+    case 'hq': return '<b>Tjusterby Hö</b>Huvudkontoret i Kreppelby.'
     case 'krep': return `<b>Kreppelby</b>${krepBuilt(S)} av 4 skyskrapor${krepBuilt(S) >= 4 ? ' · metropol' : ''} · all inkomst +${Math.round((allMul(S) - 1) * 100)} %`
     case 'krepSt': return '<b>Kreppelby station</b>Östbanan stannar vid skyskraporna'
     case 'borgaSt': return `<b>Borgå station</b>Östbanan mot Helsingfors, Lovisa och Kotka${lovisaOpen(S) ? '' : S.route === 'ostbanan' ? '<br>Lovisa: tågen går dit när Östbanan förlängs, efter godstågen från Sköldvik' : ''}`
     // Lovisa (the second board)
     case 'lovisaSt': return '<b>Lovisa station</b>Östbanan mot Borgå och Kotka'
-    case 'lovisaKyrka': return '<b>Lovisa kyrka</b>Rött tegel och ett grönt torn, syns ända från E18'
-    case 'lovisaRadhus': return '<b>Lovisa rådhus</b>Vid torget. Här har ingen fått något kuvert, ännu'
-    case 'valkom': return S.done.p_sophamn ? `<b>Sophamnen i Valkom</b>Hela Nylands sopor går ut härifrån. Det märks på lukten${S.klag.ignored ? `<br>${S.klag.ignored} obesvarade klagomål` : ''}` : '<b>Valkom hamn</b>Sågat virke ut, och dit går den gamla banan från Lahtis'
-    case 'karnkraft': return S.albert ? '<b>Lovisa kärnkraftverk</b>Brinner. Albert hade nycklarna' : S.done.p_karn ? `<b>Lovisa kärnkraftverk</b>Ditt. Lovisaborna är ${Math.floor(S.lang)} % arga${rioting(S) ? '<br>Albert stryker omkring vid stängslet' : ''}` : '<b>Lovisa kärnkraftverk</b>På Hästholmen. Havet utanför fryser aldrig'
+    case 'lovisaKyrka': return '<b>Lovisa kyrka</b>Rött tegel och ett grönt torn'
+    case 'lovisaRadhus': return '<b>Lovisa rådhus</b>Vid torget.'
+    case 'valkom': return S.done.p_sophamn ? `<b>Sophamnen i Valkom</b>Hela Nylands sopor går ut härifrån.${S.klag.ignored ? `<br>${S.klag.ignored} obesvarade klagomål` : ''}` : '<b>Valkom hamn</b>Sågat virke ut'
+    case 'karnkraft': return S.albert ? '<b>Lovisa kärnkraftverk</b>Brinner.' : S.done.p_karn ? `<b>Lovisa kärnkraftverk</b>Ditt. Lovisaborna är ${Math.floor(S.lang)} % arga${rioting(S) ? '<br>Albert stryker omkring vid stängslet' : ''}` : '<b>Lovisa kärnkraftverk</b>På Hästholmen.'
     case 'lovisaDc': return S.albert ? '<b>Datacentret i Lovisa</b>Utbränt' : '<b>Datacentret i Lovisa</b>Går på kärnkraftverkets ström'
-    case 'svartholm': return '<b>Svartholm</b>Sjöfästningen vid inloppet till Lovisaviken, från 1700-talet'
-    case 'pernaKyrka': return '<b>Pernå kyrka</b>Gråsten från 1400-talet. Klockstapeln är yngre'
-    case 'bonde': return '<b>Traktor</b>En Lovisabo på sin egen åker. Den är inte din<i>Klicka för att följa</i>'
+    case 'svartholm': return '<b>Svartholm</b>Sjöfästningen vid inloppet till Lovisaviken'
+    case 'pernaKyrka': return '<b>Pernå kyrka</b>Gråsten från 1400-talet.'
+    case 'bonde': return '<b>Traktor</b>En Lovisabo på sin egen åker.<i>Klicka för att följa</i>'
     case 'lovisaGods': return '<b>Godståg</b>Gamla banan från Lahtis ner till Valkom hamn<i>Klicka för att följa</i>'
-    case 'airport': return '<b>Helsingfors-Tjusterby flygplats</b>Du byggde den. Grattis.'
+    case 'airport': return '<b>Helsingfors-Tjusterby flygplats</b>Du byggde den.'
     default: return null
   }
 }
@@ -617,14 +618,14 @@ radioListener(now => {
 // what the newsreader reads: the latest news if there is any it hasn't read, else the weather or the traffic
 const plain = h => h.replace(/<[^>]*>/g, '')
 const RADIO_FILL = [
-  'Vädret: mulet över Tjusterby, men höbalarna håller sig torra.', 'Trafiken: köbildning på E18 vid Kullo. Ta det lugnt där ute.',
-  'Vädret: sol i Saxby, blåsigt i Hax. Gropar på Haxvägen som vanligt.', 'Trafiken: en traktor på väg 170. Kör om med förstånd.',
-  'Vädret: dimma över Borgå å i kväll. Laxen bryr sig inte.', 'Lyssnarhälsning: Kullbert på granngården hälsar till alla som kör grus.',
+  'Vädret: mulet över Tjusterby.', 'Trafiken: köbildning på E18 vid Kullo.',
+  'Vädret: sol i Saxby, blåsigt i Hax.', 'Trafiken: en traktor på väg 170.',
+  'Vädret: dimma över Borgå å i kväll.', 'Lyssnarhälsning: Kullbert på granngården hälsar.',
 ]
 // Radio Gupi reads Tjusterby Hö's press releases as news
 const GUPI_FILL = [
-  'Radio Gupi, your local gupi dealer. Tjusterby Hö meddelar att allt går bra. Mycket bra.', 'Pressmeddelande från Tjusterby Hö: fullmäktige är nöjda. Alla är nöjda.',
-  'Radio Gupi, your local gupi dealer. Lyssnarhälsning från Teleberget: masten står kvar.', 'Trafiken: inga problem någonstans. Det säger Tjusterby Hö, och de borde veta.',
+  'Radio Gupi, your local gupi dealer. Tjusterby Hö meddelar att allt går bra.', 'Pressmeddelande från Tjusterby Hö: fullmäktige är nöjda.',
+  'Radio Gupi, your local gupi dealer. Lyssnarhälsning från Teleberget.', 'Trafiken: inga problem någonstans.',
 ]
 function radioStep(dt) {
   // (the mast goes up while a vehicle is followed: the radio comes on)
@@ -777,7 +778,7 @@ async function boot() {
       onVilleCrash: () => {
         if (!villeCrash(S)) return
         sfx('crash'); note(S.paper, 'flags', 'villekrasch')
-        news(`Ville körde om i full fart och en mötande bil hamnade i diket. Två döda. Ville och hans Pösö klarade sig utan en repa. −${VILLE_CRASH_INFL} inflytande, och ${councilOn(S) ? 'fullmäktige är upprört' : 'byborna är rasande'}.`)
+        news(`Ville körde om i full fart och en mötande bil hamnade i diket. Två döda. −${VILLE_CRASH_INFL} inflytande, och ${councilOn(S) ? 'fullmäktige är upprört' : 'byborna är rasande'}.`)
         later(() => extraEdition(s => s.flags.includes('villekrasch')), 4000)
         afterChange()
       },
@@ -801,7 +802,7 @@ async function boot() {
         travelButton()
         $('#golovisab').textContent = onMain ? 'Åk till Lovisa' : 'Tillbaka till Borgå'
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
-        if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
+        if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa.' : 'Östbanan går hela vägen till Lovisa.') }
       },
     }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...(CLOCK ? { ...RUNNING, clock: CLOCK } : PINNED), ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
@@ -873,10 +874,10 @@ document.addEventListener('click', e => {
 })
 // what each councillor does with an envelope
 const TAKES = [
-  'Bengt Brännvinsson stoppar kuvertet i innerfickan och klappar på det.',
-  'Pirjo Pykälä tar emot kuvertet och frågar om det räcker till hummer.',
-  'Ulf Ulfsson tar emot kuvertet och lovar att läsa det på tåget.',
-  'Rauno Rahakas tar emot kuvertet och berättar om det för alla på Wärdshuset.',
+  'Bengt Brännvinsson stoppar kuvertet i innerfickan.',
+  'Pirjo Pykälä tar emot kuvertet.',
+  'Ulf Ulfsson tar emot kuvertet.',
+  'Rauno Rahakas tar emot kuvertet.',
 ]
 function giveKuvert(i) {
   const g = bribe(S, i)
@@ -891,36 +892,36 @@ $('#council').addEventListener('click', e => { const b = e.target.closest('[data
 $('#gods').addEventListener('click', e => {
   if (e.target.id === 'gyes' && acceptOffer(S)) {
     note(S.paper, 'gods'); sfx('train')
-    news(`Du lånar ut ${S.contract.n} tåg till Neste. De kör ${CARGO_TO[S.contract.cargo]}, och pendlarna står kvar på perrongen.`)
+    news(`Du lånar ut ${S.contract.n} tåg till Neste. De kör ${CARGO_TO[S.contract.cargo]}.`)
     afterChange()
   }
-  if (e.target.id === 'gno' && declineOffer(S)) { news('Du tackar nej. Neste ringer någon annan.'); afterChange() }
+  if (e.target.id === 'gno' && declineOffer(S)) { news('Du tackar nej.'); afterChange() }
 })
 $('#haxjob').addEventListener('click', e => {
   if (e.target.id === 'hyes' && acceptGravel(S)) {
     const j = S.gravel.job
-    sfx('buy'); news(j.place === 'hax' ? (haxRisky(S) ? 'En dumper kör grus till Hax. Håll i dig i groparna.' : 'En dumper kör grus till Hax, på ny asfalt.') : `En dumper kör grus till ${j.where}.`)
+    sfx('buy'); news(j.place === 'hax' ? (haxRisky(S) ? 'En dumper kör grus till Hax.' : 'En dumper kör grus till Hax, på ny asfalt.') : `En dumper kör grus till ${j.where}.`)
     if (j.place === 'hax') world?.haxGo(GRAVEL_TRIP)
     afterChange()
   }
-  if (e.target.id === 'hno' && declineGravel(S)) { news('Du tackar nej. De kör till Biltema och köper en säck grus själva.'); afterChange() }
+  if (e.target.id === 'hno' && declineGravel(S)) { news('Du tackar nej.'); afterChange() }
 })
 $('#lfest').addEventListener('click', () => {
-  if (lfest(S)) { note(S.paper, 'flags', 'lfest'); sfx('party'); news('Kräftskiva på Lovisa torg! Lovisaborna sjunger snapsvisor och glömmer kärnkraftverket en stund.'); afterChange() }
+  if (lfest(S)) { note(S.paper, 'flags', 'lfest'); sfx('party'); news('Kräftskiva på Lovisa torg!'); afterChange() }
 })
 $('#sop').addEventListener('click', e => {
   if (e.target.id === 'syes') {
     const o = S.sop.offer
-    if (o && acceptSop(S)) { sfx('buy'); news(`${o.n} sopbilar kör ${o.from}s sopor till Valkom. Lovisaborna ser dem dåna förbi.`); afterChange() }
+    if (o && acceptSop(S)) { sfx('buy'); news(`${o.n} sopbilar kör ${o.from}s sopor till Valkom.`); afterChange() }
   }
-  if (e.target.id === 'sno' && declineSop(S)) { news('Du tackar nej. Soporna får stanna där de är, för den här gången.'); afterChange() }
+  if (e.target.id === 'sno' && declineSop(S)) { news('Du tackar nej.'); afterChange() }
 })
 // the train to Lovisa, or back to Borgå
 $('#golovisa').addEventListener('click', () => world?.travel(onMain ? 'lovisa' : 'main'))
 $('#klag').addEventListener('click', e => {
   if (e.target.id === 'kyes') {
     const o = S.klag.offer
-    if (o && cleanUp(S)) { sfx('buy'); news(`Du skickar en städpatrull till Valkom. ${o.from} är nöjd, för den här gången.`); afterChange() }
+    if (o && cleanUp(S)) { sfx('buy'); news('Du skickar en städpatrull till Valkom.'); afterChange() }
   }
   if (e.target.id === 'kno' && ignoreKlag(S)) { klagged(); afterChange() }
 })
@@ -928,27 +929,27 @@ $('#klag').addEventListener('click', e => {
 function klagged() {
   const o = S.klag.last
   note(S.paper, 'flags', 'klag')
-  news(`Ingen bryr sig om ${o.from}s klagomål. Hen skriver en insändare till Borgåbladet, och Lovisa blir argare.`)
+  news(`Ingen bryr sig om ${o.from}s klagomål. Lovisa blir argare.`)
 }
 $('#annons').addEventListener('click', () => {
   if (advertise(S)) {
     note(S.paper, 'annons'); sfx('paper')
-    news(S.ads <= 2 ? 'Du köper en helsidesannons i Borgåbladet. Chefredaktören ber reportern ta det lugnt med kuverten.'
-      : 'Du köper en helsidesannons till. Chefredaktören tar emot pengarna men suckar. Nina Nyfiken lyssnar allt mindre på honom.')
+    news(S.ads <= 2 ? 'Du köper en helsidesannons i Borgåbladet.'
+      : 'Du köper en helsidesannons till.')
     afterChange()
   }
 })
 $('#strom').addEventListener('click', () => {
   if (toggleStrom(S)) {
-    news(stromOn(S) ? 'Du betalar underhållet av fisktrappan i Strömsberg igen. Laxen och fullmäktige tackar.'
-      : 'Du slutar betala för fisktrappan i Strömsberg. Laxen får klättra själv, och fullmäktige märker det.')
+    news(stromOn(S) ? 'Du betalar underhållet av fisktrappan i Strömsberg igen.'
+      : 'Du slutar betala för fisktrappan i Strömsberg.')
     afterChange()
   }
 })
 $('#laxfest').addEventListener('click', () => {
   if (laxfest(S)) {
     note(S.paper, 'flags', 'laxfest'); sfx('party')
-    news(councilOn(S) ? 'Laxfest i Saxby! Fullmäktige grillar lax vid forsen och glömmer att vara sura.' : 'Laxfest i Saxby! Byborna grillar lax vid forsen och glömmer sin ilska.')
+    news('Laxfest i Saxby!')
     afterChange(); world?.laxfest()
   }
 })
@@ -956,27 +957,27 @@ $('#laxfest').addEventListener('click', () => {
 // the raggare's meetups at Kungsporten (the map's old cars, vehicles.js meetStep)
 const MEET_NEWS = {
   kungsporten: [
-    'Raggarträff på Kungsportens parkering! Gamla bilar, öppna motorhuvar och kö i rondellerna.',
-    'Raggarna samlas vid Kungsporten igen. Den som ska till Motonet får vänta i rondellen.',
-    'Det mullrar vid Kungsporten: raggarträff, och ingen kommer in på parkeringen på en stund.',
+    'Raggarträff på Kungsportens parkering!',
+    'Raggarna samlas vid Kungsporten igen.',
+    'Det mullrar vid Kungsporten: raggarträff.',
   ],
   snigel: [
-    'Raggarträff på Snigels nya parkering! Korv, kaffe och V8:or på tomgång bredvid tankbilen.',
-    'Raggarna har hittat Snigel. Personalen säljer slut på korven, grannarna klagar på mullret.',
-    'Snigel bjuder raggarna på kaffe så länge de inte varvar vid pumparna. Det håller i fem minuter.',
+    'Raggarträff på Snigels nya parkering!',
+    'Raggarna har hittat Snigel.',
+    'Snigel bjuder raggarna på kaffe så länge de inte varvar vid pumparna.',
   ],
 }
 const VILLE_LOST_NEWS = [
-  'Ville är tillbaka från Gupittaa utan portföljen. Han minns en karaokebar och att styrelsen sjöng dansband till klockan tre. Inflytande: noll.',
-  'Ville kom hem med en ny tatuering och ett kvitto på 40 kebaber. Styrelsen säger att de aldrig träffat honom.',
-  'Ville tog fel tåg och hamnade i Nådendal. Portföljen ligger kvar på en bänk i Gupittaa, säger han.',
+  'Ville är tillbaka från Gupittaa utan portföljen. Inflytande: noll.',
+  'Ville kom hem med en ny tatuering och ett kvitto på 40 kebaber.',
+  'Ville tog fel tåg och hamnade i Nådendal.',
 ]
 // how long the cars cruise on the map (the game's effect is instant)
 const CRUISE_SHOW = 45
 $('#cruise').addEventListener('click', () => {
   if (cruise(S)) {
     note(S.paper, 'flags', 'cruise'); sfx('party')
-    news(councilOn(S) ? 'Nattcruising i Kreppelby! Fullmäktige sitter i baksätet på en Cadillac och vinkar.' : 'Nattcruising i Kreppelby! Gamla amerikanare glider längs Jackarbyvägen, och byborna glömmer att vara arga.')
+    news('Nattcruising i Kreppelby!')
     afterChange(); world?.cruise(CRUISE_SHOW)
     cruiseMusic = CRUISE_SHOW; followChip(followKind, followObj)
   }
@@ -984,7 +985,7 @@ $('#cruise').addEventListener('click', () => {
 $('#ville').addEventListener('click', () => {
   if (sendVille(S)) {
     sfx('kuvert')
-    news(`Ville kör till Gupittaa med en portfölj i baksätet. Han är tillbaka om ${VILLE_TRIP} sekunder, säger han.`)
+    news(`Ville kör till Gupittaa med en portfölj i baksätet. Han är tillbaka om ${VILLE_TRIP} sekunder.`)
     afterChange()
   }
 })
@@ -1009,7 +1010,7 @@ function restart() {
   world?.home()
 }
 // a game begins with the cult's donation (a kept one from before there was any gets it too)
-function start() { if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik. Det räcker till fyra traktorer.`); save() } }
+function start() { if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik.`); save() } }
 function afterChange() { update(); drawWorld(); save() }
 
 // ---------- map tools ----------
@@ -1227,7 +1228,7 @@ function win() {
   const done = world ? world.buildAirport() : new Promise(r => setTimeout(r, 600))
   done.then(inGame(() => {
     airState = 'done'; drawWorld(); sfx('win')
-    news('Helsingfors-Tjusterby flygplats är invigd! Första planet lyfter.')
+    news('Helsingfors-Tjusterby flygplats är invigd!')
     save()
     later(showWin, reduce || !world ? 300 : 11000)
   }))
@@ -1257,7 +1258,7 @@ function showWin() {
     <div class="dl"><span>Extranummer</span><span>Nr ${S.paper.no + 1}</span><span>2,50 €</span></div>
     <div class="stamp">BRA SLUT</div>
     <h2 id="wh">Flygplatsen i Tjusterby är invigd</h2>
-    <p>Östbanan tar resenärerna till terminalen på 23 minuter, och första planet lyfter mot Tel Aviv över höfälten. Byborna är fortfarande arga, men nu med utsikt över landningsbanan.</p>
+    <p>Östbanan tar resenärerna till terminalen på 23 minuter, och första planet lyfter mot Tel Aviv över höfälten.</p>
     ${score(`<div><b>${eur(rate(S))}</b>per sekund</div>`)}
     <div class="two"><button class="btn" id="again" type="button">Spela igen</button><button class="btn ghost" id="stay" type="button">Titta på modellen</button></div></div>`
   $('#ov').hidden = false
@@ -1282,15 +1283,15 @@ function showAlbert() {
     <div class="stamp jailst">SABOTAGE</div>
     <div class="kick">Kravallerna i Lovisa</div>
     <h2 id="ah">Albert släckte Lovisa</h2>
-    <p class="lead">Efter ${Math.round(ALBERT_T)} sekunder av kravaller på torget tog sig Albert, en arg Lovisabo, in på Hästholmen i natt. Kärnkraftverket står still och datacentret bredvid är utbränt. Ingen kom till skada, men Hökungens imperium går inte längre på någon ström. Strålningen ligger enligt Strålsäkerhetscentralen på normal nivå. Hökungens planer gör det inte.</p>
+    <p class="lead">Efter ${Math.round(ALBERT_T)} sekunder av kravaller på torget tog sig Albert, en arg Lovisabo, in på Hästholmen i natt. Kärnkraftverket står still och datacentret bredvid är utbränt. Ingen kom till skada, men Hökungens imperium går inte längre på någon ström. Strålningen ligger enligt Strålsäkerhetscentralen på normal nivå.</p>
     <p class="byline">Text: Nina Nyfiken</p>
     <div class="cols">
       <section><h3>Lovisaborna kommenterar</h3><ul>
-        <li><b>Albert:</b> ”Jag sa att jag skulle stänga av det. Ingen lyssnade.”</li>
-        <li><b>En granne i Valkom:</b> ”Nu luktar det rök i stället för sopor. Det är faktiskt bättre.”</li>
-        <li><b>Lovisa stadsstyrelse:</b> ”Vi har aldrig fått något kuvert. Det kanske var felet.”</li>
+        <li><b>Albert:</b> ”Jag sa att jag skulle stänga av det.”</li>
+        <li><b>En granne i Valkom:</b> ”Nu luktar det rök i stället för sopor.”</li>
+        <li><b>Lovisa stadsstyrelse:</b> ”Vi har aldrig fått något kuvert.”</li>
       </ul></section>
-      <section><h3>Insändare</h3><blockquote><p>${S.klag.ignored ? `Jag ringde om soporna ${S.klag.ignored > 1 ? `${S.klag.ignored} gånger` : 'en gång'}. Ingen svarade. Nu svarar ingen i Tjusterby heller.` : 'Han bjöd på kräftor, men aldrig tillräckligt ofta.'}</p><cite>Fortfarande arg, Lovisa</cite></blockquote></section>
+      <section><h3>Insändare</h3><blockquote><p>${S.klag.ignored ? `Jag ringde om soporna ${S.klag.ignored > 1 ? `${S.klag.ignored} gånger` : 'en gång'}. Ingen svarade.` : 'Han bjöd på kräftor.'}</p><cite>Fortfarande arg, Lovisa</cite></blockquote></section>
     </div>
     ${score(`<div><b>${S.lfests}</b>kräftskivor</div>`)}
     <div class="two"><button class="btn" id="again" type="button">Spela igen</button><button class="btn ghost" id="stay" type="button">Titta på modellen</button></div></div>`
@@ -1304,7 +1305,7 @@ function jail() {
   jailing = true
   keepEnding()
   S.wonAt = S.t
-  news('Borgåbladet avslöjar kuverten igen. Åklagaren har allt hon behöver. Det knackar på dörren.')
+  news('Borgåbladet avslöjar kuverten igen. Åklagaren har allt hon behöver.')
   afterChange()
   later(() => sfx('siren'), reduce ? 0 : 1200)
   later(() => { showJail(); sfx('clang') }, reduce || !world ? 600 : 7000)
@@ -1330,23 +1331,23 @@ const JAIL_PIC = `<svg class="jailpic" viewBox="0 0 400 220" role="img" aria-lab
 </svg>`
 function showJail() {
   paperOpen = false
-  const dub = S.done.p_dubbel ? 'dit det numera går dubbelspår' : S.route === 'ostbanan' ? 'dit tåget går, med byte' : 'dit det inte går något tåg'
+  const dub = S.done.p_dubbel ? '' : S.route === 'ostbanan' ? ', dit tåget går, med byte' : ', dit det inte går något tåg'
   $('#ov').innerHTML = `<div class="paper bladet jail" role="dialog" aria-modal="true" aria-labelledby="jh">
     <div class="mast">Borgåbladet</div>
     <div class="dl"><span>Extranummer</span><span>Nr ${S.paper.no + 1}</span><span>2,50 €</span></div>
     <div class="stamp jailst">FÄNGELSE</div>
     <div class="kick">Andra avslöjandet</div>
     <h2 id="jh">Hökungen döms till fängelse</h2>
-    <figure class="jailfig">${JAIL_PIC}<figcaption>Hökungens nya adress. Höbalen fick han ta med sig som kudde.</figcaption></figure>
-    <p class="lead">Tingsrätten i Borgå dömde i dag Tjusterbys hökung till ${sentence()} fängelse för grovt givande av muta. Enligt domen har ${S.kuvert} bruna kuvert bytt ägare i stadshusets korridorer${S.dinner ? `, och fullmäktige har ätit hummer ${S.dinner} gånger på hans bekostnad` : ''}. Straffet avtjänas i Kervo fängelse, ${dub}.</p>
+    <figure class="jailfig">${JAIL_PIC}<figcaption>Hökungens nya adress.</figcaption></figure>
+    <p class="lead">Tingsrätten i Borgå dömde i dag Tjusterbys hökung till ${sentence()} fängelse för grovt givande av muta. Enligt domen har ${S.kuvert} bruna kuvert bytt ägare i stadshusets korridorer. Straffet avtjänas i Kervo fängelse${dub}.</p>
     <p class="byline">Text: Nina Nyfiken</p>
     <div class="cols">
       <section><h3>Fullmäktige kommenterar</h3><ul>
-        <li><b>Bengt Brännvinsson:</b> ”Jag minns inga kuvert. Jag minns knappt Tjusterby.”</li>
-        <li><b>Rauno Rahakas:</b> ”Jag fick flest. Skriv det.”</li>
+        <li><b>Bengt Brännvinsson:</b> ”Jag minns inga kuvert.”</li>
+        <li><b>Rauno Rahakas:</b> ”Jag fick flest.”</li>
         <li><b>Greta Grönkvist:</b> ”Jag sa ju det.”</li>
       </ul></section>
-      <section><h3>Insändare</h3><blockquote><p>Äntligen blev det tyst på höfälten. Nu hör jag bara Nina Nyfikens skrivmaskin.</p><cite>Utvilad, Tjusterby</cite></blockquote></section>
+      <section><h3>Insändare</h3><blockquote><p>Äntligen blev det tyst på höfälten.</p><cite>Utvilad, Tjusterby</cite></blockquote></section>
     </div>
     ${score(`<div><b>${S.exposed}</b>avslöjanden</div>`)}
     <div class="two"><button class="btn" id="again" type="button">Spela igen</button><button class="btn ghost" id="stay" type="button">Titta på modellen</button></div></div>`
@@ -1404,7 +1405,7 @@ setInterval(() => {
   S.noEnd = debugOn(DEV, prefs)
   const exposed = exposeDue(S), adOn = S.adT > 0
   tick(S, dt)
-  if (adOn && !S.adT) news('Annonsen i Borgåbladet är glömd. Nina Nyfiken gräver i full fart igen.')
+  if (adOn && !S.adT) news('Annonsen i Borgåbladet är glömd.')
   if (DEV) devFill(S)
   // Jokerit's dump trucks: Pedro sabotages one, and the club is gone
   const jc = jokeritStep(S, dt).crash
@@ -1412,13 +1413,13 @@ setInterval(() => {
     sfx('crash'); note(S.paper, 'flags', 'jokerit')
     news(`Pedro saboterade en lastbil! Jokerit-dumpern brann upp, och du har en dumper mindre${jc.infl ? `. Polisen ställer frågor: −${jc.infl} inflytande` : ''}.`)
     world?.jokeritCrash(jc.truck)
-    later(() => { news(councilOn(S) ? 'Jokerit har gått i konkurs! Hela fullmäktige jublar.' : 'Jokerit har gått i konkurs! Byborna jublar och glömmer sin ilska.'); extraEdition(s => s.flags.includes('jokerit')) }, 5000)
+    later(() => { news('Jokerit har gått i konkurs!'); extraEdition(s => s.flags.includes('jokerit')) }, 5000)
     afterChange()
   }
   // the dump truck drivers' coffee (see dumpState)
   const dm = dumpState(S)
   if (dm !== dumpWas) {
-    if (dm === 'tired') news('Dumperförarna har lagt av. Fem minuter utan kaffe är deras gräns: dumprarna står parkerade på Box Schakts gård tills de får en paus.')
+    if (dm === 'tired') news('Dumperförarna har lagt av. Dumprarna står parkerade på Box Schakts gård tills de får en paus.')
     else if (dm === 'break') news('Kaffepaus! Dumprarna står vid Biltema i Kungsporten en minut.')
     else if (dumpWas === 'break') news('Kaffet är slut. Dumprarna kör igen.')
     dumpWas = dm; drawWorld()
@@ -1428,12 +1429,12 @@ setInterval(() => {
   if (bk.paid) { sfx('buy'); news(`Tel Aviv är imponerat av Benkku, och turisterna strömmar till: +${eur(bk.paid)}.`) }
   if (bk.fell) {
     sfx('crash'); note(S.paper, 'flags', 'benkku'); world?.benkkuFall()
-    news(`Tjusterbyborna drog omkull Benkku med sina traktorer, och turisterna åker hem. ${councilOn(S) ? 'Fullmäktige rasar över kaoset' : 'Kaoset sprider sig i byn'}, och halva ditt inflytande är borta.`)
+    news(`Tjusterbyborna drog omkull Benkku. ${councilOn(S) ? 'Fullmäktige rasar över kaoset' : 'Kaoset sprider sig i byn'}, och halva ditt inflytande är borta.`)
     later(() => extraEdition(s => s.flags.includes('benkku')), 4000)
     afterChange()
   }
   // the salmon: a Laxfest can be held
-  if (laxFestDue(S) !== laxWas) { laxWas = laxFestDue(S); if (laxWas) { sfx('paper'); news(`Laxen är tillbaka! ${LAX_FEST[S.laxFests]} laxar har klättrat upp för fisktrappan i Strömsberg. Dags för Laxfest i Saxby.`) } afterChange() }
+  if (laxFestDue(S) !== laxWas) { laxWas = laxFestDue(S); if (laxWas) { sfx('paper'); news(`Laxen är tillbaka! ${LAX_FEST[S.laxFests]} laxar har klättrat upp för fisktrappan i Strömsberg.`) } afterChange() }
   // Ville back from Gupittaa
   const vs = villeStep(S, dt)
   if (vs?.infl) { sfx('buy'); note(S.paper, 'flags', 'ville'); news(`Ville är tillbaka från Gupittaa. Styrelsen är med på noterna: +${vs.infl} inflytande.`); afterChange() }
@@ -1441,7 +1442,7 @@ setInterval(() => {
   // gravel orders, and the Hax road
   const hx = gravelStep(S, dt)
   if (hx.offered) { sfx('paper'); news(`Telefonen ringer: ${S.gravel.offer.from} vill ha grus, ${eur(S.gravel.offer.pay)}. Svara inom ${GRAVEL_OFFER} sekunder.`); afterChange() }
-  if (hx.expired) { news('Ingen svarade. Gruset får vänta.'); afterChange() }
+  if (hx.expired) { news('Ingen svarade.'); afterChange() }
   if (hx.paid) { sfx('buy'); news(`Gruset är levererat: +${eur(hx.paid)}.`); afterChange() }
   if (hx.broke) {
     sfx('crash'); note(S.paper, 'flags', 'haxbroke'); world?.haxBreak()
@@ -1454,24 +1455,24 @@ setInterval(() => {
   if (gupiWaiting && !(S.gupiLate > 0)) { news(GUPI_MAST); afterChange() }
   gupiWaiting = S.gupiLate > 0
   if (so.offered) { sfx('paper'); news(`${S.sop.offer.from} ringer: de vill skeppa ut sina sopor via Valkom, ${eur(S.sop.offer.pay)}. Svara inom ${SOP_OFFER} sekunder.`); afterChange() }
-  if (so.expired) { news('Ingen svarade. Kommunen ringer någon annan.'); afterChange() }
+  if (so.expired) { news('Ingen svarade.'); afterChange() }
   if (so.paid) { sfx('buy'); note(S.paper, 'flags', 'sopor'); news(`${so.from}s sopor är på väg ut från Valkom: +${eur(so.paid)}.`); afterChange() }
   const kl = klagStep(S, dt)
   if (kl.offered) { sfx('paper'); news(`${S.klag.offer.from} i Lovisa ringer och klagar på soporna. Svara inom ${KLAG_OFFER} sekunder.`); afterChange() }
   if (kl.expired) { klagged(); afterChange() }
   if (rioting(S) !== riotWas) {
     riotWas = rioting(S)
-    if (riotWas) { note(S.paper, 'flags', 'kravall'); sfx('honk'); news('Kravaller i Lovisa! Lovisaborna samlas på torget med facklor, och Albert har setts vid stängslet till kärnkraftverket.') }
-    else news('Det lugnar sig i Lovisa. Albert går hem, för den här gången.')
+    if (riotWas) { note(S.paper, 'flags', 'kravall'); sfx('honk'); news('Kravaller i Lovisa! Albert har setts vid stängslet till kärnkraftverket.') }
+    else news('Det lugnar sig i Lovisa.')
     afterChange()
   }
   if (albertStep(S)) { albert(); return }
   // Neste
   const cs = contractStep(S, dt)
   if (cs.offered) { sfx('paper'); news(`Neste ringer: raffinaderiet behöver ${S.offer.n} tåglaster ${CARGO_TO[S.offer.cargo]}. Svara inom ${OFFER_TIME} sekunder.`); afterChange() }
-  if (cs.expired) { news('Neste väntade inte. Dieseln går med lastbil i stället.'); afterChange() }
-  if (cs.paid) { sfx('buy'); news(`Leveransen är framme! Neste betalar ${eur(cs.paid)}, och tågen går tillbaka till pendlarna.`); afterChange() }
-  if (S.ang >= BLOCKADE && !warned && !councilOn(S)) { warned = true; note(S.paper, 'flags', 'blockad'); sfx('honk'); news('Byborna blockerar E18 med traktorer och pulla! Lastbilarna står i kö.'); drawWorld() }
+  if (cs.expired) { news('Neste väntade inte.'); afterChange() }
+  if (cs.paid) { sfx('buy'); news(`Leveransen är framme! Neste betalar ${eur(cs.paid)}.`); afterChange() }
+  if (S.ang >= BLOCKADE && !warned && !councilOn(S)) { warned = true; note(S.paper, 'flags', 'blockad'); sfx('honk'); news('Byborna blockerar E18 med traktorer och pulla!'); drawWorld() }
   if (S.ang < BLOCKADE - 10) warned = false
   // the sea rises in Hammars (the Googol route)
   if (flooded(S) && !S.floodSeen) {

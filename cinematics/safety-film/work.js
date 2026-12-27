@@ -40,7 +40,7 @@ export function nat(c, t) {
   for (const x of [735, 1115]) box(c, brown, x, 430, 14, 92)
   box(c, orange, 700, 372, 460, 66); for (let i = 0; i < 12; i++) line(c, '#a94f18', 4, 706 + i * 39, 374, 730 + i * 39, 436); for (const x of [780, 930, 1080]) box(c, paper, x, 366, 12, 78)
   oval(c, '#c9662a', 700, 405, 16, 33); oval(c, '#c9662a', 1160, 405, 16, 33)
-  box(c, brown, 924, 300, 10, 70); box(c, gold, 780, 190, 300, 120); type(c, texts.nat[0], 930, 230, 34, brown); type(c, texts.nat[1], 930, 274, 34, brown)
+  box(c, brown, 924, 300, 10, 70); box(c, gold, 780, 190, 300, 120); type(c, texts.nat, 930, 252, 34, brown)
   const f = t - 2.1, x = 330 + 150 * min(1, t / 1.9) + 120 * ease(t, 1.8, 0.6)
   if (f < 0) figure(c, x, 221, 190, { step: sin(t * 9) * 0.35, look: 1, r: [0.3, 1.3], holdR: () => box(c, paper, -20, -26, 40, 30) })
   else if (f < 1.2) { const y = 221 + 261 * min(1.3, f / 1.05) ** 2; if (f < 1.12) figure(c, 600 + 10 * f, y, 190, { l: [2.6, 0.2], r: [2.6, 0.2], mouth: 'o', tilt: f * 0.2, look: 0, step: 0.4 }) }
@@ -134,6 +134,5 @@ export function paus(c, t) {
 export function slut(c, t) {
   box(c, '#fffdf2', -8, -8, 1296, 736)
   c.globalAlpha = clamp(t * 1.6); box(c, paper, -8, -8, 1296, 736); c.globalAlpha = 1
-  if (t > 0.6) type(c, texts.slut[0], 640, 320, 118, blue, true)
-  if (t > 1.6) type(c, texts.slut[1], 640, 436, 54, brown)
+  if (t > 0.6) type(c, texts.slut, 640, 360, 118, blue, true)
 }

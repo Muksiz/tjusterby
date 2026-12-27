@@ -29,8 +29,6 @@ export const cuts = {
 
 export const lines = [
   [0.2, 3.6, 'NÄSTE INFORMERAR', 'Nr 7: En medarbetare berättar', -214],
-  [6.1, 9.8, 'Arbetstid: flexibel.'],
-  [11.0, 14.8, 'Ansvarsområde: allt.'],
   [33.4, 36.8, 'Tjänsteresa.'],
-  [72.6, 75.0, 'Näste. Vi trivs. Prrr.'],
+  [72.6, 75.0, 'Näste. Vi trivs.'],
 ]

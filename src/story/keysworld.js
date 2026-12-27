@@ -21,7 +21,7 @@ const BRASS = paint(0xc49a3f, .8, { room: 1 }), IRON = paint(0x8f9498, .8, { roo
 export function logbook(now = new Date()) {
   const day = back => { const d = new Date(now); d.setDate(d.getDate() - back); return `${d.getDate()}.${d.getMonth() + 1}` }
   const rows = [[day(6), 'Tärnan', 'bensin', 'Siv'], [day(5), 'Kustvind II', 'diesel', 'Siv'], [day(4), 'inget', 'dimma', 'Göran'], [day(3), 'Tärnan', 'bensin', 'Siv'], [day(1), 'Lillemor', 'diesel', 'Göran'], [day(0), 'Eagle S', 'arsenik', 'Näste']]
-  return { kind: 'loggbok', rows, head: 'Loggbok, kajen', body: rows.map((r, i) => i < rows.length - 1 ? r.join(', ') : `${r.slice(0, 3).join(', ')}. Beställare: bara ett märke, en droppe i en ring`) }
+  return { kind: 'loggbok', rows, head: 'Loggbok, kajen', body: rows.map((r, i) => i < rows.length - 1 ? r.join(', ') : `${r.slice(0, 3).join(', ')}. Beställare: —`) }
 }
 
 // M: naste.js's; hooks: nasteworld.js's: line, save, and taken(): something else has the player's hands or ears just now

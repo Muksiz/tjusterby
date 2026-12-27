@@ -110,5 +110,5 @@ its `refinery.js` starts a private instance of the level with Nightfall's dressi
 
 [Under raffinaderiet](../../cinematics/under-the-refinery/SCRIPT.md) cuts between the cult hall and the inverted refinery
 (`hall.js` and `abyss.js`), the haulier’s career (`career.js`) and the committee’s photographs (`evidence.js`).
-The latter loads three local map views and two of the game’s loading pictures before the renderer takes the first frame.
-Its `sound.js` renders effects alone. The film needs no music file.
+The latter loads a view from the first-person home, two map views and two of the game’s loading pictures before the renderer takes the first frame.
+Its `sound.js` mixes John Carpenter’s *Wraith* from the local library with the effects using the cues in `plan.js`. Without the recording it renders effects alone.

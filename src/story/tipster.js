@@ -11,9 +11,9 @@ const { hypot } = Math
 export const TIP = ['torn', 'sagt', 'klader']
 const WHO = 'Visselblåsaren'
 export const TIP_LINES = {
-  hej: [WHO, 'Du kom. Bra. Eagle S lastas från lager 5. Dit kommer ingen in utan arbetskläder.'],
-  hamta: [WHO, 'Det hänger ett ombyte i omklädningen, det lilla huset strax norr om tornet. Ta på dig det. Jag stannar här uppe.'],
-  lager: [WHO, 'Du har redan bytt om. Bra. Gå till lager 5, så öppnar vakten för dig.'],
+  hej: [WHO, 'Eagle S lastas från lager 5. Dit kommer ingen in utan arbetskläder.'],
+  hamta: [WHO, 'Det hänger ett ombyte i omklädningen, det lilla huset strax norr om tornet. Ta på dig det.'],
+  lager: [WHO, 'Du har redan bytt om. Gå till lager 5, så öppnar vakten för dig.'],
   loggbok: [WHO, 'Allt står i loggboken i kontrollrummet. Men dit kommer du inte in utan nyckel.'],
 }
 // what to do now, as Dagbok says it

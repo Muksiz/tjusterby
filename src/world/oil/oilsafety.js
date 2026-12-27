@@ -59,7 +59,7 @@ function changing(s) {
     lockers(s, -1.9, y, -D + T + .3, 0, 9)
     s.box(2.2, y + 1.72, -D + T + .03, 2.4, .09, .04, I.birch)
     for (let k = 0; k < 6; k++) s.pipe([[1.2 + k * .4, y + 1.76, -D + T + .05], [1.2 + k * .4, y + 1.74, -D + T + .13], [1.2 + k * .4, y + 1.78, -D + T + .15]], .009, I.chrome, { fine: true })
-    s.sign('LÅNA GÄRNA.\nLÄMNA TILLBAKA DIG SJÄLV', 2.2, y + 2.22, -D + T + .02, 1.5, .4, 0, NOTE)
+    s.sign('LÅNA GÄRNA.', 2.2, y + 2.22, -D + T + .02, 1.5, .4, 0, NOTE)
     for (const x of [2.95, 4]) s.box(x, y, -D + T + .55, .06, .42, .34, C.dark); s.rbox(3.48, y + .42, -D + T + .55, 1.3, .05, .38, .015, I.birch, { n: 1 }); s.wall(3.48, -D + T + .55, 1.3, .38, y, y + .47)
     // the sofa with its back to the room, and what it is turned to
     rug(s, SOFA - ROOM.x - 1.2, y + .008, 0, 2.2, 2.6)

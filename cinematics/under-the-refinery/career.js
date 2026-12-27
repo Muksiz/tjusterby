@@ -1,4 +1,7 @@
 // The same haulier before and after each favour. The yard, office and award stage go with main.js.
+import * as T from 'three'
+import { steam } from '../trailer2/art/fire.js'
+import { fit } from '../trailer/art/workshop.js'
 import { group, box, cyl, round, bar, lanterns, dark, white, red, steel } from '../arkivet-lib/model.js'
 import { actor, cup } from '../arkivet-lib/actors.js'
 import { sign, panel } from '../arkivet-lib/fabrication.js'
@@ -67,22 +70,64 @@ function yard(stage) {
     view(lot, mix(eye, target, p * .15), target, 40, { gold: .8, light: .64, haze: .006, warmth: .38 })
   }
 }
-function office(stage) {
-  const room = stage(), official = robeMesh({ empty: true })
-  room.add(official)
-  for (let i = -18; i <= 18; i++) box(room, i % 2 ? wood : 0x462719, i * .24, 1.5, -1.4, .23, 4, .21)
-  box(room, wood, 0, .7, .97, 3.5, .17, 1.3)
-  cup(room, .69, .79, .76)
-  sign(room, 'BORGÅ STAD', 0, .895, 1.4, .59, .2, 0, '#30231d', '#ffdf95')
+// The receiver pivots about the grip. The sleeve folds between the shoulder and
+// wrist, including while the hand draws back from the cradle.
+function telephone(room, official) {
   const phone = group(room, -.48, .8, .83)
   box(phone, ink, 0, .051, 0, .27, .105, .21)
   cyl(phone, steel, 0, .107, .042, .055, .012)
   const receiver = group(phone)
-  box(receiver, ink, 0, .17, -.04, .3, .05, .064)
-  for (const s of [-1, 1]) cyl(receiver, ink, s * .122, .14, -.04, .045, .05)
-  const glove = group(receiver, .03, .207, -.04)
-  round(glove, ink, 0, 0, 0, .125, .105, .13)
-  bar(glove, ink, [0, 0, 0], [.05, -.13, -.28], .086)
+  box(receiver, ink, 0, 0, 0, .3, .05, .064)
+  for (const s of [-1, 1]) cyl(receiver, ink, s * .122, -.03, 0, .045, .05)
+  const glove = group(receiver)
+  round(glove, ink, 0, .037, -.021, .126, .078, .119)
+  for (let i = 0; i < 4; i++) round(glove, ink, i * .026 - .039, .01, .034, .029, .081, .038)
+  round(glove, ink, .053, -.003, -.036, .04, .063, .083)
+  const sleeve = group(official)
+  const cloth = new T.MeshStandardMaterial({ color: 0x1e2024, roughness: .86 })
+  const upper = new T.Mesh(new T.CylinderGeometry(.096, .083, 1, 20), cloth)
+  const lower = new T.Mesh(new T.CylinderGeometry(.115, .096, 1, 20), cloth)
+  const bend = new T.Mesh(new T.SphereGeometry(.096, 20, 12), cloth)
+  sleeve.add(upper, lower, bend)
+  const shoulder = new T.Vector3(-.2, 1.36, 0), wrist = new T.Vector3()
+  return (call, u) => {
+    sleeve.visible = glove.visible = call
+    const raised = call ? 1 - ease((u - .94) / 1.56) : 0
+    receiver.rotation.z = -raised * 1.32
+    receiver.position.set(.29 * raised, .17 + .58 * raised, -.04 - .64 * raised)
+    if (!call) return
+    const release = ease((u - 2.5) / .86)
+    glove.position.set(.12 * release, .12 * release + .054 * Math.sin(Math.PI * release), -.42 * release)
+    wrist.set(0, .037, -.066).applyEuler(receiver.rotation).add(glove.position).add(receiver.position).add(phone.position)
+    const elbow = bend.position
+    elbow.set(-.42 - .1 * raised, 1.03 + .2 * raised, .35 - .16 * raised - .26 * release)
+    fit(upper, shoulder, elbow)
+    fit(lower, elbow, wrist)
+  }
+}
+
+function coffee(room) {
+  const mug = cup(room, .51, .786, 1.16, true)
+  mug.scale.setScalar(1.3)
+  const liquid = new T.Mesh(new T.CircleGeometry(.043, 48).rotateX(-Math.PI / 2),
+    new T.MeshStandardMaterial({ color: 0x381a09, roughness: .16 }))
+  liquid.position.y = .103
+  mug.add(liquid)
+  const wisp = steam(mug, 0, .105, 0, .18, .28, { gain: .32, pace: 1.4 })
+  return u => {
+    wisp(u)
+    const ripple = .014 + .059 * Math.exp(-Math.abs(u - 2.5) * 4)
+    liquid.rotation.set(ripple * Math.sin(u * 18), 0, ripple * Math.cos(u * 15))
+  }
+}
+
+function office(stage) {
+  const room = stage(), official = robeMesh({ empty: true, reaching: true })
+  room.add(official)
+  for (let i = -18; i <= 18; i++) box(room, i % 2 ? wood : 0x462719, i * .24, 1.5, -1.4, .23, 4, .21)
+  box(room, wood, 0, .7, .97, 3.5, .17, 1.3)
+  const stir = coffee(room), hangUp = telephone(room, official)
+  sign(room, 'BORGÅ STAD', 0, .895, 1.4, .59, .2, 0, '#30231d', '#ffdf95')
   const docs = {}
   for (const [key, title, detail] of [
     ['contract','BORGÅ STAD','Avtal om skolmatstransporter'],
@@ -126,12 +171,8 @@ function office(stage) {
   return ({ name, p, view, u }) => {
     const rival = name === 'rival', call = name === 'phone'
     official.userData.hood.rotation.x = .18 * ease(p * 2)
-    glove.visible = call
-    glove.position.y = .207 + ease((u - 2.5) * 2) * .15
-    glove.position.z = -.04 - ease((u - 2.5) * 2) * .44
-    const raised = 1 - ease((u - .94) / 1.56)
-    receiver.rotation.z = -raised * 1.3
-    receiver.position.set(.065 * raised, .79 * raised, -.68 * raised)
+    hangUp(call, u)
+    if (call) stir(u)
     for (const [key, sheet] of Object.entries(docs)) sheet.visible = key === name
     const fed = ease((u - .4) / 2)
     const page = docs.rival.userData.paper
@@ -145,7 +186,7 @@ function office(stage) {
     const lift = ease(Math.abs(u - 1.2) / .5)
     stamp.position.set(.07 + .42 * lift, .806 + .19 * lift, .995)
     seal.visible = stamp.visible && u >= 1.2
-    if (call) return view(room, [.55 - p * .6, 1.43, 3.18 - p * .48], [-.13, 1.24, .45], 38, { sky: false })
+    if (call) return view(room, [.55 - p * .6, 1.62, 3.18 - p * .48], [-.13, 1.24, .45], 38, { sky: false })
     if (rival) return view(room, [0, 1.64, .97], [0, .8, .83], 42, { sky: false, roll: -.06 })
     view(room, [p * .05 - .025, 1.42 - .05 * p, 1.01], [0, .8, .91], 39, { sky: false, roll: -.06, gold: .48 })
   }

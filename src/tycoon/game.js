@@ -7,13 +7,13 @@ import { MAP_CAP } from './caps.js'
 
 export const BUILD = [
   // stop: once this holds, no more are sold (the early buildings earn too little later on); stopped: why, for the panel
-  { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 20, rate: 0.5, ang: 0, stop: S => !!S.route, stopped: 'Inga fler: Tjusterby har större planer nu' },
+  { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 20, rate: 0.5, ang: 0, stop: S => !!S.route, stopped: 'Inga fler' },
   { id: 'lastbil', n: 'Lastbil', d: 'Kör Sköldvik–Borgå på E18', cost: 130, rate: 4, ang: 1.5, req: 'p_lastbil', stop: S => councilOn(S), stopped: 'Inga fler: nya fullmäktige ger inga fler åkeritillstånd' },
   // the earth-moving company: opens with the haulage firm; the big projects need enough machines (dig, below)
-  { id: 'grav', n: 'Grävmaskin', d: 'Box Schakt gräver åt den som betalar', cost: 300, grow: 1.3, rate: 7, ang: 1, req: 'p_lastbil' },
+  { id: 'grav', n: 'Grävmaskin', d: '', cost: 300, grow: 1.3, rate: 7, ang: 1, req: 'p_lastbil' },
   // dump trucks: they carry what the excavators dig, so the big projects need some of them too (haul, below).
   // Each sponsored by a hockey club: IFK, or now and then Jokerit (see the Jokerit section below)
-  { id: 'dumper', n: 'Dumper', d: 'Kör jord och grus åt Box Schakt. Sponsrad av IFK, eller Jokerit om du har otur', cost: 450, grow: 1.3, rate: 9, ang: 1.5, req: 'p_lastbil' },
+  { id: 'dumper', n: 'Dumper', d: 'Kör jord och grus åt Box Schakt.', cost: 450, grow: 1.3, rate: 9, ang: 1.5, req: 'p_lastbil' },
   { id: 'buss', n: 'Buss', d: 'Tjusterby–Borgå', cost: 900, rate: 24, ang: 0.5, req: 'p_buss' },
   { id: 'tag', n: 'Tåg', d: 'Östbanan till Helsingfors', cost: 6000, rate: 110, ang: 3, req: 'p_ostbanan', route: 'ostbanan' },
   // costs no money: Googol pays for it, the council has to approve it (influence)
@@ -37,43 +37,43 @@ export const PROJECTS = [
   { id: 'p_buss', n: 'Busstillstånd', d: 'Låser upp bussar', m: 700, i: 2, when: S => S.own.lastbil >= 2 },
   { id: 'p_kuvert', n: 'Tjockare kuvert', d: 'Varje kuvert ger dubbelt inflytande', m: 1200, when: S => S.kuvert >= 3, fx: { kuvert: 2 } },
   { id: 'p_diesel', n: 'Billig diesel från Sköldvik', d: 'Lastbilar ger dubbelt', m: 2200, when: S => S.own.lastbil >= 5, fx: { mul: ['lastbil', 2] } },
-  { id: 'p_hockey', n: 'Sponsra hockeylaget', d: 'Din logga på tröjan', m: 2500, when: S => S.ang >= 25, fx: { ang: -25 } },
+  { id: 'p_hockey', n: 'Sponsra hockeylaget', d: '', m: 2500, when: S => S.ang >= 25, fx: { ang: -25 } },
   { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => S.own.traktor >= 10, fx: { mul: ['traktor', 3] } },
-  { id: 'p_biltema', n: 'Biltema i Kungsporten', d: 'Dumperförarna får ett ställe att ta kaffe på. Utan det lägger de av efter fem minuter; med det jobbar de fem och fikar en', m: 1500, when: S => S.own.dumper >= 1, fx: {} },
-  { id: 'p_haxvag', n: 'Asfaltera Haxvägen', d: 'Ny asfalt på vägen till Hax. Inga fler dumprar i groparna, och Haxborna betalar fortfarande bäst för gruset', m: 25000, i: 4, dig: 4, haul: 2, when: S => S.gravel.broke >= 1 || S.gravel.jobs >= 3, fx: { ang: -8 } },
-  { id: 'p_ville', n: 'Ville', d: 'Ville körde taxi i Åbo i trettio år och känner styrelsen i Gupittaa. Skicka dit honom med en portfölj: mycket inflytande, och Borgåbladet har ingen reporter i Åbo', m: 4000, useless: true, when: S => S.kuvert >= 4 && S.earned >= 20000, fx: {} },
+  { id: 'p_biltema', n: 'Biltema i Kungsporten', d: 'Dumperförarna får ett ställe att ta kaffe på.', m: 1500, when: S => S.own.dumper >= 1, fx: {} },
+  { id: 'p_haxvag', n: 'Asfaltera Haxvägen', d: 'Ny asfalt på vägen till Hax.', m: 25000, i: 4, dig: 4, haul: 2, when: S => S.gravel.broke >= 1 || S.gravel.jobs >= 3, fx: { ang: -8 } },
+  { id: 'p_ville', n: 'Ville', d: 'Ville körde taxi i Åbo i trettio år och känner styrelsen i Gupittaa. Skicka dit honom med en portfölj: mycket inflytande', m: 4000, useless: true, when: S => S.kuvert >= 4 && S.earned >= 20000, fx: {} },
   // Radio Gupi (either route): a mast on Teleberget, Hammars' highest point, and a station that plays your press releases
   // as news; it stays on the air when Hammars sinks (Teleberget is an island then)
-  { id: 'p_gupi', n: 'Radio Gupi på Teleberget', d: 'En radiomast på Teleberget, Hammars högsta punkt. Radio Gupi, ”your local gupi dealer”, spelar dansband dygnet runt och läser upp dina pressmeddelanden som nyheter. All inkomst +4 %', m: 40000, when: S => S.earned >= 60000, fx: { all: 1.04, susp: -15 } },
-  { id: 'p_benkku', n: 'Benkku-statyn i Vårberga', d: 'En tio meter hög guldstaty av Benkku mitt i Vårberga. Tel Aviv blir imponerat, och turisterna ger en miljon i minuten så länge den står', m: 1e6, i: 15, useless: true, when: S => S.earned >= 1.5e6, fx: { ang: 45 } },
-  { id: 'p_kross', n: 'Bergkross i Box', d: 'Box Schakt krossar sitt eget grus. Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
-  { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt, även på vintern', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
+  { id: 'p_gupi', n: 'Radio Gupi på Teleberget', d: 'En radiomast på Teleberget, Hammars högsta punkt. All inkomst +4 %', m: 40000, when: S => S.earned >= 60000, fx: { all: 1.04, susp: -15 } },
+  { id: 'p_benkku', n: 'Benkku-statyn i Vårberga', d: 'En tio meter hög guldstaty av Benkku mitt i Vårberga. Turisterna ger en miljon i minuten så länge den står', m: 1e6, i: 15, useless: true, when: S => S.earned >= 1.5e6, fx: { ang: 45 } },
+  { id: 'p_kross', n: 'Bergkross i Box', d: 'Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
+  { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt', m: 7000, when: S => S.own.buss >= 4, fx: { mul: ['buss', 2], ang: -10 } },
 
   // the side quest, on either route: a new headquarters in Kreppelby, and then the metropolis, one skyscraper at a time
   // every building has room for more staff, so each one brings in more than the last
-  { id: 'p_hk', n: 'Nytt huvudkontor i Kreppelby', d: 'Tjusterby Hö flyttar huvudkontoret till en åker vid Jackarbyvägen och anställer 20 personer. All inkomst +4 %. Låser upp skyskraporna', m: 3000, when: S => !!S.done.p_buss && S.earned >= 30000, fx: { all: 1.04 } },
-  { id: 'p_krep1', krep: 1, n: 'Kreppelby Tower', d: '22 våningar vid huvudkontoret, plats för 200 nya anställda. All inkomst +10 %', m: 15000, when: S => !!S.done.p_hk, fx: { all: 1.1, ang: 3 } },
-  { id: 'p_krep2', krep: 2, n: 'Jackarby Trade Center', d: 'Två torn, ett för varje fil på Jackarbyvägen, och 600 skrivbord till. All inkomst +16 %', m: 90000, when: S => !!S.done.p_krep1, fx: { all: 1.16, ang: 3 } },
-  { id: 'p_krep3', krep: 3, n: 'Kreppelby Heights', d: 'Lyxlägenheter åt 1 500 nya anställda, med utsikt över E18. All inkomst +24 %', m: 600000, when: S => !!S.done.p_krep2, fx: { all: 1.24, ang: 3 } },
-  { id: 'p_krep4', krep: 4, n: 'Burj Kreppelby', d: 'Nordens högsta hus. 4 000 anställda, och hela Kreppelby jobbar åt dig. All inkomst +30 %', m: 4e6, when: S => !!S.done.p_krep3, fx: { all: 1.3, ang: 5 } },
+  { id: 'p_hk', n: 'Nytt huvudkontor i Kreppelby', d: 'Tjusterby Hö flyttar huvudkontoret till en åker vid Jackarbyvägen. All inkomst +4 %. Låser upp skyskraporna', m: 3000, when: S => !!S.done.p_buss && S.earned >= 30000, fx: { all: 1.04 } },
+  { id: 'p_krep1', krep: 1, n: 'Kreppelby Tower', d: '22 våningar vid huvudkontoret. All inkomst +10 %', m: 15000, when: S => !!S.done.p_hk, fx: { all: 1.1, ang: 3 } },
+  { id: 'p_krep2', krep: 2, n: 'Jackarby Trade Center', d: 'Två torn. All inkomst +16 %', m: 90000, when: S => !!S.done.p_krep1, fx: { all: 1.16, ang: 3 } },
+  { id: 'p_krep3', krep: 3, n: 'Kreppelby Heights', d: 'Lyxlägenheter åt 1 500 nya anställda. All inkomst +24 %', m: 600000, when: S => !!S.done.p_krep2, fx: { all: 1.24, ang: 3 } },
+  { id: 'p_krep4', krep: 4, n: 'Burj Kreppelby', d: 'Nordens högsta hus. All inkomst +30 %', m: 4e6, when: S => !!S.done.p_krep3, fx: { all: 1.3, ang: 5 } },
   // Östbanan stops in Kreppelby: the staff come by train
-  { id: 'p_krepst', n: 'Kreppelby station', d: 'Östbanan stannar i Kreppelby. Personalen kommer med tåg i stället för på Jackarbyvägen. All inkomst +8 %', m: 400000, when: S => O(S) && krepBuilt(S) >= 2 && S.own.tag >= 6, fx: { all: 1.08 } },
+  { id: 'p_krepst', n: 'Kreppelby station', d: 'Östbanan stannar i Kreppelby. All inkomst +8 %', m: 400000, when: S => O(S) && krepBuilt(S) >= 2 && S.own.tag >= 6, fx: { all: 1.08 } },
 
   // Strömsberg, by Borgå å in Saxby (Östbanan only: on the other route Googol has the water): you pay for the fish ladder and then its upkeep, and the council remembers
   // (influence by itself while the upkeep is paid: see stromOn, STROM_UPKEEP and STROM_INFL)
-  { id: 'p_strom', n: 'Strömsbergs fisktrappa', d: 'Du bekostar fisktrappan vid kraftverket i Saxby. Laxen tackar, fullmäktige minns: inflytande av sig självt så länge du betalar underhållet', m: 15000, when: S => O(S) && S.earned >= 40000, fx: { mood: 5 } },
+  { id: 'p_strom', n: 'Strömsbergs fisktrappa', d: 'Du bekostar fisktrappan vid kraftverket i Saxby. Inflytande av sig självt så länge du betalar underhållet', m: 15000, when: S => O(S) && S.earned >= 40000, fx: { mood: 5 } },
   { id: 'p_nattbuss', n: 'Nattbuss från Borgå', d: 'Bussar ger dubbelt', m: 45000, when: S => S.own.buss >= 8, fx: { mul: ['buss', 2], ang: 5 } },
 
   // the fork: one or the other, never both
-  { id: 'p_ostbanan', fork: 'ostbanan', n: 'Östbanan', d: 'Lobba för järnvägen till Helsingfors. Låser upp tåg. Vägen till flygplatsen.', m: 5000, i: 5, dig: 3, haul: 1, when: S => S.own.buss >= 2 && !S.route, fx: { ang: 15 } },
-  { id: 'p_googol', fork: 'googol', n: 'Googol i Tjusterby', d: 'Googol bygger datacenter gratis och betalar markhyra. ”Flygplatsen fixar vi sen.”', m: 0, i: 5, when: S => S.own.buss >= 2 && !S.route },
+  { id: 'p_ostbanan', fork: 'ostbanan', n: 'Östbanan', d: 'Lobba för järnvägen till Helsingfors. Låser upp tåg.', m: 5000, i: 5, dig: 3, haul: 1, when: S => S.own.buss >= 2 && !S.route, fx: { ang: 15 } },
+  { id: 'p_googol', fork: 'googol', n: 'Googol i Tjusterby', d: 'Googol bygger datacenter gratis och betalar markhyra.', m: 0, i: 5, when: S => S.own.buss >= 2 && !S.route },
 
   // Östbanan: the good ending
   { id: 'p_pendel', n: 'Pendeltåg till Helsingfors', d: 'Tåg ger dubbelt', m: 26000, when: S => O(S) && S.own.tag >= 3, fx: { mul: ['tag', 2] } },
-  { id: 'p_station', n: 'Tjusterby C', d: 'Egen station. Tåg ger dubbelt', m: 160000, dig: 6, haul: 3, when: S => O(S) && S.own.tag >= 6, fx: { mul: ['tag', 2], ang: -15 } },
-  { id: 'p_arskort', n: 'Gratis årskort åt fullmäktige', d: 'Första klass till Helsingfors. Fullmäktiges humör sjunker långsammare av sig självt', m: 90000, when: S => O(S) && S.own.tag >= 5, fx: { moodRate: 0.02, susp: 10 } },
-  { id: 'p_kiosk', n: 'Hökiosk på perrongen', d: 'Turisterna köper hö i påse. All inkomst +12 %', m: 300000, when: S => O(S) && !!S.done.p_station, fx: { all: 1.12 } },
+  { id: 'p_station', n: 'Tjusterby C', d: 'Tåg ger dubbelt', m: 160000, dig: 6, haul: 3, when: S => O(S) && S.own.tag >= 6, fx: { mul: ['tag', 2], ang: -15 } },
+  { id: 'p_arskort', n: 'Gratis årskort åt fullmäktige', d: 'Fullmäktiges humör sjunker långsammare av sig självt', m: 90000, when: S => O(S) && S.own.tag >= 5, fx: { moodRate: 0.02, susp: 10 } },
+  { id: 'p_kiosk', n: 'Hökiosk på perrongen', d: 'All inkomst +12 %', m: 300000, when: S => O(S) && !!S.done.p_station, fx: { all: 1.12 } },
   { id: 'p_godstag', n: 'Godståg från Sköldvik', d: 'Tåg ger dubbelt', m: 800000, when: S => O(S) && S.own.tag >= 10, fx: { mul: ['tag', 2], ang: 10 } },
   { id: 'p_dubbel', n: 'Dubbelspår till Kervo', d: 'Tåg ger dubbelt', m: 3.5e6, i: 15, dig: 10, haul: 5, when: S => O(S) && S.own.tag >= 14, fx: { mul: ['tag', 2] } },
   { id: 'p_snabb', n: 'Snabbtåg till Kotka', d: 'Tåg ger dubbelt', m: 7e6, when: S => O(S) && S.own.tag >= 20, fx: { mul: ['tag', 2] } },
@@ -82,27 +82,27 @@ export const PROJECTS = [
   // make Lovisa angrier every second (LOVISA_RISE; see the Lovisa section below)
   { id: 'p_lovisa', n: 'Östbanan förlängs till Lovisa', d: 'Tågen går vidare österut och stannar i Lovisa. Tåg ger 20 % mer. Du slipper köra E18: klicka på Borgå station för att åka dit', m: 1.2e6, i: 10, when: S => O(S) && !!S.done.p_godstag, fx: { mul: ['tag', 1.2] } },
   { id: 'p_karn', lovisa: true, n: 'Lovisa kärnkraftverk', d: 'Du köper kraftverket på Hästholmen och bygger ett datacenter bredvid som går på dess ström. All inkomst +20 %. Lovisaborna blir argare för varje sekund', m: 2.5e6, i: 12, when: S => lovisaOpen(S), fx: { all: 1.2 } },
-  { id: 'p_sophamn', lovisa: true, n: 'Sophamnen i Valkom', d: 'Hela Nylands sopor går ut på fartyg från Valkom. All inkomst +10 %. Låser upp sopbilar. Lukten når ända till torget', m: 1.8e6, when: S => lovisaOpen(S) && !!S.done.p_karn, fx: { all: 1.1 } },
-  { id: 'p_sopsort', lovisa: true, n: 'Sopsortering i Valkom', d: 'Plast, papper och metall på var sitt fartyg. Sopbilar ger dubbelt, och Lovisaborna blir lite långsammare arga', m: 2.2e6, when: S => lovisaOpen(S) && S.own.sopbil >= 5, fx: { mul: ['sopbil', 2] } },
+  { id: 'p_sophamn', lovisa: true, n: 'Sophamnen i Valkom', d: 'Hela Nylands sopor går ut på fartyg från Valkom. All inkomst +10 %. Låser upp sopbilar.', m: 1.8e6, when: S => lovisaOpen(S) && !!S.done.p_karn, fx: { all: 1.1 } },
+  { id: 'p_sopsort', lovisa: true, n: 'Sopsortering i Valkom', d: 'Sopbilar ger dubbelt, och Lovisaborna blir lite långsammare arga', m: 2.2e6, when: S => lovisaOpen(S) && S.own.sopbil >= 5, fx: { mul: ['sopbil', 2] } },
   // the airport, built in stages (air: the stage it brings the map to, see sites.js); the last one wins
   // the airport plot in Hindhår is forest: felling it is the first step (the earthworks cost what they did, split)
-  { id: 'p_air0', n: 'Avverka skogen i Hindhår', d: 'Skogen där flygplatsen ska ligga måste bort. Motorsågarna väcker hela byn', m: 1.5e6, when: S => O(S) && !!S.done.p_snabb, fx: { ang: 5 } },
-  { id: 'p_air1', air: 1, n: 'Markarbeten för flygplatsen', d: 'Grävmaskinerna rullar in på hygget. Byggjobbarna pendlar med tåg: tåg ger 20 % mer', m: 2.5e6, dig: 14, haul: 7, when: S => O(S) && !!S.done.p_air0, fx: { mul: ['tag', 1.2], ang: 3 } },
-  { id: 'p_air2', air: 2, n: 'Landningsbanan', d: '2,5 kilometer asfalt rakt över Kullberts potatisland. Tåg ger 20 % mer', m: 8e6, i: 12, dig: 18, haul: 9, when: S => O(S) && !!S.done.p_air1, fx: { mul: ['tag', 1.2], ang: 6 } },
-  { id: 'p_air3', air: 3, n: 'Terminalen', d: 'Glas, gater och Finlands dyraste kaffe. Tåg ger 20 % mer', m: 1.4e7, dig: 22, haul: 11, when: S => O(S) && !!S.done.p_air2, fx: { mul: ['tag', 1.2] } },
-  { id: 'p_air4', air: 4, n: 'Flygledartornet', d: 'Med utsikt över hela Tjusterby, och hangaren bredvid. Tåg ger 20 % mer', m: 2.1e7, i: 15, dig: 26, haul: 13, when: S => O(S) && !!S.done.p_air3, fx: { mul: ['tag', 1.2] } },
+  { id: 'p_air0', n: 'Avverka skogen i Hindhår', d: 'Skogen där flygplatsen ska ligga måste bort.', m: 1.5e6, when: S => O(S) && !!S.done.p_snabb, fx: { ang: 5 } },
+  { id: 'p_air1', air: 1, n: 'Markarbeten för flygplatsen', d: 'Grävmaskinerna rullar in på hygget. Tåg ger 20 % mer', m: 2.5e6, dig: 14, haul: 7, when: S => O(S) && !!S.done.p_air0, fx: { mul: ['tag', 1.2], ang: 3 } },
+  { id: 'p_air2', air: 2, n: 'Landningsbanan', d: '2,5 kilometer asfalt. Tåg ger 20 % mer', m: 8e6, i: 12, dig: 18, haul: 9, when: S => O(S) && !!S.done.p_air1, fx: { mul: ['tag', 1.2], ang: 6 } },
+  { id: 'p_air3', air: 3, n: 'Terminalen', d: 'Glas, gater. Tåg ger 20 % mer', m: 1.4e7, dig: 22, haul: 11, when: S => O(S) && !!S.done.p_air2, fx: { mul: ['tag', 1.2] } },
+  { id: 'p_air4', air: 4, n: 'Flygledartornet', d: 'Med utsikt över hela Tjusterby. Tåg ger 20 % mer', m: 2.1e7, i: 15, dig: 26, haul: 13, when: S => O(S) && !!S.done.p_air3, fx: { mul: ['tag', 1.2] } },
   { id: 'p_flyg', n: 'Första flyget till Tel Aviv', d: 'Klipp bandet och vinn', m: 2.8e7, i: 25, when: S => O(S) && !!S.done.p_air4, win: true },
 
   // Googol: the bad route (no ending for now)
   { id: 'p_klickai', n: 'Hö-AI', d: 'Googols AI säljer ditt hö dygnet runt. All inkomst +12 %', m: 12000, when: S => G(S) && S.own.dc >= 1, fx: { all: 1.12 } },
-  { id: 'p_marbella', n: 'Golfresa till Marbella', d: 'Hela fullmäktige följer med. +12 inflytande', m: 18000, when: S => G(S) && S.own.dc >= 2, fx: { infl: 12, mood: 30, susp: 15 } },
+  { id: 'p_marbella', n: 'Golfresa till Marbella', d: '+12 inflytande', m: 18000, when: S => G(S) && S.own.dc >= 2, fx: { infl: 12, mood: 30, susp: 15 } },
   { id: 'p_varme', n: 'Spillvärme till simhallen', d: 'Datacenter ger dubbelt', m: 40000, when: S => G(S) && S.own.dc >= 3, fx: { mul: ['dc', 2], ang: -20 } },
   { id: 'p_styrelse', n: 'Styrelseplatser i Googol Finland', d: 'Kuverten ger tre gånger så mycket inflytande', m: 60000, when: S => G(S) && S.own.dc >= 3, fx: { kuvert: 3, mood: 20, susp: 10 } },
   { id: 'p_lobby', n: 'Googols lobbyist i stadshuset', d: 'Varje datacenter ger inflytande av sig självt, och fullmäktige surnar inte längre av sig självt', m: 70000, when: S => G(S) && S.own.dc >= 4, fx: { lobby: 0.03, moodRate: 0.05 } },
-  { id: 'p_bastu', n: 'Bastukväll med fullmäktige', d: 'Googol bjuder. +25 inflytande', m: 300000, when: S => G(S) && S.own.dc >= 6, fx: { infl: 25, mood: 30, susp: 15 } },
-  { id: 'p_damm', n: 'Googol dämmer Borgå å', d: 'En betongdamm vid Strömsberg ger datacentren gratis kylvatten: datacenter kostar mindre inflytande. Laxen dör, och Saxby demonstrerar', m: 400000, when: S => G(S) && S.own.dc >= 10, fx: { ang: 25 } },
-  { id: 'p_kylning', n: 'Kylvatten från Borgåfjärden', d: 'Datacenter ger dubbelt. Fiskarna klagar', m: 250000, dig: 6, haul: 3, when: S => G(S) && S.own.dc >= 10, fx: { mul: ['dc', 2], ang: 10 } },
-  { id: 'p_val', n: 'Googol betalar valkampanjen', d: 'Bengt blir omvald. Lobbyisten ger dubbelt så mycket inflytande', m: 900000, when: S => G(S) && S.own.dc >= 13, fx: { lobby: 0.03, mood: 40, susp: 20 } },
+  { id: 'p_bastu', n: 'Bastukväll med fullmäktige', d: '+25 inflytande', m: 300000, when: S => G(S) && S.own.dc >= 6, fx: { infl: 25, mood: 30, susp: 15 } },
+  { id: 'p_damm', n: 'Googol dämmer Borgå å', d: 'En betongdamm vid Strömsberg ger datacentren gratis kylvatten: datacenter kostar mindre inflytande.', m: 400000, when: S => G(S) && S.own.dc >= 10, fx: { ang: 25 } },
+  { id: 'p_kylning', n: 'Kylvatten från Borgåfjärden', d: 'Datacenter ger dubbelt.', m: 250000, dig: 6, haul: 3, when: S => G(S) && S.own.dc >= 10, fx: { mul: ['dc', 2], ang: 10 } },
+  { id: 'p_val', n: 'Googol betalar valkampanjen', d: 'Lobbyisten ger dubbelt så mycket inflytande', m: 900000, when: S => G(S) && S.own.dc >= 13, fx: { lobby: 0.03, mood: 40, susp: 20 } },
 ]
 
 export const POLITICIANS = ['Bengt Brännvinsson', 'Pirjo Pykälä', 'Ulf Ulfsson', 'Rauno Rahakas', 'Greta Grönkvist']
@@ -114,7 +114,7 @@ export const COUNCIL = [
   { lean: 15, touchy: .6, kuvert: 20, t: 'Tar gärna emot kuvert' },
   { lean: 5, touchy: .9, kuvert: 12, dinner: 1.5, t: 'Älskar hummer' },
   { lean: 0, touchy: 1, kuvert: 12, src: { tag: 0, dc: 2 }, t: 'Tågvän: hatar datacenter' },
-  { lean: -5, touchy: 1, kuvert: 12, infl: 2, susp: 2, t: 'Dubbelt inflytande per kuvert, men han skryter' },
+  { lean: -5, touchy: 1, kuvert: 12, infl: 2, susp: 2, t: 'Dubbelt inflytande per kuvert' },
   { lean: -15, touchy: 1.5, kuvert: 0, t: 'Tar inte emot kuvert' },
 ]
 

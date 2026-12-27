@@ -29,13 +29,12 @@ export const LINES = {
   fat: ['', 'Du har en bild på arseniken'],
   skepp: ['', 'Du har en bild på Eagle S'],
   klart: ['', 'Du har båda bilderna. Fotouppdraget är klart'],
-  mote: ['Kören', 'Oleum nostrum. Oleum aeternum.'],
+  mote: ['Kören', 'Oleum nostrum.'],
   kna: ['Ledaren', 'Du kom hit för att avslöja oss.'],
-  sett: ['Ledaren', 'Det gjorde de andra också.'],
-  svar: ['Ledaren', 'I dag äger flera av dem de företag de en gång granskade.'],
-  kapital: ['Ledaren', 'Vi har inflytande. Vi har kapital. Vi har tålamod. Och nu har vi dig.'],
+  svar: ['Ledaren', 'I dag äger flera journalister de företag de en gång granskade.'],
+  kapital: ['Ledaren', 'Vi har inflytande. Vi har kapital. Vi har tålamod.'],
   sagt: ['Ledaren', 'Välkommen till familjen.'],
-  kapa: ['Ledaren', 'Res dig. Porten är öppen för dig nu. Kåpan hänger redan i ditt skåp.'],
+  kapa: ['Ledaren', 'Res dig. Porten är öppen för dig nu.'],
 }
 
 // the player is one of them

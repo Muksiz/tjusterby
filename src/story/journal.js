@@ -74,5 +74,5 @@ export function journalOf(S, level = null, room = null) {
 export function nextOf(S, level = null) {
   const list = level ? activitiesOf(level, S).filter(a => !a.done && a.kind !== 'other') : []
   const now = list.find(a => a.id === S.follow[level]) ?? list.find(a => a.kind === 'main')
-  return now ? now.text : journalOf(S).flatMap(s => s.items).find(i => !i.done)?.text ?? null
+  return now ? now.text || now.title : journalOf(S).flatMap(s => s.items).find(i => !i.done)?.text ?? null
 }

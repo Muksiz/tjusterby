@@ -33,7 +33,7 @@ describe('what is kept', () => {
   test('what is met is only what one has come across, and ticks it off', () => {
     const K = freshSide(); K.heard = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
     Object.assign(K, { race: 80, ride: 30, clean: true, bowl: 90, tune: true })
-    const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(4); expect(all.every(b => b.done && b.text)).toBe(true)
+    const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(4); expect(all.every(b => b.done && b.title)).toBe(true)
   })
   test('done once is done: a game played to its end without beating anyone', () => {
     const K = freshSide(); K.race = 300; K.ride = 60; K.bowl = 1; expect(sideOf(K).filter(b => b.done).map(b => b.id)).toEqual(['loppet', 'genvagen', 'bowling'])

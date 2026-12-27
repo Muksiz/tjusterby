@@ -53,15 +53,14 @@ export const inSouth = (x, z) => CITY === 'b' && x > 1140 && z > 435 && z < 1265
 // the hover texts: a shop's name off its sign (BYGG-BENGT: Bygg-Bengt), and what is said of it
 const signName = sign => sign.toLowerCase().replace(/(^|[ -])(\p{L})/gu, (_, a, b) => a + b.toUpperCase())
 const SHOP_TIPS = {
-  'BYGG-BENGT': 'Har skruven du söker, i fel längd', 'DÄCK-NISSE': 'Kö två gånger om året, annars bara Nisse', 'MÖBELHÖRNAN': 'Soffan levereras om åtta till tolv veckor',
-  'BIL-LASSE': 'Allt på gården har gått hos en äldre dam', 'KAKEL & KLINKER': 'Köp tio procent extra. Det fattas ändå en', 'RÖRFIRMAN': 'Kommer mellan åtta och fyra',
-  'LAMPLUCKAN': 'Syns långt om kvällen', 'GOLV-GUNNAR': 'Knarrar gör bara Gunnar', 'SKO-OUTLET': 'Billigt, om man har fyrtiosju i fot', 'EL-ELSA': 'Rör inget innan Elsa har sagt till',
-  'DJUR & DAGGMASK': 'Halva kundkretsen metar, den andra halvan matar', 'VERKTYGSLADAN': 'Man går in för en borr och kommer ut med tre',
-  'TRÄGLÄDJE': 'Plank, lister och lukten av båda', 'BIL-SAKEN': 'Torkarblad, vax och goda råd', 'BEGAGNAT & BRA': 'Det ena är säkert', 'BILPALATSET': 'Provkör gärna. Kör tillbaka också',
-  'NYBY PLÅT': 'Raka plåtar in, böjda plåtar ut', 'KRANCENTRALEN': 'Högst i byn, när bommen är uppe', 'SVETS & SON': 'Sonen är sextiotvå', 'PUMPSERVICE': 'Något läcker alltid någonstans',
-  'BURGARBORGEN': 'Kronan på pålen är av plast, osten nästan också',
-  'KULLO RÖR': 'Hål med stål omkring, på metervara',
-  'SKRUV-VERNER': 'Säljer per kilo. Verner räknar inte', 'BRANDSTATIONEN': 'Bilarna tvättas oftare än de rycker ut, och det är meningen',
+  'BYGG-BENGT': 'Har skruven du söker', 'DÄCK-NISSE': 'Kö två gånger om året',
+  'KAKEL & KLINKER': 'Köp tio procent extra.',
+  'SKO-OUTLET': 'Billigt',
+  'TRÄGLÄDJE': 'Plank, lister', 'BIL-SAKEN': 'Torkarblad, vax', 'BILPALATSET': 'Provkör gärna.',
+  'KRANCENTRALEN': 'Högst i byn',
+  'BURGARBORGEN': 'Kronan på pålen är av plast',
+  'KULLO RÖR': 'Hål med stål omkring',
+  'SKRUV-VERNER': 'Säljer per kilo.', 'BRANDSTATIONEN': 'Bilarna tvättas oftare än de rycker ut',
 }
 // every shop, hall and school on a lot of its own, [id, lot]
 export const LOTS = [...(PLAN.biz ?? []).map((b, i) => ['biz' + i, b]), ...(SPLAN.biz ?? []).map((b, i) => ['biz' + (100 + i), b]), ...(CITY === 'b' ? NYBY : []).map((b, i) => ['biz' + (200 + i), b])]
@@ -158,30 +157,30 @@ if (CITY) {
   }
   const add = (id, name, tip, u, v, a, w, d) => { const [x, z] = xz(u, v); SIGHTS.push({ id, name, tip, x, z, a, w, d }) }
   const addXZ = (id, name, tip, x, z, a, w, d) => SIGHTS.push({ id, name, tip, x, z, a, w, d })
-  add('stadshuset', 'Borgå stadshus', 'Här föds planerna. De flesta får stanna', 0, 41.4, NORTH, 15, 7.4)
-  add('lundi', 'Lundi', 'Köpcentret vid torget. Rulltrappan är stans mest använda motionsspår', -.2, 9.6, NORTH, 19.4, 10.6)
-  add('lukio', 'Linnankosken lukio', 'Finskspråkigt gymnasium. Studentmössorna luftas i maj', -23, 43, EAST, 11.4, 8)
-  add('sportplan', 'Centralidrottsplanen', 'Åtta banor och motvind på alla', 50, 37, SOUTH, 14.6, 23.4)
-  add('bollplan', 'Bollplanen', 'Grus. Skrubbsåren ingår', 49.5, 65, SOUTH, 10, 14)
-  add('gluckauf', 'Glückauf', 'Skonare från 1913, numera restaurang. Gungar mest mot stängningsdags', -38.2, 11, EAST, 13, 3.4)
-  add('msruneberg', 'M/S J.L. Runeberg', 'Går till Helsingfors om somrarna, i sin egen takt', -37.6, 33, EAST, 17, 4)
-  addXZ('kapell', 'Näsebackens kapell', 'Tyst granne till Kungsporten', 1654.6, 345.4, .45, 5, 7.5)
+  add('stadshuset', 'Borgå stadshus', 'Här föds planerna.', 0, 41.4, NORTH, 15, 7.4)
+  add('lundi', 'Lundi', 'Köpcentret vid torget.', -.2, 9.6, NORTH, 19.4, 10.6)
+  add('lukio', 'Linnankosken lukio', 'Finskspråkigt gymnasium.', -23, 43, EAST, 11.4, 8)
+  add('sportplan', 'Centralidrottsplanen', 'Åtta banor', 50, 37, SOUTH, 14.6, 23.4)
+  add('bollplan', 'Bollplanen', 'Grus.', 49.5, 65, SOUTH, 10, 14)
+  add('gluckauf', 'Glückauf', 'Skonare från 1913, numera restaurang.', -38.2, 11, EAST, 13, 3.4)
+  add('msruneberg', 'M/S J.L. Runeberg', 'Går till Helsingfors om somrarna', -37.6, 33, EAST, 17, 4)
+  addXZ('kapell', 'Näsebackens kapell', '', 1654.6, 345.4, .45, 5, 7.5)
   if (CITY === 'b') {
-    addXZ('kraftverk', 'Kraftverket i Johannisberg', 'Värmer halva stan. Den andra halvan har luftvärmepump', 1590, 262, .55, 15, 11)
-    addXZ('gbcentrum', 'Gammelbacka centrum', 'Butik, pizzeria och en bänk med stamgäster', 1545, 603, 2.6, 22, 17)
-    addXZ('assa', 'ÄSSÄ-market', 'Allt under ett tak, utom det du kom för', ...ASSA.at, ASSA.a, ASSA.w, ASSA.d)
-    addXZ('kgupi', 'K-gupimarket', 'Gupi på extrapris varje dag, så länge lagret räcker', ...KGUPI.at, KGUPI.a, KGUPI.w, KGUPI.d)
-    addXZ('gupikulma', 'Gupikulma', 'Datorer, kablar och en man som vet vilken du behöver', 1890.8, 225.4, .885, 20, 16)
-    add('bokhus', 'Bokförlagshuset', 'Här blev manus böcker. Några blev till och med lästa', 18.6, -11.7, SOUTH, 8.4, 13)
-    for (const [id, b] of LOTS) SIGHTS.push({ id, name: b.sign ? signName(b.sign) : { ind: 'Industrihall', skola: 'Skola', kontor: 'Kontor' }[b.type], tip: SHOP_TIPS[b.sign] ?? { ind: 'Något tillverkas här. Oftast paus', skola: 'Högst ljud klockan tio och tolv', kontor: 'Öppet landskap, stängda dörrar' }[b.type] ?? 'Öppet till sex, lördagar till tre', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
-    addXZ('haikkogard', 'Haikko gård', 'Kejsare har sovit här. Frukosten är till elva', 1473.5, 909, -Math.PI / 2 - .06, 17, 11)
-    addXZ('haikkospa', 'Haikko spa', 'Badrock på till middagen går bra', 1480.5, 929, -Math.PI / 2 - .06, 21, 9.4)
-    addXZ('tolkisbruk', 'Tolkis bruk', 'Sågen har gått sedan 1898, med paus för lunch', 1178, 1153, 1.05, 27, 19)
-    addXZ('vbcentrum', 'Vårberga centrum', 'Allt man behöver, om man inte behöver så mycket', 1988.7, 428, NORTH, 21, 16.5)
-    addXZ('vbskola', 'Vårberga skola', 'Rasten är det populäraste ämnet', 2007, 446, A0 + Math.PI / 2, 13, 9)
-    for (const [i, x, z, a] of [[1, 2026, 438, A0], [2, 1631, 548, .28], [3, 1646, 544, .28]]) addXZ('bollplan' + i, 'Bollplan', 'Två mål och en boll i vattnet', x, z, a, 10, 14)
+    addXZ('kraftverk', 'Kraftverket i Johannisberg', 'Värmer halva stan.', 1590, 262, .55, 15, 11)
+    addXZ('gbcentrum', 'Gammelbacka centrum', 'Butik, pizzeria', 1545, 603, 2.6, 22, 17)
+    addXZ('assa', 'ÄSSÄ-market', 'Allt under ett tak', ...ASSA.at, ASSA.a, ASSA.w, ASSA.d)
+    addXZ('kgupi', 'K-gupimarket', 'Gupi på extrapris varje dag', ...KGUPI.at, KGUPI.a, KGUPI.w, KGUPI.d)
+    addXZ('gupikulma', 'Gupikulma', 'Datorer, kablar', 1890.8, 225.4, .885, 20, 16)
+    add('bokhus', 'Bokförlagshuset', 'Här blev manus böcker.', 18.6, -11.7, SOUTH, 8.4, 13)
+    for (const [id, b] of LOTS) SIGHTS.push({ id, name: b.sign ? signName(b.sign) : { ind: 'Industrihall', skola: 'Skola', kontor: 'Kontor' }[b.type], tip: b.sign ? SHOP_TIPS[b.sign] ?? '' : b.type === 'ind' ? 'Något tillverkas här.' : '', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
+    addXZ('haikkogard', 'Haikko gård', 'Kejsare har sovit här.', 1473.5, 909, -Math.PI / 2 - .06, 17, 11)
+    addXZ('haikkospa', 'Haikko spa', '', 1480.5, 929, -Math.PI / 2 - .06, 21, 9.4)
+    addXZ('tolkisbruk', 'Tolkis bruk', 'Sågen har gått sedan 1898', 1178, 1153, 1.05, 27, 19)
+    addXZ('vbcentrum', 'Vårberga centrum', 'Allt man behöver', 1988.7, 428, NORTH, 21, 16.5)
+    addXZ('vbskola', 'Vårberga skola', '', 2007, 446, A0 + Math.PI / 2, 13, 9)
+    for (const [i, x, z, a] of [[1, 2026, 438, A0], [2, 1631, 548, .28], [3, 1646, 544, .28]]) addXZ('bollplan' + i, 'Bollplan', '', x, z, a, 10, 14)
   }
-  addXZ('ishall', 'Kokon ishall', 'Här tränar juniorerna sex på morgonen. Föräldrarna får kaffe', 1628, 497, .5, 22, 13)
+  addXZ('ishall', 'Kokon ishall', 'Här tränar juniorerna sex på morgonen.', 1628, 497, .5, 22, 13)
 }
 
 // the river narrowed by Gamla bron: the new shorelines (the west one as drawn by hand), and the ground filled in behind them
@@ -301,8 +300,8 @@ export function draftPlaces(places, SITES, SPURS) {
     stop: [0, -2], outt: [[0, -2], [0, -4], [-.9, -6.4], [-2.7, -9], [-4.9, -11.4], [-5.9, -14]], outE: [[0, -2], [0, -5], [-1, -8], [-3.4, -9.9], [-6.4, -9.2], [-8.2, -6.6], [-8.5, -3]] })
 }
 if (CITY === 'b') SIGHTS.push(...yardSights())
-if (CITY === 'b') SIGHTS.push({ id: 'depa', name: 'Borgå bussdepå', tip: 'Här sover bussarna, utom nattbussen', x: 1394.2, z: 283.6, a: 1.058, w: 33, d: 25 })
-if (CITY === 'b') for (const b of KUNGS_SHOPS) SIGHTS.push({ id: b.id, name: signName(b.sign), tip: SHOP_TIPS[b.sign] ?? 'Öppet till sex, lördagar till tre', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
+if (CITY === 'b') SIGHTS.push({ id: 'depa', name: 'Borgå bussdepå', tip: 'Här sover bussarna', x: 1394.2, z: 283.6, a: 1.058, w: 33, d: 25 })
+if (CITY === 'b') for (const b of KUNGS_SHOPS) SIGHTS.push({ id: b.id, name: signName(b.sign), tip: SHOP_TIPS[b.sign] ?? '', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
 
 // ---------- corners and levels ----------
 // the kerbs at the city's junctions turn round small corners, as in a town: this much of a country road's

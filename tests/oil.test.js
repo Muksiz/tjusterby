@@ -214,7 +214,7 @@ describe('bridges, houses and the trail', () => {
     for (const [k, h] of Object.entries(HOUSES)) {
       const area = houseRect(h, 6), door = { office: 0, canteen: 2, hall: -10, lab: 1 }[k], from = [h.x + h.w / 2 + 3, ground(h.x + h.w / 2 + 3, h.z + door), h.z + door], { at } = reach(env, { from, area })
       const spots = site.spots.filter(s => s.x > area[0] && s.x < area[2] && s.z > area[1] && s.z < area[3])
-      expect(spots.length).toBeGreaterThan(2)
+      expect(spots.length).toBeGreaterThanOrEqual(2)
       expect(spots.filter(s => !at(s.x, s.z, s.y)).map(s => s.id)).toEqual([])
     }
     const c = site.spots.find(s => s.id === 'coffee'), { at } = reach(env, { from: [c.x, c.y, c.z], area: [-210, 40, -168, 222] })

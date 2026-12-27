@@ -1,6 +1,6 @@
 // Offline Foley for the cuts in plan.js. The eye opens in complete silence.
 import { wav } from '../arkivet-lib/sound.js'
-import { duration, cuts } from './plan.js'
+import { duration, cuts, mix } from './plan.js'
 
 function seededNoise(ctx, secs, seed = 808) {
   const buf = ctx.createBuffer(1, Math.round(ctx.sampleRate * secs), ctx.sampleRate)
@@ -13,8 +13,28 @@ function seededNoise(ctx, secs, seed = 808) {
   return buf
 }
 
-export async function audio() {
+export async function audio(song) {
   const ctx = new OfflineAudioContext(2, Math.round(duration * 48000), 48000)
+  function level(points, output = ctx.destination) {
+    const node = ctx.createGain()
+    node.gain.setValueAtTime(points[0][1], 0)
+    for (const [t, gain] of points) node.gain.linearRampToValueAtTime(gain, t)
+    node.connect(output)
+    return node
+  }
+  const effects = level(mix.effects)
+  if (song) {
+    const buffer = await ctx.decodeAudioData(song)
+    const music = level(mix.music, level(mix.fades))
+    function play(at, offset, end) {
+      const source = ctx.createBufferSource()
+      source.buffer = buffer
+      source.connect(music)
+      source.start(at, offset, end - at)
+    }
+    play(mix.start, 0, cuts.eye)
+    play(cuts.surveillance, mix.resume, duration)
+  }
   const noiseBuf = seededNoise(ctx, 4.0, 19758)
 
   // Helper: filtered noise burst
@@ -30,8 +50,8 @@ export async function audio() {
     g.gain.setValueAtTime(0.0001, t)
     g.gain.linearRampToValueAtTime(peak, t + Math.min(0.15, dur * 0.25))
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-    src.connect(filt).connect(g).connect(ctx.destination)
-    src.start(t)
+    src.connect(filt).connect(g).connect(effects)
+    src.start(t, (t * 7.31) % noiseBuf.duration)
     src.stop(t + dur + 0.05)
   }
 
@@ -45,7 +65,7 @@ export async function audio() {
     g.gain.setValueAtTime(0.0001, t)
     g.gain.linearRampToValueAtTime(peak, t + Math.min(0.08, dur * 0.2))
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-    osc.connect(g).connect(ctx.destination)
+    osc.connect(g).connect(effects)
     osc.start(t)
     osc.stop(t + dur + 0.05)
   }
@@ -56,29 +76,40 @@ export async function audio() {
     noiseBurst(t + .11, .26, 390, 1, .14)
   }
   // Furnace draft, then the telephone's two mechanical bells.
-  for (let t = 0; t < 85; t += 3) noiseBurst(t, 5, 245, .8, .14, 'lowpass')
-  for (const t of [0, 5, 12, 18, 30, 36, 45, 67, 73, 79, 108, 112]) {
-    tone(t, 4, 85, 37, .16)
-    noiseBurst(t, 3, 600, .6, .18)
-  }
+  for (let t = 0; t < cuts.eye; t += 3) noiseBurst(t, Math.min(5, cuts.eye - t), 245, .8, .11, 'lowpass')
   for (const t of [19, 20.6]) for (let i = 0; i < 10; i++)
     tone(t + i * .07, .19, i % 2 ? 1520 : 1180, i % 2 ? 1510 : 1170, .045)
-  impact(24.5)
+  // The bakelite receiver hits its cradle twice, lighter than the contract stamp.
+  const hangUp = cuts.phone + 2.5
+  for (const t of [hangUp, hangUp + .064]) {
+    noiseBurst(t, .047, 2300, 1, .32)
+    tone(t, .107, 520, 285, .14)
+  }
+  tone(hangUp, .23, 144, 74, .11)
   for (const t of [cuts.contract, cuts.credit, cuts.zoning]) impact(t + 1.2)
-  for (let i = 0; i < 36; i++) noiseBurst(42.4 + i * .055, .15, 1600, 1, .13)
+  // Motor under the tearing paper, ending as the last strip clears the blades.
+  tone(cuts.rival + .35, 2.2, 108, 93, .047, 'triangle')
+  for (let i = 0; i < 36; i++) noiseBurst(cuts.rival + .4 + i * .055, .15, 1600, 1, .13)
   for (let i = 0; i < 220; i++) noiseBurst(55 + i * .035 + .03 * Math.sin(i * 43), .095, 900 + (i * 331) % 1700, .8, .115)
-  for (const t of [49, 54, 63, 90, 92.6, 95.2, 98]) {
-    noiseBurst(t, .45, 2700, .6, .18)
-    noiseBurst(t + .1, .09, 800, .7, .32)
-  }
+  // The pulsing machinery winds up, then stops dead at the cut to the eye.
   for (let i = 0; i < 18; i++) {
-    const t = 72 + i * .74
-    tone(t, 1.6, 42, 68, .16)
-    noiseBurst(t, 1.6, 320 + i * 36, 2, .19)
+    const t = cuts.abyss - 1 + i * .74
+    const span = Math.min(1.6, cuts.eye - t)
+    tone(t, span, 42, 68, .11)
+    noiseBurst(t, span, 320 + i * 36, 2, .15)
   }
-  for (let i = 0; i < 15; i++) noiseBurst(103 + .15 * i, .16, 3450, 1.5, .08)
-  for (let i = 0; i < 6; i++) tone(112 + i * .55, 1.6, 60, 170, .08, 'triangle')
-  noiseBurst(117, 5, 1440, .5, .06)
-  impact(125)
+  // Alternating feet touch down at the extremes of the reporter's stride.
+  const through = cuts.surveillance + 5.2
+  for (let i = 0; i < 7; i++) {
+    const t = through + (i + .5) * Math.PI / 7.7
+    noiseBurst(t, .15, 1050, .6, .08 + .012 * i)
+    tone(t, .13, 118, 62, .046 + .008 * i)
+  }
+  // The pen lifts between strokes.
+  for (let i = 0; i < 15; i++) {
+    const t = cuts.sign + 1 + .15 * i
+    noiseBurst(t, .12 + .03 * Math.cos(i * 3), 2800 + 620 * Math.sin(i * 2), 1.5, .11)
+  }
+  impact(cuts.company)
   return wav(await ctx.startRendering())
 }

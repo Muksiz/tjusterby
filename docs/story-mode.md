@@ -123,34 +123,34 @@ From the edge of the pool at the top of the great hall one can step off and swim
 |---|---|---|
 | Stora hallen | *Kapplöpningen* | Slå dig själv på femtio meter. |
 | Aulan | *Hittegods* | Leta upp det som saknas och lämna det i receptionen. |
-| Aulan | *Kafé Kallsupen* | Ät dig igenom menyn. Allt är redan beställt. |
-| Korridoren | *Spring inte* | Gå lugnt genom korridoren. Eller inte. |
-| Damernas omklädningsrum | *Knackningen* | Något knackar i ett skåp. Tätare ju närmare du är. |
+| Aulan | *Kafé Kallsupen* | Ät dig igenom menyn. |
+| Korridoren | *Spring inte* | Gå lugnt genom korridoren. |
+| Damernas omklädningsrum | *Knackningen* | Något knackar i ett skåp. |
 | Herrarnas omklädningsrum | *Skåpmemory* | Hitta skåpen som låter lika. |
 | Damernas duschar | *Duschorgeln* | Lyssna på duscharna och spela efter. |
 | Herrarnas duschar | *Lagom* | Stanna vattnet på 37 grader, tre gånger i rad. |
 | Bastun | *Bastun undrar* | Kasta bad och svara på det den frågar. |
 | Bastun | *Sist kvar* | Sitt på laven och rör inte ens på huvudet. |
-| Ångbastun | *Vem flyttade sig?* | Fem ankor i ångan. En av dem står inte still. |
+| Ångbastun | *Vem flyttade sig?* | Fem ankor i ångan. |
 | Ångbastun | *Andas med rummet* | Håll mellanslag när ångan andas in, släpp när den andas ut. |
 | Kupolen | *Stjärnbilden* | Ligg i vattnet och följ stjärnorna med blicken. |
-| Solstegen | *Bär upp solen* | Solen följer med dig uppför trappan. |
-| Vinterträdgården | *Fyra årstider* | Varje längd är en årstid. |
+| Solstegen | *Bär upp solen* | — |
+| Vinterträdgården | *Fyra årstider* | — |
 | Pelarsalen | *Kurragömma* | En stor anka gömmer sig bakom pelarna. |
 | Snedseglet | *Snett* | Besök alla fyra nischerna. |
-| Gröna salen | *Grodorna* | Fånga fem grodor. De hör snabba steg. |
+| Gröna salen | *Grodorna* | Fånga fem grodor. |
 | Aerobadet | *Såpbubblor* | Spräck dem innan tiden är ute. |
-| Spiralen | *Trappan utan slut* | Gå upp till Lanternan, om du kan. |
+| Spiralen | *Trappan utan slut* | Gå upp till Lanternan. |
 | Lanternan | *Fyren* | Någon i Borgå blinkar åt dig. Blinka tillbaka lika många gånger. |
 | Manetbadet | *Manetkören* | Maneterna sjunger när du simmar under dem. |
 | Manetbadet | *Det perfekta åket* | Åk rutschkanan fem gånger. |
 | Värmegrottan | *De fem lyktorna* | Få alla att brinna samtidigt. |
-| Blå källan | *Håll andan* | Under ytan finns någon som inte har bråttom. |
+| Blå källan | *Håll andan* | — |
 | Vita trappan | *Den lilla dörren* | En av trapporna gör dig mindre. |
 | Rosa porten | *Ljusjakten* | Hinn fram till pelaren innan den slocknar. |
 | Rosa porten | *Efterbilden* | Stirra på pricken. |
-| Kakellabyrinten | *Fel karta* | ”Du är här” sitter på fel ställe. Lita på det. |
-| Regnskogssjön | *Sjön andas* | Det finns en lucka på botten, med ljus bakom. |
+| Kakellabyrinten | *Fel karta* | ”Du är här” sitter på fel ställe. |
+| Regnskogssjön | *Sjön andas* | Det finns en lucka på botten. |
 | Fotgången | *Någons fotspår* | Kliv i spåren innan de torkar. |
 | Långa kanalen | *Ett andetag* | Simma hela kanalen under vattnet. |
 | Strömmen | *Följ strömmen* | Det enda sättet är att inte göra någonting. |
@@ -214,7 +214,7 @@ A save from before the chase that has come further than the picture counts her a
 
 **The cult** (`cult.js`, `cultworld.js`, `oilcult.js`). Up in the control room there is nobody. As the player turns from the logbook, something grinds far below: a staircase stands open in the ground floor that was not there before. It leads through a passage to a round hall under the ground, where eight robed figures stand round a drum of arsenic among candles, chanting *Oleum nostrum*. Their hoods are empty. Behind the leader the wall is glass, and outside there is no rock: the hall hangs in an endless hollow, among other halls just like it. In it the cult's secret refinery stands on a floating island with another one upside down over it, a pipe winds from the one to the other, oil falls upwards, and far behind it all hangs a drop of oil with an eye in it. When the candles go out, so does all of that.
 
-Kneeling before the leader is what joins the player to them. The leader says that several of those who came to expose them now own the companies they investigated. Right after *Välkommen till familjen*, [Under raffinaderiet](../cinematics/under-the-refinery/SCRIPT.md) shows how a driver with one lorry becomes a transport magnate with the cult’s help. In the red book the next entry is the journalist’s. A gloved hand writes *Magnat*. The film has sound effects alone. Then the player gets up and walks out the way they came.
+Kneeling before the leader is what joins the player to them. The leader says that several journalists now own the companies they investigated. Right after *Välkommen till familjen*, [Under raffinaderiet](../cinematics/under-the-refinery/SCRIPT.md) shows how a driver with one lorry becomes a transport magnate with the cult’s help. In the film the red book’s next entry is the journalist’s. A gloved hand writes *affärsman* under *Framtida roll -*. The score and machinery fall silent when the eye opens. Then the player gets up and walks out the way they came.
 
 **The films** each have a camcorder on a tripod at their place (`camcorders.js`, `world/oil/oilcams.js`): the changing room's, warehouse 5's, the furnace's, Bensa's and the old office's. E at it (*Se film*) shows the film over the whole window, Esc skips it. They can be seen in any order and as often as one likes, by night and by day, and nothing in the mission waits for them. A camcorder whose film isn't rendered asks for nothing. Only two films play by themselves: Nightfall, and the cult's as one kneels. **The red book** on the desk at home has a page for each, once the player is one of the cult: a click plays that film again.
 

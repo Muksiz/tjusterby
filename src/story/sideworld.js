@@ -45,15 +45,15 @@ export function createSideWorld(K, hooks) {
   const lifted = { to: 0, cage: null, ding: false }
   function callLift(s) {
     const c = ctx.site.cage, at = c.y > (c.y0 + c.y1) / 2 ? 1 : 0, in_ = abs(me.x - LIFT.x) < .7 && abs(me.z - LIFT.z) < .75
-    if (!hooks.topped()) return tell('Hissen är låst uppifrån. Någon måste upp den andra vägen först.', 8)
+    if (!hooks.topped()) return tell('Hissen är låst uppifrån.', 8)
     lifted.to = in_ ? 1 - at : s.up ? 1 : 0; lifted.ding = true; sound('liftStart', { x: LIFT.x, y: c.y, z: LIFT.z, ref: 12 })
   }
 
   // ----- the race -----
   const pace = { x: 0, z: 0 }, race = createRace((what, t) => {
-    if (what === 'start') sound('raceStart'); else if (what === 'port') sound('raceGate'); else if (what === 'mal') { const best = !K.race || t < K.race; if (best) { K.race = Math.round(t * 10) / 10; kept(); boards.race.again(raceBoard) } sound(best ? 'win' : 'chime'); const n = raceTable(K.race).findIndex(r => r.you) + 1; tell(`${clock(t)}. ${best ? `Plats ${n} på tavlan${n === 1 ? '. Siv blir galen' : ''}.` : `Ditt bästa är ${clock(K.race)}.`}`, 7) } else tell(what === 'av' ? 'Man måste sitta på cykeln.' : 'Kaj var snabbare.', 4)
+    if (what === 'start') sound('raceStart'); else if (what === 'port') sound('raceGate'); else if (what === 'mal') { const best = !K.race || t < K.race; if (best) { K.race = Math.round(t * 10) / 10; kept(); boards.race.again(raceBoard) } sound(best ? 'win' : 'chime'); const n = raceTable(K.race).findIndex(r => r.you) + 1; tell(`${clock(t)}. ${best ? `Plats ${n} på tavlan.` : `Ditt bästa är ${clock(K.race)}.`}`, 7) } else tell(what === 'av' ? 'Man måste sitta på cykeln.' : 'Kaj var snabbare.', 4)
   }), boards = {}
-  const raceBoard = c => drawBoard(c, 'RÖRLOPPET', raceTable(K.race).map(r => [r.name, clock(r.time), r.you]), 'Start vid kritstrecket. Bara Nästecykel.')
+  const raceBoard = c => drawBoard(c, 'RÖRLOPPET', raceTable(K.race).map(r => [r.name, clock(r.time), r.you]), 'Start vid kritstrecket.')
   const bowlBoard = c => {
     if (bowl.playing) drawBowling(c, bowl, ROUNDS)
     else drawBoard(c, 'NATTSKIFTETS BOWLING', bowlTable(K.bowl).map(r => [r.name, String(r.points), r.you]))
@@ -110,7 +110,7 @@ export function createSideWorld(K, hooks) {
       tell(b === 'strike' ? 'STRIKE! 10 + 10' : b === 'sparr' ? `Spärr! ${a} + 5` : a ? `${a} ${a === 1 ? 'kona' : 'koner'}` : bowl.barrel.gone ? 'Ränna!' : 'Miss!', 1.15)
       boards.bowl.again(bowlBoard)
     } else if (what === 'klar') {
-      const best = a > K.bowl; if (best) { K.bowl = a; kept() } boards.bowl.again(bowlBoard); sound(best ? 'win' : 'chime'); tell(`${a} poäng. ${a > 78 ? 'Siv får fikat betalt i en månad. Av dig.' : best ? 'Personbästa.' : `Ditt bästa är ${K.bowl}.`}`, 7)
+      const best = a > K.bowl; if (best) { K.bowl = a; kept() } boards.bowl.again(bowlBoard); sound(best ? 'win' : 'chime'); tell(`${a} poäng. ${best ? 'Personbästa.' : `Ditt bästa är ${K.bowl}.`}`, 7)
     }
   })
 
@@ -184,7 +184,7 @@ export function createSideWorld(K, hooks) {
       }
       case 'bowla': bowl.start(); me.yaw = -PI / 2; me.pitch = -.14; boards.bowl.again(bowlBoard); return true
       case 'cistern': strike(s.n); if (!waits.some(w => w[2] === 'drums')) drums.hit(s.n); return true
-      case 'hogtalare': K.heard = true; kept(); play(.5, 0); tell('Och nu, för nattskiftet: Blinka lilla fackla.', 6); return true
+      case 'hogtalare': K.heard = true; kept(); play(.5, 0); tell('Och nu…', 6); return true
       default: return false
     }
   }

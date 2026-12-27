@@ -29,8 +29,8 @@ export const BENSA_LINES = {
   stold: ['', 'Katten tog kameran'],
   hungrig: ['Bensa', 'Mjau. (Det betyder: sill.)'],
   kamera: ['', 'Du har kameran tillbaka'],
-  famnen: ['Bensa', 'Mjau. (Det betyder: till huvudporten, tack. Du bär.)'],
-  hemma: [HUSSE, 'Bensa! Hon har kommit hem! Tack, tack, tack.'],
+  famnen: ['Bensa', 'Mjau. (Det betyder: till huvudporten, tack.)'],
+  hemma: [HUSSE, 'Bensa! Hon har kommit hem!'],
 }
 // what to do now, as Dagbok says it
 export const BENSA_GOALS = {

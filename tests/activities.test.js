@@ -21,7 +21,7 @@ import { HOLE, STORE, THEFT } from '../src/world/oil/oilstory.js'
 import * as oil from '../src/world/oil/oilmap.js'
 
 const get = (level, S, id) => activitiesOf(level, S).find(a => a.id === id), ids = (level, S) => activitiesOf(level, S).map(a => a.id)
-const whole = list => { expect(new Set(list.map(a => a.id)).size).toBe(list.length); for (const a of list) { expect(Object.keys(KINDS)).toContain(a.kind); for (const k of ['title', 'text', 'place']) expect([a.id, k, !!a[k]]).toEqual([a.id, k, true]); if (a.at) expect([a.id, Number.isFinite(a.at.x + a.at.z)]).toEqual([a.id, true]) } }
+const whole = list => { expect(new Set(list.map(a => a.id)).size).toBe(list.length); for (const a of list) { expect(Object.keys(KINDS)).toContain(a.kind); expect(typeof a.text).toBe('string'); for (const k of ['title', 'place']) expect([a.id, k, !!a[k]]).toEqual([a.id, k, true]); if (a.at) expect([a.id, Number.isFinite(a.at.x + a.at.z)]).toEqual([a.id, true]) } }
 
 describe('the refinery', () => {
   test('all of it from the start, but the blinking control building', () => {

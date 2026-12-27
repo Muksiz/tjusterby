@@ -24,14 +24,14 @@ export const MAILS = [
     id: 'naste', from: 'Redaktören', address: 'redaktoren@borgabladet.fi', subject: 'Hot tip', mission: 'naste', when: S => S.t >= TIP_AT,
     body: [
       'Hej!',
-      'Har du hört talas om arsenikskandalen 1975? Näste höll på att lasta 690 tunnor arsenikavfall ombord på sin tanker i Sköldvik. Lasten skulle dumpas i Sydatlanten. En hamnarbetare tipsade pressen, det blev rabalder och regeringen ingrep. Då kom det fram att Näste redan dumpat 400 tunnor i havet utanför Afrika.',
+      'Har du hört talas om arsenikskandalen 1975? Näste höll på att lasta 690 tunnor arsenikavfall ombord på sin tanker i Sköldvik. Lasten skulle dumpas i Sydatlanten. En hamnarbetare tipsade pressen, det blev rabalder och regeringen ingrep.',
       'https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali',
       'I morse ringde en visselblåsare på Näste. De tänker göra det igen. Den här gången är det Eagle S som ska lastas.',
       'Åk ut till raffinaderiet för att snoka. Jag vill ha bilder på Eagle S och på allt som tyder på att tipset stämmer.',
       'Huvudporten kan du glömma. Enligt visselblåsaren finns det ett hål i staketet på södra sidan vid raffinaderiets gamla del.',
       'Visselblåsaren väntar på dig högst upp i tornet i raffinaderiets sydvästra hörn.',
       '/Redaktören',
-      'PS. Rör ingenting. Slicka inte på något heller.',
+      'PS. Rör ingenting.',
     ],
   },
   {
@@ -40,12 +40,12 @@ export const MAILS = [
     id: 'gava', from: 'Familjen', address: 'familjen@naste.fi', subject: 'Grattis', when: (S, abed) => S.missions.naste.slept && !abed,
     body: [
       'God morgon!',
-      'Grattis. Du knäböjde som journalist och reste dig som magnat. Resten är bara en tidsfråga.',
-      `Alla som blir en av oss får en liten gåva att börja resan med. Vi har satt in ${DONATION} euro på ditt konto. Det räcker till fyra traktorer.`,
-      'Börja med hö. Det gjorde vi också.',
-      'Oleum nostrum. Oleum aeternum.',
+      'Grattis. Du knäböjde som journalist och reste dig som affärsman.',
+      `Alla som blir en av oss får en liten gåva att börja resan med. Vi har satt in ${DONATION} euro på ditt konto.`,
+      'Börja med hö.',
+      'Oleum nostrum.',
       '/Familjen',
-      'PS. Du behöver inte tacka oss. Vi hör av oss när det är dags.',
+      'PS. Du behöver inte tacka oss.',
     ],
   },
 ]
@@ -57,7 +57,7 @@ export const MISSIONS = {
   // (at: where the map's own files put the hall, which the story's page never loads.
   // no mail gives it, and nothing asks for it: from the morning after the first there is a bag by the door, and it is a
   // mission from when the player takes it)
-  simmaren: { title: 'Sista simmaren', place: 'Borgå Simhall', at: [1818, 400], world: 'simmaren', blurb: 'Du är stel efter natten. Simhallen öppnar klockan sex.', when: ({ missions: { simmaren: M } }) => M.out || M.begun || M.done },
+  simmaren: { title: 'Sista simmaren', place: 'Borgå Simhall', at: [1818, 400], world: 'simmaren', blurb: 'Simhallen öppnar klockan sex.', when: ({ missions: { simmaren: M } }) => M.out || M.begun || M.done },
 }
 
 // the levels whose mission is completed: from then on one gets to them straight from the map (drive.js TRAVEL)
@@ -111,7 +111,7 @@ const restoreFollow = k => k && typeof k === 'object' ? Object.fromEntries(Objec
 function restoreSwim(k) {
   const fresh = { ...freshSwim(), out: false }, num = (v, d) => Number.isFinite(v) ? v : d
   if (!k || typeof k !== 'object' || !SWIM_STEPS.includes(k.step)) return fresh
-  return { begun: !!k.begun, step: k.step, laps: num(k.laps, 0), dives: num(k.dives, 0), cleared: Array.isArray(k.cleared) ? [...new Set(k.cleared)].filter(id => gameOf(id)) : [], games: k.games && typeof k.games === 'object' ? k.games : {}, tint: [0, 1, 2].includes(k.tint) ? k.tint : null, who: num(k.who, 0), out: !!k.out }
+  return { begun: !!k.begun, step: k.step, laps: num(k.laps, 0), dives: num(k.dives, 0), cleared: Array.isArray(k.cleared) ? [...new Set(k.cleared)].filter(id => gameOf(id)) : [], games: k.games && typeof k.games === 'object' ? k.games : {}, tint: [0, 1, 2].includes(k.tint) ? k.tint : null, out: !!k.out }
 }
 
 // dt seconds at home (abed: in bed): the mails that came meanwhile

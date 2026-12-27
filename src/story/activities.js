@@ -3,7 +3,7 @@
 // worked out from the save, each text where the level already says it (naste.js, side.js, swim.js, swimgames.js). No DOM, no
 // three.js (tests/activities.test.js).
 //
-// An activity: { id, kind, title, place: the room or part it is in, text: what to do now, progress: '3 av 8' or '', done,
+// An activity: { id, kind, title, place: the room or part it is in, text: what to do now or '', progress: '3 av 8' or '', done,
 // at: where to go next, { x, z (the level's metres), room (its id, where the level has rooms), floor (the data center's) },
 // or null: nowhere to point at }.
 //

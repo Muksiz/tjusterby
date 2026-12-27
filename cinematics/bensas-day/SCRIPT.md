@@ -26,10 +26,8 @@ In the voice of an information film ([style](../ARKIVET.md#the-look)). The openi
 | When | Text |
 | --- | --- |
 | Open | `NÄSTE INFORMERAR` · `Nr 7: En medarbetare berättar` |
-| Beat 1 | `Arbetstid: flexibel.` |
-| Beat 2 | `Ansvarsområde: allt.` |
 | Beat 4 | `Tjänsteresa.` |
-| Close | `Näste. Vi trivs. Prrr.` |
+| Close | `Näste. Vi trivs.` |
 
 ## True and invented
 

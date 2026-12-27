@@ -5,19 +5,17 @@ export const cuts = { title: 0, ship: 4, pipe: 10, bath: 12, furnace: 18, pot: 2
 // Every line on the screen: [from, to, text]
 export const lines = [
   [4.3, 6.1, 'Det här är råolja.'],
-  [6.3, 9.7, 'Den har väntat på dig i miljoner år.'],
-  [12.8, 15.9, 'Först ett bad. Vattnet tar med sig saltet.'],
-  [18.7, 22.6, 'Sedan bastu. Ungefär 350 grader.'],
+  [12.8, 15.9, 'Vattnet tar med sig saltet.'],
+  [18.7, 22.6, 'Ungefär 350 grader.'],
   [24.2, 26.9, 'På ett svalt lock blir ånga till droppar.'],
-  [28, 31.8, 'En del av oljan förångas. Ångan stiger.'],
+  [28, 31.8, 'En del av oljan förångas.'],
   [32, 35.6, 'Ju högre upp, desto svalare.'],
   [37.4, 41, 'Lätta ämnen kondenserar högre upp.'],
   [41.5, 44, 'Tung olja har långa molekyler.'],
   [44.2, 46.7, 'Vi knäcker dem till kortare bitar.'],
   [47.4, 50.8, 'Med vätgas får vi bort svavel.'],
-  [51.4, 54.4, 'Vi blandar till bensin. Dags att tanka!'],
+  [51.4, 54.4, 'Vi blandar till bensin.'],
   [54.8, 56.9, 'Den väntade i miljoner år.'],
-  [57.2, 58.9, 'Nu är den slut.'],
 ]
 export const title = [0.5, 3.4, 'SÅ FUNKAR ETT RAFFINADERI', 'Näste förklarar på en minut']
 export const finis = [59, 'SLUT']

@@ -100,5 +100,7 @@ describe('what is next, over the view', () => {
     const main = nextOf(S, 'simmaren'), game = GAMES[0]
     S.follow.simmaren = game.id; expect(nextOf(S, 'simmaren')).toBe(game.how)
     M.cleared = [game.id]; expect(nextOf(S, 'simmaren')).toBe(main)
+    const sun = GAMES.find(g => g.id === 'solen')
+    S.follow.simmaren = sun.id; expect(nextOf(S, 'simmaren')).toBe(sun.name)
   })
 })
