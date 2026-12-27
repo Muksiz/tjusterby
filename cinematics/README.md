@@ -97,6 +97,16 @@ bun run render-film --film trailer2
 bun run storyboard --film trailer2
 ```
 
+## Så funkar ett raffinaderi
+
+[An educational minute](raffinering/SCRIPT.md) about how crude becomes petrol and diesel, following one drop through a museum model. It plays by the
+distillation unit where the skybridge ends, needs no song, and took the place of the archive's films 3 and 4.
+
+```sh
+bun run storyboard --film raffinering
+bun cinematics/render.js --film raffinering
+```
+
 ## Arkivet 1975
 
 Eight films for the side mission [Arkivet 1975](../docs/story-mode.md#side-missions). The game that plays them is built
@@ -107,14 +117,13 @@ Read [ARKIVET.md](ARKIVET.md) before making or editing a film.
 Specify both paths when overriding the default output. The renderer reads the score from the script's local path if present.
 
 ```sh
-bun cinematics/render.js --film arkivet-3-nattvakten --out ~/Videos/arkivet-3-nattvakten.mp4 --ship public/films/arkivet-3.mp4
+bun cinematics/render.js --film arkivet-5-gamla-delen --out ~/Videos/arkivet-5-gamla-delen.mp4 --ship public/films/arkivet-5.mp4
 ```
 
 | Film | Year | Plays at | What it tells |
 | --- | --- | --- | --- |
 | 1 [Farleden](arkivet-1-farleden/SCRIPT.md) | 1963 | South-west flare tower, 57 m up (−192, 413) | Surveyors mark a tanker channel and approve a depth they cannot measure |
 | 2 [Nya delen](arkivet-2-nya-delen/SCRIPT.md) | 1964–66 | Hydrogen unit's column, 32 m (−172, −95) | The first crude cargo comes ashore and the plant produces petrol and diesel |
-| 3 [Nattvakten](arkivet-3-nattvakten/SCRIPT.md) | 1968 | Crude distillation column, 65 m (−171, −338) | A chase up a tower while it is being built |
 | 4 [Fyrahundra](arkivet-4-fyrahundra/SCRIPT.md) | 1970 | Vapour recovery by the shore, 19 m (219, −95) | 400 drums are dumped off Africa |
 | 5 [Gamla delen](arkivet-5-gamla-delen/SCRIPT.md) | 1972 to today | Catalytic cracker, 50 m (23, 325) | The old works rust and the forest returns over fifty years in one shot |
 | 6 [Hemlig last](arkivet-6-hemlig-last/SCRIPT.md) | 1975 | Loading pumps by the quay, on the ground (214, −55) | The scandal as it really went, a race between a ship and a newspaper |
@@ -134,7 +143,7 @@ a second consignment comes back in 1975. The cult has the last film, and only th
 
 **Rules for all eight**
 
-- **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. Films 1 and 2 share the same drawing and framing. Film 5 looks across the same yard from the south in 3D using the game coordinates. Film 3 sees it from the other side.
+- **The view.** One camera, high up where the player stands in film 1, looks over the old part to all the rest. Films 1 and 2 share the same drawing and framing. Film 5 looks across the same yard from the south in 3D using the game coordinates.
 - **What is a ruin in the game is seen new.** Pumphus 3, the wagons, the small tanks, the settling basin, the pipe portals, the lorry and the column that fell. The player walks past them
   between the films, and should recognise each one.
 - **The little spruce** with the red ribbon is in films 1, 2, 4 and 7 (in the background), a little taller each time. Nobody ever says anything about it. **The sign** goes

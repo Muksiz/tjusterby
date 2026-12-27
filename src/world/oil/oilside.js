@@ -21,7 +21,6 @@ const T = FLARE_TOWER
 // y: the floor stood on, r: how near }.
 // inner: the tank's roof floats on the oil, far down inside the rim that y is; anywhere on it will do as well
 export const FILMS_AT = [
-  { n: 3, x: -171, z: -338, y: 64.6, r: 5 },
   { n: 5, x: 23, z: 325, y: 50.8, r: 5 }, { n: 7, x: 224, z: -359, y: 20.3, r: 20, inner: { y: 15.55, r: 13.5 } }, { n: 8, x: -204.9, z: 87.5, y: -11.4, r: 1.5 },
 ]
 

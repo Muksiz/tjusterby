@@ -8,7 +8,7 @@ import { hill, lift } from '../world/oil/oilground.js'
 const { sin, cos, tan, abs, hypot, min, max, PI, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 export const freshSide = () => ({
-  films: [], coffee: null, card: false, note: false, turned: 0, dark: false, quenched: false, race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
+  films: [], reels: {}, coffee: null, card: false, note: false, turned: 0, dark: false, quenched: false, race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
   cat: null, knocked: false, sauna: [], bathed: 0, vest: false, faults: [], diploma: false, birds: [],
 })
 export const COFFEE = ['fraga', 'kopp', 'klar'], CAT = ['efterlyst', 'spar1', 'spar2', 'hungrig', 'fisk', 'famnen', 'hemma']
@@ -20,7 +20,7 @@ function filmsSeen(list) { const o = []; for (const { n } of FILMS) { if (!Array
 export function restoreSide(o) {
   const f = freshSide(); if (!o || typeof o !== 'object') return f
   return {
-    films: filmsSeen(o.films), coffee: COFFEE.includes(o.coffee) ? o.coffee : null, card: !!o.card, note: !!o.note, turned: o.dark ? VALVES.length : 0, dark: !!o.dark, quenched: !!(o.quenched || o.dark), race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
+    films: filmsSeen(o.films), reels: Object.fromEntries(Object.keys(REELS).filter(k => o.reels?.[k]).map(k => [k, true])), coffee: COFFEE.includes(o.coffee) ? o.coffee : null, card: !!o.card, note: !!o.note, turned: o.dark ? VALVES.length : 0, dark: !!o.dark, quenched: !!(o.quenched || o.dark), race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
     tune: !!o.tune, heard: !!o.heard, cat: CAT.includes(o.cat) ? o.cat : null, knocked: !!o.knocked, sauna: some(o.sauna, SAUNA_THINGS.map(d => d.id)), bathed: num(o.bathed), vest: !!o.vest, faults: some(o.faults, FAULTS.map(d => d.id)), diploma: !!o.diploma, birds: some(o.birds, BIRDS.map(d => d.id)),
   }
 }
@@ -33,7 +33,6 @@ export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 60
 // red book; paw: signed by Bensa; loud: the line that is underlined twice): its page in the book at home (redbook.js); go: where
 // it is, as Dagbok says it: the way there, never what waits
 export const FILMS = [
-  { n: 3, title: 'Nattvakten', year: '1968', text: ['§3. Nytt torn i drift. Nästa blir högre.'], place: 'Råoljedestillationen', go: 'Klättra upp i den höga kolonnen vid råoljedestillationen, längst i nordväst' },
   { n: 5, title: 'Gamla delen', year: '1972', text: ['§5. Gamla delen: stängd tills vidare.'], place: 'Krackern', go: 'Klättra upp i krackern i söder' },
   { n: 7, title: 'Bensas dag', year: 'Idag', text: ['§7.', 'Justerat.'], paw: true, place: 'Cistern T-109', go: 'Gå uppför trappan till taket på cistern T-109, längst norrut vid stranden' },
   { n: 8, title: 'Under raffinaderiet', year: '1966 till idag', text: ['§8. Pressansvarig: vald.'], place: 'Under kontrollbyggnaden', go: 'Gå ner under kontrollhuset och fram till ledaren' },
@@ -46,6 +45,8 @@ export const REELS = {
   sakerhet: { title: 'Säkerhetsfilmen', file: 'films/sakerhet.mp4', leaf: { year: '1963', text: ['§1. Säkerheten kommer först.', '§2. Säkerheten är ditt eget fel.'] } },
   // (as the doors of warehouse 5 slam: storefilm.js. cinematics/enskeri/)
   enskeri: { title: 'Näste städar', file: 'films/enskeri.mp4', leaf: { year: '1975', text: ['§3. Lasten kom tillbaka.', 'Pressansvarig: BEHÖVS.'], loud: 1 } },
+  // (by the distillation unit, over the skybridge: unitfilm.js. cinematics/raffinering/)
+  raffinering: { title: 'Så funkar ett raffinaderi', file: 'films/raffinering.mp4', leaf: { year: '1974', text: ['§4. Hetta upp. Låt svalna. Sälj.'] } },
 }
 // a film by its name or its number in FILMS, and the book's pages: which film each shows
 export const filmOf = n => REELS[n] ?? FILMS[n]

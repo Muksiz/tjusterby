@@ -1,8 +1,10 @@
 // The films of Arkivet 1975 on the screen (src/story/films.js): fetched one at a time, found missing before anything is seen of
 // them, and the world put right again however one ends. What decides which and when is side.js's (tests/side.test.js)
 import { describe, expect, test } from 'bun:test'
-import { FILMS, PATIENCE, REELS } from '../src/story/side.js'
+import { FILMS, PATIENCE, REELS, STAY, freshSide, restoreSide } from '../src/story/side.js'
 import { LAMPS, NEAR, createStoreFilm } from '../src/story/storefilm.js'
+import { UNIT_AT, createUnitFilm } from '../src/story/unitfilm.js'
+import { hill, lift } from '../src/world/oil/oilground.js'
 import { createFilms } from '../src/story/films.js'
 import { playIntro } from '../src/story/intro.js'
 
@@ -30,8 +32,8 @@ describe('the films', () => {
   })
   test('the world stands still while it plays, and goes on after its end, Esc or a video that breaks half way', async () => {
     for (const [how, end, last] of [['ended', r => r.says('ended'), 'vidare'], ['error', r => r.says('error'), 'vidare'], ['esc', r => r.page.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' })), 'vidare esc']]) {
-      const r = rig(); r.F.state(3); r.says('canplay'); expect(r.F.state(3)).toBe('finns')
-      const over = r.F.play(3); await tick(); expect([how, r.F.on, r.body.kids.length, r.log]).toEqual([how, true, 1, ['still', FILMS[3].file]])
+      const r = rig(); r.F.state(1); r.says('canplay'); expect(r.F.state(1)).toBe('finns')
+      const over = r.F.play(1); await tick(); expect([how, r.F.on, r.body.kids.length, r.log]).toEqual([how, true, 1, ['still', FILMS[1].file]])
       r.F.drop(); expect(r.made[0].src).toBeDefined() // (not while it is seen)
       end(r); await over; await tick(); expect([how, r.F.on, r.body.kids.length, r.log.at(-1), r.made[0].src]).toEqual([how, false, 0, last, undefined])
     }
@@ -64,4 +66,29 @@ describe('the newsreel in warehouse 5', () => {
     let r = rig(() => 'saknas'); r.F.slam(); r.go(1); expect([r.log, r.dark, r.F.playing]).toEqual([['enskeri', 'slapp'], [], false])
     r = rig(() => 'hamtas'); r.F.slam(); r.go(PATIENCE - .3); expect(r.log).not.toContain('slapp'); r.go(5); expect([r.log, r.dark, r.F.playing]).toEqual([['enskeri', 'slapp'], [], false])
   })
+})
+
+// by the distillation unit, over the skybridge (src/story/unitfilm.js)
+describe('the film about how a refinery works', () => {
+  const here = { x: UNIT_AT.x, z: UNIT_AT.z, y: UNIT_AT.y + lift(UNIT_AT.x, UNIT_AT.z) + hill(UNIT_AT.x, UNIT_AT.z) }
+  function rig(there = () => 'finns', K = freshSide()) {
+    const log = []; let end = null, seen = 0
+    const F = createUnitFilm(K, { state() { if (log.at(-1) !== 'hamta') log.push('hamta'); return there() }, play(n) { log.push(`visa ${n}`); return new Promise((yes, no) => { end = { yes, no } }) }, drop() { log.push('slapp') } }, () => seen++)
+    return { F, K, log, get seen() { return seen }, stay(me, secs, how) { for (let t = 0; t < secs - 1e-6; t += .05) F.step(.05, me, how) }, async over(how) { end[how](new Error('mitt i')); await tick() } }
+  }
+  test('plays before the furnace, once, however it ends', async () => {
+    for (const how of ['yes', 'no']) {
+      const r = rig(); r.stay({ ...here, x: here.x - 20 }, 2); expect(r.log).toEqual(['hamta']); r.stay(here, STAY + .1); await tick(); expect([r.F.playing, r.log.at(-1), r.seen]).toEqual([true, 'visa raffinering', 0])
+      await r.over(how); expect([r.F.playing, r.seen, r.K.reels.raffinering]).toEqual([false, 1, true]); r.stay(here, 5); await tick(); expect(r.log.filter(l => l === 'visa raffinering').length).toBe(1)
+      expect(restoreSide(JSON.parse(JSON.stringify(r.K))).reels).toEqual({ raffinering: true })
+    }
+  })
+  test('not before the bridge, nor from the galleries above, at the wheel or in the air', async () => {
+    for (const [me, how] of [[here, { may: false }], [{ ...here, y: here.y + 6.3 }, {}], [here, { free: false }], [here, { air: true }]]) { const r = rig(); r.stay(me, 3, how); await tick(); expect([r.F.playing, r.seen]).toEqual([false, 0]) }
+  })
+  test('missing, or never here: passed without a word, and counted as seen', () => {
+    let r = rig(() => 'saknas'); r.stay(here, 1); expect([r.F.playing, r.seen, r.K.reels.raffinering]).toEqual([false, 1, true])
+    r = rig(() => 'hamtas'); r.stay(here, PATIENCE - .3); expect(r.seen).toBe(0); r.stay(here, 1); expect([r.F.playing, r.seen]).toEqual([false, 1])
+  })
+  test('has a page in the red book, and a save from before it is whole', () => { expect(REELS.raffinering.leaf.text.length).toBeGreaterThan(0); const old = freshSide(); delete old.reels; expect(restoreSide(old).reels).toEqual({}) })
 })

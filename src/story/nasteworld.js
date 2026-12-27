@@ -15,6 +15,7 @@ import { BACK, createCult } from './cult.js'
 import { createSideWorld } from './sideworld.js'
 import { createTipWorld } from './tipworld.js'
 import { createStoreFilm } from './storefilm.js'
+import { createUnitFilm } from './unitfilm.js'
 import { buildCult } from './cultworld.js'
 import { LINES, metThem } from './naste.js'
 
@@ -71,6 +72,8 @@ export function createNasteWorld(M, hooks) {
   const tip = createTipWorld(M, hooks)
   // the newsreel as warehouse 5's doors slam
   const reel = hooks.films && createStoreFilm(hooks.films, { black: k => hooks.black(k), lamp: () => ctx.sound('locker') })
+  // the film about how a refinery works, by the distillation unit
+  const lesson = hooks.films && createUnitFilm(M.kept.side, hooks.films, () => hooks.save())
   const side = createSideWorld(M.kept.side, { ...hooks, line: (l, secs) => hooks.line(l, secs), topped: () => M.kept.up, knelt: () => metThem(M.kept), taken: () => tip.busy || cult.kneeling || cult.dark || cult.black > 0 || !!hooks.taken?.() }), look = { cam: null }
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, feet = { x: 0, y: 0, z: 0, yaw: 0 }
   function pose() {
@@ -185,6 +188,7 @@ export function createNasteWorld(M, hooks) {
       if (M.shut && swung < 1.34) { swung = Math.min(1.34, swung + dt / SLAM); if (was < 1 && swung >= 1) { ctx.sound('slam'); reel?.slam() } }
       if (M.step === 'in' && M.open && !M.done) reel?.near(Math.hypot(me.x - DOORWAY.x, me.z - DOORWAY.z))
       reel?.step(dt)
+      lesson?.step(dt, me, { may: M.step === 'bron' || M.step === 'torn' || M.done, free: !ride && !me.on && !me.move && !side.busy && !tip.busy && !cult.kneeling && !cult.dark && !hooks.taken?.(), air: !!me.legs?.up })
       // (opened by the night guard, slowly)
       if (!M.shut && swung) swung = Math.max(0, Math.min(1, swung) - dt / SWING)
       if (!M.barred && freed < 1) freed = Math.min(1, freed + dt)

@@ -7,7 +7,7 @@ import { ball, blue, box, brown, clear, cotton, cream, cyl, dark, glass, group, 
 import { floors, ink } from './plan.js'
 import { clamp, ease, mix, ramp, random } from './studio.js'
 
-const { sin, cos, PI, abs, min, max, floor, hypot } = Math
+const { sin, cos, PI, abs, min, max } = Math
 export const WASH = { x: -15, y: 4.3, r: 2.6, l: 10 }, OVEN = { x: 1.5, w: 11, d: 6, y: 1.6, h: 8.4 }, TOWER = { x: 18, r: 3.3, top: 25.6 }
 export const CRACK = { x: 33, r: 2.7, y: 3.4, h: 9.6 }, SULPHUR = { x: 44, y: 4, r: 1.7, l: 7 }, ROAD = 8.6, LORRY = 52, PUMP = 66
 

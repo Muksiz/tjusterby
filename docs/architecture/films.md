@@ -40,6 +40,10 @@ Played once in a game ([story-mode.md](../story-mode.md)), as the intro is and b
 
 [Nightfall](../../cinematics/nightfall/README.md) runs 87.9 seconds at 1080p30. Its `main.js` builds a copy of the first mission with `buildOilWorld` and uses the mission hooks to dress it and pose the camera. Its `fullDetail` option disables distance switches on the site, vehicles, windsocks and vegetation for offline rendering. `crew.js` animates the three smokers and the office and laboratory staff. `fox.js` poses the fox across two shots. `office.js` paints the office screens and `bensa.js` poses the canteen cat. `set.js` and `vessels.js` add film scenery before the light bake. The optional `mission.models` hooks let `freight.js`, `eagle.js` and `flare.js` replace the pallets, anchors and flare jets for Nightfall. The mission's `parked` list controls the truck bays. Its `lighting` hook lets `light.js` light the ground and trees before their materials are built. Daylight lasts until the shot of the turning stars. `plan.js` cuts from the quiet introduction to the main gate at 26.61 seconds and times the rest to *Zenith*. `sound.js` skips four repeated bars after the gate. The renderer looks for `film.localSong` relative to the home directory (`~/Dropbox/Musik/zenith.flac` for Nightfall). An explicit `--song` takes precedence. Without the recording, `sound.js` renders the level's ambience instead.
 
+## The film about how a refinery works (`src/story/unitfilm.js`, `cinematics/raffinering/`)
+
+It belongs to the first mission (`side.js` `REELS.raffinering`) and plays once, by the furnace and column where the skybridge ends (`UNIT_AT`), when the player stands there on foot after having come over the bridge (step `bron` or later). It is fetched from `NEAR` m off. Seen, skipped or missing, `missions.naste.side.reels.raffinering` is then true, for whatever comes after it. The video is `public/films/raffinering.mp4`, 2560 × 1440 at 60 frames a second, in Three.js: a museum model made for the film alone, with its own light, lens and synthesised sound ([script and facts](../../cinematics/raffinering/SCRIPT.md)).
+
 ## The films of Arkivet 1975 (`src/story/films.js`, `redbook.js`)
 
 Eight films that play at eight places in the refinery ([story-mode.md](../story-mode.md#side-missions)). Built to [their own plan](../../cinematics/ARKIVET.md), their rendered videos go into `public/films/arkivet-1.mp4` to `arkivet-8.mp4` (not in git). The game needs no change when one is rendered.
@@ -90,7 +94,7 @@ The two-file `example/` film demonstrates the shared interface.
 ## Arkivet 1975
 
 The [series guide](../../cinematics/ARKIVET.md) covers the eight scripts. Only films 1 and 2 use the illustrated gallery on a
-Three.js plane. Film 3 begins the six fully 3D films with a separate 1968 refinery set. Film 5 keeps a single fixed view of a film-local model of the old works. The camera, seasonal growth, corrosion and
+Three.js plane. Film 5 keeps a single fixed view of a film-local model of the old works. The camera, seasonal growth, corrosion and
 collapses run on one clock in `arkivet-5-gamla-delen/`. Film 7 uses the game's story refinery for the present-day exteriors.
 Its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens. It finds the winding
 staircase from the seventh film marker in `FILMS_AT`. The archive reel composites that renderer's canvas under the same
