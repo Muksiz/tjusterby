@@ -2,7 +2,7 @@
 
 Näste shows how it chooses who gets to run a business. The film begins as the player kneels under the control building, immediately after the leader says *Välkommen till familjen*. It lasts 2 minutes 4 seconds.
 
-All the dealings and people in this story are fictional. There is no song or narration. The sounds of the offices above and the machinery below carry the cuts.
+All the dealings and people in this story are fictional. The score is John Carpenter’s *Wraith* from *Lost Themes*, with no narration. The sounds of the offices above and the machinery below carry the cuts.
 
 ## Shots
 
