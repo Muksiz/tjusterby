@@ -80,9 +80,8 @@ points to `Muksiz/tjusterby` instead (often `upstream`; see `git remote -v`). Is
   your own branch and don't open a pull request: the collecting branch gets one for everything. List the issues you
   finished so it can close them. The collecting agent runs the full test suite, not you
   (see Tests).
-  - Jani's setup (only for agents working for Jani): `jani-dev` in `~/Cyan/tjusterby` collects `jani-codex`,
-    `jani-antigravity`, `jani-dev-1` and `jani-dev-2`. The last two aren't bound to a specific agent. Their worktrees
-    are `~/Cyan/tjusterby-codex`, `-antigravity`, `-dev-1` and `-dev-2`.
+  - Jani's setup (only for agents working for Jani): `jani-dev` in `~/Cyan/tjusterby` collects `jani-codex` and
+    `jani-antigravity`. Their worktrees are `~/Cyan/tjusterby-codex` and `-antigravity`.
 - **Language.** Commit messages, code comments and pull request text in English; player-facing text in Swedish except for
   the in-car instrument displays (M5 and Supra), which use English.
 - **Rendered films stay out of git.** The videos the game plays are rendered for production (`bun run films`, then `bun run
