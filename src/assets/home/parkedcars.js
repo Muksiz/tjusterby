@@ -1,6 +1,7 @@
-// The player's car parked at home, on the gravel before the garage, its nose towards the road. The map's own model (assets/vehicles/), its many parts made two meshes, the paint and the rest, in the home's
-// light. It stands still: no beams, flames or steering. When it is away (story/cars.js) it is hidden.
+// The player's vehicle parked at home, on the gravel before the garage, its nose towards the road. The map's own model (assets/vehicles/), its many parts made two meshes, the paint and the rest, in the home's
+// light; Näste's own (nasterides.js, loaded when one stands here) keep their parts. It stands still: no beams, flames or steering. When it is away (story/cars.js) it is hidden.
 import * as THREE from 'three/webgpu'
+import { attribute } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { contactShadows } from './finish.js'
@@ -10,8 +11,32 @@ const RED = new THREE.Color(0x8a1018), CLEAR = new THREE.Color(0xd5dde4)
 
 const MODELS = { supra: supraCar }
 
+// one of Näste's, in the home's light
+async function buildParkedRide(S, kind) {
+  const { RIDES } = await import('../vehicles/nasterides.js')
+  const { x, y, z, w, d, ahead = 0, size = 1 } = HOME_LAYOUT[kind], car = RIDES[kind](), u = car.userData, { paint, glass, stick } = u.materials
+  const own = new Map([
+    [paint, S.light(S.plain({ vertexColors: true, metalness: .05 }), true)],
+    [glass, S.light(S.plain({ color: 0x0c1214, roughness: .06, transparent: true, opacity: .45, depthWrite: false }), true)],
+    [stick, S.light(S.plain({ map: stick.map, alphaTest: .5, roughness: .45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), true)],
+  ])
+  own.get(paint).roughnessNode = attribute('look', 'vec2').x.oneMinus().mul(.75).add(.2)
+  // (the truck is the map's tanker, in that one's materials: its colours are in its corners, but for the cab's paint)
+  const like = m => { if (!own.has(m)) own.set(m, S.light(S.plain({ vertexColors: true, color: m.color.clone(), roughness: .4, metalness: .1 }), true)); return own.get(m) }
+  for (const o of [...u.beam, ...u.flare]) o.removeFromParent()
+  // (always seen near)
+  car.traverse(o => { if (o.isLOD) { o.autoUpdate = false; o.levels[1].object.visible = false } if (own.has(o.material) || o.isMesh && o.material.vertexColors) o.material = like(o.material) })
+  u.rear.emissiveIntensity = 0
+  u.tilt({ lean: -.09, tip: 0, up: 0, dive: 0, sway: 0 }); u.roll?.(0, .3, false)
+  car.position.set(x, y, z + ahead); car.rotation.y = -Math.PI / 2; car.scale.setScalar(size)
+  const group = new THREE.Group(); group.name = 'home-' + kind
+  group.add(car, contactShadows([[x, y + .008, z, w * .67, d * .59, kind === 'bike' ? .35 : .75]]))
+  return group
+}
+
 // kind: one of homeplan.js CARS
-export function buildParkedCar(S, kind) {
+export async function buildParkedCar(S, kind) {
+  if (!MODELS[kind]) return buildParkedRide(S, kind)
   const { x, y, z, w, d } = HOME_LAYOUT[kind], car = MODELS[kind](), { exterior, materials, rear } = car.userData
   car.position.set(x, y, z); car.rotation.y = -Math.PI / 2; car.updateMatrixWorld(true)
   const paint = [], rest = []

@@ -45,7 +45,7 @@ export function buildPinkNoise(ctx, secs = 7) {
 }
 
 // Custom smooth harmonic waveforms (replaces harsh digital sawtooth/square oscillators).
-function buildWaves(ctx) {
+export function buildWaves(ctx) {
   if (!ctx.createPeriodicWave) return { voice: null, brass: null, warm: null }
   const make = (n, fn) => {
     const re = new Float32Array(n + 1), im = new Float32Array(n + 1)

@@ -32,7 +32,7 @@ function init() {
   // white noise, and brown noise (white, integrated) for the deep rumbles; long enough not to be heard looping
   const n = ctx.sampleRate * 7
   noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate); brownBuf = ctx.createBuffer(1, n, ctx.sampleRate)
-  engineBus = { ctx, out: sfxBus, noise: noiseBuf }
+  engineBus = { ctx, out: sfxBus, noise: noiseBuf, brown: brownBuf }
   levelBus = { ctx, sfx: sfxBus, amb: ambBus, noise: noiseBuf, brown: brownBuf }
   const d = noiseBuf.getChannelData(0), b = brownBuf.getChannelData(0)
   let y = 0

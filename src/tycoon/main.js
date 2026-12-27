@@ -32,6 +32,7 @@ import {
 } from './game.js'
 import { freightShown } from './caps.js'
 import { speedo } from './speedo.js'
+import { drivetrain } from '../world/m5drive.js'
 import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish } from './paper.js'
@@ -664,7 +665,7 @@ addEventListener('keydown', e => {
 let steering = null, touch = null
 function touchUI() {
   touch ??= createTouch({ view: () => $('.gl3d') })
-  touch.mode(paused ? null : steering === 'walk' || steering === 'drive' ? steering : OUT ? 'above' : null)
+  touch.mode(paused ? null : steering && steering !== 'crash' && steering !== 'leave' ? steering : OUT ? 'above' : null)
 }
 function walkUI(st) {
   const game = $('.game')
@@ -681,13 +682,16 @@ function walkUI(st) {
   }
   const crashed = st?.mode === 'crash'
   steering = st?.mode ?? null
+  // (Näste's van and bicycle have the buttons they have at the refinery: touch.js)
+  if (steering === 'drive') steering = { van: 'van', truck: 'van', bike: 'ride' }[st.carKind] ?? steering
   touchUI()
   const drive = st?.mode === 'drive'
   // (on foot only beside a car of one's own; a crash shows no words at all)
   $('#fpbar').hidden = crashed || !drive && !st?.near
   if (!st || crashed) return
   $('#fpcar').setAttribute('aria-pressed', String(drive))
-  $('#fpcart').textContent = drive ? 'Kliv ur' : 'Kör'
+  const bike = (drive ? st.carKind : st.near) === 'bike'
+  $('#fpcart').textContent = drive ? bike ? 'Kliv av' : 'Kliv ur' : bike ? 'Cykla' : 'Kör'
   // (both E and F get in; only F gets out)
   $('#fpcare').hidden = drive
 }
@@ -743,6 +747,18 @@ function mapEditsKept() {
 const nextFrame = () => new Promise(r => requestAnimationFrame(r))
 
 const engine = createEngineSound(engineAudio)
+// Näste's own out on the map sound as they do at the refinery: the diesel (loaded with the van or the truck), the horn, the
+// bell, the air brake and the freewheel (ridesound.js, loaded with any of them)
+let diesel = null, rides = null
+const motor = { rpm: 0, load: 0, speed: 0, slack: 0, outside: false, pitch: 1 }
+function rideSound(car, cockpit, distance) {
+  const mine = car && !distance ? car : null, truck = mine?.kind === 'truck', van = truck || mine?.kind === 'van'
+  if (van && !diesel) diesel = import('../audio/vansound.js').then(m => { diesel = m.createVanSound(engineAudio) })
+  if (mine && !rides) rides = import('../audio/ridesound.js').then(m => { rides = m.createRideSound(engineAudio) })
+  if (van) { const b = mine.box; motor.pitch = truck ? .5 : 1; motor.rpm = b.rpm / motor.pitch; motor.load = b.load; motor.speed = Math.abs(mine.v) * 1.35 / 23; motor.slack = b.age < b.duration ? 1 : 0; motor.outside = !cockpit }
+  diesel?.update?.(van ? motor : null)
+  rides?.update?.(mine)
+}
 const cabinAudio = new URLSearchParams(location.search).has('cabinAudio')
 
 async function boot() {
@@ -769,7 +785,11 @@ async function boot() {
         outsideLocked = locked },
       onDoor: doorUI,
       onRecover: recoverUI,
-      onDrive: (car, cockpit, distance) => engine.update(car, cockpit || (cabinAudio && !distance), distance),
+      onDrive: (car, cockpit, distance) => {
+        const ride = car && drivetrain(car.kind).plain
+        rideSound(ride ? car : null, cockpit, distance)
+        engine.update(ride ? null : car, cockpit || (cabinAudio && !distance), distance)
+      },
       onImpact: imp => sfx(imp.fatal ? 'carCrash' : 'carBump', imp.severity),
       onSplash: k => sfx('carSplash', k),
       // the raggare's meetup at Kungsporten (vehicles.js): only the news

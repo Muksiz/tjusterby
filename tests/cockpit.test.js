@@ -87,7 +87,7 @@ test('switching view keeps the same driven car and restores its exterior on exit
   fp.frame(.016)
   const model = scene.children[0], car = fp.driven
   // (what presses the grass down: pressed.js)
-  expect(fp.models).toEqual([model, null])
+  expect(fp.models).toEqual([model])
   const children = model.children.length - 1
   // (one gets in to the driver's own view)
   expect(fp.cockpit).toBe(true)

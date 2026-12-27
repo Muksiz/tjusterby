@@ -6,7 +6,7 @@ import * as THREE from 'three/webgpu'
 import { createFirstPerson } from '../src/world/firstperson.js'
 import { inWater, sink, sinkAll, sinkStep } from '../src/world/sink.js'
 import { DEEP, KMH, createCar, createSurface, driveStep, solidGrid } from '../src/world/walk.js'
-import { HOME_SLOTS, carsOut, freshCars, place, recall } from '../src/story/cars.js'
+import { HOME_SLOTS, carsOut, freshCars, freshGarage, place, recall } from '../src/story/cars.js'
 
 const DT = 1 / 60
 // a beach along x = 20: the bottom slopes down from there to `deep` under the water, whose surface is at `top`
@@ -110,7 +110,7 @@ describe('the player in it', () => {
     expect(fp.drive('supra', true)).toBe(true); expect(fp.mode).toBe('walk'); expect(-g(fp.state().me.x)).toBeLessThan(DEEP)
   })
   test('there still when the map is opened again, until it is recalled', () => {
-    const { fp, swim, run } = setup(), S = { cars: freshCars() }
+    const { fp, swim, run } = setup(), S = { cars: freshCars(), garage: freshGarage() }
     swim(); fp.leave(true)
     place(S, 'supra', fp.cars().supra)
     expect(S.cars.supra.sunk).toBe(true)

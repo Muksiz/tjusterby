@@ -295,7 +295,7 @@ describe('the house as a place (homeworld.js)', () => {
   })
 
   test('a car that is away is not there; the button in the garage brings the Supra back', async () => {
-    const calls = [], { place, states } = await build({ cars: { supra: false }, onDrive: k => calls.push(k), onRecall: k => calls.push('recall ' + k) }), { supra, recall } = HOME_LAYOUT, car = place.scene.getObjectByName('home-supra')
+    const calls = [], { place, states } = await build({ car: { kind: 'supra', home: false }, onDrive: k => calls.push(k), onRecall: k => calls.push('recall ' + k) }), { supra, recall } = HOME_LAYOUT, car = place.scene.getObjectByName('home-supra')
     expect(car.visible).toBe(false)
     place.look(supra.x + 1.4, supra.z, Math.PI / 2)
     expect(place.interact()).toBe(false)

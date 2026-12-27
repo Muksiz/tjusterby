@@ -32,6 +32,7 @@ import { rowPlan } from './game.js'
 import { KERB, keepOff } from './roundabouts.js'
 import { tendedFields, ROW_GAP } from './cropplan.js'
 import { header } from '../assets/vehicles/header.js'
+import { SIZES } from './walk.js'
 
 // articulate(o, on): steer an articulated truck (o.userData.trailer: a tractor and its semi-trailer) by its axles (or a
 // rigid one with o.userData.axles, the bus, by them: dragAxles), o
@@ -3466,7 +3467,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       for (const playerCar of playerCars) movers.push({
         x: playerCar.x, y: playerCar.y, z: playerCar.z,
         hx: Math.cos(playerCar.h), hz: -Math.sin(playerCar.h),
-        half: 2.3, hw: .95, v: Math.abs(playerCar.v), ref: playerRef,
+        half: SIZES[playerCar.kind].half, hw: SIZES[playerCar.kind].hw, v: Math.abs(playerCar.v), ref: playerRef,
       })
       // (the queues at the lights: the cars on the roads and the trucks and buses, which count double)
       lightLoad.length = 0

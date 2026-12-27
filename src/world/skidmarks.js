@@ -2,6 +2,7 @@
 // One pooled InstancedMesh draw call, built lazily on first skid, hidden when empty, zero GC per frame.
 import * as THREE from 'three/webgpu'
 import { abs, attribute, float, pow, saturate, uv } from 'three/tsl'
+import { carSpec } from './walk.js'
 
 export const SKID_MAX = 280
 export const SKID_LIFE = 14
@@ -83,12 +84,12 @@ export function createSkidMarks(scene) {
       breakTrails()
       return 0
     }
-    const isSupra = car.kind === 'supra'
+    const { awd, wheels: [frontX, rearX, halfTrack] } = carSpec(car)
     const slip = Math.abs(car.slip || 0)
     const spin = car.spin || 0
     const hardBrake = braking && car.abs ? .85 : braking && Math.abs(car.accel || 0) > 6 ? .55 : 0
     const rearI = Math.min(1, Math.max(spin * 1.15, slip > .11 ? (slip - .11) * 2.2 : 0, hardBrake * .75))
-    const frontI = Math.min(1, Math.max(hardBrake * .85, slip > .24 ? (slip - .24) * 1.6 : 0, !isSupra ? spin * .45 : 0))
+    const frontI = Math.min(1, Math.max(hardBrake * .85, slip > .24 ? (slip - .24) * 1.6 : 0, awd ? spin * .45 : 0))
     if (rearI <= .12 && frontI <= .14) {
       breakTrails()
       return 0
@@ -102,10 +103,7 @@ export function createSkidMarks(scene) {
     const maxA = snow ? .48 : loose ? .44 : wet ? .34 : .58
 
     const fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
-    const rearX = isSupra ? -1.07 : -1.27
-    const frontX = isSupra ? 1.15 : 1.44
-    const halfTrack = isSupra ? .72 : .76
-    const width = isSupra ? .29 : .31
+    const width = { m5: .31, supra: .29, van: .2 }[car.kind] ?? .3
 
     let stamped = 0
     for (let i = 0; i < 4; i++) {

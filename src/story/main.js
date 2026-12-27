@@ -34,7 +34,8 @@ import '../touch.css'
 import '../tycoon/bladet.css'
 import { hasCamera } from './bensa.js'
 import { createNaste, overText } from './naste.js'
-import { CAR, carHome, place, recall } from './cars.js'
+import { CAR, CARS, CAR_NAMES, arrive, carHome, choose, has, place, recall, take } from './cars.js'
+import { OIL_OUT } from '../world/oilentry.js'
 import { PLACES } from './places.js'
 import { createSwimHud } from './swimhud.js'
 import { GAMES } from './swimgames.js'
@@ -121,7 +122,7 @@ function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; ret
 const queued = []
 // (walking: in first person out there, not over the map; atWheel: the car driven, or null)
 let film = false, walking = false, atWheel = null
-function clearHud() { hideTodo(); for (const id of ['#artdlg', '#bookdlg']) if ($(id).open) $(id).close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; for (const id of ['#black', '#flash']) for (const a of $(id).getAnimations()) a.cancel(); $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
+function clearHud() { hideTodo(); for (const id of ['#artdlg', '#cardlg', '#bookdlg']) if ($(id).open) $(id).close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; for (const id of ['#black', '#flash']) for (const a of $(id).getAnimations()) a.cancel(); $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
 
 // ---------- the renderer ----------
 let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false
@@ -165,7 +166,7 @@ const switcher = createPlaceSwitch(PLACES, {
     const made = await PLACES[id].load(), make = async o => putBack(await withSteps(await made(o), id))
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: id === 'home' && !!S.clock && seasonOf(S.clock) === 'winter', progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return S.missions.naste.slept && !S.missions.simmaren.out }, onTake: takeBag }, book: S.missions.naste.end ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: S.missions.naste.end === 'kna' }, cars: { supra: carHome(S, 'supra') }, onRecall: kind => { const away = recall(S, kind); save(); return away }, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return S.missions.naste.slept && !S.missions.simmaren.out }, onTake: takeBag }, book: S.missions.naste.end ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: S.missions.naste.end === 'kna' }, car: { kind: S.garage.chosen, home: carHome(S) }, onRecall: () => { const away = recall(S); save(); return away }, onFleet: openFleet, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
     if (id === 'ute') { film = walking = false; atWheel = null; await pc.turnOff(); save(); return made({ box: $('#view'), S, kept: backTo?.at, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${backTo ? 'Laddar om…' : PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
@@ -178,7 +179,7 @@ const switcher = createPlaceSwitch(PLACES, {
     })
     naste.begin(!!backTo); save()
     nasteWorld = null
-    return make({ ...common, audio: levelAudio, onSound: null, naste, day, carView, onExit: () => {}, hooks: { from: wayIn, ready: w => nasteWorld = w, line, kneel: on => { $('#shoot').hidden = on || !hasCamera(S.missions.naste) }, camera: on => { $('#shoot').hidden = !on }, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, films, taken: () => busy || !$('#paper').hidden || !$('#note').hidden || !$('#line').hidden && !!$('#who').textContent, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = true; leaveFor('ute', how) } } })
+    return make({ ...common, audio: levelAudio, onSound: null, naste, day, carView, onExit: () => {}, hooks: { from: wayIn, ready: w => nasteWorld = w, line, kneel: on => { $('#shoot').hidden = on || !hasCamera(S.missions.naste) }, camera: on => { $('#shoot').hidden = !on }, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, films, taken: () => busy || !$('#paper').hidden || !$('#note').hidden || !$('#line').hidden && !!$('#who').textContent, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: (how, ride) => { naste.leave(); after = true; if (ride) take(S, ride, OIL_OUT); leaveFor('ute', how, ride) } } })
   },
   async prepare(p) {
     if (p.frame) return
@@ -236,7 +237,7 @@ function setOff(at, drive = null) {
   return leaveFor('ute', at, drive)
 }
 // into the car at home, and off
-const driveOff = (kind = CAR) => setOff('hem', kind)
+const driveOff = (kind = S.garage.chosen) => setOff('hem', kind)
 async function go(to) {
   if (busy) return
   busy = true; keys.clear()
@@ -336,6 +337,8 @@ function heardOutside(m) {
   // (kept at once: it never plays again, however this ends)
   if (m.film === 'fade') { film = S.missions.naste.nightfall = true; save(); nightfall.fade() }
   if (m.film === 'play') { for (const k in m.cars) place(S, k, m.cars[k]); nightfall.play() }
+  // (one of Näste's has come all the way to Tjusterby: the player's now)
+  if (m.arrived) { const fresh = arrive(S, m.arrived); save(); if (fresh) line(['', `Nu är ${CAR_NAMES[m.arrived]} din. Byt fordon i garaget.`]) }
   if (m.clock) S.clock = readClock(m.clock) ?? S.clock
   if (m.tod !== undefined) { S.tod = m.tod; if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() } }
   if (m.seen && !S.missions.naste.nightfall && !S.missions.naste.done) nightfall.ready()
@@ -369,8 +372,22 @@ $('#artdlg').addEventListener('change', e => {
   saveArt(art)
   switcher.place?.setArt?.(art)
 })
-$('#artdlg').addEventListener('close', () => { if (switcher.id === 'home' && !pc.open && !busy) lock.want(true) })
-$('#artdlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close() })
+// The vehicles on the clipboard in the garage (cars.js): the one chosen stands on the drive. In the same look, pictures only;
+// one the player has yet to bring home is dark. The pictures: scripts/garageart.js
+function openFleet() {
+  keys.clear(); lock.want(false)
+  const dlg = $('#cardlg')
+  $('#carpick').innerHTML = CARS.map(k => `<label class="${has(S, k) ? '' : 'none'}" style="--a:1.5"><input type="radio" name="car" value="${k}"${has(S, k) ? '' : ' disabled'}${k === S.garage.chosen ? ' checked' : ''}><img src="${import.meta.env.BASE_URL}garage/${k}.webp" alt="${has(S, k) ? CAR_NAMES[k] : 'Saknas'}"></label>`).join('')
+  if (!dlg.open) dlg.showModal()
+}
+$('#cardlg').addEventListener('change', e => {
+  if (!choose(S, e.target.value)) return
+  save(); switcher.place?.setCar?.(S.garage.chosen)
+})
+for (const id of ['#artdlg', '#cardlg']) {
+  $(id).addEventListener('close', () => { if (switcher.id === 'home' && !pc.open && !busy) lock.want(true) })
+  $(id).addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close() })
+}
 
 // The red book on the desk at home (redbook.js), whose pages play the films again
 let redBook = null
@@ -442,7 +459,7 @@ setInterval(() => {
   showSpeed(p?.speedo ?? null)
   touch.mode(touchMode(), !!steps)
   if (focus.away) freeze()
-  else if (atWheel && !S.carTold) tellCar()
+  else if (atWheel === CAR && !S.carTold) tellCar()
   if (!p || still() || filming()) return
   timers.step(dt * 1000)
   if ((todoIn -= dt) <= 0) { todoIn = .4; drawTodo() }
@@ -479,7 +496,7 @@ function showMap(box, at) {
 // ---------- the pause menu ----------
 const pause = $('#pause')
 // the art catalogue or the red book is open; the house goes on behind it
-const dialogUp = () => $('#artdlg').open || $('#bookdlg').open
+const dialogUp = () => $('#artdlg').open || $('#cardlg').open || $('#bookdlg').open
 // the pause menu, the question at the edge of the garden or the car's keys are up; the game stands still, behind one of them or because the player is away
 const menuUp = () => pause.open || leave.open || carBox.open, still = () => menuUp() || frozen || films.on
 let frozenEffects = [], resizePending = false, pausedAt = -1e9
@@ -528,7 +545,7 @@ function askLeave() {
   hold()
   leave.ask()
 }
-// The first time at the wheel out on the map: what the car's keys do, once there is nothing in the way of it
+// The first time at the wheel of the player's own car out on the map: what its keys do, once there is nothing in the way of it
 // (?nobudget: not in scripts and measurements)
 const carBox = createCarBox($('#carbox'), { closed: goOn })
 function tellCar() {

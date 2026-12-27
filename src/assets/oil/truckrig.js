@@ -12,7 +12,7 @@ import { TRUCK_CAB, buildTruckCab, buildTruckSteering } from './truck.js'
 const { H } = KINDS.truck
 // the axles in the model's units, from the tractor's own origin and from the kingpin; a wheel reaches no farther than ROUND
 // from its axle, and stands outside of INNER
-const AXLES = { cab: [5.725, 2.147], tank: [-4.727 - KINGPIN, -5.946 - KINGPIN] }, HUB = .4965, ROUND = .505, INNER = .6
+export const AXLES = { cab: [5.725, 2.147], tank: [-4.727 - KINGPIN, -5.946 - KINGPIN] }, HUB = .4965, ROUND = .505, INNER = .6
 // a model's geometry g cut in two on the same corners: its wheels ([axle][left, right]) and the rest
 export function cutWheels(g, axles) {
   const P = g.attributes.position.array, I = g.index.array, rest = [], wheels = axles.map(() => [[], []])

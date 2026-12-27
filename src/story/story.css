@@ -180,7 +180,11 @@ button.mark:focus-visible i{outline:3px solid #fff;outline-offset:2px}
 .artcat label:hover img{outline:2px solid color-mix(in srgb,var(--wash) 55%,transparent)}
 .artcat input:checked+img{outline:3px solid var(--quality)}
 .artcat input:focus-visible+img{outline:3px solid var(--text)}
-body:has(#artdlg[open])>.hud{visibility:hidden}
+/* the vehicles in the garage, likewise (openFleet): one that isn't the player's yet only as its shape */
+.fleet img{object-fit:contain;padding:6%;box-sizing:border-box}
+.fleet .none{cursor:default}
+.fleet .none img{filter:brightness(0);opacity:.45;outline:none!important}
+body:has(#artdlg[open],#cardlg[open])>.hud{visibility:hidden}
 @media(max-height:560px){.artcat{--pad:14px;--h:min((100dvh - 150px)/(var(--rows) + .8),(min(100vw,900px) - 90px)/(var(--cols)*1.5))}.artcat>div{gap:14px}.artcat legend{margin-bottom:6px;font-size:14px}}
 @media(max-width:560px){.artcat{margin:auto}}
 @media(prefers-reduced-motion:no-preference){.artcat[open]{animation:pauseIn .28s cubic-bezier(.2,.8,.2,1)}}

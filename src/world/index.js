@@ -1311,7 +1311,8 @@ export async function createWorld(container, hooks, opts = {}) {
       if (fp.driven && !mods(e) && !typing(e) && driveKey(fp.driven.box, e.code, e.repeat)) { e.preventDefault(); return }
       if (e.code === 'KeyC' && fp.mode === 'drive' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
       if (e.code === 'KeyF' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
-      if (fp.mode === 'walk' && keys.legs(e, typing(e))) { e.preventDefault(); return }
+      // (and Space brakes the bicycle)
+      if ((fp.mode === 'walk' || fp.carKind === 'bike' && fp.mode === 'drive') && keys.legs(e, typing(e))) { e.preventDefault(); return }
       if (e.code === 'Space' && !typing(e)) { e.preventDefault(); if (!e.repeat && fp.mode === 'crash') fp.skipCrash(); return }
     }
     if (e.code === 'Space' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) spaceTap(); return }
@@ -2423,7 +2424,9 @@ export async function createWorld(container, hooks, opts = {}) {
     get driveBox() { return fp.driven?.box ?? null },
     // (the car driven is seen from its driver's seat)
     get cockpit() { return fp.cockpit },
-    // the player's cars out on the map: { m5, supra }, each { x, z, h, board } or null; and into one of them from the map
+    // the player's cars out on the map, by kind (walk.js SIZES), each { x, z, h, board } or null; and into one of them from the map
+    // (prepareCars: first, for the kinds that will be out: null, or a promise when there is something to load)
+    prepareCars: kinds => fp.prepare(kinds),
     setCars: at => fp.setCars(at),
     cars: () => fp.cars(),
     driveCar: (kind, instant = false) => !travelling && !cine && !roadEd && fp.drive(kind, instant),

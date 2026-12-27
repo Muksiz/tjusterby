@@ -95,7 +95,7 @@ describe('the places', () => {
 describe('out on the map', () => {
   const world = (putBack = async () => true) => {
     const W = { log: [], at: { board: 'main', fp: { mode: 'walk', x: 5, y: 1, z: 6 }, view: {} } }
-    return Object.assign(W, { host() {}, setCars: c => { W.set = c }, cars: () => ({ m5: null, supra: { x: 1, z: 2, h: 3, board: 'main' } }), driveCar: (...a) => { W.log.push(['drive', ...a]); return true }, enterWalk: (...a) => { W.log.push(['walk', ...a]); return true }, keep: () => W.at, putBack: a => { W.log.push(['back', a]); return putBack() } })
+    return Object.assign(W, { host() {}, prepareCars: () => null, setCars: c => { W.set = c }, cars: () => ({ m5: null, supra: { x: 1, z: 2, h: 3, board: 'main' } }), driveCar: (...a) => { W.log.push(['drive', ...a]); return true }, enterWalk: (...a) => { W.log.push(['walk', ...a]); return true }, keep: () => W.at, putBack: a => { W.log.push(['back', a]); return putBack() } })
   }
   test('the frame tells where the player is, and the next one puts them there, with the cars and the hour', async () => {
     const a = world(), o = goOutside(a, new URLSearchParams('at=hal&tod=0.6')), kept = json(o.keep())
@@ -113,5 +113,22 @@ describe('out on the map', () => {
         expect(a.log.map(l => l[0])).toEqual(['back', 'walk'])
       }
     } finally { console.error = error }
+  })
+  test("one of Näste's becomes the player's as it is driven into Tjusterby, and the Supra stands out no longer", async () => {
+    const was = ['window', 'parent', 'location'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]), said = []
+    const put = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true })
+    put('window', globalThis); put('location', { origin: 'x' }); put('parent', { postMessage: m => said.push(m) })
+    try {
+      const a = world(), cars = { supra: { x: 860, z: 1745, h: 0, board: 'main' }, van: { x: 753, z: 1552, h: 3, board: 'main' } }, prepared = []
+      let guest
+      Object.assign(a, { prepareCars: k => { prepared.push(...k); return Promise.resolve() }, setCars: c => { a.set = c }, cars: () => a.set, host: make => { guest = make({ scene: { add() {} }, emit: { add: () => ({}) }, ground: () => 0, board: () => 'main', map: () => null }) } })
+      const o = goOutside(a, new URLSearchParams({ at: 'port', done: '1', drive: 'van', mine: 'supra', cars: JSON.stringify(cars) }))
+      await o.ready
+      expect(prepared).toEqual(['supra', 'van']); expect(a.set).toEqual(cars); expect(a.log).toEqual([['drive', 'van', true]])
+      const drive = (x, z) => guest.update(.1, { body: { x, z }, mode: 'drive', carKind: 'van', driven: null, state: () => ({ mode: 'drive', car: { h: 0 } }) }), arrived = () => said.filter(m => m.arrived)
+      drive(800, 1000); expect(arrived()).toEqual([]); expect(o.keep().mine).toBe('supra')
+      drive(910, 560); drive(910, 550)
+      expect(arrived()).toMatchObject([{ arrived: 'van' }]); expect(Object.keys(a.set)).toEqual(['van']); expect(o.keep().mine).toBe('van')
+    } finally { for (const [k, d] of was) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k] }
   })
 })

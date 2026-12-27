@@ -7,7 +7,7 @@ import { HIGH_LEGS, createLegs, legsStep, legsFloor, legsPace } from '../legs.js
 import { DAY_T, EVENING_T, MORNING_T, NIGHT_T } from '../daytime.js'
 import { curveAt } from '../geo.js'
 import { solidGrid } from '../walk.js'
-import { CARS, HOME_LAYOUT } from './homelayout.js'
+import { CARS, CAR_NAMES, HOME_LAYOUT } from './homelayout.js'
 
 export { CARS, HOME_LAYOUT }
 
@@ -58,8 +58,11 @@ export const HOME_INTERACTABLES = [
   { id: 'book', x: HOME_LAYOUT.book.x, z: HOME_LAYOUT.book.z, r: 1.5, aim: true, label: 'Öppna' },
   { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig' },
   { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: OPEN_SHUT },
-  { id: 'supra', x: HOME_LAYOUT.supra.x, z: HOME_LAYOUT.supra.z, r: 2.4, aim: true, label: 'Kör' },
-  { id: 'recall', x: HOME_LAYOUT.recall.x, z: HOME_LAYOUT.recall.z, r: 1.6, aim: true, label: 'Hämta Supran' },
+  // (the player's vehicles: one longer than the first is got into from all along it)
+  ...CARS.map(k => { const { x, z, d } = HOME_LAYOUT[k], e = Math.max(0, d / 2 - 2.2); return { id: k, x, z, z0: z - e, z1: z + e, r: 2.4, aim: true, label: k === 'bike' ? 'Cykla' : 'Kör' } }),
+  // (one label each: the home world shows the one that is the player's)
+  ...CARS.map(k => ({ id: 'recall', car: k, x: HOME_LAYOUT.recall.x, z: HOME_LAYOUT.recall.z, r: 1.6, aim: true, label: `Hämta ${CAR_NAMES[k]}` })),
+  { id: 'fleet', x: HOME_LAYOUT.fleet.x, z: HOME_LAYOUT.fleet.z, r: 1.6, aim: true, label: 'Byt fordon' },
   ...HOME_LAYOUT.beanbags.map(b => ({ id: 'beanbag', x: b.x, z: b.z, r: 1.15, loft: true, bag: b, label: 'Sätt dig' })),
 ]
 
@@ -139,14 +142,16 @@ export function homeLintelAt(x, z, feet = 0) {
 // The rain barrel stands clear of the house's back corner, under the spout of its gutter (the eave is low: half a cask)
 export const BARREL = { x: -5.355, z: -6.76, r: .4, top: .52 }
 
-// The Supra's outline from the side: how far behind its nose, and how high its sheet metal is there
-const SUPRA_SIDE = [[0, .62], [.3, .7], [.55, .8], [.8, .85], [1.55, .86], [1.85, 1.02], [2.1, 1.16], [2.35, 1.23], [2.85, 1.29], [3.3, 1.25], [3.8, 1.13], [4.1, 1.02], [4.4, .99]]
+// The outlines from the side: how far behind the nose, and how high the sheet metal is there (the bicycle has none: it is only in the way)
+const SIDES = { supra: [[0, .62], [.3, .7], [.55, .8], [.8, .85], [1.55, .86], [1.85, 1.02], [2.1, 1.16], [2.35, 1.23], [2.85, 1.29], [3.3, 1.25], [3.8, 1.13], [4.1, 1.02], [4.4, .99]],
+  van: [[0, .9], [.1, 1.02], [.68, 1.24], [1.5, 2.13], [2.16, 2.31], [5.2, 2.28], [5.32, 1.7]],
+  truck: [[0, 2.9], [2, 2.9], [2.1, 2.66], [10.8, 2.66]] }
 // A parked car as what stops the walker and what one stands on: thin slices along it, so that one walks up its windscreen
 function carSolids(kind) {
-  const c = HOME_LAYOUT[kind], N = 36, d = c.d / N
-  if (kind !== 'supra') return [{ x: c.x, z: c.z, w: c.w, d: c.d }]
+  const c = HOME_LAYOUT[kind], side = SIDES[kind], N = 36, d = c.d / N
+  if (!side) return [{ x: c.x, z: c.z, w: c.w, d: c.d }]
   return Array.from({ length: N }, (_, i) => {
-    const at = (i + .5) * d, k = Math.max(1, SUPRA_SIDE.findIndex(p => p[0] >= at)), [a, ya] = SUPRA_SIDE[k - 1], [b, yb] = SUPRA_SIDE[k]
+    const at = (i + .5) * d, k = Math.max(1, side.findIndex(p => p[0] >= at)), [a, ya] = side[k - 1], [b, yb] = side[k]
     return { x: c.x, z: c.z + c.d / 2 - at, w: c.w, d, top: c.y + ya + (yb - ya) * (at - a) / (b - a) }
   })
 }

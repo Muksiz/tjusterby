@@ -373,7 +373,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (q.kind === 'truck' && held && !q.brake && Math.abs(q.v) < 2.5) emit('airBrake')
     if (e.hit) emit('bump', Math.min(1, e.hit / 9))
     if (e.fell) emit('bump', .7); else if (e.land > .5) emit('bump', Math.min(.3, e.land * .12))
-    if (e.gate) mission?.gate()
+    if (e.gate) mission?.gate(q.kind)
     if (horn && !wasQ) { q.horn = .5; emit(q.kind === 'truck' ? 'truckHorn' : van ? 'vanHorn' : 'bell') }
     wasQ = horn
     if (!van && Math.abs(q.v) > .8 && !input.f && (ticked += Math.abs(q.v) * dt) > .24) { ticked = 0; emit('freewheel') }

@@ -4,6 +4,7 @@
 // player-body footsteps/jumps/climbs), natural SFX library (audio/oilfx.js), and complete node disposal.
 import { describe, expect, test } from 'bun:test'
 import { buildImpulse, buildPinkNoise, createOilAudio } from '../src/audio/oilsound.js'
+import { HORNS, createRideSound } from '../src/audio/ridesound.js'
 import { HALL } from '../src/world/oil/oilcult.js'
 import { CONTROL, lift, storyGround } from '../src/world/oil/oilground.js'
 import { OFFICE } from '../src/world/oil/oilkeys.js'
@@ -360,5 +361,33 @@ describe('oilsound natural engine, pink noise, reverb bank, SFX library, and cle
     }
     const disconnectedCount = fake.nodes.filter(n => n.disconnected).length
     expect(disconnectedCount).toBeGreaterThanOrEqual(2)
+  })
+})
+
+describe("Näste's vehicles out on the map (audio/ridesound.js)", () => {
+  // how many notes and noises a moment in the vehicle starts
+  const ride = (kind, more) => {
+    const a = fakeAudio(), bus = { ctx: a.ctx, out: a.ctx.createGain(), noise: a.bus.noise, brown: a.bus.brown }
+    let on = true
+    const rides = createRideSound(() => on ? bus : null), car = { kind, v: 0, x: 0, z: 0, throttle: 0, braking: false, box: { honks: 3 }, ...more }
+    rides.update(car)
+    return { car, mute() { on = false }, step(change) { const was = a.sources.length; Object.assign(car, change); rides.update(car); return a.sources.length - was }, gone() { rides.update(null) } }
+  }
+  test('each has its horn or bell, once a press, and none sounds as one gets in', () => {
+    for (const kind of Object.keys(HORNS)) {
+      const r = ride(kind)
+      expect(r.step({}), kind).toBe(0)
+      expect(r.step({ box: { honks: 4 } }), kind).toBeGreaterThan(0); expect(r.step({}), kind).toBe(0)
+      r.gone(); r.mute(); expect(r.step({ box: { honks: 5 } }), kind).toBe(0)
+    }
+  })
+  test("the truck's brakes let their air out as they are let go of when it has nearly stopped, the van's don't", () => {
+    for (const [kind, v, heard] of [['truck', .5, true], ['truck', 9, false], ['van', .5, false]]) {
+      const r = ride(kind, { v }); expect(r.step({ braking: true })).toBe(0); expect(r.step({ braking: false }) > 0, `${kind} ${v}`).toBe(heard)
+    }
+  })
+  test('the bicycle ticks as it rolls, not as it is pedalled', () => {
+    const r = ride('bike', { v: 2 })
+    expect(r.step({ x: .3 })).toBeGreaterThan(0); expect(r.step({ x: .35 })).toBe(0); expect(r.step({ x: .9, throttle: 1 })).toBe(0)
   })
 })

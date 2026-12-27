@@ -16,7 +16,7 @@ import { TRUCK_CAB } from './truck.js'
 import { createTruckRigs } from './truckrig.js'
 import { gearOf, revsOf } from '../../world/oil/oildrive.js'
 
-const join = bufs => { const L = bufs.filter(b => b.m).map(bufGeometry); if (L.length === 1) return L[0]; const g = mergeGeometries(L); for (const o of L) o.dispose(); g.computeBoundingSphere(); return g }
+export const join = bufs => { const L = bufs.filter(b => b.m).map(bufGeometry); if (L.length === 1) return L[0]; const g = mergeGeometries(L); for (const o of L) o.dispose(); g.computeBoundingSphere(); return g }
 const FONT = 'Rubik, "Arial Narrow", sans-serif'
 
 // quads [[corner x4], [u0, v0, u1, v1]] with their own normals, as one geometry
@@ -27,7 +27,7 @@ function patches(list) {
   return g
 }
 // ----- the livery: one picture for both kinds -----
-function livery() {
+export function livery() {
   const cv = canvas(1024, 512), g = cv.getContext('2d')
   const put = (t, x, y, w, h, c, f = 800, o = '') => { g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'middle'; let px = h; g.font = `${o} ${f} ${px}px ${FONT}`; const m = g.measureText(t).width; if (m > w * .96) { px *= w * .96 / m; g.font = `${o} ${f} ${px}px ${FONT}` } g.fillText(t, x + w / 2, y + h * .54) }
   // the big name, with a drop in its Ä
@@ -37,7 +37,7 @@ function livery() {
   const U = (x, y, w, h) => [x / 1024, 1 - (y + h) / 512, (x + w) / 1024, 1 - y / 512]
   return { cv, big: U(0, 0, 1024, 240), motto: U(0, 250, 500, 80), dept: U(0, 340, 700, 44), plate: U(520, 250, 240, 56), small: U(0, 400, 300, 90), ring: U(320, 410, 440, 44) }
 }
-function vanStickers(L) {
+export function vanStickers(L) {
   const list = [], on = (sg, x0, x1, y0, y1, uv, n = 6) => {
     // (read from outside: on the left flank it runs from the nose backwards)
     const f = vanFlank(sg), [a, b] = sg > 0 ? [x0, x1] : [x1, x0]
@@ -48,7 +48,7 @@ function vanStickers(L) {
   back(-.655, -.145, .722, .833, L.plate); front(-.255, .255, .372, .483, L.plate); back(.2, .8, .96, 1.14, L.small, -2.672); back(.18, .82, .82, .885, L.ring, -2.676)
   return patches(list)
 }
-const bikeStickers = L => patches([[[[-.42, .27, .0845], [-.12, .27, .0845], [-.12, .35, .0845], [-.42, .35, .0845]], L.small]])
+export const bikeStickers = L => patches([[[[-.42, .27, .0845], [-.12, .27, .0845], [-.12, .35, .0845], [-.42, .35, .0845]], L.small]])
 
 // ----- a van's or a truck's dash: two dials whose faces are painted once, with needles that are things of their own, so they turn as
 // smoothly as the game runs, and between them a picture with the speed in figures, painted only when what it says changes -----
@@ -56,8 +56,8 @@ const SWEEP = [2.3562, 7.0686], FACE = 512, TALL = 160, MIDDLE = [171, 341]
 // (where the dials' middles are on it: small and close together, so that the steering wheel's rim hides nothing of them)
 const DIAL = 108, REVS = 122, SPEED = 390
 // spec: where it is (van.js VAN.dials), and its dials' tops: revs [top, step, what it counts in, the red from, revs a step of one]
-const DASHES = { van: { dials: VAN.dials, revs: [5, 1, 'x1000/min', 4.2, 1000] }, truck: { dials: TRUCK_CAB.dials, revs: [25, 5, 'x100/min', 21, 100] } }
-function dashboard(M, spec = DASHES.van) {
+export const DASHES = { van: { dials: VAN.dials, revs: [5, 1, 'x1000/min', 4.2, 1000] }, truck: { dials: TRUCK_CAB.dials, revs: [25, 5, 'x100/min', 21, 100] } }
+export function dashboard(M, spec = DASHES.van) {
   const [w, h] = [spec.dials[3], spec.dials[4]], group = new THREE.Group(), K = 2
   // (drawn at twice the size it is laid out in, and made smaller by the graphics card: sharp, and still at any distance)
   const board = (x0, x1) => {
@@ -107,7 +107,7 @@ function dashboard(M, spec = DASHES.van) {
 
 // where a bicycle's own frame is. The hull is turned about the back axle where it leans or lies over, or its front wheel is up,
 // then about the line it stands on; the group g it hangs in (rotation order YZX) stands on the ground
-function tilt(hull, q) {
+export function tilt(hull, q) {
   const L = q.lean + q.tip, c = Math.cos(q.up), s = Math.sin(q.up), y = BIKE.r - BIKE.back * s - BIKE.r * c + Math.abs(q.tip) * .06
   hull.rotation.set(-L, 0, q.up); hull.position.set(BIKE.back * (1 - c) + BIKE.r * s, y * Math.cos(L), -y * Math.sin(L))
 }
@@ -117,7 +117,7 @@ export function standBike(g, hull, q) { g.position.set(q.x, q.y, q.z); g.rotatio
 // turned), the lamps in front
 export const SEATS = { van: { ...VAN, rim: RIM, steered: STEERED }, truck: TRUCK_CAB }
 // and where a van's or a truck's is: its body rocks about its axles, not about the ground (the wheels keep their arches). As standBike
-function rock(hull, q) { const y = SEATS[q.kind].r; hull.rotation.set(q.sway, 0, q.dive); hull.position.set(y * Math.sin(q.dive), y * (1 - Math.cos(q.sway) * Math.cos(q.dive)), -y * Math.sin(q.sway)) }
+export function rock(hull, q, kind = q.kind) { const y = SEATS[kind].r; hull.rotation.set(q.sway, 0, q.dive); hull.position.set(y * Math.sin(q.dive), y * (1 - Math.cos(q.sway) * Math.cos(q.dive)), -y * Math.sin(q.sway)) }
 export function standVan(g, hull, q) { g.position.set(q.x, q.y, q.z); g.rotation.set(-q.roll, q.h, q.pitch, 'YZX'); rock(hull, q) }
 
 // where the steering wheel is held, a radians from its top to the right and turned as q has it, `out` outside its rim;

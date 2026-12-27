@@ -4,7 +4,7 @@ import { STEPS, freshNaste } from './naste.js'
 import { STEPS as SWIM_STEPS, freshSwim } from './swim.js'
 import { gameOf } from './swimgames.js'
 import { ENDS, STAGES } from './cult.js'
-import { freshCars } from './cars.js'
+import { freshCars, freshGarage, restoreCars, restoreGarage } from './cars.js'
 import { freshMaps, restoreMaps } from './mapsheet.js'
 import { restoreSide } from './side.js'
 import { keptBensa } from './bensa.js'
@@ -76,19 +76,19 @@ export const byDay = ({ missions: { naste } }) => naste.done && naste.slept
 // tod: the hour a level has set out on the map, or null for the game's own (climate.js). It goes when the player comes
 // home, so it is never taken up from a save: the game starts there. clock: what the hour and the season are once they go
 // round by themselves (climate.js), or null before that. started: the player has gone out to Tycoon from the cult's mail. carTold: the car's keys have been shown (carbox.js); wayTold: and T, the way to what is next (main.js drawTodo)
-export const freshStory = () => ({ v: 1, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), carTold: false, wayTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
+export const freshStory = () => ({ v: 1, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), garage: freshGarage(), carTold: false, wayTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
 
 // what older saves called how far one had come with the whistleblower and the keys, as it is told now
 const OLD_TIP = { sedd: 'klader', vag: 'sagt', inne: 'sagt', rum: 'sagt' }, OLD_KEYS = { folj: 'har' }
 // has a story from before there was a whistleblower come as far as the warehouse, or past it?
 const past = o => o.step !== 'in' || !!o.photos?.skepp || !!o.photos?.fat || !!o.done
-// a kept story made whole (a broken one: a new one). The game starts at home, and so do the cars
+// a kept story made whole (a broken one: a new one). The game starts at home, and so does the player's car (cars.js)
 export function restoreStory(kept) {
   const S = freshStory()
   if (!kept || typeof kept !== 'object' || kept.v !== S.v) return S
   const n = kept.missions?.naste, o = n && typeof n === 'object' ? n : {}, fresh = S.missions.naste
-  const story = {
-    ...S, t: +kept.t || 0, started: kept.started === true,
+  const garage = restoreGarage(kept.garage), story = {
+    ...S, garage, cars: restoreCars(kept.cars, garage), t: +kept.t || 0, started: kept.started === true,
     maps: restoreMaps(kept.maps), carTold: kept.carTold === true, wayTold: kept.wayTold === true, follow: restoreFollow(kept.follow),
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
     // (a story from before the mission was made anew keeps none of its steps; one from before the cult had to be joined, and could
