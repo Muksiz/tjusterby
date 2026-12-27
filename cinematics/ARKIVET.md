@@ -1,7 +1,7 @@
 # Making the refinery's films
 
 For whoever (a person or an AI agent) makes or changes a film that plays in the first mission. It began as the guide to *Arkivet 1975*, a side
-mission with eight films. The side mission is gone, and so are its films but for the last two, 7 and 8, which kept their folders and file names.
+mission with eight films. The side mission is gone, and so are its films but for the last two, now `bensas-day` and `under-the-refinery`.
 What happens in a film is in its `SCRIPT.md`; the list of them is in [README.md](README.md#the-refinerys-films), and how the game plays them in
 [films.md](../docs/architecture/films.md#the-refinerys-films-srcstoryfilmsjs-reeljs-redbookjs). Read also CLAUDE.md and [nightfall's README](nightfall/README.md).
 
@@ -9,8 +9,8 @@ What happens in a film is in its `SCRIPT.md`; the list of them is in [README.md]
 
 Jani has decided these. Don't change them without asking:
 
-- The cult has one film, *Under raffinaderiet*, and is left out of the others. No names, faces or main characters among the cultists. What lives under the refinery is never seen, only the place.
-- The songs, one per film, as each script says.
+- The cult has one film, *Under raffinaderiet*, and is left out of the others. No names, faces or main characters among the cultists. In the finale the eye in the drop opens above the inverted refinery.
+- Follow each script for sound. *Under raffinaderiet* has effects alone.
 - Text on the screen, in Swedish, and no voices.
 - Thriller and jokes, not horror.
 - No film is longer than a minute, but for the safety film (27 December 2026). The two old ones, *Bensas dag* and *Under raffinaderiet*, are longer still.
@@ -20,7 +20,7 @@ If something in a script turns out not to work, change the script in the same co
 
 ## The look
 
-**Drawn** is only [the safety film](sakerhet/SCRIPT.md). The rostrum, lettering and wear are in `arkivet-lib/print.js`, the people in `sakerhet/cast.js`.
+**Drawn** is only [the safety film](safety-film/SCRIPT.md). The rostrum, lettering and wear are in `arkivet-lib/print.js`, the people in `safety-film/cast.js`.
 
 **3D.** Keep the game cinematics’ existing art direction in every scene. Match Nightfall’s worker proportions, clothing, materials, lighting and lens. Sets built for the films, which should be recognised as the game's refinery: the same buildings, wagons, drums, cat and colours. The 60s cold and bleached, the 70s warm and grainy, today as in the game.
 
@@ -73,14 +73,14 @@ in `cinematics/` (`render.js`, `capture.js`, `lib/`) are used as they are, and w
 | The tanker | `src/world/oil/oilship.js`, `nightfall/eagle.js` (deck, bridge). Enskeri can be the same hull, repainted, with her own name |
 | Drums and pallets | `nightfall/freight.js`, `src/world/oil/oilstory.js` |
 | The round hall, candles | `src/world/oil/oilcult.js`, `src/story/cultworld.js` |
-| The hollow and the refinery upside down | `src/world/oil/oilabyss.js`, `src/story/abyssworld.js`. A drop with an eye hangs far off in it: keep it out of the picture |
+| The hollow and the refinery upside down | `src/world/oil/oilabyss.js`, `src/story/abyssworld.js`. The eye opens in the final film |
 | Papers, stamps | `src/story/papers.js` |
 | The forest, terrain, sea | `src/assets/oil/plants.js`, `land.js`, `sky.js` |
 | Flame, light, lens | `nightfall/flare.js`, `light.js` |
 | The old part and its ruins | `src/world/oil/oilforest.js` |
 | Bensa, a fox, frogs' pond | `src/assets/oil/cat.js`, `animals.js`; `nightfall/bensa.js` and `fox.js` for close-ups |
 
-**Checking.** Use `bun run storyboard --film tidsresan` early and often, look at the sheets yourself, and `inspect` for a shot that is doubtful. Before a
+**Checking.** Use `bun run storyboard --film time-lapse` early and often, look at the sheets yourself, and `inspect` for a shot that is doubtful. Before a
 film is called finished:
 
 - every beat in the script can be recognised on the storyboard, and the last picture is the script's

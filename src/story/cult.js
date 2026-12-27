@@ -21,7 +21,7 @@ export const FLASHES = [0, 6.4, 4.4, 2.9, 1.7, .85], GAP = .75, ALONE = 7, LAST 
 export const BACK = { x: HALL.x + .8, z: HALL.z - HALL.r + 3.4, y: HALL.y, yaw: PI }
 // kneeling: what is said when (s, naste.js LINES), and when one may get up again. The lights sink until sworn, and flare up at it.
 // film: when the film about them all is shown (side.js REELS.under), once one has been made welcome; the rest waits for it
-export const KNEELING = { says: [[4, 'sett'], [9, 'svar'], [14, 'kor'], [18.5, 'sagt'], [24, 'kapa']], low: 9, sworn: 18.5, film: 22.8, up: 29 }
+export const KNEELING = { says: [[4, 'sett'], [9, 'svar'], [14, 'kapital'], [18.5, 'sagt'], [24, 'kapa']], low: 9, sworn: 18.5, film: 22.8, up: 29 }
 // how much of the light is left k seconds into it
 export function lightAt(k) {
   if (k >= KNEELING.sworn) return 1 + .3 * Math.exp(-(k - KNEELING.sworn) * .7) * min(1, (k - KNEELING.sworn) * 4)

@@ -24,7 +24,7 @@ export const BARREL = { r: .32, h: .92 }
 export const BARRELS = Array.from({ length: 7 }, (_, i) => ({ x: 229.2 + i * 1.5, z: -140 + (i % 2) * .5 }))
 
 // ---------- a tank by the shore ----------
-// T-109, with its winding stairs: only the film Bensas dag has it (cinematics/arkivet-7-bensas-dag/refinery.js)
+// T-109, with its winding stairs: only the film Bensas dag has it (cinematics/bensas-day/refinery.js)
 export const TANK = { x: 224.4, z: -358.8, r: 13.85, y: 20.26, stairs: { r: 15.08, a0: 1.7, turn: 1.504, y0: 3.45 }, sits: 1 }
 
 // ---------- the crates, and the kitchen ----------

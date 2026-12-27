@@ -83,7 +83,7 @@ export async function sound(
   return wav(await ctx.startRendering())
 }
 
-// PCM writer copied from cinematics/drive745/film/soundtrack.js to avoid pulling in the driving scene.
+// PCM writer copied from cinematics/game-intro/film/soundtrack.js to avoid pulling in the driving scene.
 export function wav(buf) {
   const ch = buf.numberOfChannels,
     n = buf.length,
