@@ -32,6 +32,7 @@ import '../entry.css'
 import { createTouch } from '../touch.js'
 import '../touch.css'
 import '../tycoon/bladet.css'
+import { hasCamera } from './bensa.js'
 import { createNaste } from './naste.js'
 import { CAR, carHome, place, recall } from './cars.js'
 import { PLACES } from './places.js'
@@ -177,7 +178,7 @@ const switcher = createPlaceSwitch(PLACES, {
     })
     naste.begin(!!backTo); save()
     nasteWorld = null
-    return make({ ...common, naste, day, carView, onExit: () => {}, hooks: { from: wayIn, ready: w => nasteWorld = w, line, kneel: on => { $('#shoot').hidden = on }, photo: (id, dark) => { shot = { id, dark } }, save, paper, prize, meter, films, taken: () => busy || !$('#paper').hidden || !$('#note').hidden || !$('#line').hidden && !!$('#who').textContent, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = true; leaveFor('ute', how) } } })
+    return make({ ...common, naste, day, carView, onExit: () => {}, hooks: { from: wayIn, ready: w => nasteWorld = w, line, kneel: on => { $('#shoot').hidden = on || !hasCamera(S.missions.naste) }, camera: on => { $('#shoot').hidden = !on }, photo: (id, dark) => { shot = { id, dark } }, save, paper, prize, meter, films, taken: () => busy || !$('#paper').hidden || !$('#note').hidden || !$('#line').hidden && !!$('#who').textContent, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: how => { naste.leave(); after = true; leaveFor('ute', how) } } })
   },
   async prepare(p) {
     if (p.frame) return
@@ -187,7 +188,7 @@ const switcher = createPlaceSwitch(PLACES, {
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
     for (const o of hidden) o.frustumCulled = true
   },
-  show(p, id) { for (const h of document.querySelectorAll('.hud')) h.dataset.theme = id; $('#shoot').hidden = id !== 'raffinaderi'; swimHud.show(id === 'simmaren') },
+  show(p, id) { for (const h of document.querySelectorAll('.hud')) h.dataset.theme = id; $('#shoot').hidden = id !== 'raffinaderi' || !hasCamera(S.missions.naste); swimHud.show(id === 'simmaren') },
   hide() { hud(null) },
   mapOn() {},
   // (a few frames drawn behind the veil)
