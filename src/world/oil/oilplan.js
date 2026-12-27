@@ -17,6 +17,7 @@ import { bridges, feeds, openings, rackDoors, twins } from './oillinks.js'
 import { details } from './oildetail.js'
 import { stands } from './oilstands.js'
 import { quayPlant } from './oilquay.js'
+import { inCrude } from './oilcrude.js'
 import { HOLE, HOLE_PATH, STORY_RACK, inStore, shipLoad, storyOpenings, storySite } from './oilstory.js'
 import { PIT, UNDER, cultSite } from './oilcult.js'
 import { inSauna, isSaunaTank, sideOpenings, sideSite } from './oilside.js'
@@ -365,6 +366,7 @@ export { HOUSE, SHIP }
 export function whereAt(x, z, y = 0) {
   const up = y - lift(x, z), floor = Math.max(0, Math.floor((up + .6) / HOUSE.floor))
   if (storyIs() && inStore(x, z)) return inStore(x, z, y) ? 'Lager 5' : 'Taket på lager 5'
+  if (storyIs() && inCrude(x, z)) return up > 17 ? 'Destillationstornet' : 'Destillationen vid bron'
   if (storyIs() && y < UNDER) return 'Finns inte på ritningen'
   if (storyIs() && inSauna(x, z, y)) return 'Cistern 35'
   if (Math.abs(x - CONTROL.x) < 16 && Math.abs(z - CONTROL.z) < 16) return up > 8 ? 'Kontrollrummet' : 'Kontrollbyggnaden'

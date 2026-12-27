@@ -5,6 +5,7 @@ import * as THREE from 'three/webgpu'
 import { Fn, attribute, cameraPosition, float, max, mix, normalize, positionWorld, pow, sin, smoothstep, texture, uv, varying, vec3, vec4 } from 'three/tsl'
 import { rng } from '../../world/geo.js'
 import { paintSiteBoard } from '../../world/oil/oilboard.js'
+import { COLOURS, PRODUCTS } from '../../world/oil/oilcrude.js'
 
 export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
 export const picture = cv => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }
@@ -36,7 +37,7 @@ function board(air, tex, { cut = false, live = false } = {}) {
 }
 
 export function buildSigns(air, signs) {
-  const TALL = 3072, cv = canvas(2048, TALL), g = cv.getContext('2d'), list = []
+  const TALL = 3584, cv = canvas(2048, TALL), g = cv.getContext('2d'), list = []
   let x = 0, y = 0, row = 0
   // (signs that read and look alike share a place in the picture; laid in rows by height, so little is wasted)
   const seen = new Map(), size = s => { const n = s.text.split('\n').length; return s.h > 1 && n === 1 ? 128 : 58 * n }
@@ -122,8 +123,34 @@ Object.assign(PAINT, {
   rack(g, w, h, r) { fill(g, '#101315', 0, 0, w, h); for (let j = 0; j < 24; j++) { const y = j * h / 24; if (r() < .12) continue; fill(g, r() < .5 ? '#1d2225' : '#262c30', 4, y + 1, w - 8, h / 24 - 2); if (r() < .5) for (let i = 0; i < 12; i++) fill(g, '#0b0d0e', w * (.08 + i * .05), y + 4, w * .035, h / 24 - 8); for (let i = 0; i < 6; i++) if (r() < .75) fill(g, ['#38ff6a', '#38ff6a', '#ffc23a', '#9fd8ff', '#ff3018'][r() * 5 | 0], w * (.74 + i * .035), y + h / 60, 4, 4) } },
   schedule(g, w, h, r) { fill(g, '#fbfaf5', 0, 0, w, h); say(g, 'SKIFTSCHEMA', w * .04, h * .08, h * .08, '#1f4b7a', { bold: 800 }); for (let j = 0; j < 6; j++) for (let i = 0; i < 14; i++) fill(g, ['#1f7a46', '#2f69a3', '#e2b526', '#e6e6e0', '#e6e6e0'][(i + j * 2 + (r() < .1 ? 1 : 0)) % 5], w * (.16 + i * .058), h * (.2 + j * .125), w * .052, h * .105); 'ABCDEF'.split('').forEach((t, j) => say(g, `Skift ${t}`, w * .03, h * (.255 + j * .125), h * .06, '#22262a')) },
 })
+// ----- the distillation unit's (world/oil/oilcrude.js) -----
+const INK = Object.fromEntries(Object.entries(COLOURS).map(([k, c]) => [k, `#${c.toString(16).padStart(6, '0')}`]))
+Object.assign(PAINT, {
+  // (one gauge's face; n: which of them, and how far its needle is out)
+  dial(g, w, h, r, n) {
+    const c = w / 2, at = v => Math.PI * (.75 + v * 1.5); fill(g, '#f6f3e8', 0, 0, w, h); g.lineWidth = w * .05; g.strokeStyle = '#c02a1a'; g.beginPath(); g.arc(c, c, w * .4, at(.82), at(1)); g.stroke(); g.strokeStyle = '#22262a'
+    for (let k = 0; k <= 20; k++) { const a = at(k / 20), l = k % 5 ? .36 : .31; g.lineWidth = k % 5 ? 2 : 5; g.beginPath(); g.moveTo(c + Math.cos(a) * w * l, c + Math.sin(a) * w * l); g.lineTo(c + Math.cos(a) * w * .42, c + Math.sin(a) * w * .42); g.stroke() }
+    say(g, n < 4 ? '°C' : 'bar', c, h * .72, h * .13, '#22262a', { at: 'center' }); const a = at([.27, .43, .61, .78, .5][n] ?? .5); g.lineWidth = w * .03; g.beginPath(); g.moveTo(c - Math.cos(a) * w * .1, c - Math.sin(a) * w * .1); g.lineTo(c + Math.cos(a) * w * .36, c + Math.sin(a) * w * .36); g.stroke(); g.fillStyle = '#22262a'; g.beginPath(); g.arc(c, c, w * .055, 0, 7); g.fill()
+  },
+  // the whole unit on one board, the oil's way through it from the left
+  crude(g, w, h) {
+    fill(g, '#f3ecd8', 0, 0, w, h); fill(g, NASTE_CSS, 0, 0, w, h * .13); say(g, 'SÅ BLIR RÅOLJA BENSIN', w * .025, h * .07, h * .085, '#ffffff', { bold: 800 }); say(g, 'koka · låt stiga · fånga', w * .975, h * .07, h * .05, '#dfeaf8', { at: 'right', bold: 500 })
+    const X = v => v * w, Y = v => v * h, way = (c, l, ...p) => { g.lineJoin = 'round'; for (const [col, wide] of [['#22262a', l + 4], [c, l]]) { g.strokeStyle = col; g.lineWidth = wide; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); g.stroke() } }, body = (c, x, y, a, b, r = 6) => { g.fillStyle = c; g.strokeStyle = '#22262a'; g.lineWidth = 3; g.beginPath(); g.roundRect(X(x), Y(y), X(a), Y(b), r); g.fill(); g.stroke() }
+    way(INK.crude, 9, [.08, .78], [.3, .78], [.3, .7], [.36, .7]); way('#e0561c', 9, [.4, .66], [.54, .66])
+    body('#d8dcda', .03, .56, .1, .28); fill(g, INK.crude, X(.034), Y(.66), X(.092), Y(.17)); body('#ffffff', .165, .68, .1, .17, 20); fill(g, INK.water, X(.185), Y(.79), X(.06), Y(.05)); way(INK.water, 6, [.215, .85], [.215, .93])
+    body('#8b9296', .335, .5, .085, .34); body('#5b5f62', .366, .28, .022, .22, 2); fill(g, '#3a1a10', X(.345), Y(.62), X(.065), Y(.16)); for (const [x, k] of [[.358, .8], [.378, 1], [.398, .75]]) for (const [c, q] of [['#f0641e', 1], ['#ffd23a', .55]]) { g.fillStyle = c; g.beginPath(); g.moveTo(X(x), Y(.78 - .15 * k * q)); g.quadraticCurveTo(X(x + .016 * q), Y(.72), X(x + .009 * q), Y(.78)); g.lineTo(X(x - .009 * q), Y(.78)); g.quadraticCurveTo(X(x - .016 * q), Y(.72), X(x), Y(.78 - .15 * k * q)); g.fill() }
+    // the column, a floor for each product, and what comes out of it
+    way(INK.gas, 7, [.59, .24], [.59, .19], [.7, .19]); say(g, 'GAS', X(.715), Y(.19), h * .055, '#22262a', { bold: 700 }); body('#d8dcda', .54, .22, .1, .66, 26)
+    PRODUCTS.forEach((q, k) => { const y = .27 + k * .145; fill(g, INK[q.id], X(.545), Y(y), X(.09), Y(.12)); say(g, `${q.t}°`, X(.59), Y(y + .06), h * .055, q.fg, { at: 'center', bold: 700 }); way(INK[q.id], 8, [.64, y + .06], [.7, y + .06]); say(g, q.name, X(.715), Y(y + .062), h * .065, '#22262a', { bold: 800 }); say(g, ['till bilen', 'till planet', 'till långtradaren', 'för tung, så den delas'][k], X(.715), Y(y + .112), h * .04, '#5b5f62', { bold: 500 }) })
+    way(INK.heavy, 8, [.7, .775], [.7, .9], [.76, .9]); body('#efe6cc', .76, .855, .035, .11, 12); way(INK.petrol, 6, [.795, .91], [.83, .91]); say(g, 'KRACKER', X(.84), Y(.913), h * .055, '#22262a', { bold: 700 })
+    ;[['1 RÅOLJA', .1], ['2 TVÄTT', .215], ['4 UGN', .378], ['5 KOLONN', .59]].forEach(([t, x]) => say(g, t, X(x), Y(x === .215 ? .62 : .94), h * .055, '#22262a', { at: 'center', bold: 700 }))
+    g.fillStyle = '#c02a1a'; g.beginPath(); g.arc(X(.47), Y(.82), h * .022, 0, 7); g.fill(); say(g, 'DU ÄR HÄR', X(.47), Y(.88), h * .044, '#c02a1a', { at: 'center', bold: 700 })
+  },
+})
+// (what hangs in the open air has no room's light on it)
+const outdoors = k => /^(dial|crude)/.test(k)
 export function buildScreens(air, screens) {
-  const kinds = [...new Set(screens.map(s => s.kind))], wide = k => /mimic|gauges|switches|cadwall|slides|sitemap/.test(k), small = k => /^(keys|page|photo|exit|coffee|clock|evac)/.test(k), paper = k => /mimic|gauges|switches|poster|plan|periodic|keys|page|photo|clock|evac|cork|art|sitemap|schedule/.test(k), W = 2752, at = new Map(), spots = []
+  const kinds = [...new Set(screens.map(s => s.kind))], wide = k => /mimic|gauges|switches|cadwall|slides|sitemap|crude/.test(k), small = k => /^(dial|keys|page|photo|exit|coffee|clock|evac)/.test(k), paper = k => /mimic|gauges|switches|poster|plan|periodic|keys|page|photo|clock|evac|cork|art|sitemap|schedule|dial|crude/.test(k), W = 2752, at = new Map(), spots = []
   let x = 0, y = 0, row = 0
   const size = k => { const one = screens.find(s => s.kind === k), w = k.startsWith('sitemap') ? 914 : wide(k) ? 680 : small(k) ? 220 : 400; return [w, Math.round(Math.min(/^(vending|sitemap)/.test(k) ? 720 : 480, w * one.h / one.w))] }
   for (const [k, w, h] of kinds.map(k => [k, ...size(k)]).sort((a, b) => b[2] - a[2])) {
@@ -136,7 +163,7 @@ export function buildScreens(air, screens) {
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); PAINT[k.replace(/\d+$/, '')](g, w, h, r, n, screens.find(s => s.kind === k)); g.restore()
     at.set(k, [x / W, 1 - y / H, (x + w) / W, 1 - (y + h) / H])
   }
-  const tex = picture(cv), mesh = new THREE.Mesh(faces(screens.map(s => ({ ...s, uv: at.get(s.kind), room: 1, glow: paper(s.kind) ? .12 : /^(aquarium|vending|rack)/.test(s.kind) ? .6 : 1.1 }))), board(air, tex, { live: true })); mesh.matrixAutoUpdate = false
+  const tex = picture(cv), mesh = new THREE.Mesh(faces(screens.map(s => ({ ...s, uv: at.get(s.kind), room: outdoors(s.kind) ? 0 : 1, glow: outdoors(s.kind) ? .3 : paper(s.kind) ? .12 : /^(aquarium|vending|rack)/.test(s.kind) ? .6 : 1.1 }))), board(air, tex, { live: true })); mesh.matrixAutoUpdate = false
   return { mesh, dispose() { tex.dispose() } }
 }
 

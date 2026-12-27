@@ -8,7 +8,8 @@ import { fenceRuns, NASTE_CSS } from '../refineryplan.js'
 import { dSeg } from '../geo.js'
 import { PAINT as C, once, paint } from './oilkit.js'
 import { mug } from './oilfurniture.js'
-import { stairHalf, stairTower, catwalk, WALK } from './oilunits.js'
+import { catwalk, WALK } from './oilunits.js'
+import { COLUMN, CRUDE, crudeUnit } from './oilcrude.js'
 import { FLARES } from '../refineryplan.js'
 import { RACK_PATHS, SEA, X, Z, hill, inside, lift, mapX, mapZ } from './oilground.js'
 import { SHIP } from './oilship.js'
@@ -33,9 +34,10 @@ export const STORE = { x0: 238, z0: -9, x1: 286, z1: 36, h: 24, door: { z: -1.5,
 export const LADDER = { x: 282.8, z: 31.5 }, HATCH = [LADDER.x - .85, LADDER.z - .85, LADDER.x + .75, LADDER.z + .85]
 // inside its walls, and with y under its roof
 export const inStore = (x, z, y = null) => x > STORE.x0 && x < STORE.x1 && z > STORE.z0 && z < STORE.z1 && (y === null || y < STORE.h - 1)
-// the bridge from the roof: along x, to a stair tower beyond the pipe rack, and from its lower landing on to the rack's walkway
-export const BRIDGE = { x: 248, from: STORE.z0, to: -28.2 }
-const TOWER_Z = BRIDGE.to - 3.8, RACK_Z = RACK_PATHS[2].path[1][1]
+// the bridge from the roof: along x, over the pipe rack to the top gallery of the distillation unit's column (oilcrude.js), whose
+// stairs lead down to the ground; from the gallery level with the rack another one goes on to its walkway
+export const BRIDGE = { x: CRUDE.x, from: STORE.z0, to: CRUDE.z + COLUMN.ring - .05 }
+const RACK_Z = RACK_PATHS[2].path[1][1]
 // across it, and down by the rack
 export const isAcross = (x, z, y) => abs(x - BRIDGE.x) < 3 && z < BRIDGE.to + .6 && z > BRIDGE.to - 9 && y > WALK - 2
 
@@ -150,20 +152,18 @@ function arsenic(s, load) {
   s.box(245.2, 1.1, 5.7, .1, 1.6, 4.2, C.dark); for (const e of [-1.9, 1.9]) s.bar(245.2, 0, 5.7 + e, 245.2, 1.2, 5.7 + e, .1, C.dark)
   s.sign(`EAGLE S\n${String(DRUMS).replace(/(\d)(\d{3})$/, '$1 $2')} FAT ARSENIK`, 245.13, 1.9, 5.7, 4, 1.4, -PI / 2, { bg: '#f4f0e2', fg: '#16221d', glow: .6 })
 }
-// the bridge over the avenue: from the roof to the tower's top, and from its foot in to the rack's walkway
+// the bridge over the avenue and the rack: from the roof to the column, which holds its far end together with a trestle; and the
+// short one from the column in to the rack's walkway
 function bridge(s) {
-  const { x, from, to } = BRIDGE, h = STORE.h
+  const { x, from, to } = BRIDGE, h = STORE.h, n = 10, l = (from - .3 - to) / n, legs = -29.3
   s.chunk('storebridge').trim(C.beam)
   catwalk(s, x, from - .3, x, to, h, { w: 1.5, p: C.beam, lamp: 'sodium' })
-  for (const e of [-.75, .75]) { s.bar(x + e, h - 2, from - .3, x + e, h - 2, to, .14, C.beam); for (let k = 0; k < 8; k++) { const l = (from - .3 - to) / 8, a = from - .3 - l * k; s.bar(x + e, k % 2 ? h - .2 : h - 2, a, x + e, k % 2 ? h - 2 : h - .2, a - l, .1, C.beam) } }
-  s.chunk('storetower')
-  s.at(x, 0, TOWER_Z, 2, () => {
-    stairTower(s, [18.3, h], 'w', WALK, { shut: [18.3, h] }); s.floor(-1.35, -3.8, 1.35, -2.35, WALK, { rail: { n: true, e: true, w: true, s: [stairHalf('w', true)] } })
-    for (const [a, b] of [[-1.35, -3.8], [1.35, -3.8], [-1.35, 3.8], [1.35, 3.8]]) { s.bar(a, 0, b, a, WALK, b, .22, C.steel); s.post(a, b, .16, 0, WALK - .4) }
-    for (const y of [4, 8]) for (const e of [-1.35, 1.35]) s.bar(e, y - 3, -3.8, e, y + 3, 3.8, .1, C.steel)
-  })
-  s.floor(x - .7, to, x + .7, RACK_Z - .75, WALK, { rail: { e: true, w: true } })
+  for (const e of [-.75, .75]) { s.bar(x + e, h - 2, from - .3, x + e, h - 2, to, .14, C.beam); for (let k = 0; k < n; k++) { const a = from - .3 - l * k; s.bar(x + e, k % 2 ? h - .2 : h - 2, a, x + e, k % 2 ? h - 2 : h - .2, a - l, .1, C.beam) } }
+  for (const e of [-1.05, 1.05]) { s.bar(x + e, 0, legs, x + e, h - 1.9, legs, .24, C.beam); s.post(x + e, legs, .16, 0, h - 2); s.box(x + e, 0, legs, .7, .3, .7, C.conc) } s.bar(x - 1.2, h - 2.1, legs, x + 1.2, h - 2.1, legs, .24, C.beam)
+  for (const y of [1, 5.5, 15.4, 18.6]) { s.bar(x - 1.05, y, legs, x + 1.05, y + 3, legs, .1, C.beam); s.bar(x + 1.05, y, legs, x - 1.05, y + 3, legs, .1, C.beam) }
+  catwalk(s, x, RACK_Z - .75, x, to, WALK, { w: 1.4, p: C.beam })
   s.trim()
+  s.at(CRUDE.x, 0, CRUDE.z, 0, () => crudeUnit(s))
 }
 // what already stands on Eagle S's deck, in her own frame (oilship.js): seen from high up only
 export function shipLoad(s, load) {
@@ -194,7 +194,7 @@ function towerway(s) {
   s.trim()
 }
 // where they come together: gaps in the railings (before anything is built)
-export function storyOpenings(s) { for (const y of [WALK, STORE.h]) s.open(BRIDGE.x, TOWER_Z + 3.75, y, 1.4); s.open(BRIDGE.x, RACK_Z - .7, WALK, 1.4); s.open(FLARE_TOWER.x, RACK_Z + .7, WALK, 1.4); s.open(FLARE_TOWER.x, FLARE_TOWER.z - 2.45, FLARE_TOWER.ring, 1.4) }
+export function storyOpenings(s) { s.open(BRIDGE.x, RACK_Z - .7, WALK, 1.4); s.open(FLARE_TOWER.x, RACK_Z + .7, WALK, 1.4); s.open(FLARE_TOWER.x, FLARE_TOWER.z - 2.45, FLARE_TOWER.ring, 1.4) }
 
 // ---------- what hides the ship ----------
 // where a point of the ship's own (along: -1 bow .. 1 stern, across in metres, y over the sea) is in the site's metres
