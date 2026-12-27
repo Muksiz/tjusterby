@@ -1,5 +1,6 @@
 // Välkommen till familjen, as it is seen and walked: what moves in the refinery while the mission goes on there
-// (world/oil/oilworld.js mission:): the whistleblower and the night guard (tipworld.js), the cat with the film roll (bensaworld.js), her owner's keys and the door they open (keysworld.js), the warehouse's doors, the gate on the rack's stairs, the camera, and the piece of floor in
+// (world/oil/oilworld.js mission:): the whistleblower and the night guard (tipworld.js), the cat with the film roll (bensaworld.js), the
+// keys and the door they open (keysworld.js), the camcorders with the films (camcorders.js), the warehouse's doors, the gate on the rack's stairs, the camera, and the piece of floor in
 // the control building that isn't always there (cultworld.js: what is under it). The rules are naste.js and cult.js, the
 // place is world/oil/oilstory.js and oilcult.js. Loaded with the refinery, on the way there.
 import * as THREE from 'three/webgpu'
@@ -18,8 +19,7 @@ import { createBensaWorld } from './bensaworld.js'
 import { createKeysWorld, logbook } from './keysworld.js'
 import { createReel } from './reel.js'
 import { createTipWorld } from './tipworld.js'
-import { createStoreFilm } from './storefilm.js'
-import { createUnitFilm } from './unitfilm.js'
+import { createCamcorders } from './camcorders.js'
 import { buildCult } from './cultworld.js'
 import { LINES } from './naste.js'
 
@@ -77,14 +77,12 @@ export function createNasteWorld(M, hooks) {
   // the whistleblower, the changing room and the night guard; and what else there is to do here
   const tip = createTipWorld(M, hooks)
   // the cat with the film roll
-  const bensa = createBensaWorld(M, { ...hooks, taken: () => tip.busy || side.busy !== null || cult.kneeling || cult.dark || !!hooks.taken?.() })
-  // her owner's keys, and the door they open
-  const keys = createKeysWorld(M, { ...hooks, over: () => bensa.over, owner: bensa.owner, taken: () => tip.busy || cult.kneeling || cult.dark || !!hooks.taken?.() })
-  // the newsreel as warehouse 5's doors slam
-  const reel = hooks.films && createStoreFilm(hooks.films, { black: k => hooks.black(k), lamp: () => ctx.sound('locker') })
-  // the film about how a refinery works, by the distillation unit
-  const lesson = hooks.films && createUnitFilm(M.kept.side, hooks.films, () => hooks.save())
-  const side = createSideWorld(M.kept.side, { ...hooks, line: (l, secs) => hooks.line(l, secs), topped: () => M.kept.up, full: () => bensa.full, taken: () => tip.busy || bensa.busy || keys.busy || cult.kneeling || cult.dark || cult.black > 0 || !!hooks.taken?.() }), look = { cam: null }
+  const bensa = createBensaWorld(M, { ...hooks, home: () => keys.home(), taken: () => cams.busy || tip.busy || side.busy !== null || cult.kneeling || cult.dark || !!hooks.taken?.() })
+  // the keys to the control building, and the door they open
+  const keys = createKeysWorld(M, { ...hooks, taken: () => cams.busy || tip.busy || cult.kneeling || cult.dark || !!hooks.taken?.() })
+  // the camcorders, each with its film
+  const cams = createCamcorders(hooks.films)
+  const side = createSideWorld(M.kept.side, { ...hooks, line: (l, secs) => hooks.line(l, secs), topped: () => M.kept.up, full: () => bensa.full, taken: () => cams.busy || tip.busy || cult.kneeling || cult.dark || cult.black > 0 || !!hooks.taken?.() }), look = { cam: null }
   const eye = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, feet = { x: 0, y: 0, z: 0, yaw: 0 }
   function pose() {
     // (they come round faster and faster, hit the frame and give a little)
@@ -129,10 +127,11 @@ export function createNasteWorld(M, hooks) {
       pose()
     },
     // a spot that isn't to be used now: the way out through the gate, and the jokes on the jetty, which is shut
-    off: s => s.id === 'exit' || s.id === 'ship' || s.id === 'quayhut' || s.id === 'kna' && !cult.may || s.id === 'loggbok' && M.done || tip.off(s) || bensa.off(s) || keys.off(s) || side.off(s),
+    off: s => s.id === 'exit' || s.id === 'ship' || s.id === 'quayhut' || s.id === 'kna' && !cult.may || s.id === 'loggbok' && M.done || s.id === 'film' && (cult.kneeling || cams.off(s.film)) || tip.off(s) || bensa.off(s) || keys.off(s) || side.off(s),
     use(s) {
       if (s.id === 'kna' && cult.kneel()) return { sit: [KNEEL.x, KNEEL.y + 1.02, KNEEL.z], yaw: Math.PI, pitch: .16, kneel: true }
       if (s.id === 'loggbok') { ctx.sound('page'); hooks.paper(logbook()); cult.read(); return true }
+      if (s.id === 'film') return cams.watch(s.film)
       return tip.use(s) || bensa.use(s) || keys.use(s) || side.use(s)
     },
     // at the gate: out through it, on foot or at the wheel, once one may
@@ -140,9 +139,9 @@ export function createNasteWorld(M, hooks) {
     // where the barred flight is (tests: start needs a scene)
     gateAt(s) { stairs = s },
     // the same for whoever looks for a way (world/oil/oilway.js): nothing is said, and it changes nothing
-    shut(o, y, r) { return doors(o, y, r) || M.barred && !!stairs && onStairs(o, y, r) || tip.shut(o, y, r) || keys.shut(o, y, r) },
+    shut(o, y, r) { return doors(o, y, r) || M.barred && !!stairs && onStairs(o, y, r) || keys.shut(o, y, r) },
     lift: () => M.kept.up ? { ...LIFT, y0: ctx.site.cage.y0, y1: ctx.site.cage.y1 } : null,
-    tip, bensa, keys,
+    tip, bensa, keys, cams,
     // the warehouse's doors alone (the camera behind a van)
     doors(x, z, y, r, out) { out.x = x; out.z = z; return doors(out, y, r) },
     // nobody walks or drives through the doors, nor up behind the barred gate
@@ -164,14 +163,14 @@ export function createNasteWorld(M, hooks) {
     paws: (dt, q, s) => bensa.paws(dt, q, s),
     // in the drum under the pipe, or bowling: the player's hands and eyes are the side mission's
     control: (dt, input, eyes, view) => side.control(dt, input, eyes, view), get busy() { return side.busy }, press: () => side.press(), quit: () => side.quit(),
-    // (on one's knees there is no getting up, nor from the sofa before the film is over)
-    get seated() { return cult.kneeling || tip.seated },
+    // (on one's knees there is no getting up)
+    get seated() { return cult.kneeling },
     get under() { return eye.y < UNDER - 1.5 }, below: o => o === under.group || o === under.abyss || o.name === 'footsteps',
     get chant() { return !cult.open || cult.dark || eye.y > .5 ? 0 : eye.y > UNDER ? .12 : Math.max(.2, Math.min(1, 1.25 - Math.hypot(eye.x - HALL.x, eye.z - HALL.z) / 34)) },
     cult,
     // a picture with the player's own camera, of what they are looking at
     shoot() {
-      if (cult.kneeling || tip.seated) return null
+      if (cult.kneeling) return null
       if (cult.dark || cult.open && eye.y < HALL.eaves + 2) { if (cult.flash(feet)) { hooks.photo(null, true); return 'mote' } if (cult.dark) return null }
       const shows = side.shoot(look.cam) || hooks.day ? 'none' : inStore(eye.x, eye.z, eye.y) ? 'fat' : shipShot(eye), said = shows === 'good' ? 'skepp' : shows === 'none' ? null : shows, keep = M.shoot(said)
       hooks.photo(keep ? said : null)
@@ -192,9 +191,11 @@ export function createNasteWorld(M, hooks) {
       M.at(me.x, me.z, me.y)
       tip.update(dt, clock, eyes, me, ride, !!hooks.taken?.())
       bensa.update(dt, clock, eyes, camera, me, ride, held)
-      keys.update(dt, clock, eyes, me)
+      keys.update(dt, eyes)
       this.through(dt, me, ride)
       circle.step(dt)
+      // (the film under the control building has the same player)
+      cams.step(dt, me, !circle.busy && !cult.kneeling && !this.under)
       cult.update(dt, feet, !!hooks.taken?.())
       if (moved) { Object.assign(me, moved, { pitch: 0 }); moved = null }
       if (floor.visible === cult.open) openFloor()
@@ -204,10 +205,7 @@ export function createNasteWorld(M, hooks) {
       const was = swung, free = freed
       // (a van or bicycle left in the doorway is swept out of it)
       if (M.shut && !swung) ctx.rides?.clear(DOORWAY, ...SHUT, STORE.door.w / 2, SLAM)
-      if (M.shut && swung < 1.34) { swung = Math.min(1.34, swung + dt / SLAM); if (was < 1 && swung >= 1) { ctx.sound('slam'); reel?.slam() } }
-      if (M.step === 'in' && M.open && !M.done) reel?.near(Math.hypot(me.x - DOORWAY.x, me.z - DOORWAY.z))
-      reel?.step(dt)
-      lesson?.step(dt, me, { may: M.step === 'bron' || M.step === 'torn' || M.done, free: !ride && !me.on && !me.move && !side.busy && !tip.busy && !bensa.busy && !keys.busy && !cult.kneeling && !cult.dark && !hooks.taken?.(), air: !!me.legs?.up })
+      if (M.shut && swung < 1.34) { swung = Math.min(1.34, swung + dt / SLAM); if (was < 1 && swung >= 1) { ctx.sound('slam') } }
       // (opened by the night guard, slowly)
       if (!M.shut && swung) swung = Math.max(0, Math.min(1, swung) - dt / SWING)
       if (!M.barred && freed < 1) freed = Math.min(1, freed + dt)

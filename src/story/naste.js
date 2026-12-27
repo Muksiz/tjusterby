@@ -1,8 +1,8 @@
 // Välkommen till familjen (docs/story-mode.md): the first mission, as it goes on inside Näste's refinery in Sköldvik. In
-// through the hole in the fence, up the south-west tower to the whistleblower and with them to a changing room for workwear
+// through the hole in the fence, up the south-west tower to the whistleblower, who sends the player for workwear
 // (tipster.js), past the night guard into the warehouse with the arsenic and up to its roof, where the picture of Eagle S is; down over the bridge; after the cat who
-// takes the film roll, and home with her to the main gate (bensa.js); for her owner's keys in the old office, and with him to the door they
-// open (keys.js); for the logbook up in the control building and down to the meeting under it (cult.js), which one has to join; and out again, through the hole or the main gate. After that it is open to the player
+// takes the film roll, and home with her to the main gate (bensa.js); for the keys in the old office, to the door they open
+// (keys.js); for the logbook up in the control building and down to the meeting under it (cult.js), which one has to join; and out again, through the hole or the main gate. After that it is open to the player
 // for good, by day (state.js byDay). The way there is drive.js. No DOM, no three.js (tests/story.test.js);
 // nasteworld.js draws it, world/oil/oilstory.js is the place.
 import { freshSide } from './side.js'
@@ -14,7 +14,7 @@ import { STORE, inStore, inTower, isAcross } from '../world/oil/oilstory.js'
 // in: over the site; lager: shut in the warehouse; tak: on its roof; bron: across the bridge; torn: up in the flare's tower
 // (there is nothing in the last for the mission: it is the way to the lift and the pipe, side.js)
 export const STEPS = ['in', 'lager', 'tak', 'bron', 'torn']
-// seen: the men by the hole have been seen, so the next time the player gets into the car night falls (drive.js); cult, end:
+// seen: the men by the hole have been seen; nightfall: it has fallen, as the player walked up to them (drive.js); cult, end:
 // how far it has gone in the control building, and how that ended (cult.js); told: that it is done has been said; tried: a
 // picture of the ship did not come out this time in there; up: has been up in the flare's tower;
 // bensa: how far with the cat who took the pictures (bensa.js); keys: how far with the keys to the control building (keys.js); tip: how far it has gone with the whistleblower (tipster.js); open: the night guard has opened the warehouse;
@@ -44,8 +44,11 @@ export const INSIDE = { null: 'Läs loggboken i kontrollrummet, högst upp i kon
 
 // what to do now, from the mission's kept state M
 export function nasteGoal(M) {
+  if (M.done) return ''
+  if (metThem(M)) return 'Gå ut genom huvudporten eller hålet i staketet'
+  if (M.cult) return INSIDE[M.cult]
   if (M.step === 'lager') return 'Hitta en annan väg ut ur lagret'
-  if (M.photos.skepp) return M.done ? '' : metThem(M) ? 'Gå ut genom huvudporten eller hålet i staketet' : !isHome(M) && !M.cult ? bensaGoal(M) : !isOpen(M) ? keysGoal(M) : INSIDE[M.cult]
+  if (M.photos.skepp) return !isHome(M) ? bensaGoal(M) : !isOpen(M) ? keysGoal(M) : INSIDE[M.cult]
   if (M.step === 'tak') return M.tried ? 'Gå fram till takets kant mot kajen och ta en bild av Eagle S' : 'Ta en bild av Eagle S från taket'
   if (M.step === 'bron' || M.step === 'torn') return 'Ta en bild av Eagle S från taket på lager 5'
   if (!met(M)) return TIP_GOALS[M.tip]
@@ -62,7 +65,7 @@ export function createNaste(kept, { onStep = () => {} } = {}) {
     kept: M,
     // in through the hole or the gate (again: the doors stand open again, the pictures are kept)
     // on: gone on with where it was (the page loaded again by a setting: resume.js)
-    begin(on = false) { M.begun = true; if (on) return; M.step = 'in'; if (M.tip === 'vag') M.tip = 'torn'; M.tried = false },
+    begin(on = false) { M.begun = true; if (on) return; M.step = 'in'; M.tried = false },
     // where the player's feet are: true if something came of it
     at(x, z, y) {
       if (M.step === 'in' && inStore(x, z, y) && x > STORE.x0 + 5) { go('lager'); return true }
@@ -71,8 +74,8 @@ export function createNaste(kept, { onStep = () => {} } = {}) {
       if ((M.step === 'bron' || M.step === 'tak') && inTower(x, z, y)) { M.up = true; go('torn'); return true }
       return false
     },
-    // whether one may go out: not before the picture is taken and the cult joined
-    get free() { return M.done || !!M.photos.skepp && metThem(M) },
+    // whether one may go out: not before the cult is joined
+    get free() { return M.done || metThem(M) },
     // out through the hole or the gate: then it is done. True if it is now
     leave() { if (M.done || !this.free) return false; M.done = true; onStep('done'); return true },
     // the warehouse's doors, till the night guard has opened them and once they have slammed (never when the mission is done); and the gate on the rack's stairs, which opens from the inside only

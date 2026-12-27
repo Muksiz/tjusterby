@@ -1,8 +1,7 @@
 // Sköldvik refinery from the inside, only for the story's first mission: the old office deep in the abandoned corner, where the
-// guard at the main gate once forgot his keys, the one door into the control building, which they open, and the logbook up in there
+// keys to the control building hang, its one door, which they open, and the logbook up in there
 // (story/keys.js the rules, story/keysworld.js what moves). Built by oilplan.js buildSteps({ story: true }) only. No DOM, no three.js
 // (tests/controlkeys.test.js).
-import { NASTE_CSS } from '../refineryplan.js'
 import { rng } from '../geo.js'
 import { DOOR as INTO, HOUSE } from './oilcontrol.js'
 import { chair, mug, shelf } from './oilfurniture.js'
@@ -69,12 +68,11 @@ function office(s) {
     // ----- inside -----
     // a storm lantern somebody has hung from the ceiling, of the same kind as along the trail
     s.bar(.4, top - .42, .5, .4, top, .5, .015, BLACK); s.lathe(.4, top - .78, .5, [[.09, 0], [.1, .05], [.06, .07]], C.iron, { seg: 10 }); s.lathe(.4, top - .71, .5, [[.06, 0], [.075, .09], [.05, .18]], GLOW, { seg: 10 }); s.lathe(.4, top - .53, .5, [[.09, 0], [.03, .07], [0, .11]], C.iron, { seg: 10 }); s.lamp(.4, top - .66, .5, 'warm', 1.5, { body: false, dark: true })
-    // the board with the hooks, all empty but one, and what each was for
+    // the board with the hooks, all empty but one, each with its number
     const bz = D - T - .03, kx = KEYS_AT.x - X - .56
     s.box(kx, y + 1.18, bz, 1.5, .92, .03, PANEL2); for (const e of [-1, 1]) s.box(kx + e * .75, y + 1.16, bz - .005, .04, .96, .05, DESK); for (const e of [0, 1]) s.box(kx, y + 1.15 + e * .93, bz - .005, 1.54, .04, .05, DESK)
     s.sign('NYCKLAR', kx, y + 1.98, bz - .02, .5, .11, Math.PI, NOTE)
-    const names = ['LAGER 1', 'LAGER 2', 'LAB', 'PUMPHUS', 'MATSAL', 'KONTROLL', 'PORT', 'VERKSTAD', 'BASTU', 'ARKIV']
-    for (let k = 0; k < 10; k++) { const x = kx + .56 - (k % 5) * .28, v = y + 1.72 - (k / 5 | 0) * .4, own = names[k] === 'KONTROLL'; s.bar(x, v + .06, bz - .015, x, v + .06, bz - .06, .012, BRASS); s.bar(x, v + .055, bz - .06, x, v + .08, bz - .065, .012, BRASS); if (!own) s.sign(names[k], x, v + .125, bz - .02, .2, .045, Math.PI, NOTE); else s.sign(names[k], x, v + .125, bz - .02, .22, .05, Math.PI, { ...NOTE, bg: NASTE_CSS, fg: '#ffffff' }) }
+    for (let k = 0; k < 10; k++) { const x = kx + .56 - (k % 5) * .28, v = y + 1.72 - (k / 5 | 0) * .4; s.bar(x, v + .06, bz - .015, x, v + .06, bz - .06, .012, BRASS); s.bar(x, v + .055, bz - .06, x, v + .08, bz - .065, .012, BRASS); s.sign(`${'AB'[k / 5 | 0]}${k % 5 + 1}`, x, v + .125, bz - .02, .1, .05, Math.PI, NOTE) }
     // the desk under the photograph: a typewriter with a letter begun, a telephone, a mug, papers the damp has been at
     const px = PHOTO_AT.x - X - .35, pz = D - T - .42
     s.box(px, y + .72, pz, 1.9, .05, .78, DESK); for (const e of [-.7, .7]) { s.box(px + e, y, pz, .42, .72, .7, PANEL2); for (let k = 0; k < 3; k++) { s.box(px + e, y + .06 + k * .22, pz - .355, .36, .19, .015, DESK); s.box(px + e, y + .15 + k * .22, pz - .37, .1, .02, .02, BRASS, { fine: true }) } } s.wall(px, pz, 1.9, .78, y, y + .77)
@@ -98,8 +96,8 @@ function office(s) {
 // the only way in: where its middle is, as a way that can be barred (oilstory.js barred: in through it is -x), and its two
 // leaves; from and to: how far to each side of its middle it takes up room, shut
 export const CONTROL_DOOR = { x: CONTROL.x + HOUSE.w / 2 - .1, z: CONTROL.z + INTO.z, w: INTO.w, h: .15 + INTO.h, ux: -1, uz: 0, from: -.16, to: .3 }
-// where the guard stands as he unlocks it, and the lock itself
-export const UNLOCKS = { x: CONTROL_DOOR.x + 1.9, z: CONTROL_DOOR.z, a: -Math.PI / 2 }
+// where one stands as one unlocks it
+export const UNLOCKS = { x: CONTROL_DOOR.x + 1.2, z: CONTROL_DOOR.z }
 
 // ---------- the logbook ----------
 // on a stand in the ring of light in the middle of the control room, by the firm's name in the carpet, read from the east (y: the floor there); once it is read and turned from, the
@@ -119,4 +117,4 @@ function book(s) {
   })
 }
 
-export function keysSite(s) { office(s); book(s) }
+export function keysSite(s) { office(s); book(s); s.chunk('loggbok').spot('las', UNLOCKS.x, .15, UNLOCKS.z, 'Lås upp', 1.7) }

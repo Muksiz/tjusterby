@@ -3,9 +3,9 @@
 // warm pipe, to a row of barrels, over the oil tanks up on one by the shore, and to the night shift's break spot far from the
 // main gate, where her owner sits. Her way is walked by the player too, on the ground beside or behind her. Built by oilplan.js
 // buildSteps({ story: true }) only. No DOM, no three.js (tests/bensa.test.js).
-import { NASTE_CSS } from '../refineryplan.js'
+import { GUARD, NASTE_CSS } from '../refineryplan.js'
 import { CRUDE_STAIRS } from './oilcrude.js'
-import { hill, lift, onRoad, storyIs } from './oilground.js'
+import { GATE_AT, X, hill, lift, onRoad, storyIs } from './oilground.js'
 import { PAINT as C, paint } from './oilkit.js'
 
 const { sin, cos, PI, hypot, max, round } = Math
@@ -43,9 +43,12 @@ export const PLATE_AT = { x: 158.6, z: -202 }
 export const CRATES = { x: 164.6, z: -201.4, h: 1.75 }
 
 // ---------- home ----------
-// her owner on his chair inside the main gate, on the island between the lanes, facing whoever comes from the refinery; her basket
-export const OWNER = { x: -192.4, z: -6.3, y: .2, a: PI / 2, r: .5 }
-export const BED = { x: -192.1, z: -4.5, y: .2 }
+// the guards' house on the island between the main gate's lanes (oilsheds.js guards): its middle and its floor. In there her owner on his
+// chair, facing its door, which is to the west; her basket under the desk beside him; and where one stands before him
+export const GATE_HOUSE = { x: X(GUARD.x), y: .2, z: GATE_AT.z }
+export const OWNER = { x: GATE_HOUSE.x + 2.3, z: GATE_HOUSE.z, y: GATE_HOUSE.y, a: -PI / 2, r: .4 }
+export const BED = { x: GATE_HOUSE.x + .9, z: GATE_HOUSE.z - .95, y: GATE_HOUSE.y }
+export const BY_OWNER = { x: OWNER.x - 1.5, z: OWNER.z, y: null, r: .6 }
 // how one drives home from (x, z): the next corner to make for (roads 3 and 2 and the avenue)
 export function homeward(x, z) {
   if (z > -30 || x < 20) return x > 20 || z > -30 ? OWNER : { x: -40, z: -6 }
@@ -135,10 +138,10 @@ export function bensaSite(s) {
   { const { x, z } = PLATE_AT; s.spot('laggmacka', x, 0, z, 'Lägg ner mackan', 1.7) }
   { const { x, z, h } = CRATES; for (const [dx, y, w, d, p] of [[-.35, 0, 1.1, 1, WOOD], [.75, 0, .9, .9, DARKWOOD], [0, .875, 1.1, 1, WOOD]]) { const k = h / 2; s.box(x + dx, y, z, w, k, d, p, { solid: true }); for (const t of [.12, .5, .88]) s.box(x + dx, y + k * t - .05, z, w + .04, .08, d + .04, p === WOOD ? DARKWOOD : WOOD, { fine: true }) } }
 
-  s.chunk('bensa-hem', { near: 160 })
-  { const { x, z, y } = OWNER, b = BED; for (const [dx, dz] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) s.bar(x + dx, y, z + dz, x + dx, y + .45, z + dz, .04, DARKWOOD); s.box(x, y + .42, z, .48, .05, .48, WOOD); s.box(x - .24, y + .5, z, .04, .55, .48, WOOD)
-    basket(s, b.x, b.y, b.z); s.sign('BENSA', b.x, b.y + .55, b.z + .52, .6, .2, PI / 2, NOTE); s.bar(b.x - .01, b.y, b.z + .52, b.x - .01, b.y + .5, b.z + .52, .04, WOOD); s.lamp(x, y + 2.3, z + .9, 'warm', 1.1); s.bar(x - .7, y, z + .9, x - .7, y + 2.5, z + .9, .06, C.dark); s.bar(x - .7, y + 2.5, z + .9, x, y + 2.42, z + .9, .05, C.dark)
-    s.spot('husse', x, y, z, 'Ge tillbaka Bensa', 2.8) }
+  s.chunk('bensa-hem', { near: 60 })
+  { const { x, z, y } = OWNER, b = BED; for (const [dx, dz] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) s.bar(x + dx, y, z + dz, x + dx, y + .45, z + dz, .04, DARKWOOD); s.box(x, y + .42, z, .48, .05, .48, WOOD); s.box(x + .24, y + .5, z, .04, .55, .48, WOOD)
+    basket(s, b.x, b.y, b.z); s.sign('BENSA', b.x - .1, b.y + .1, b.z + .475, .3, .1, 0, NOTE)
+    s.spot('husse', x, y, z, 'Ge tillbaka Bensa', 2.2) }
 
   s.chunk('bensa-affisch', { near: 160 })
   for (const p of POSTERS) { const g = hill(p.x, p.z); s.bar(p.x, g, p.z, p.x, g + 1.9, p.z, .07, DARKWOOD); s.post(p.x, p.z, .07, g, g + 1.9); s.spot('affisch', p.x + sin(p.a) * .5, g, p.z + cos(p.a) * .5, 'Läs', 1.8, { clue: true }) }

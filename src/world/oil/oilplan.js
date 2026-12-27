@@ -18,6 +18,7 @@ import { details } from './oildetail.js'
 import { stands } from './oilstands.js'
 import { quayPlant } from './oilquay.js'
 import { bensaSite } from './oilbensa.js'
+import { camSite } from './oilcams.js'
 import { inCrude } from './oilcrude.js'
 import { inRoom, safetySite } from './oilsafety.js'
 import { KEYS_PATH, inOffice, keysSite } from './oilkeys.js'
@@ -172,7 +173,7 @@ export function* buildSteps({ story = false, empty = false, models } = {}) {
   yield 'control'
   houses(site, rng(1964))
   yield 'houses'
-  terminal(site); gate(site); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) { storySite(site, models?.pallet, empty); safetySite(site, STORE); cultSite(site); sideSite(site); bensaSite(site); keysSite(site) } roads(site); tracks(site)
+  terminal(site); gate(site, story); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) { storySite(site, models?.pallet, empty); safetySite(site, STORE); cultSite(site); sideSite(site); bensaSite(site); keysSite(site); camSite(site) } roads(site); tracks(site)
   yield 'roads'
   const harbour = createSite()
   jetty(harbour); adopt(site, harbour)
@@ -251,11 +252,11 @@ function terminal(s) {
 }
 // the lanes' barriers, where a truck waits for them ({ x, z, hinge: which way the arm reaches })
 export const BARS = [{ x: GATE_AT.x + 9, z: GATE_AT.z + GATE_AT.lane, side: -1 }, { x: X(GATE.bar.out) - 3, z: GATE_AT.z - GATE_AT.lane, side: 1 }]
-function gate(s) {
+function gate(s, story) {
   const { x, z, z0, z1 } = GATE_AT, gx = X(GUARD.x)
   s.chunk('gate')
   s.box(gx - 2, 0, z, 26, .2, 6, C.conc); s.floor(gx - 15, z - 3, gx + 11, z + 3, .2, { draw: false })
-  guards(s, gx, .2, z, rng(78)); s.chunk('gate')
+  guards(s, gx, .2, z, rng(78), story); s.chunk('gate')
   // the canopy over both lanes with the name on it
   const h = 7.6, d = z1 - z0 - 6; s.box(gx - 2, h, z, 14, .9, d, C.white, { solid: true }); for (const e of [-9.05, 5.05]) s.sign('SKÖLDVIK', gx + e, h + .45, z, 22, .85, e < 0 ? -Math.PI / 2 : Math.PI / 2, { bg: NASTE_CSS, fg: '#ffffff', glow: 1 })
   for (const e of [-7.5, 3.5]) for (const q of [-d / 2 + 1, d / 2 - 1, -2.6, 2.6]) { s.bar(gx + e, 0, z + q, gx + e, h, z + q, .4, C.steel); s.post(gx + e, z + q, .28, 0, h) }
