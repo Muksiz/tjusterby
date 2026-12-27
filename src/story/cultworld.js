@@ -1,5 +1,5 @@
 // The meeting under the control building as it is seen (rules: cult.js, place: world/oil/oilcult.js): its stone and its people
-// in a light of their own, nine flames' worth of it worked out where it falls, that can be blown out at once.
+// in a light of their own, a few flames' worth of it worked out where it falls, that can be blown out at once.
 import * as THREE from 'three/webgpu'
 import { Fn, cameraPosition, exp, float, instanceIndex, max, mix, normalize, positionLocal, positionWorld, pow, sin, smoothstep, texture, uniform, uv, vec3, vec4 } from 'three/tsl'
 import { bufGeometry } from '../assets/oil/geometry.js'

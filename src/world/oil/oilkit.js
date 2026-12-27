@@ -405,14 +405,15 @@ export function createSite({ lift = null, deep = false } = {}) {
       rails.push({ ax, az, bx, bz, a: y0 + oy + up(ax, az), b: y1 + oy + up(bx, bz), h })
       return S
     },
-    // a flight of open steps, its middle line from (x0, z0) at y0 to (x1, z1) at y1, w wide; along x or z
-    stairs(x0, z0, x1, z1, y0, y1, w, { rails = 3, p = PAINT.steel, open = true } = {}) {
+    // a flight of open steps, its middle line from (x0, z0) at y0 to (x1, z1) at y1, w wide; along x or z. draw false: only what one walks on (oilstairs.js); sides: the beams along them
+    stairs(x0, z0, x1, z1, y0, y1, w, { rails = 3, p = PAINT.steel, open = true, draw = true, sides = true } = {}) {
       const ax = X(x0, z0), az = Z(x0, z0), bx = X(x1, z1), bz = Z(x1, z1)
       ramps.push({ x0: ax, z0: az, x1: bx, z1: bz, w, y0: y0 + oy + up(ax, az), y1: y1 + oy + up(bx, bz) })
+      if (!draw) return S
       const l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l, nx = -dz, nz = dx, n = Math.max(2, Math.round(Math.abs(y1 - y0) / .19)), W = w / 2, run = l / n
       for (let k = 0; k < n; k++) { const t = (k + .5) / n, y = y0 + (y1 - y0) * (k + 1) / n - (k === n - 1 ? 2 * SUNK : 0), cx = x0 + (x1 - x0) * t, cz = z0 + (z1 - z0) * t, h = open ? .04 : (y1 - y0) / n + .02; S.box(cx, y - h, cz, dx ? run + .02 : w, h, dx ? w : run + .02, p, { fine: open }) }
       for (const s of [-1, 1]) {
-        S.bar(x0 + nx * W * s, y0 - .02, z0 + nz * W * s, x1 + nx * W * s, y1 - .02, z1 + nz * W * s, .05, p, { h: .26 })
+        if (sides) S.bar(x0 + nx * W * s, y0 - .02, z0 + nz * W * s, x1 + nx * W * s, y1 - .02, z1 + nz * W * s, .05, p, { h: .26 })
         if (rails & (s < 0 ? 1 : 2)) S.rail(x0 + nx * W * s, z0 + nz * W * s, x1 + nx * W * s, z1 + nz * W * s, y0, y1)
       }
       return S

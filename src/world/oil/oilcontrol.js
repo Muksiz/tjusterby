@@ -5,6 +5,7 @@
 import { PAINT as C } from './oilkit.js'
 import { controlRooms } from './oilcontrolrooms.js'
 import { I, panelLamp, skirt } from './oilfurniture.js'
+import { WELL, staircase } from './oilstairs.js'
 import { stairTower } from './oilunits.js'
 
 export const HOUSE = { w: 28.8, floor: 4.6, floors: 3, lean: .28 }
@@ -15,7 +16,7 @@ const DEEP = { ...I.carpet, r: 74, g: 86, b: 100 }
 export const beside = ([x0, z0, x1, z1], pit) => !pit ? [[x0, z0, x1, z1]] : [[x0, z0, pit[0], z1], [pit[2], z0, x1, z1], [pit[0], z0, pit[2], pit[1]], [pit[0], pit[3], pit[2], z1]]
 export function controlHouse(S, rnd, pit = null) {
   const { w, floor: H, lean } = HOUSE, W = w / 2, out = Math.tan(lean) * (H - .95)
-  const y = k => .15 + k * H, stairs = { x0: -13.7, x1: -10.3, z0: -10, z1: -2.8 }
+  const y = k => .15 + k * H, stairs = { x0: -13.9, x1: -10.3, z0: -10, z1: -10 + WELL }
   // ----- the shell -----
   for (const [x0, z0, x1, z1] of beside([-W - .8, -W - .8, W + .8, W + .8], pit)) { S.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, .15, z1 - z0, C.conc); S.floor(x0, z0, x1, z1, .15, { draw: false }) }
   // the ground floor's walls, with the door in the east side (to the road)
@@ -72,12 +73,7 @@ export function controlHouse(S, rnd, pit = null) {
   S.lathe(11, ry, -11, [[.22, 0], [.08, 15]], C.alu2, { seg: 8 }); S.post(11, -11, .3, ry, ry + 10); S.lamp(11, ry + 15.2, -11, 'red', 1.4); for (const [x, z] of [[-13, 12], [13, 12]]) { S.bar(x, ry, z, x, ry + 2.8, z, .08, C.steel); S.lamp(x, ry + 2.8, z, 'warm', 1.2) }
 
   // ----- the stairs inside -----
-  for (const k of [0, 1]) {
-    const a = y(k), m = a + H / 2, e = y(k + 1)
-    S.stairs(-12.9, -2.8, -12.9, -8.2, a, m, 1.4, { open: false, p: I.grey, rails: 1 }); S.stairs(-11.1, -8.2, -11.1, -2.8, m, e, 1.4, { open: false, p: I.grey, rails: 1 }); S.floor(-13.7, -9.9, -10.3, -8.15, m, { see: false, p: I.grey, thick: .2, rail: { n: true, e: true, w: true } })
-  }
-  for (const k of [1, 2]) { S.rail(-10.3, -9.95, -10.3, -2.8, y(k)); S.wall(-10.3, -6.4, .1, 7.1, y(k), y(k) + 1.1); S.rail(-13.7, -10.02, -10.3, -10.02, y(k)); S.wall(-12, -10.02, 3.4, .1, y(k), y(k) + 1.1) }
-  S.rail(-13.7, -2.75, -12.0, -2.75, y(2)); S.wall(-12.85, -2.75, 1.7, .1, y(2), y(2) + 1.1)
+  staircase(S, stairs.x0, stairs.z0, stairs.x1 - stairs.x0, [0, 1, 2].map(y))
 
   controlRooms(S, rnd, k => y(k), r => beside(r, pit))
 }
