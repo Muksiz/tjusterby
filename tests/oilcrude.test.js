@@ -56,7 +56,7 @@ test('the lighter a product, the higher and cooler it is taken out; the hot oil 
 })
 test('the place has its name on the map, and the bridge keeps its own', () => {
   const at = (x, z, y) => where({ x, z, y, room: whereAt(x, z, y) })
-  expect(at(...[foot[0], foot[2], foot[1]])).toEqual({ id: 'crude' }); expect(at(CRUDE.x + 3.4, CRUDE.z, 24)).toEqual({ id: 'crude' }); expect(at(BRIDGE.x, -20, STORE.h)).toEqual({ id: 'bridge' })
+  expect(at(foot[0], foot[2], foot[1])).toEqual({ id: 'crude' }); expect(at(CRUDE.x + 3.4, CRUDE.z, 24)).toEqual({ id: 'crude' }); expect(at(BRIDGE.x, -20, STORE.h)).toEqual({ id: 'bridge' })
 })
 test('its model stands alone round its own foot, for the film', () => {
   const m = new THREE.MeshBasicNodeMaterial(), g = buildCrudeUnit(m), names = g.children.map(c => c.name), box = new THREE.Box3()

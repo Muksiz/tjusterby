@@ -106,7 +106,7 @@ describe('the refinery', () => {
   }, 60000)
   test('not through what the story keeps shut, and by the lift for whoever has the card', () => {
     const shut = oilWalk(env, { shut: (o, y, r) => y < STORE.door.h && barred(o, DOORWAY, -.3, .2, STORE.door.w / 2, r) })
-    const inside = [{ x: STORE.x0 + 6.5, z: STORE.door.z, y: null, r: .8 }], through = w => w.points.some((p, i) => i && abs(p.z - STORE.door.z) < STORE.door.w && (w.points[i - 1].x - STORE.x0) * (p.x - STORE.x0) < 0)
+    const inside = [{ x: STORE.x0 + 6.5, z: STORE.door.z, y: null, r: .8 }], through = w => w.points.some((p, i) => i && abs(p.z - STORE.door.z) < STORE.door.w / 2 && (w.points[i - 1].x - STORE.x0) * (p.x - STORE.x0) < 0)
     expect(through(find(walk, from, inside))).toBe(true); expect(through(find(shut, from, inside))).toBe(false)
     M.side.card = true
     const lift = oilWalk(env, { lift: () => ({ ...LIFT, y0: site.cage.y0, y1: site.cage.y1 }) }), top = goalsOf('raffinaderi', S, { id: 'genvagen', kind: 'game', at: LIFT }, site)
