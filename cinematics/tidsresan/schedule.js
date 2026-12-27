@@ -11,7 +11,8 @@ const LEFT_OUT = new RegExp('^(' + [
   'ride', 'heap', 'bowling', 'cat$', 'sauna', 'safety', 'grill', 'perches', 'mushrooms', 'hole', 'valves', 'socks', 'cult',
   'unit1[12]$', 'bund10$', 'feed1[12]$', 'kit1[12]$', 'tankpipes10$', 'pumphouse', 'fallen', 'wagons', 'wreck', 'pond', 'leaning', 'lookout', 'laavu', 'boards', 'lanterns', 'track2$', 'quayhut', 'shipload',
 ].join('|') + ')')
-export const leftOut = (name, near) => LEFT_OUT.test(name) || near > 0 && near < 200
+// (the old yard's office is drawn only from close by in the game, but the film is about it)
+export const leftOut = (name, near) => LEFT_OUT.test(name) || near > 0 && near < 200 && name !== 'gamlakontoret'
 
 // a piece of work within a shot: from a to b of it (0..1)
 const within = (from, to, a, b) => [from + (to - from) * a, from + (to - from) * b]
