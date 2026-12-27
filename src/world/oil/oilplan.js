@@ -23,7 +23,7 @@ import { inRoom, safetySite } from './oilsafety.js'
 import { KEYS_PATH, inOffice, keysSite } from './oilkeys.js'
 import { HOLE, HOLE_PATH, STORE, STORY_RACK, inStore, shipLoad, storyOpenings, storySite } from './oilstory.js'
 import { PIT, UNDER, cultSite } from './oilcult.js'
-import { inSauna, isSaunaTank, sideOpenings, sideSite } from './oilside.js'
+import { sideOpenings, sideSite } from './oilside.js'
 import {
   S, X, Z, R, inR, plotOf, SEA, PARK, LOTS, GATE_AT, CONTROL, HOUSES, OLD_AT, RACK_PATHS, ROAD_RECTS, TWINS, houseRect, inWild, inside, hill, lift, nearRack, onRoad, storyGround, storyIs, wooded,
 } from './oilground.js'
@@ -154,7 +154,7 @@ export function* buildSteps({ story = false, empty = false, models } = {}) {
   for (const [bi, b] of BUNDS.entries()) {
     site.chunk(`bund${bi}`).rust(b.old)
     bund(site, R(b.rect), r)
-    for (const t of TANKS) if (t.bund === bi && !(story && isSaunaTank(t))) { n++; site.at(X(t.x), .05, Z(t.z), 0, () => tank(site, { r: t.r * S, h: t.h * S * (t.r < 4 ? .8 : 1), float: t.roof === 'float', a0: 1.2 + (n % 4) * .5, name: b.old || n % 3 ? '' : `T-${100 + n}` })) }
+    for (const t of TANKS) if (t.bund === bi) { n++; site.at(X(t.x), .05, Z(t.z), 0, () => tank(site, { r: t.r * S, h: t.h * S * (t.r < 4 ? .8 : 1), float: t.roof === 'float', a0: 1.2 + (n % 4) * .5, name: b.old || n % 3 ? '' : `T-${100 + n}` })) }
     site.rust(false)
     yield 'tanks'
   }
@@ -373,7 +373,6 @@ export function whereAt(x, z, y = 0) {
   if (storyIs() && inOffice(x, z, up)) return 'Gamla kontoret'
   if (storyIs() && inCrude(x, z)) return up > 17 ? 'Destillationstornet' : 'Destillationen vid bron'
   if (storyIs() && y < UNDER) return 'Finns inte på ritningen'
-  if (storyIs() && inSauna(x, z, y)) return 'Cistern 35'
   if (Math.abs(x - CONTROL.x) < 16 && Math.abs(z - CONTROL.z) < 16) return up > 8 ? 'Kontrollrummet' : 'Kontrollbyggnaden'
   for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return HOUSE_FLOORS[k][Math.min(HOUSE_FLOORS[k].length - 1, floor)]
   const shed = shedOf(x, z); if (shed && up < shed.h) return shed.name
@@ -394,7 +393,7 @@ export const HOUSE_FLOORS = { office: ['Huvudkontoret', 'Kontorslandskapet', 'Ko
 // is one under a roof there (for what is heard)
 export function indoorsAt(x, z, y = 0) {
   const up = y - lift(x, z), w = HOUSE.w / 2
-  if (storyIs() && (inStore(x, z, y) || inRoom(x, z, up) || inOffice(x, z, up) || inSauna(x, z, y) || y < UNDER && x < 0)) return true
+  if (storyIs() && (inStore(x, z, y) || inRoom(x, z, up) || inOffice(x, z, up) || y < UNDER && x < 0)) return true
   if (Math.abs(x - CONTROL.x) < w && Math.abs(z - CONTROL.z) < w) return up < HOUSE.floor * 3 - .5
   for (const k in HOUSES) if (inR(houseRect(HOUSES[k]), x, z)) return up < HOUSE.floor * { office: 4, canteen: 2, hall: 2, lab: 2 }[k] - .5
   const shed = shedOf(x, z); if (shed) return up < shed.h

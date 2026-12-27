@@ -1,7 +1,7 @@
 // The refinery's simple map in the pause menu (story/mapsheet.js): an honest one, on one sheet. The fence, the roads and the
 // sea are there from the start; the units, the houses and the rest come as they are visited, and what is up in the air (the
 // pipe racks' walkways, the bridge from warehouse 5) is drawn over what is under it. Nothing is ever said of the hall under the
-// control building, or of the tank that is a sauna, before they are found. No DOM, no three.js.
+// control building before it is found. No DOM, no three.js.
 import { box, marksOn, moved } from '../../story/mapsheet.js'
 import { BAYS, BUNDS, CANOPY, FENCE, PUMPS, TANKS, TERMINAL, UNITS, VAPOUR } from '../refineryplan.js'
 import { FLARE_AT, HOUSE_FLOORS, SHIP, SHIP_AT, fromHarbour } from './oilplan.js'
@@ -12,7 +12,6 @@ import { HX } from './oilhalls.js'
 import { OFFICE } from './oilkeys.js'
 import { ROOM } from './oilsafety.js'
 import { SHEDS } from './oilsheds.js'
-import { SAUNA } from './oilside.js'
 import { COLUMN, CRUDE, CRUDE_PLOT } from './oilcrude.js'
 import { BRIDGE, STORE } from './oilstory.js'
 
@@ -46,7 +45,6 @@ export const AREAS = [
   { id: 'glass', name: 'Glasgången', high: true, shapes: glass.map(([a, b]) => ({ s: 'floor', p: box([HX - 1.6, HX + 1.6, a, b]) })) },
   ...RACK_PATHS.map(({ path }, i) => ({ id: `rack${i}`, name: 'Rörbron', high: true, line: true, shapes: [{ s: 'way', path: true, w: 6, p: path }] })),
   { id: 'bridge', name: 'Gångbron', high: true, shapes: [{ s: 'floor', p: box([BRIDGE.x - 1.6, BRIDGE.x + 1.6, BRIDGE.to, BRIDGE.from]) }] },
-  { id: 'sauna', name: 'Cistern 35', shapes: [{ s: 'floor', c: [SAUNA.x, SAUNA.z, SAUNA.r] }] },
   { id: 'under', name: 'Finns inte på ritningen', high: true, shapes: [{ s: 'hidden', p: box([PASSAGE.x - 1.6, PASSAGE.x + 1.6, PASSAGE.z0, HALL.z - HALL.r + .5]) }, { s: 'hidden', c: [HALL.x, HALL.z, HALL.r] }] },
 ]
 export const areaOf = id => AREAS.find(a => a.id === id)
@@ -57,7 +55,6 @@ const far = (a, x, z) => a.line ? Math.min(...a.shapes[0].p.slice(1).map((p, i) 
 // (what it is called is oilplan.js whereAt's, st.room; several units and tank yards share a name, and then it is the nearest)
 export function where(st) {
   if (Math.abs(st.x - BRIDGE.x) < 1.6 && st.z > BRIDGE.to && st.z < BRIDGE.from && st.y > STORE.h - 1) return { id: 'bridge' }
-  if (st.room === 'Cistern 35') return { id: 'sauna' }
   if (st.room === 'Finns inte på ritningen') return { id: 'under' }
   let best = null, d = Infinity
   for (const a of AREAS) if (a.name === st.room || a.says?.includes(st.room)) { const f = far(a, st.x, st.z); if (f < d) { d = f; best = a } }

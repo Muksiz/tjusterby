@@ -1,6 +1,7 @@
 // The refinery from the inside: how the way to somewhere is walked there (../footway.js), over the walker's own rules
 // (oilwalk.js) but without what moves: no trucks, no vans. No DOM, no three.js (tests/footway.test.js).
 import { keep } from '../footway.js'
+import { oilDeep } from './oilground.js'
 import { BODY, JUMP } from './oilwalk.js'
 
 // env: createEnv()'s, before the vehicles are in it (withVehicles); shut(o, y, r): moves o out of what the story keeps shut
@@ -20,13 +21,16 @@ export function oilWalk({ standAt, floorAt, ground, push, railed, cellAt }, { sh
       push(x, z, foot, p, BODY.r, JUMP.kerb)
       const h = floorAt(p.x, p.z, foot)
       if (h < JUMP.none || shut(p, foot, BODY.r)) return false
-      o.x = p.x; o.z = p.z; o.y = h; o.wet = false
+      o.x = p.x; o.z = p.z; o.y = h; o.wet = oilDeep(o.x, o.z, h) > 0
       return true
     },
     step(a, x, z, o, spot) {
       const q = spots.at(x, z, a.y, spot), h = q.h
       if (h < JUMP.none || h - a.y > BODY.step || a.y - h > BODY.drop || railed(a.x, a.z, q.x, q.z, a.y)) return false
-      o.x = q.x; o.z = q.z; o.y = h; o.wet = false
+      // (out of the pond of oil, but never into it)
+      const wet = oilDeep(q.x, q.z, h) > 0
+      if (wet && !oilDeep(a.x, a.z, a.y)) return false
+      o.x = q.x; o.z = q.z; o.y = h; o.wet = wet
       return true
     },
     links(a, add) {

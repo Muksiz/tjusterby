@@ -1,29 +1,28 @@
-// The refinery's side missions (docs/story-mode.md, Side missions): their rules (story/side.js), whether everything they
+// The refinery's minigames (docs/story-mode.md, Minigames): their rules (story/side.js), whether everything they
 // ask for can be come to, and a whole evening of them played without drawing a thing (story/sideworld.js)
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { DRUMS_AT, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS } from '../src/world/oil/oilside.js'
-import { BOWLERS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, shows, sideOf } from '../src/story/side.js'
+import { DRUMS_AT, LANE, LIFT, RACE } from '../src/world/oil/oilside.js'
+import { BOWLERS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, sideOf } from '../src/story/side.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
 import { followed } from '../src/story/wayfind.js'
 import { BRIDGE, STORE, STORY_RACK } from '../src/world/oil/oilstory.js'
 import { cultGround } from '../src/world/oil/oilcult.js'
-import { lift } from '../src/world/oil/oilground.js'
 import { buildPlan, indoorsAt } from '../src/world/oil/oilplan.js'
 import { createEnv } from '../src/world/oil/oilwalk.js'
 import { createRides } from '../src/world/oil/oildrive.js'
 import { reach } from '../src/world/oil/oilreach.js'
 
 const { site } = buildPlan({ story: true }), env = createEnv(site, cultGround)
-const IDS = ['hiss', 'rutsch', 'bowla', 'cistern', 'hogtalare', 'loyly', 'bastu'], ofSide = site.spots.filter(s => IDS.includes(s.id))
+const IDS = ['hiss', 'rutsch', 'bowla', 'cistern', 'hogtalare'], ofSide = site.spots.filter(s => IDS.includes(s.id))
 
 describe('what is kept', () => {
   test('a new one holds nothing, and what is stored comes back', () => {
     expect(sideOf(freshSide()).filter(b => b.met)).toEqual([])
-    const K = { ...freshSide(), race: 91.4, sauna: ['skopa'] }
+    const K = { ...freshSide(), race: 91.4, heard: true }
     const R = restoreSide(JSON.parse(JSON.stringify(K))); expect(R).toEqual(K)
   })
   test('nonsense is mended', () => {
@@ -32,9 +31,9 @@ describe('what is kept', () => {
     expect(R).toEqual(freshSide())
   })
   test('what is met is only what one has come across, and ticks it off', () => {
-    const K = freshSide(); K.sauna = ['skopa']; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
-    Object.assign(K, { race: 80, ride: 30, clean: true, bowl: 90, tune: true, sauna: SAUNA_THINGS.map(t => t.id), bathed: 3 })
-    const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(5); expect(all.every(b => b.done && b.text)).toBe(true)
+    const K = freshSide(); K.heard = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
+    Object.assign(K, { race: 80, ride: 30, clean: true, bowl: 90, tune: true })
+    const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(4); expect(all.every(b => b.done && b.text)).toBe(true)
   })
   test('done once is done: a game played to its end without beating anyone', () => {
     const K = freshSide(); K.race = 300; K.ride = 60; K.bowl = 1; expect(sideOf(K).filter(b => b.done).map(b => b.id)).toEqual(['loppet', 'genvagen', 'bowling'])
@@ -49,6 +48,10 @@ describe('what is kept', () => {
     old.mails.faglar = { read: false }; old.follow.raffinaderi = 'facklan'
     const N = restoreStory(old); expect(N.missions.naste.side).toEqual({ ...freshSide(), race: 91.4 }); expect(Object.keys(N.mails)).toEqual(['naste']); expect(tickStory(N, 1)).toEqual([])
     expect(followed(N, 'raffinaderi').id).toBe('naste')
+  })
+  test('a save from when there was a sauna in a tank and safety violations to photograph loads without them', () => {
+    const old = JSON.parse(JSON.stringify(freshStory())); Object.assign(old.missions.naste.side, { knocked: true, sauna: ['skopa'], bathed: 2, faults: ['grill'], diploma: true, race: 91.4 }); old.follow.raffinaderi = 'bastun'
+    const N = restoreStory(old); expect(N.missions.naste.side).toEqual({ ...freshSide(), race: 91.4 }); expect(followed(N, 'raffinaderi').id).toBe('naste')
   })
   test('there are words for everything', () => {
     expect(clock(88)).toBe('1:28,0'); expect(clock(59.96)).toBe('1:00,0')
@@ -74,15 +77,11 @@ describe('the rules', () => {
     const throwOne = () => { B.start(); B.steer(1.36, 0, 0); B.roll(); for (let k = 0; k < 900 && B.phase === 'rullar' && !B.barrel.stopped; k++) B.step(1 / 60) }
     throwOne(); expect(walls.length).toBe(1); expect(B.phase).toBe('rullar'); B.stop(); throwOne(); expect(walls.length).toBe(2)
   })
-  test('a picture: of what is in the middle and near enough, or zoomed at', () => {
-    const e = { x: 0, y: 1.7, z: 0, yaw: 0, pitch: 0, fov: 68 }, at = z => ({ x: 0, y: 1.7, z })
-    expect(shows(e, at(-6), .7, .06)).toBe('bra'); expect(shows(e, at(-40), .7, .06)).toBe('liten'); expect(shows({ ...e, fov: 14 }, at(-40), .7, .06)).toBe('bra'); expect(shows(e, at(6), .7)).toBe(null)
-  })
 })
 
 describe('the places', () => {
   test('everything can be come to', () => {
-    // (the lift's top by the lift or the tower's ladders; the sauna's own room once its door is open)
+    // (the lift's top by the lift or the tower's ladders)
     const o = { x: 0, z: 0 }, open = (x, z) => { const y = cultGround(x, z), f = env.floorAt(x, z, y + .3); env.push(x, z, y, o); return y > -5 && Math.abs(f - y) < .3 && Math.hypot(o.x - x, o.z - z) < .01 }
     // (walked to from the open ground round it)
     const met = s => { const r = 22, area = [s.x - r, s.z - r, s.x + r, s.z + r], R = Math.min(s.r - .2, 1.6), rings = s.id === 'cistern' ? [s.r - .5] : [.5, R]
@@ -136,16 +135,10 @@ describe('played', () => {
     use('bowla'); go(.2, { keys: { back: true } }); expect(w.busy).toBe(null); expect(w.quit()).toBe(false)
   })
   test('the tanks: the loudspeaker first, then the tune', () => { use('hogtalare'); go(9); for (const n of TUNE) use('cistern', n); go(12); expect(K.tune).toBe(true) })
-  test('the sauna: shut until one has everything, and then three throws', () => {
-    const o = { x: 0, z: 0 }, door = () => { o.x = SAUNA.x; o.z = SAUNA.z + SAUNA.r + .1; return w.push(o, lift(SAUNA.x, SAUNA.z), .3) }
-    use('bastu'); go(1.2); expect(said.at(-1)).toContain('handduk'); expect(door()).toBeTruthy(); expect(w.off(spot('loyly'))).toBe(true)
-    for (const s of SAUNA_THINGS) use('bastusak', s.id); use('bastu'); go(2); expect(door()).toBeFalsy(); for (let k = 0; k < 3; k++) { use('loyly'); go(6) } expect(K.bathed).toBe(3)
-  })
-  test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), sauna: ['skopa'] }); go(6); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); w.dispose() })
   test('only those who can speak get a name over their words: no lift, board or tank', () => {
     begin(); said.length = 0; topped = false; const s = spot('hiss'); stand(s); go(.1); w.use(s); expect(said.at(-1)).toStartWith(': Hissen är låst')
-    use('hogtalare'); use('bastu'); go(1.2);
-    expect(everSaid.length).toBeGreaterThan(20); expect([...new Set(everSaid.map(l => l[0]))].sort()).toEqual(['', 'Kalle'])
+    use('hogtalare'); go(1.2)
+    expect(everSaid.length).toBeGreaterThan(10); expect([...new Set(everSaid.map(l => l[0]))].sort()).toEqual([''])
   })
   test('in all of it the player never thinks aloud', () => { expect(everSaid.length).toBeGreaterThan(5); expect(everSaid.filter(l => l[0] === 'Du')).toEqual([]) })
   test('the lane is longer than its cones stand', () => { expect(LANE.pins).toBeLessThan(LANE.l) })

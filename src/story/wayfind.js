@@ -3,7 +3,7 @@
 // to do is activities.js's list; a mark on the map may lie out in the sea or in a wall, so what one has to walk up to is
 // said here. No DOM, no three.js (tests/wayfind.test.js).
 import { GATE_AT } from '../world/oil/oilground.js'
-import { LANE, RACE, SAUNA_THINGS } from '../world/oil/oilside.js'
+import { LANE, RACE } from '../world/oil/oilside.js'
 import { CLOTHES, DOOR, GUARD, SEAT, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { spotGoals } from '../world/oil/oilway.js'
@@ -39,7 +39,6 @@ function mission(M) {
   if (!met(M)) return [M.tip === 'torn' ? near(WAITS, 1.6, WAITS.y) : M.tip === 'rum' ? near({ x: CLOTHES.x, z: CLOTHES.z + .9 }, .5) : M.tip === 'klader' ? near({ x: SEAT.x - .9, z: SEAT.z }, .5) : near({ x: DOOR.x, z: DOOR.z + 1.3 }, .6)]
   return [M.open ? { x: STORE.x0 + 6.5, z: STORE.door.z, y: null, r: .8 } : near({ x: GUARD.x - 1.6, z: GUARD.z }, 1)]
 }
-const left = (all, have) => all.filter(q => !have.includes(q.id))
 const SIDE = {
   loppet: () => [near(RACE[0], 2)],
   // (up there by the staff's lift for whoever has been up before, or else by the way over the warehouse's roof, once the gate
@@ -47,7 +46,6 @@ const SIDE = {
   genvagen: (K, a, M) => [M.up || M.step !== 'in' && M.step !== 'lager' ? { spot: 'rutsch' } : near(a.at, 3)],
   bowling: () => [{ spot: 'bowla', by: LANE }],
   cisternerna: (K, a) => [K.heard || K.tune ? { spot: 'cistern', by: a.at } : { spot: 'hogtalare' }],
-  bastun: K => { const t = K.bathed ? [] : left(SAUNA_THINGS, K.sauna); return t.length ? [near(t[0], 1.3, t[0].y)] : [{ spot: 'bastu' }] },
 }
 
 // ---------- the simhall ----------

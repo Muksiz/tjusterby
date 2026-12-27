@@ -1,5 +1,5 @@
 // Dagbok in the pause menu (docs/story-mode.md), which is what drives the story: a section for each mission told of and, inside
-// a level, that level's own instead: how far its mission has come and, folded in groups, its side missions and minigames.
+// a level, that level's own instead: how far its mission has come and, folded in groups, its minigames.
 // The list of those is activities.js's, which the level's map shows too, with the odd thing more; pause.js draws it. No DOM, no three.js (tests/journal.test.js).
 import { ROOMS, UP } from '../world/bath/bathplan.js'
 import { KINDS, activitiesOf } from './activities.js'

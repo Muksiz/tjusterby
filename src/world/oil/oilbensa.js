@@ -16,8 +16,6 @@ export const floorAt = (x, z) => lift(x, z) + hill(x, z)
 // ---------- where she is met ----------
 // at the foot of the stairs, washing her paw
 export const THEFT = { x: CRUDE_STAIRS.x - 2.6, z: CRUDE_STAIRS.z + 3.1 }
-// the posters that tell who she is, on the player's way: a: which way each is turned
-export const POSTERS = [{ x: -176.6, z: 374.4, a: 0 }, { x: -168.6, z: 160.6, a: PI / 2 }, { x: 226.5, z: 16, a: -PI / 2 }, { x: 112, z: 75.6, a: 0 }]
 
 // ---------- the pipe ----------
 // a warm one on brackets outside the rack, above what crosses there: [x, z, how high its middle is over the ground]
@@ -140,9 +138,7 @@ export function bensaSite(s) {
     basket(s, b.x, b.y, b.z); s.sign('BENSA', b.x, b.y + .55, b.z + .52, .6, .2, PI / 2, NOTE); s.bar(b.x - .01, b.y, b.z + .52, b.x - .01, b.y + .5, b.z + .52, .04, WOOD); s.lamp(x, y + 2.3, z + .9, 'warm', 1.1); s.bar(x - .7, y, z + .9, x - .7, y + 2.5, z + .9, .06, C.dark); s.bar(x - .7, y + 2.5, z + .9, x, y + 2.42, z + .9, .05, C.dark)
     s.spot('husse', x, y, z, 'Ge tillbaka Bensa', 2.8) }
 
-  s.chunk('bensa-affisch', { near: 160 })
-  for (const p of POSTERS) { const g = hill(p.x, p.z); s.bar(p.x, g, p.z, p.x, g + 1.9, p.z, .07, DARKWOOD); s.post(p.x, p.z, .07, g, g + 1.9); s.spot('affisch', p.x + sin(p.a) * .5, g, p.z + cos(p.a) * .5, 'Läs', 1.8, { clue: true }) }
   // (where nothing may grow)
   const bare = (x, z, r) => [x - r, x + r, z - r, z + r]
-  s.bare = [...s.bare ?? [], bare(THEFT.x, THEFT.z, 3), [BARRELS[0].x - 3, BARRELS[6].x + 3, BARRELS[0].z - 5, BARRELS[0].z + 5], [TABLE.x - 5, CRATES.x + 3, TABLE.z - 3, TABLE.z + 3], ...POSTERS.map(p => bare(p.x, p.z, 2))]
+  s.bare = [...s.bare ?? [], bare(THEFT.x, THEFT.z, 3), [BARRELS[0].x - 3, BARRELS[6].x + 3, BARRELS[0].z - 5, BARRELS[0].z + 5], [TABLE.x - 5, CRATES.x + 3, TABLE.z - 3, TABLE.z + 3]]
 }

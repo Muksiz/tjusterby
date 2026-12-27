@@ -6,7 +6,7 @@ import { noise } from '../refinerygreen.js'
 import { rng, dSeg } from '../geo.js'
 import { PAINT as C, paint } from './oilkit.js'
 import { catwalk, stairTower, LEVELS } from './oilunits.js'
-import { BOX, HOUSES, OLD_AT, X, Z, hill, inR, inWild, inside, lift, mapX, mapZ, nearRack, onRoad, pave, wildness, wooded } from './oilground.js'
+import { BOX, HOUSES, OLD_AT, POND, POND_RIM, X, Z, hill, inR, inWild, inside, lift, mapX, mapZ, nearRack, onRoad, pave, pondTop, wildness, wooded } from './oilground.js'
 
 const TAU = Math.PI * 2, WOOD = paint(0x6d5a43, .1, { keep: true }), GREY = paint(0x857c6d, .1, { keep: true }), WATER = paint(0x070d0c, 1, { keep: true }), IRON = C.iron
 // the trail: kept clear of trees, stones and thicket. Pieces of [x, z] points
@@ -18,7 +18,7 @@ export const TRAIL = [
 let paths = []
 const offPath = (x, z) => { let d = 99; for (const p of paths) for (let i = 1; i < p.length; i++) d = Math.min(d, dSeg(x, z, p[i - 1], p[i])); return d }
 const offTrail = (x, z) => { let d = offPath(x, z); for (const p of TRAIL) for (let i = 1; i < p.length; i++) d = Math.min(d, dSeg(x, z, p[i - 1], p[i])); return d }
-export const LAAVU = { x: -11, z: 431.5 }, POND = { x: -34, z: 424, w: 17, d: 13 }
+export const LAAVU = { x: -11, z: 431.5 }
 
 // ---------- what the plant left ----------
 export function ruins(s) {
@@ -110,14 +110,13 @@ function wreck(s, x, z) {
     s.plant('birch', 2.1, .5, .2, .7)
   })
 }
-// a settling basin: rain has filled it, and it has grown reeds
+// a settling basin: what the plant left has filled it, and it has grown reeds. One can wade in it (oilground.js pondBed), but nothing on wheels gets in
 function pond(s) {
-  const { x, z, w, d } = POND, top = Math.max(...[-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => hill(x + i * w / 2, z + j * d / 2) + lift(x + i * w / 2, z + j * d / 2)))) + .12
+  const { x, z, w, d } = POND, R = POND_RIM, top = pondTop()
+  s.wheels = [{ x, z, hw: w / 2, hd: d / 2, y0: top - 4, y1: top + .6 }]
   s.chunk('pond'); s.span(x, z, top, x + 1, z, top, under => {
     s.box(x, -.62, z, w, .5, d, WATER)
-    for (const e of [-1, 1]) { s.box(x, -4, z + e * d / 2, w + .5, 4, .5, C.conc); s.box(x + e * w / 2, -4, z, .5, 4, d, C.conc); s.wall(x, z + e * d / 2, w + .5, .5, -4, .02); s.wall(x + e * w / 2, z, .5, d, -4, .02) }
-    // (nobody comes down in the water, from however high up)
-    s.wall(x, z, w - .5, d - .5, -4, 90)
+    for (const e of [-1, 1]) { s.box(x, -4, z + e * d / 2, w + R, 4, R, C.conc); s.box(x + e * w / 2, -4, z, R, 4, d, C.conc); s.wall(x, z + e * d / 2, w + R, R, -4, .02); s.wall(x + e * w / 2, z, R, d, -4, .02) }
     for (let k = 0; k < 70; k++) { const a = k * 2.4, e = .72 + (k % 7) * .035; s.plant('reed', x + Math.cos(a) * w * .5 * Math.min(1, e), -.5, z + Math.sin(a) * d * .5 * Math.min(1, e), .7 + (k % 5) * .13) }
     for (let k = 0; k < 40; k++) { const t = k / 40 * TAU, c = Math.cos(t), q = Math.sin(t), m = Math.max(Math.abs(c), Math.abs(q)); s.plant(k % 3 ? 'moss' : 'berry', x + c / m * w / 2, -.04, z + q / m * d / 2, .7); if (k % 2) s.plant('fern', x + c / m * (w / 2 + 1), under(x + c / m * (w / 2 + 1), z + q / m * (d / 2 + 1)), z + q / m * (d / 2 + 1), .9) }
     s.pipe([[x - w / 2 - 5, .7, z - 2], [x - w / 2 + 1.6, .7, z - 2], [x - w / 2 + 1.6, -.2, z - 2]], .42, IRON); s.wall(x - w / 2 - 2.4, z - 2, 5, .84, -1, 1.12, { along: 'x' })
@@ -190,7 +189,7 @@ export function grow(s, more = []) {
   for (const o of s.solids) if (o.ax === undefined ? o.y0 < lift(o.x, o.z) + 2 : false) { const w = o.r ?? o.hw, d = o.r ?? o.hd; mark(o.x - w - .4, o.x + w + .4, o.z - d - .4, o.z + d + .4) }
   for (const t of s.ramps) if (Math.min(t.y0, t.y1) - lift(t.x0, t.z0) < 3) mark(Math.min(t.x0, t.x1) - 1, Math.max(t.x0, t.x1) + 1, Math.min(t.z0, t.z1) - 1, Math.max(t.z0, t.z1) + 1)
   for (const d of s.decks) if (!d.r1 && d.y - lift(d.x0, d.z0) > .5 && Math.min(d.x1 - d.x0, d.z1 - d.z0) < 3) mark(d.x0, d.x1, d.z0, d.z1)
-  mark(-134, -90, 428, 434); mark(-212, -167, 418.4, 421.6); mark(LAAVU.x - 4, LAAVU.x + 4.5, LAAVU.z - 5, LAAVU.z + 3.4)
+  mark(-134, -90, 428, 434); mark(-212, -167, 418.4, 421.6); mark(LAAVU.x - 4, LAAVU.x + 4.5, LAAVU.z - 5, LAAVU.z + 3.4); mark(POND.x - POND.w / 2 - .4, POND.x + POND.w / 2 + .4, POND.z - POND.d / 2 - .4, POND.z + POND.d / 2 + .4)
   for (const r of s.bare ?? []) mark(...r)
   const free = (x, z) => !taken.has(K(x, z)), tree = (kind, x, z, size, sunk = .1) => { if (s.noTree?.(x, z, lift(x, z) + hill(x, z), size)) return; s.plant(kind, x, hill(x, z) - sunk, z, size); s.solids.push({ x, z, r: .16 * size, y0: lift(x, z) - 2, y1: lift(x, z) + 30 }) }
   for (let x = BOX.x0; x < BOX.x1; x += 3.4) for (let z = BOX.z0; z < BOX.z1; z += 3.4) {
