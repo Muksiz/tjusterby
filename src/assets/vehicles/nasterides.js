@@ -100,7 +100,7 @@ export function nasteVan() {
     exterior.add(stop, lit)
     return { ride: 'van', exterior, hull, wheels, wheelRadius: VAN.r, halfLen: 2.66, roofY: 2.2, damageMeshes: [bodyMesh], eye: VAN.eye, lit, tilt: q => rock(hull, q, 'van'), sits: on => driver(on ? seat : null, true), body, glassOf: pane, steer }
   })
-  addBeams(car, 2.6, .76, .8, true)
+  addBeams(car, 2.6, .76, .8, true, null, true)
   exterior.add(...car.userData.flare)
   return car
 }
@@ -178,7 +178,7 @@ export function nasteTruck() {
       },
     }
   })
-  addBeams(car, TRUCK_CAB.lamps[0] + .3, TRUCK_CAB.lamps[2], TRUCK_CAB.lamps[1])
+  addBeams(car, TRUCK_CAB.lamps[0] + .3, TRUCK_CAB.lamps[2], TRUCK_CAB.lamps[1], false, null, true)
   exterior.add(...car.userData.flare)
   return car
 }
