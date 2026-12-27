@@ -97,7 +97,7 @@ Each film has its folder already, `arkivet-N-…`, with its script. Copy `exampl
 // film.js
 export default {
   duration, fps: 30, size: [1920, 1080], shots, beats, fade,
-  ship: 'public/story/arkivet-1.mp4',
+  ship: 'public/films/arkivet-1.mp4',
   localSong: 'Music/…',            // the script's path, from the home folder
 }
 ```
@@ -158,7 +158,7 @@ Render the master and the game copy. Show Jani the cut for review.
 
 ## The game
 
-**Built** ([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)); this is what it was built from. A finished film needs only its video, `public/story/arkivet-N.mp4`. The rules are in `src/story/side.js`, without DOM or three.js, and what is seen in `sideworld.js`.
+**Built** ([how](../docs/architecture/films.md#the-films-of-arkivet-1975-srcstoryfilmsjs-redbookjs)); this is what it was built from. A finished film needs only its video, `public/films/arkivet-N.mp4`. The rules are in `src/story/side.js`, without DOM or three.js, and what is seen in `sideworld.js`.
 
 **Where they play**, in the refinery's metres. `y` is the floor stood on, and it must be compared too, or the film starts from the ground below.
 The footsteps find a way to each of these from the one before, checked with `src/world/footway.js`:

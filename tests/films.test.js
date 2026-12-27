@@ -20,7 +20,7 @@ function rig() {
 describe('the films', () => {
   test('a missing one is known without anything on the screen or the world stopped', () => {
     const { F, made, log, body, says } = rig()
-    expect(F.state(0)).toBe('hamtas'); expect(made[0].src).toBe('/story/arkivet-1.mp4'); says('error'); expect(F.state(0)).toBe('saknas')
+    expect(F.state(0)).toBe('hamtas'); expect(made[0].src).toBe('/films/arkivet-1.mp4'); says('error'); expect(F.state(0)).toBe('saknas')
     expect([made.length, log, body.kids, F.on]).toEqual([1, [], [], false])
   })
   test('never more than one is fetched, and the one let go of stops coming', () => {

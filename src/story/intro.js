@@ -1,4 +1,4 @@
-// The film the game starts with, every time the page is loaded: public/intro/intro745.mp4 (rendered by
+// The film the game starts with, every time the page is loaded: public/films/intro745.mp4 (rendered by
 // cinematics/drive745/, its title cards and fades in it; not in git) over the whole window, while main.js loads the house behind it.
 // Nothing else on the screen but that. Esc ends the film, and nothing says so. Browsers let a page start a film with sound only
 // once the player has clicked or pressed a key there (some remember it from earlier visits): until then it plays silent,
@@ -87,7 +87,7 @@ function start() {
   if (!wantsIntro(params, params.has('dev'), sessionStorage)) { box.remove(); return { on: false, escAt: 0, over: Promise.resolve('none') } }
   let master = 100
   try { master = JSON.parse(localStorage.getItem('tjusterby-3d-prefs'))?.vol?.master ?? 100 } catch { /* as it is */ }
-  const film = showFilm(box, 'intro/intro745.mp4', Math.max(0, Math.min(1, master / 100)))
+  const film = showFilm(box, 'films/intro745.mp4', Math.max(0, Math.min(1, master / 100)))
   // (no film: straight to what comes after it)
   film.over.then(how => { if (how === 'failed') box.remove(); else lift(box) })
   return film
