@@ -4,6 +4,7 @@
 // main gate, where her owner sits. Her way is walked by the player too, on the ground beside or behind her. Built by oilplan.js
 // buildSteps({ story: true }) only. No DOM, no three.js (tests/bensa.test.js).
 import { NASTE_CSS } from '../refineryplan.js'
+import { CRUDE_STAIRS } from './oilcrude.js'
 import { hill, lift, onRoad, storyIs } from './oilground.js'
 import { PAINT as C, paint } from './oilkit.js'
 
@@ -14,7 +15,7 @@ export const floorAt = (x, z) => lift(x, z) + hill(x, z)
 
 // ---------- where she is met ----------
 // at the foot of the stairs, washing her paw
-export const THEFT = { x: 260.5, z: -33.4 }
+export const THEFT = { x: CRUDE_STAIRS.x - 2.6, z: CRUDE_STAIRS.z + 3.1 }
 // the posters that tell who she is, on the player's way: a: which way each is turned
 export const POSTERS = [{ x: -176.6, z: 374.4, a: 0 }, { x: -168.6, z: 160.6, a: PI / 2 }, { x: 226.5, z: 16, a: -PI / 2 }, { x: 112, z: 75.6, a: 0 }]
 
