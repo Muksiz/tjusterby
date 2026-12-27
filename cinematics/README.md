@@ -28,9 +28,8 @@ final render. All default output stays in the film's ignored `out/` directory.
 
 ## Standard for films in the game
 
-The [intro](game-intro/README.md), [Nightfall](nightfall/README.md) and most of [the refinery's films](#the-refinerys-films) are 1920 × 1080 at 30 frames a second. New films are 2560 × 1440 at 60 frames a second unless asked otherwise: `size: [2560, 1440], fps: 60` in `film.js`, and `ship: 'public/films/….mp4'` for the
-video the game plays. `bun cinematics/render.js --film <folder>` then renders the master and makes the game's copy, at most some
-12 Mbit/s. Add the film to `films` in `package.json`.
+All in-game films use **1080p at 30 fps** for production. Set `size: [1920, 1080]`, `fps: 30` and
+`ship: 'public/films/….mp4'` in `film.js`. Add the film to `films` in `package.json`.
 
 ### Working copies in the game
 
@@ -44,8 +43,8 @@ Use the whole film for a game copy. Keep individual shot previews in the film's 
 
 ### Films and production
 
-`bun run films` uses each film's `size` and `fps` for production. The refinery lesson and six other films use 1080p at 30 fps.
-The Enskeri newsreel specifies 1440p at 60 fps.
+`bun run films` uses each film's `size` and `fps` for production. To export a single production master and its game copy
+(at most about 12 Mbit/s), run `bun cinematics/render.js --film <folder>`.
 
 Rendered films are not kept in git (`public/films/` is ignored): they are rendered for production. The build copies whatever
 is in `public/`, so on a computer with a GPU, Chromium and FFmpeg:

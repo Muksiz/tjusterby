@@ -85,7 +85,7 @@ points to `Muksiz/tjusterby` instead (often `upstream`; see `git remote -v`). Is
   the in-car instrument displays (M5 and Supra), which use English.
 - **Development films stay at 720p, 30 fps until further notice.** This includes every working copy in `public/films/`.
   Use `bun run preview-film --film <folder> --out public/films/<folder>.mp4` for a whole working copy.
-  Keep shot previews in the film's `out/` folder. Reserve `bun run films` for production, which uses each film's own settings.
+  Keep shot previews in the film's `out/` folder. Reserve `bun run films` for production at 1080p, 30 fps.
 - **Rendered films stay out of git.** The videos the game plays are rendered for production (`bun run films`, then `bun run
   build`; [cinematics/README.md](cinematics/README.md)). Where one is missing, the game must skip it without a word and go on to
   what comes after it.
