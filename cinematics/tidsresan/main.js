@@ -8,9 +8,10 @@ import { season, years } from './decay.js'
 import { land, YARD } from './land.js'
 import * as plan from './plan.js'
 import { refinery } from './refinery.js'
+import { sound } from './sound.js'
 import config from './film.js'
 
-export const init = size => shoot(size, config, plan, build, { shadows: true, env: true })
+export const init = size => shoot(size, config, plan, build, { shadows: true, env: true, audio: sound })
 
 const yard = { eye: [-125, 57.4, 484], to: [-93, 13, 403], fov: 49 }
 // Each shot's camera: from, to (eye and target) and its lens; wide: how much ground its shadows cover, round at

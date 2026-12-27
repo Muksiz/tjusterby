@@ -25,4 +25,3 @@ export const lines = [
   year(impact - 1.6, '2005', impact + 1.4),
   year(cuts.idag + .4, 'Idag', duration - 1.4),
 ]
-export const mix = { hits: [impact], level: .5, fadeSeconds: 2.4 }

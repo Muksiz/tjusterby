@@ -90,8 +90,8 @@ The two-file `example/` film demonstrates the shared interface.
 ## Arkivet 1975
 
 The [series guide](../../cinematics/ARKIVET.md) covers the eight scripts. Only films 1 and 2 use the illustrated gallery on a
-Three.js plane. Film 3 begins the six fully 3D films with a separate 1968 refinery set. Film 5 keeps a single fixed view of a film-local model of the old works. The camera, seasonal growth, corrosion and
-collapses run on one clock in `arkivet-5-gamla-delen/`. Film 7 uses the game's story refinery for the present-day exteriors.
+Three.js plane. Film 3 begins the six fully 3D films with a separate 1968 refinery set. Film 5 is replaced by the main story's `tidsresan/`
+(just under a minute), which builds the whole site from `buildPlan` and keeps the old works as a set of its own. Film 7 uses the game's story refinery for the present-day exteriors.
 Its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens. It finds the winding
 staircase from the seventh film marker in `FILMS_AT`. The archive reel composites that renderer's canvas under the same
 lettering as the studio shots. The game itself still plays a single video.
