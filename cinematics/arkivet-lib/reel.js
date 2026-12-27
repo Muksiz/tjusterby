@@ -25,8 +25,9 @@ function lettering(renderer, lines) {
     const key = active.map(row => row[2]).join('|')
     if (last !== key) {
       c.clearRect(0, 0, 1280, 720)
-      for (const [, , s, line] of active) {
+      for (const [, , s, line, dy = 0] of active) {
         c.save()
+        c.translate(0, dy)
         if (line === 'date') {
           c.font = '600 29px Rubik'
           const w = c.measureText(s).width + 36
@@ -243,6 +244,16 @@ export async function shoot({ width, height, plan }, config, filmPlan, build, op
     return g
   }
   const animate = build(stage)
+  // A location rendered by the game's WebGPU renderer still gets the archive lettering.
+  const plate = opts.location && new T.CanvasTexture(opts.location.canvas)
+  if (plate) {
+    plate.colorSpace = T.SRGBColorSpace
+    plate.generateMipmaps = false
+    plate.minFilter = T.LinearFilter
+  }
+  const screen = plate && new T.Mesh(new T.PlaneGeometry(2, 2),
+    new T.MeshBasicMaterial({ map: plate, depthTest: false, toneMapped: false }))
+  const flat = plate && new T.OrthographicCamera(-1, 1, 1, -1, 0, 2)
   batch(scene)
   if (opts.shadows) {
     for (const set of sets)
@@ -265,6 +276,12 @@ export async function shoot({ width, height, plan }, config, filmPlan, build, op
     frame(t) {
       const [name, [a, b]] = shots.find(([, range]) => t < range[1]) ?? shots.at(-1)
       const p = (t - a) / (b - a)
+      if (plate && opts.location.draw(name, t, p, t - a)) {
+        plate.needsUpdate = true
+        renderer.render(screen, flat)
+        text(t)
+        return
+      }
       for (const set of sets) set.visible = false
       const view = (set, eye, target, fov = 48, options = {}) => {
         set.visible = true

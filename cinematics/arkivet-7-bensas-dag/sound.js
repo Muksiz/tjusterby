@@ -1,7 +1,7 @@
 // Offline soundtrack and Foley synthesizer for Arkivet 1975, Film 7 (Bensas dag).
 // Mixes Lovely Day (when present) with a soft lowpass dip during Beat 4, plus deterministic Foley. Goes with main.js.
 import { wav } from '../arkivet-lib/sound.js'
-import { duration, offset } from './plan.js'
+import { boundsPerShot, cuts, duration, offset } from './plan.js'
 
 function makeNoiseBuffer(ctx, secs = 4, seed0 = 707) {
   const buf = ctx.createBuffer(1, Math.round(ctx.sampleRate * secs), ctx.sampleRate)
@@ -149,6 +149,28 @@ export async function audio(song) {
     burst.connect(hp).connect(g).connect(ctx.destination)
     burst.start(at)
     burst.stop(at + 0.26)
+  }
+
+  // A soft double tap on each steel tread as the two sides of the gait settle.
+  for (const [start, end] of [[cuts.climb, cuts.ascent], [cuts.ascent, cuts.tank]]) {
+    const interval = (end - start) / boundsPerShot
+    for (let i = 0; i < boundsPerShot; i++) {
+      for (const side of [-1, 1]) {
+        const at = start + (i + .78 - side * .09) * interval
+        const tap = ctx.createBufferSource()
+        tap.buffer = noiseBuf
+        const ring = ctx.createBiquadFilter()
+        ring.type = 'bandpass'
+        ring.frequency.value = 1280 + side * 115
+        ring.Q.value = 5
+        const g = ctx.createGain()
+        g.gain.setValueAtTime(.0001, at).linearRampToValueAtTime(.12 + side * .03, at + .004)
+          .exponentialRampToValueAtTime(.0001, at + .088)
+        tap.connect(ring).connect(g).connect(ctx.destination)
+        tap.start(at, i * .15)
+        tap.stop(at + .09)
+      }
+    }
   }
 
   // ----- Beat 6: Sea breeze, distant tanker horn (~59.5 s), gentle purr (~62.5–67.5 s) -----

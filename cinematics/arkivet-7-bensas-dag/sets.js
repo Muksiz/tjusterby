@@ -1,14 +1,13 @@
-// All 3D sets for Arkivet 1975, Film 7 (Bensas dag): canteen basket, loading gate, pipe rack, valve, control console,
-// kitchen stoop, forest fence, mossy wagon, fallen column, settling pond, Pumphus 3 (Film 5 continuity), Tank T-109 roof,
+// All 3D sets for Arkivet 1975, Film 7 (Bensas dag): canteen basket, valve, control console,
+// kitchen stoop, forest fence, mossy wagon, fallen column, settling pond, Pumphus 3 (Film 5 continuity),
 // secret candlelit stairs, and the red protocol book. Goes with main.js, bensa.js, and animals.js.
 import * as T from 'three'
-import { group, box, cyl, round, bar, piece, steel, white, dark, red, yellow, blue, lanterns } from '../arkivet-lib/model.js'
-import { panel, sign, process, battery, stack, tanker } from '../arkivet-lib/fabrication.js'
+import { group, box, cyl, round, bar, piece, steel, white, dark, red, yellow, blue } from '../arkivet-lib/model.js'
+import { panel, sign, process } from '../arkivet-lib/fabrication.js'
 import { works, spruce } from '../arkivet-lib/oldworks.js'
-import { actor, cup, truck } from '../arkivet-lib/actors.js'
-import { sea } from '../arkivet-lib/voyage.js'
+import { actor, cup } from '../arkivet-lib/actors.js'
 import { random } from '../arkivet-lib/print.js'
-import { createFox, createPike, createPikeSlice, createFrog, createFlare } from './animals.js'
+import { createFox, createPike, createPikeSlice, createFrog } from './animals.js'
 
 const { sin, cos, PI } = Math
 
@@ -75,104 +74,40 @@ export function buildBasket(stage) {
   // Round wicker basket (r = 0.46) with red cushion
   const basket = group(g, 0, 0, 0)
   cyl(basket, 0x9e7342, 0, 0.02, 0, 0.44, 0.04)
-  const wickerRing = new T.TorusGeometry(0.45, 0.022, 8, 28)
-  for (let i = 0; i < 6; i++) {
-    piece(basket, wickerRing, i % 2 ? 0xb4844b : 0x9a6d3a, 0, 0.04 + i * 0.036, 0, 1, 1, 1).rotation.x = PI / 2
+  // Alternate each willow strand over and under the stakes. The two
+  // complementary courses repeat up the basket with a slight outward taper.
+  const stakes = 48
+  for (let i = 0; i < stakes; i++) {
+    const a = i * 2 * PI / stakes
+    bar(basket, 0x85532e, [.418 * cos(a), .025, .418 * sin(a)], [.452 * cos(a), .226, .452 * sin(a)], .008)
   }
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * PI * 2
-    cyl(basket, 0x895e30, cos(a) * 0.45, 0.13, sin(a) * 0.45, 0.012, 0.21)
+  for (const side of [-1, 1]) {
+    const curve = new T.CatmullRomCurve3(Array.from({ length: stakes * 4 }, (_, j) => {
+      const a = j * 2 * PI / (stakes * 4)
+      const r = .42 + side * .012 * cos(a * stakes / 2)
+      return new T.Vector3(cos(a) * r, 0, sin(a) * r)
+    }), true)
+    const cane = new T.TubeGeometry(curve, 288, .008, 6, true)
+    for (let i = side > 0 ? 0 : 1; i < 12; i += 2) {
+      const scale = 1 + .0065 * i
+      piece(basket, cane, [0xad703b, 0xb77a41, 0x965527][i % 3], 0, .04 + i * .015, 0, scale, 1, scale)
+    }
+  }
+  const rim = new T.TorusGeometry(.453, .014, 10, 112)
+  piece(basket, rim, 0x8e5528, 0, .222, 0, 1, 1, 1).rotation.x = PI / 2
+  for (let i = 0; i < 96; i++) {
+    const a = i * PI / 48
+    const at = b => [.453 * cos(b), .222, .453 * sin(b)]
+    bar(basket, 0xd0985b, at(a), at(a + .014), .0155)
   }
   // Plump red cushion inside
   round(basket, 0xb8362a, 0, 0.075, 0, 0.82, 0.13, 0.82)
   // 'BENSA' sign post right next to the basket
-  cyl(g, 0x5c3e26, -0.68, 0.34, -0.22, 0.028, 0.68)
-  sign(g, 'BENSA', -0.68, 0.56, -0.18, 0.42, 0.16, 0.12, '#1f4f9c', '#fff7e2')
+  cyl(g, 0x5c3e26, -0.74, 0.22, 0.08, 0.022, 0.44)
+  sign(g, 'BENSA', -0.74, 0.36, 0.11, 0.42, 0.16, 0.56, '#1f4f9c', '#fff7e2')
   // Distant sunlit refinery & spruces
   for (let i = 0; i < 6; i++) spruce(g, -6 + i * 2.6, 8.5 + (i % 2) * 2, 7 + (i % 3) * 2.5)
   return { g }
-}
-
-// ----- Beat 1b: Diesel loading rack & SKÖLDVIK gate -----
-export function buildGate(stage) {
-  const g = stage()
-  // Asphalt road & grass verge
-  box(g, 0x45494e, 0, -0.05, 0, 48, 0.1, 14)
-  box(g, 0x627a48, 0, -0.08, -14, 90, 0.1, 20)
-  box(g, 0x627a48, 0, -0.08, 14, 90, 0.1, 20)
-  // White painted stop line & zebra dashes
-  box(g, white, -0.8, 0.006, 0, 0.32, 0.01, 7.6)
-  for (let i = -3; i <= 3; i++) box(g, white, 0.5, 0.006, i * 0.95, 1.4, 0.01, 0.42)
-  // Diesel loading rack canopy ('LASTNING') on left background
-  const rack = group(g, -10.5, 0, -5.2)
-  box(rack, steel, 0, 4.6, 0, 12, 0.45, 5.4)
-  box(rack, blue, 0, 4.86, 2.72, 12, 0.52, 0.08)
-  sign(rack, 'LASTNING', 0, 4.86, 2.78, 4.2, 0.46, 0, '#1f4f9c', '#fff7e2')
-  for (const sx of [-5.2, 0, 5.2]) {
-    for (const sz of [-2.2, 2.2]) cyl(rack, steel, sx, 2.3, sz, 0.18, 4.6)
-    cyl(rack, yellow, sx, 0.55, 2.4, 0.12, 1.1)
-  }
-  // SKÖLDVIK gatehouse & gantry
-  box(g, 0xc8c2b2, 1.6, 1.45, -5.1, 3.6, 2.9, 2.8)
-  box(g, blue, 1.6, 2.95, -5.1, 3.8, 0.25, 3.0)
-  box(g, 0x2f4860, 1.6, 1.75, -3.68, 2.2, 1.1, 0.06)
-  sign(g, 'SKÖLDVIK', 1.6, 2.65, -3.65, 2.6, 0.42, 0, '#1f4f9c', '#fff7e2')
-  // Lifting red/white striped barrier arm
-  box(g, yellow, 0.4, 0.52, -3.55, 0.36, 1.04, 0.36)
-  const barrier = group(g, 0.4, 0.92, -3.45)
-  for (let i = 0; i < 12; i++) {
-    box(barrier, i % 2 ? white : red, 0, 0, 0.35 + i * 0.55, 0.08, 0.1, 0.55)
-  }
-  // Waiting Näste road tanker facing +X behind the stop line
-  const lorry = truck(g, -6.1, -0.35, 'NÄSTE')
-  // Distant refinery skyline
-  battery(g, -24, -28, 5, 6.5)
-  stack(g, 18, -36, 48)
-  process(g, 28, -32, 'cdu', 4)
-  return { g, barrier, lorry }
-}
-
-// ----- Beat 2a: Pipe rack, warm pipe, steam trap & passing boots -----
-export function buildRack(stage) {
-  const g = stage()
-  box(g, 0x747779, 0, -0.05, 0, 44, 0.1, 24)
-  // Steel pipe rack bents towering overhead
-  for (let x = -12; x <= 12; x += 4) {
-    for (const z of [-2.4, 2.4]) cyl(g, steel, x, 3.6, z, 0.18, 7.2)
-    box(g, steel, x, 3.4, 0, 0.24, 0.26, 5.2)
-    box(g, steel, x, 5.2, 0, 0.24, 0.26, 5.2)
-  }
-  // Overhead & low-level insulated pipes
-  const colors = [0x9eb2b8, 0x5c8c62, 0xb8c0c4, yellow, 0x6b8aa6]
-  for (let i = 0; i < 6; i++) {
-    bar(g, colors[i % colors.length], [-14, 3.72, -1.8 + i * 0.72], [14, 3.72, -1.8 + i * 0.72], 0.2 + (i % 2) * 0.08)
-  }
-  // Cat-level warm insulated pipe (top surface at y = 0.26) & yellow railing along walkway
-  bar(g, 0xc2c8cc, [-10, 0.14, 0], [10, 0.14, 0], 0.14)
-  for (let x = -8; x <= 8; x += 2.2) {
-    box(g, 0x5a5d60, x, 0.06, 0, 0.22, 0.12, 0.42)
-    cyl(g, yellow, x, 0.55, -0.78, 0.032, 1.1)
-  }
-  bar(g, yellow, [-9, 1.05, -0.78], [9, 1.05, -0.78], 0.03)
-  bar(g, yellow, [-9, 0.58, -0.78], [9, 0.58, -0.78], 0.025)
-
-  // Steam trap beside the pipe at x = 1.15, z = 0.52
-  cyl(g, dark, 1.15, 0.14, 0.52, 0.085, 0.28)
-  bar(g, steel, [1.15, 0.14, 0.08], [1.15, 0.14, 0.52], 0.04)
-  cyl(g, red, 1.15, 0.3, 0.52, 0.04, 0.05)
-  // Animated puffing steam cloud (*pff*)
-  const steamGroup = group(g, 1.15, 0.34, 0.52)
-  const steamMat = new T.MeshStandardMaterial({ color: 0xf4f8fc, transparent: true, opacity: 0.72, roughness: 1 })
-  const puffs = Array.from({ length: 8 }, (_, i) => {
-    const m = new T.Mesh(new T.SphereGeometry(0.055 + i * 0.015, 10, 8), steamMat)
-    m.userData.noShadow = true
-    steamGroup.add(m)
-    return m
-  })
-  // Passing refinery worker (seen from knees down at cat eye level)
-  const worker = actor(g, -3.5, -1.35, 0, 'plant', PI / 2)
-  process(g, 0, -28, 'fcc', 7)
-  return { g, puffs, worker }
 }
 
 // ----- Beat 2b: Red valve wheel for chin-rubbing -----
@@ -504,63 +439,6 @@ export function buildPumphus(stage) {
   round(shards, 0x64a637, 0.11, 0.012, -0.04, 0.07, 0.02, 0.04)
   shards.visible = false
   return { g, mug, shards }
-}
-
-// ----- Beat 6: Tank T-109 roof, sea, buoy 8, passing tanker & volumetric flare -----
-export function buildTank(stage) {
-  const g = stage()
-  const wave = sea(g)
-  // Tank T-109 standing 20 m tall at origin (roof deck at y = 20.0)
-  cyl(g, 0xd4d2c8, 0, 10, 0, 11.2, 20.0)
-  // Floating aluminum roof deck (y = 20.0) + radial seam strips
-  cyl(g, 0xbec6cc, 0, 19.95, 0, 10.9, 0.12)
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * PI * 2
-    box(g, 0x9aa4ac, cos(a) * 5.2, 20.02, sin(a) * 5.2, 10.2, 0.012, 0.05).rotation.y = -a
-  }
-  // Roof parapet & yellow safety railing around the rim
-  const railRing = new T.TorusGeometry(11.05, 0.045, 8, 56)
-  piece(g, railRing, yellow, 0, 21.05, 0, 1, 1, 1).rotation.x = PI / 2
-  piece(g, railRing, yellow, 0, 20.55, 0, 1, 1, 1).rotation.x = PI / 2
-  for (let i = 0; i < 28; i++) {
-    const a = (i / 28) * PI * 2
-    cyl(g, steel, cos(a) * 11.05, 20.55, sin(a) * 11.05, 0.035, 1.1)
-  }
-  // Winding stairs coming up the side of T-109
-  for (let i = 0; i < 20; i++) {
-    const a = 0.8 + i * 0.08
-    box(g, steel, cos(a) * 11.55, 19.9 - i * 0.45, sin(a) * 11.55, 0.85, 0.08, 0.34).rotation.y = -a
-  }
-  // Shore & refinery skyline on the left (-X), leaving wide-open sea on the right (+X) for buoy 8 and the tanker!
-  box(g, 0x566448, -76, 1.5, -52, 136, 3, 120)
-  battery(g, -68, -36, 4, 7.2)
-  process(g, -78, -62, 'fcc', 9)
-  process(g, -36, -68, 'cdu', 3)
-  stack(g, -54, -68, 62)
-  // Flare stack + volumetric flare ("the flare is a very big stove") framed on the left sky behind T-109
-  cyl(g, steel, -22, 16, -48, 0.42, 32)
-  cyl(g, dark, -22, 32.2, -48, 0.55, 0.8)
-  const flare = createFlare(g, -22, 32.6, -48)
-  // Sodium refinery lamps that come on brightly as dusk turns to night
-  const lampPts = []
-  for (let i = 0; i < 26; i++) {
-    lampPts.push([-84 + i * 3.1, 10 + (i % 4) * 5.5, -36 - (i % 3) * 12])
-  }
-  const nightLamps = lanterns(g, lampPts, 7.8)
-  nightLamps.visible = false
-  // Warm stove-like orange flare glow cast across the tank roof at night
-  const flareGlow = new T.PointLight(0xff8228, 0, 32)
-  flareGlow.position.set(-4.5, 22.8, -12.5)
-  g.add(flareGlow)
-  // Red-and-white eighth buoy ('8') floating prominently on the open sea on the right!
-  const buoy = group(g, 11.5, 0, -34)
-  for (let j = 0; j < 6; j++) cyl(buoy, j % 2 ? white : red, 0, 1.05 * j, 0, j ? 0.82 : 2.35, 1.08)
-  sign(buoy, '8', 0, 4.6, 0.88, 1.3, 1.45, 0, '#1f4f9c', '#fff7e2')
-  // Passing tanker gliding past buoy 8 across the bay
-  const ship = tanker(g)
-  ship.scale.setScalar(0.85)
-  ship.rotation.y = -0.12
-  return { g, wave, ship, buoy, flare, nightLamps, flareGlow }
 }
 
 // ----- Beat 7a: Narrow candlelit stone staircase at night -----
