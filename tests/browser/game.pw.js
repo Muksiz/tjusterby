@@ -44,7 +44,6 @@ test('a map outage preserves both road plans and the panel can fund a tractor', 
   await start(page, { roads })
   await expect(page.locator('#loader.err')).toBeVisible()
   expect((await saved(page)).roads).toEqual(roads)
-  for (let i = 0; i < 20; i++) await page.locator('#sellHay').click()
   await page.locator('[data-b=traktor]').click({ timeout: 5000 })
   expect((await saved(page)).own.traktor).toBe(1)
   await page.unroute('**/map/main/meta.json')
@@ -73,21 +72,9 @@ test('Lovisa loads on demand, recovers from a failed trip and supports repeated 
   }
 })
 
-test('sell a bale on the map, buy and follow a tractor, and move the camera', async ({ page }) => {
-  await start(page, { money: 19, earned: 19 })
+test('buy and follow a tractor, and move the camera', async ({ page }) => {
+  await start(page, { money: 20, earned: 20, gift: true })
   await ready(page)
-  const bale = await page.evaluate(() => {
-    const world = window.__world
-    const count = world.debug.scene.getObjectByName('bales').count
-    for (let i = 0; i < count; i++) {
-      const p = world.debugBale(i)
-      const { x, y } = world.screen(p.x, p.y, p.z)
-      if (document.elementFromPoint(x, y)?.tagName === 'CANVAS' && world.debug.pick(x, y)?.kind === 'bale') return { x, y }
-    }
-    throw new Error('No visible bale on the starting map')
-  })
-  await page.mouse.click(bale.x, bale.y)
-  await expect(page.locator('#money')).toContainText('20')
   await page.locator('[data-b=traktor]').click()
   await expect(page.locator('#follow')).toBeVisible()
   // the right button turns the view round what is followed, the left one lets go of it

@@ -8,7 +8,7 @@ import { storyIs } from './oilground.js'
 import { AREAS, GROUND } from './oilmap.js'
 
 // (never on it: what isn't on any drawing, and a tank that is something else, which stands among the rest as a tank)
-const SECRET = ['under', 'sauna'], STORY = ['store', 'bridge', 'omkladning']
+const SECRET = ['under'], STORY = ['store', 'bridge', 'omkladning']
 // what the board shows of the world, in metres: the fence with a margin, and in the east the jetty and the ship
 const VIEW = { x0: -240, x1: 400, z0: -470, z1: 472 }
 // long names, with where they may be broken

@@ -15,7 +15,7 @@ const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise:
 // what the page tells its parent
 export const tellParent = m => { if (parent !== window) parent.postMessage({ ute: true, ...m }, location.origin) }
 
-// world: createWorld()'s, just built; params: tod, at (START), seen, job, done, nightfall, swim, levels (those with their mission completed: one can travel to them from the map), cars (cars.js carsOut), drive (one of CARS: at its wheel), kept (keep()'s, when the page was loaded again: the
+// world: createWorld()'s, just built; params: tod (clock: it runs by itself there instead, tycoon/main.js, and the page is told of it), at (START), seen, job, done, nightfall, swim, levels (those with their mission completed: one can travel to them from the map), cars (cars.js carsOut), drive (one of CARS: at its wheel), kept (keep()'s, when the page was loaded again: the
 // player goes on from there, once ready is done)
 export function goOutside(world, params) {
   let kept = null
@@ -26,6 +26,7 @@ export function goOutside(world, params) {
   let cars = HOME_SLOTS
   try { cars = kept?.cars ?? JSON.parse(params.get('cars')) ?? cars } catch { /* as they stand at home */ }
   const out = createOuting({ cars: Object.values(cars).filter(c => c && c.board !== 'lovisa'), tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1' || !!kept?.seen, job: params.get('job') !== '0', done: params.get('done') === '1', nightfall: params.get('nightfall') === '1', swim: params.get('swim') === '1', swum })
+  const running = params.has('clock')
   const levels = (params.get('levels') ?? '').split(',')
   let guest = null, gone = false, told = 0, was = null
   // (seen from above first, the player stands before the house already: that is where first person begins)
@@ -33,7 +34,7 @@ export function goOutside(world, params) {
   // where the GPS leads when no mission does: home for whoever comes out of a level with it done, else nowhere
   const homeward = kept ? kept.homeward ? HOME_SLOTS.supra : null : params.get('done') === '1' && start !== START.hem && start !== START.grind ? HOME_SLOTS.supra : null
   let gps = null
-  world.host(({ scene, emit, ground, board, renew, map }) => {
+  world.host(({ scene, emit, ground, board, map }) => {
     // (at the wheel on the main map only, not on the way to Lovisa past its edge)
     const navigate = (dt, car) => {
       if (!car || car.sunk || board() !== 'main' || car.x < RECT.x0 || car.x > RECT.x1 || car.z < RECT.z0 || car.z > RECT.z1) return gps?.hide()
@@ -46,10 +47,10 @@ export function goOutside(world, params) {
       // (the film is the page's: nightfall.js. It has the view black before 'night', and then leaves here for the refinery behind it)
       if (e === 'film') tellParent({ film: 'fade' })
       if (e === 'night') { const cars = world.cars(), kind = me.drive ?? CAR; gone = true; tellParent({ film: 'play', tod: out.tod, seen: out.seen, cars: { ...cars, [kind]: waitsByHole(cars[kind]) } }) }
-      if (e === 'open') { men.show(false); renew() }
     }
     return guest = {
-      get tod() { return out.tod },
+      // (null: the world's own clock runs)
+      get tod() { return running ? null : out.tod },
       solids: () => out.solids,
       placeAt: (x, z) => gone ? null : out.placeAt(x, z),
       driveAt: (x, z, h) => gone ? null : out.driveAt(x, z, h),
@@ -88,12 +89,14 @@ export function goOutside(world, params) {
         if ((told -= dt) < 0) { told = .2; tell(fp) }
       },
     }
-    function leave(id, by, cars) { tellParent({ go: id, by, tod: out.tod, seen: out.seen, cars }) }
+    // (what it is like there: one of the two)
+    function hour() { return running ? { clock: world.clock() } : { tod: out.tod } }
+    function leave(id, by, cars) { tellParent({ go: id, by, ...hour(), seen: out.seen, cars }) }
     function down() { if (!(me.drive ? world.driveCar(me.drive) : world.enterWalk(me.x, me.z, me.yaw))) guest.go('home') }
     function tell(fp) {
       const s = fp.state(), yaw = s.mode === 'drive' ? walkerYaw(s.car.h) : s.me?.yaw ?? 0
       if (fp.body) me.yaw = yaw
-      const m = { tod: out.tod, seen: out.seen }
+      const m = { ...hour(), seen: out.seen }
       const key = JSON.stringify(m)
       if (key !== was) { was = key; tellParent(m) }
     }

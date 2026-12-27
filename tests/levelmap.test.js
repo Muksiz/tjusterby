@@ -14,7 +14,6 @@ import { planNow } from '../src/world/datacenter/dcplan.js'
 import * as oil from '../src/world/oil/oilmap.js'
 import { storyGround } from '../src/world/oil/oilground.js'
 import { HALL } from '../src/world/oil/oilcult.js'
-import { SAUNA } from '../src/world/oil/oilside.js'
 import { BRIDGE, HOLE_SPAWN, STORE } from '../src/world/oil/oilstory.js'
 import { CRUDE } from '../src/world/oil/oilcrude.js'
 import { whereAt, lift, CONTROL } from '../src/world/oil/oilplan.js'
@@ -79,7 +78,7 @@ describe('the refinery', () => {
   const at = (x, z, y = lift(x, z)) => ({ x, z, y, room: whereAt(x, z, y) })
   test('every part is found where it stands, and only then shown', () => {
     storyGround(true)
-    const spots = { control: at(CONTROL.x, CONTROL.z), store: at(STORE.x0 + 10, 10, 0), sauna: at(SAUNA.x, SAUNA.z), under: at(HALL.x, HALL.z, HALL.y), old: at(HOLE_SPAWN.x, HOLE_SPAWN.z), bridge: at(BRIDGE.x, BRIDGE.to + 3, STORE.h), crude: at(CRUDE.x + 12, CRUDE.z, 0) }
+    const spots = { control: at(CONTROL.x, CONTROL.z), store: at(STORE.x0 + 10, 10, 0), under: at(HALL.x, HALL.z, HALL.y), old: at(HOLE_SPAWN.x, HOLE_SPAWN.z), bridge: at(BRIDGE.x, BRIDGE.to + 3, STORE.h), crude: at(CRUDE.x + 12, CRUDE.z, 0) }
     for (const [id, st] of Object.entries(spots)) { expect([id, oil.where(st)?.id]).toEqual([id, id]); expect(ids(oil.sheet({ seen: [id], st }))).toEqual([id]) }
     // the roof of the warehouse is the warehouse
     expect(oil.where(at(STORE.x0 + 10, 10, STORE.h)).id).toBe('store')
@@ -91,8 +90,8 @@ describe('the refinery', () => {
     storyGround(false)
   })
   test('nothing tells of the secrets before they are found', () => {
-    const seen = oil.AREAS.map(a => a.id).filter(id => id !== 'under' && id !== 'sauna'), s = oil.sheet({ seen, st: { x: 0, z: 0, y: 0, room: 'Sköldviks raffinaderi' } })
-    expect(ids(s)).not.toContain('under'); expect(JSON.stringify(s)).not.toContain('hidden'); expect(JSON.stringify(s)).not.toContain('Cistern 35')
+    const seen = oil.AREAS.map(a => a.id).filter(id => id !== 'under'), s = oil.sheet({ seen, st: { x: 0, z: 0, y: 0, room: 'Sköldviks raffinaderi' } })
+    expect(ids(s)).not.toContain('under'); expect(JSON.stringify(s)).not.toContain('hidden')
   })
 })
 

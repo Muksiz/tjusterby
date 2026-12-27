@@ -1,7 +1,7 @@
 # Tidsresan
 
 59.9 seconds, from the first felled spruce in 1963 until today: every part of the refinery is built up from the ground, while the
-old yard grows old. It plays in the main story when the player has taken the guard's keys in the old part. It replaces Arkivet 1975's
+old yard grows old. It is on the camcorder in the old office in the old part. It replaces Arkivet 1975's
 fifth film, *Gamla delen*, whose set and falling column it keeps. No people, no story, nothing of the cult; the only words are the years.
 
 ## The shots

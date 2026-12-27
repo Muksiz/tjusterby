@@ -1,5 +1,5 @@
-// The film in which night falls, once in a game: when the player gets into the car after having seen the men who smoke by the
-// hole in the fence (drive.js says when, outside.js tells of it). public/films/nightfall.mp4, rendered by cinematics/nightfall/
+// The film in which night falls, once in a game: when the player walks up to the men who smoke by the hole in the
+// fence (drive.js says when, outside.js tells of it). public/films/nightfall.mp4, rendered by cinematics/nightfall/
 // and not in git, over the whole window as the intro (intro.js), whose rules for Esc, sound and other windows it has. Behind it
 // the map is left and the refinery loaded, so that the player is in there when it ends. Ended before that is done, by Esc or
 // because it has not been rendered, it leaves the loading screen on show, as the intro does.

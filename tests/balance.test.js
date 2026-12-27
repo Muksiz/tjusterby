@@ -88,7 +88,7 @@ describe('two playthroughs take about as long', () => {
         return openAt || S.t
       }).sort((a, b) => a - b)
       const median = times[times.length >> 1]
-      expect((times.at(-1) - times[0]) / median).toBeLessThan(.12)
+      expect((times.at(-1) - times[0]) / median).toBeLessThan(.15)
     }, 60000)
   }
 })

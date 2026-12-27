@@ -1,12 +1,11 @@
 // Bensa the cat in the first mission (docs/story-mode.md): she sits where the bridge leaves warehouse 5's roof and lets nobody past before
 // both pictures are taken. Then she takes the player's camera and runs, down the stairs and on the ground, hides in one of a row of
 // barrels and ends up on some crates, hungry. Nobody catches her; a herring sandwich from the canteen's kitchen, given to her, does
-// it. Then the player has the camera back and takes her along to the main gate, on foot, by bicycle or in a van, and the film
-// about her is shown. The rules, kept in the mission's own state (naste.js: bensa); bensaworld.js draws them,
+// it. Then the player has the camera back and takes her along to the main gate, on foot, by bicycle or in a van; the film
+// about her has its camcorder there (oilcams.js). The rules, kept in the mission's own state (naste.js: bensa); bensaworld.js draws them,
 // world/oil/oilbensa.js is the place. No DOM, no three.js (tests/bensa.test.js).
-import { BARRELS, BED, CRATES, OWNER, SANDWICH, floorAt, homeward, legs } from '../world/oil/oilbensa.js'
+import { BARRELS, BED, BY_OWNER, CRATES, SANDWICH, floorAt, homeward, legs } from '../world/oil/oilbensa.js'
 import { GUARDED, THEFT, barred } from '../world/oil/oilstory.js'
-import { PATIENCE } from './side.js'
 
 const { hypot, abs, min, max, atan2, sin, cos, exp, PI } = Math
 
@@ -32,7 +31,6 @@ export const BENSA_LINES = {
   kamera: ['', 'Du har kameran tillbaka'],
   famnen: ['Bensa', 'Mjau. (Det betyder: till huvudporten, tack. Du bär.)'],
   hemma: [HUSSE, 'Bensa! Hon har kommit hem! Tack, tack, tack.'],
-  tack: [HUSSE, 'Hon tar allt som luktar spännande. Stod det Eagle S på bilderna? Då förstår jag.'],
 }
 // what to do now, as Dagbok says it
 export const BENSA_GOALS = {
@@ -75,17 +73,17 @@ export function createRun(points) {
 
 // ---------- the whole of it ----------
 // SHY: how long her tail stays down after a wrong barrel; EATS: how long she eats; HOP: and is in the air, into the player's arms; GIVES: how near they
-// have to be then; ASKS: how long after that she says where to; GLAD: how long the owner talks before the film (s)
-export const SHY = 2.4, EATS = 3.6, HOP = .5, GIVES = 4.5, ASKS = 3.2, GLAD = 7.5
+// have to be then; ASKS: how long after that she says where to (s)
+export const SHY = 2.4, EATS = 3.6, HOP = .5, GIVES = 4.5, ASKS = 3.2
 const HOME = { x: BED.x, z: BED.z, y: BED.y + .1 }
-// M: the mission's kept state. films: films.js's. on(what): told as it happens: 'stold', 'vidare' (she runs on), 'fel' (a wrong barrel, its number after it),
-// 'gomd', 'hittad', 'hungrig', 'ater', 'hopp' (into the player's arms), 'kamera' (they have it back), 'famnen' (she says where to), 'hemma', 'tack', 'slut' (after the film, whether it was shown)
-export function createBensa(M, films, on = () => {}, rnd = Math.random) {
+// M: the mission's kept state. on(what): told as it happens: 'stold', 'vidare' (she runs on), 'fel' (a wrong barrel, its number after it),
+// 'gomd', 'hittad', 'hungrig', 'ater', 'hopp' (into the player's arms), 'kamera' (they have it back), 'famnen' (she says where to), 'hemma'
+export function createBensa(M, on = () => {}, rnd = Math.random) {
   const ways = legs(), last = k => ways[k].at(-1), pick = () => min(BARRELS.length - 1, rnd() * BARRELS.length | 0)
-  let run = null, glad = -1, asked = false, playing = false, shy = 0, meal = null, t = 0, asks = -1, thanked = false, hop = null
+  let run = null, shy = 0, meal = null, t = 0, asks = -1, hop = null
   // cat: where she is and what she does: 'tvattar', 'sitter', 'springer', 'gomd', 'ater', 'buren', 'sover'
   const B = {
-    cat: { x: THEFT.x, y: THEFT.y, z: THEFT.z, a: 0, how: 'tvattar', time: 0 }, barrel: pick(), fallen: [], get playing() { return playing }, get busy() { return playing || glad >= 0 },
+    cat: { x: THEFT.x, y: THEFT.y, z: THEFT.z, a: 0, how: 'tvattar', time: 0 }, barrel: pick(), fallen: [],
     // where the sandwich is: 'bord' (in the kitchen), 'hand' in the player's, 'katt' before her, 'slut' eaten
     get food() { return meal === 'ater' ? 'katt' : meal ? 'slut' : M.bensa === 'mat' ? 'hand' : M.bensa === 'famnen' || M.bensa === 'hemma' ? 'slut' : 'bord' },
     get running() { return !!run }, get tail() { return M.bensa === 'fat' && !run && shy <= 0 },
@@ -94,7 +92,8 @@ export function createBensa(M, films, on = () => {}, rnd = Math.random) {
   const goTo = (k, from = null) => { M.bensa = k; run = createRun(from ? [from, ...ways[k].slice(1)] : ways[k]) }
   // gone on with (the page loaded again, or another visit): at the foot of the stairs, or where that stretch ends
   const settle = () => {
-    if (M.bensa === 'flykt') { run = createRun(ways.flykt.slice(ways.flykt.findIndex(p => p.foot))); set(run, 'sitter', PI) } else if (M.bensa === 'fat') set(BARRELS[B.barrel], 'gomd')
+    // (by day, once the mission is done, she is home however it went)
+    if (M.done) set(HOME, 'sover', .4); else if (M.bensa === 'flykt') { run = createRun(ways.flykt.slice(ways.flykt.findIndex(p => p.foot))); set(run, 'sitter', PI) } else if (M.bensa === 'fat') set(BARRELS[B.barrel], 'gomd')
     else if (M.bensa === 'macka' || M.bensa === 'mat') set(last('macka'), 'sitter', PI); else if (M.bensa === 'famnen') cat.how = 'buren'; else if (M.bensa === 'hemma') set(HOME, 'sover', .4); else set(THEFT, 'tvattar', -PI / 2)
   }
   settle()
@@ -107,23 +106,11 @@ export function createBensa(M, films, on = () => {}, rnd = Math.random) {
     cat.x = hop.x + (me.x - hop.x) * k; cat.z = hop.z + (me.z - hop.z) * k; cat.y = hop.y + (me.y + 1.1 - hop.y) * k + sin(k * PI) * .35
     if (k >= 1) { meal = null; M.bensa = 'famnen'; cat.how = 'buren'; asks = 0; on('kamera') }
   }
-  function film(dt) {
-    if (playing) return
-    glad += dt
-    if (glad > GLAD * .5 && !thanked) { thanked = true; on('tack') }
-    if (glad < GLAD) return
-    const state = films.state('bensa'), over = shown => { playing = false; glad = -1; asked = false; on('slut', shown) }
-    if (state === 'hamtas' && glad < GLAD + PATIENCE) return
-    if (state !== 'finns') { films.drop(); return over(false) }
-    playing = true
-    Promise.resolve().then(() => films.play('bensa')).then(() => over(true), () => over(false))
-  }
   // me: the player's feet; free: on foot, with nothing else in their hands or ears
   B.step = (dt, me, { free = true } = {}) => {
-    if (glad >= 0) film(dt)
-    if (M.bensa === 'hemma') return
+    if (M.done || M.bensa === 'hemma') return
     shy = max(0, shy - dt)
-    if (M.bensa === 'famnen') { if (asks >= 0 && (asks += dt) > ASKS) { asks = -1; on('famnen') } const d = hypot(me.x - OWNER.x, me.z - OWNER.z); if (d < 60 && !asked) { asked = true; films.state('bensa') } else if (d > 130 && asked) { asked = false; films.drop() } return }
+    if (M.bensa === 'famnen') { if (asks >= 0 && (asks += dt) > ASKS) { asks = -1; on('famnen') } return }
     const gap = hypot(me.x - cat.x, me.z - cat.z), level = abs(me.y - cat.y) < 2
     if (!M.bensa) { if (comes(M) && free && level && gap < TAKES) { goTo('flykt'); on('stold') } else if (gap < 9 && level) face(me, dt); return }
     if (run) {
@@ -149,7 +136,7 @@ export function createBensa(M, films, on = () => {}, rnd = Math.random) {
   // the sandwich off its plate in the kitchen, and to her
   B.take = () => { if (M.bensa !== 'macka' || run) return false; M.bensa = 'mat'; return true }
   B.feed = () => { if (M.bensa !== 'mat' || meal) return false; meal = 'ater'; t = 0; cat.how = 'ater'; on('ater'); return true }
-  B.give = () => { if (M.bensa !== 'famnen') return false; M.bensa = 'hemma'; set(HOME, 'sover', .4); glad = 0; films.state('bensa'); on('hemma'); return true }
+  B.give = () => { if (M.bensa !== 'famnen') return false; M.bensa = 'hemma'; set(HOME, 'sover', .4); on('hemma'); return true }
   return B
 }
 
@@ -160,7 +147,7 @@ export function bensaAt(M) {
   if (M.bensa === 'flykt' || M.bensa === 'fat') return flat({ x: BARRELS[3].x, z: BARRELS[3].z - 2 }, 1.2, 'Tomfaten')
   if (M.bensa === 'macka') return { goal: { x: SANDWICH.x, z: SANDWICH.z + 1.1, y: SANDWICH.floor, r: .5 }, place: 'Matsalen' }
   if (M.bensa === 'mat') return flat({ x: CRATES.x - 2, z: CRATES.z }, .7, 'Lådorna')
-  if (M.bensa === 'famnen') return flat({ x: OWNER.x + 1.6, z: OWNER.z }, 1.2, 'Huvudporten')
+  if (M.bensa === 'famnen') return flat(BY_OWNER, 1, 'Huvudporten')
   return { goal: { x: THEFT.x, z: THEFT.z + 2.2, y: THEFT.y, r: .8 }, place: 'Lager 5' }
 }
 

@@ -3,7 +3,7 @@ import { junctionEditor, MAP_EDITS } from '../devtools/junctionedit.js'
 import { lessTaken } from '../world/taken.js'
 import TAKEN from '../world/taken.json'
 import { mapCheck } from '../devtools/mapcheck.js'
-import { PINNED } from '../climate.js'
+import { PINNED, RUNNING, readClock } from '../climate.js'
 import { PREFS, prefsOf } from '../prefs.js'
 import { keyTyping, menuKey } from '../world/keys.js'
 import { createTouch } from '../touch.js'
@@ -21,8 +21,8 @@ import '../placethemes.css'
 import './bladet.css'
 import './style.css'
 import {
-  BUILD, PROJECTS, POLITICIANS, fresh, restore, tick, click, buy, project, bribe, party, dinner,
-  buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, clickValue, incomeFactor,
+  BUILD, PROJECTS, POLITICIANS, fresh, restore, donate, DONATION, tick, buy, project, bribe, canBribe, party, dinner,
+  buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, incomeFactor,
   visibleProjects, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt, gupiOnAir,
@@ -52,9 +52,11 @@ const DEV = new URLSearchParams(location.search).has('dev')
 // The map is a part of the game's page (index.html): it runs there in a frame (?story=ute, src/story/outing.js) while the
 // player is out. By itself (OUT false) only for tools: ?dev, ?bench and ?nobudget (map.html's head)
 const OUT = new URLSearchParams(location.search).get('story') === 'ute'
-// the levels finished in the story, given by its page (story/outing.js). Until the first one is, there is nothing to build: the
-// panel starts out hidden and says so
-const LOCKED = OUT && new URLSearchParams(location.search).get('done') !== '1'
+// what the story has come to, given by its page (story/outing.js). Until the player has slept after the first mission there is
+// nothing to build, and the panel starts out hidden and says so; from then on the hour, the season and the weather go
+// round by themselves, from where the story's clock is
+const LOCKED = OUT && !new URLSearchParams(location.search).has('tycoon')
+const CLOCK = OUT ? (([tod, year]) => readClock({ tod: +tod, year: +year }))((new URLSearchParams(location.search).get('clock') ?? 'x').split(',')) : null
 // (the regions of the map that are open, story/regions.js: the rest is black. null: nothing is, as in developer mode)
 const OPEN = OUT ? window.frameElement?.dataset.open?.split(',') ?? null : null
 let outside = null, outing = null, outsideLocked = false
@@ -136,6 +138,7 @@ $('#panel .head').addEventListener('click', e => { if (PHONE.matches && !panelSh
 PHONE.addEventListener('change', () => setPanel(panelShown))
 $('#showp').addEventListener('click', () => { const show = !panelShown; setPanel(show, show); keepPanel() })
 $('.game').classList.toggle('locked', LOCKED)
+if (LOCKED && new URLSearchParams(location.search).get('done') === '1') $('.lockedt').textContent = 'Åk hem och sov först'
 setPanel(!LOCKED && prefs.panel !== false)
 // graphics quality: 'high' by default, or 'low'; the world is built at the quality it has at load
 const quality = prefs.quality
@@ -158,7 +161,7 @@ const GUPI_FORGOT = 'Radio Gupis station på Teleberget är klar, men byggarna g
 let gupiWaiting = false
 const GUPI_MAST = 'Masten har kommit fram till Teleberget i en roddbåt från Hammars båtuthyrning. Radio Gupi sänder! ”Radio Gupi, your local gupi dealer.”'
 const MSG = {
-  p_press: 'Höpressen väser. Dubbla balar per klick.',
+  p_press: 'Höpressen väser. Dubbla balar per traktor.',
   p_lastbil: 'Åkeriet i Kullo öppnar. Köp lastbilar!',
   p_turbo: 'Turbotraktorerna väcker hela byn klockan fem.',
   p_buss: 'Bengt skrev under busstillståndet i bastun.',
@@ -194,7 +197,7 @@ const MSG = {
   p_air4: 'Flygledartornet är klart. Flygledarna ser hela Tjusterby, och Tjusterby ser dem.',
   p_flyg: 'Bandet klipps. Första planet till Tel Aviv taxar ut…',
   p_googol: 'Avtalet är klart. Googol bygger datacenter i granskogen, och fullmäktige ska godkänna vart och ett.',
-  p_klickai: 'En AI klickar med dig. Den klagar aldrig.',
+  p_klickai: 'En AI säljer ditt hö dygnet runt. Den klagar aldrig.',
   p_marbella: 'Fullmäktige spelar golf i Marbella. Pirjo vinner, som vanligt.',
   p_varme: 'Simhallen i Borgå håller 31 grader. Tack, servrar.',
   p_styrelse: 'Hela fullmäktige sitter nu i Googols styrelse. Mötena hålls på samma ställe.',
@@ -340,7 +343,6 @@ function disabled(el, value) { if (el.disabled !== value) el.disabled = value }
 function hidden(el, value) { if (el.hidden !== value) el.hidden = value }
 function update() {
   structure()
-  disabled($('#sellHay'), S.jailed)
   if (S.contract && $('#gtext')) {
     text($('#gtext'), `Tågen bär inga passagerare nu. Leverans om ${Math.ceil(S.contract.left)} s: +${eur(S.contract.pay)}`)
     $('#gbar').style.width = `${(1 - S.contract.left / S.contract.dur) * 100}%`
@@ -397,7 +399,7 @@ function update() {
       text($(`#cv${i}`), `${Math.round(m)} % · ${votesYes(S, i) ? 'ja' : 'nej'}`)
       if (c.kuvert) {
         text($(`#ck${i}`), `+${kuvertGain(S, i)} infl.`)
-        disabled($(`[data-k="${i}"]`), S.money < kuvertCost(S))
+        disabled($(`[data-k="${i}"]`), !canBribe(S, i))
       }
     })
   }
@@ -478,7 +480,7 @@ function update() {
   // the single envelope button, before the election (after it each councillor has their own: see faces above)
   if (!council) {
     text($('#kuvertc'), `${eur(kuvertCost(S))} · +${kuvertGain(S)} inflytande`)
-    disabled($('#kuvert'), S.money < kuvertCost(S))
+    disabled($('#kuvert'), !canBribe(S))
   }
   text($('#festc'), `${eur(festCost(S))} · −20 ilska`)
   disabled($('#fest'), S.money < festCost(S) || S.ang < 1)
@@ -536,7 +538,6 @@ const MARKET_TIPS = {
 function tip(kind, h) {
   const own = k => `${S.own[k]} st · +${eur(unitRate(S, k) * incomeFactor(S))}/s var`
   switch (kind) {
-    case 'bale': return `<b>Höbal</b>Klicka för +${eur(clickValue(S))}`
     case 'playerHome': return '<b>Ditt hus</b>'
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
     case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
@@ -761,7 +762,6 @@ async function boot() {
       dark: OPEN && darkness(OPEN), tripText,
       // (a level one can travel to says so)
       tip: (kind, h) => { const t = tip(kind, h); return t && world?.guest?.travels(kind) ? `${t}<i>Klicka för att åka hit</i>` : t },
-      onBale: () => hay(),
       onFollow: followChip,
       onWalk: walkUI,
       onMouseLock: ({ wanted, locked }) => {
@@ -804,7 +804,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa. Skogen tar slut först när man nästan är framme.' : 'Östbanan går hela vägen till Lovisa. Tåget stannar mitt emot E18, och Lovisaborna vinkar från perrongen.') }
       },
-    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...PINNED, ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...(CLOCK ? { ...RUNNING, clock: CLOCK } : PINNED), ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -836,16 +836,7 @@ async function boot() {
 }
 
 // ---------- actions ----------
-$('#sellHay').addEventListener('click', hay)
 $('#retryMap').addEventListener('click', () => { save(); location.reload() })
-function hay() {
-  if (S.jailed) return
-  const v = click(S)
-  sfx('bale')
-  if (S.clicks === 1) news('Första höbalen såld. Kullbert på granngården höjer på ögonbrynen.')
-  update()
-  return `+${eur(v)}`
-}
 let forkTimer = 0
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-b]'), p = e.target.closest('[data-p]')
@@ -1014,10 +1005,12 @@ function restart() {
   if (cruiseMusic > 0) { cruiseMusic = 0; followChip(null) }
   $('#travelError').hidden = true
   $('#ov').hidden = true; paperOpen = false
-  news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
+  start()
   afterChange()
   world?.home()
 }
+// a game begins with the cult's donation (a kept one from before there was any gets it too)
+function start() { if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik. Det räcker till fyra traktorer.`); save() } }
 function afterChange() { update(); drawWorld(); save() }
 
 // ---------- map tools ----------
@@ -1240,7 +1233,7 @@ function win() {
     later(showWin, reduce || !world ? 300 : 11000)
   }))
 }
-const score = extra => `<div class="score"><div><b>${mmss(S.wonAt || S.t)}</b>speltid</div><div><b>${nf0.format(S.clicks)}</b>klick</div><div><b>${S.kuvert}</b>kuvert</div>${extra}</div>${secretRow()}`
+const score = extra => `<div class="score"><div><b>${mmss(S.wonAt || S.t)}</b>speltid</div><div><b>${S.kuvert}</b>kuvert</div>${extra}</div>${secretRow()}`
 // once every ending has been reached: the secret film (nothing hints at it here before that)
 const secretRow = () => {
   keepEnding() // (a game that ended before the endings were kept)
@@ -1547,8 +1540,8 @@ if (OUT) {
 
 // ---------- start ----------
 if (DEV) { devFill(S); document.title += ' · DEV' }
+if (!LOCKED) start()
 update()
-if (!S.news?.length) news('Du har köpt en höpress i Tjusterby. Klicka på höbalen för att sälja hö.')
 if (S.won) showWin()
 if (S.albert) showAlbert()
 else if (S.jailed) showJail()
