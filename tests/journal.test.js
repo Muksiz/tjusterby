@@ -31,12 +31,13 @@ describe('at home', () => {
     const S = freshStory(); tickStory(S, TIP_AT); S.missions.naste.seen = true
     expect(journalOf(S)[0].items.map(i => i.done)).toEqual([false, false])
   })
-  test('the second mission comes when the first is done and slept on: the bag, and never the drive', () => {
+  test('the second mission comes only once the bag has been taken, and says nothing of the drive', () => {
     const S = told(), M = S.missions.simmaren, steps = () => journalOf(S)[1]?.items.map(i => [i.text, i.done])
     expect(steps()).toBeUndefined()
-    S.missions.naste.done = true; expect(steps()).toBeUndefined(); S.missions.naste.slept = true; expect(journalOf(S)[1].title).toBe('Sista simmaren'); expect(steps()).toEqual([['Ta badväskan vid dörren', false]])
-    M.out = true; expect(steps()).toEqual([['Ta badväskan vid dörren', true]])
-    M.out = false; M.begun = true; expect(steps()).toEqual([['Ta badväskan vid dörren', true]])
+    S.missions.naste.done = S.missions.naste.slept = true; expect(steps()).toBeUndefined(); M.out = true; expect(journalOf(S)[1].title).toBe('Sista simmaren'); expect(steps()).toEqual([['Ta badväskan vid dörren', true], ['Simma i Borgå Simhall', false]])
+    M.begun = true; expect(steps().every(([, done]) => done)).toBe(true)
+    // (home again, the bag by the door for the next time)
+    M.out = false; expect(steps()).toHaveLength(2)
   })
   test('a level with no mission yet says what is said at home', () => { const S = told(); S.maps.seen.datacenter = ['hall', 'papper']; for (const level of ['emsalo', 'datacenter']) expect(journalOf(S, level)).toEqual(journalOf(S)) })
 })

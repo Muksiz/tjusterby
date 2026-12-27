@@ -765,8 +765,7 @@ export async function createWorld(container, hooks, opts = {}) {
     snowifyScene(scene)
   }
   for (const o of [sites.bar, sites.gupiLow]) if (o) flood.add(o)
-  // the hay bales on the fields nearest Tjusterby (world/towns.js), a click each for a little money (main.js hay), as
-  // far round as on the board
+  // the hay bales on the fields nearest Tjusterby (world/towns.js), as far round as on the board
   const bales = buildBales(Object.assign(Object.create(L), { height: drawnY }), scene, { reach: 170 * oldK, taken: (x, z) => onTended(L.tended, x, z, 2) })
   baled.add(...baleShapes(bales.spots))
   // The player's starting house exterior ensemble in Tjusterby (separate open garage, fenced yard, greenhouse, swing, dog)
@@ -941,13 +940,14 @@ export async function createWorld(container, hooks, opts = {}) {
   setView(home())
 
   // ---------- day, night and the seasons ----------
-  // tod: .34 is midday, .85 midnight (world/daytime.js); timeMode: a fixed time or the cycle
+  // tod: .34 is midday, .85 midnight (world/daytime.js); timeMode: a fixed time or the cycle. opts.clock: { tod, year }, where
+  // the cycles go on from (climate.js)
   let timeMode = TIME_MODES.includes(opts.time) ? opts.time : opts.night ? 'night' : 'cycle'
-  let tod = targetOf(timeMode) ?? DAY_T, night = 0, winterK = 0
+  let tod = opts.clock?.tod ?? targetOf(timeMode) ?? DAY_T, night = 0, winterK = 0
   let manualStart = null
   // a night cruise in Kreppelby makes it night until cruiseNight (seconds, performance clock), darker than most (deep)
   let cruiseNight = 0, deep = 0
-  let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = 0
+  let seasonMode = SEASONS.includes(opts.season) ? opts.season : opts.winter ? 'winter' : 'cycle', yearT = opts.clock?.year ?? 0
   const clouds = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'clouds.webp')
   const deck = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'clouds-deck.webp')
   const moonMap = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'moon.webp')
@@ -964,7 +964,7 @@ export async function createWorld(container, hooks, opts = {}) {
   weather.setMode(opts.weather)
   scene.add(air)
   const surface = (x, z) => Math.max(waterY(x, z), drawnY(x, z))
-  let season = seasonAt(seasonMode)
+  let season = seasonAt(seasonMode, yearT)
   spring.value = +(season === 'spring')
   autumn.value = +(season === 'autumn')
   const winter = buildWinter(scene, { water: terrain.water, boats: boats.objects, quality: curQuality, reduce, roads: true, renderer })
@@ -1094,15 +1094,15 @@ export async function createWorld(container, hooks, opts = {}) {
     lv?.sync(G, lovisaOk())
   }
   // ---------- picking ----------
-  // what the pointer is over: a hay bale, a vehicle that can be followed, or one of the game's buildings; a tip
-  // names it (main.js hooks.tip), a click sells the bale, follows the vehicle or flies to the building
+  // what the pointer is over: a vehicle that can be followed, or one of the game's buildings; a tip
+  // names it (main.js hooks.tip), a click follows the vehicle or flies to the building
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
   // (the buildings named by what they are, for the tips: main.js tip)
   for (const t of sites.towers) t.userData.kind = 'krep'
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [refinery.gate.group, 'refinery'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.marketObj, 'market'], [landmarks.kungsObj, 'kungsporten'], [globe.group, 'globe']]) if (obj) obj.userData.kind = kind
   // (the airport once it is open: its finished buildings, sites.js airport.done, named 'airport' in pick)
   const airDone = () => sites.airport?.sock?.visible && sites.airport.group.visible ? sites.airport.done : null
-  const pickables = () => [bales.mesh, ...playerHomeExt.pickables, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, refinery.gate.group, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, ...landmarks.sights, globe.group].filter(o => o && o.visible !== false)
+  const pickables = () => [...playerHomeExt.pickables, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, refinery.gate.group, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, ...landmarks.sights, globe.group].filter(o => o && o.visible !== false)
   const pickHere = () => where === 'lovisa' ? lv.pickables() : pickables()
   // (the canvas's place on the page, kept from the last resize and pointer entering it: the hover picks several times a
   // second, and reading it fresh after the labels were moved would lay the page out again each time)
@@ -1117,7 +1117,6 @@ export async function createWorld(container, hooks, opts = {}) {
     const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true }
     const hit = ray.intersectObjects(pickHere(), true).find(h => shown(h.object))
     if (!hit || unseen.at(hit.point.x, hit.point.z)) return null
-    if (hit.object === bales.mesh) return { kind: 'bale', index: hit.instanceId, point: hit.point }
     let o = hit.object
     while (o && !o.userData.kind) o = o.parent
     if (!o) {
@@ -1332,9 +1331,9 @@ export async function createWorld(container, hooks, opts = {}) {
     let h = pick(e.clientX, e.clientY)
     // (debug mode: a junction's K label, a background car, or near a junction, unless one of the player's vehicles was hit)
     if (!e.shiftKey && !(h && followNow().includes(h.obj)) && dm.click(e.clientX, e.clientY, !!h)) return
-    // a gull near the click (they're small, so near is enough), unless a vehicle or a hay bale was hit
+    // a gull near the click (they're small, so near is enough), unless a vehicle was hit
     // (the gulls are the main board's)
-    if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'bale') { const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
+    if (where === 'main' && !followNow().includes(h?.obj)) { const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
     if (!h) return
     // (developer mode: shift-click one of the player's trucks to send it back to its depot, a bus to the bus station
     // and on to another line, to clear a jam)
@@ -1342,13 +1341,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const did = vehicles.sendHome(h.obj)
       if (did) { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 5, z: p.z }, did === 'station' ? 'Till busstationen' : 'Hem till depån'); return }
     }
-    if (h.kind === 'bale') {
-      bales.hit(h.index)
-      const p = bales.spots[h.index]
-      const text = hooks.onBale?.()
-      if (text) overlay.pop({ x: p.x, y: p.y + 2, z: p.z }, text)
-      emit.burst(p.x, p.y + 2.5, p.z, 6, { color: 0xd9c77b, size: 1, grow: 1, life: .8, rise: 4, speed: 5, alpha: .9 })
-    } else if (h.kind === 'mås') startFollow(h.obj)
+    if (h.kind === 'mås') startFollow(h.obj)
     // (the player's own house: home; and to a level whose mission is completed, by what stands for it here. Nobody travels anywhere
     // else by clicking on the map: the marker for where the player is, youmark.js, is the way back down)
     else if (h.kind === 'playerHome') guest?.go('home')
@@ -1376,7 +1369,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (fp.active) { if (el.style.cursor) el.style.cursor = ''; overlay.tip(null); return }
     if (roadEd) { el.style.cursor = 'crosshair'; overlay.tip(null); return }
     let h = pick(mouse.x, mouse.y)
-    if (where === 'main' && !followNow().includes(h?.obj) && h?.kind !== 'bale') { const g = gulls.near(mouse.x, mouse.y, camera, rectOf()); if (g) h = { kind: 'mås', obj: g } }
+    if (where === 'main' && !followNow().includes(h?.obj)) { const g = gulls.near(mouse.x, mouse.y, camera, rectOf()); if (g) h = { kind: 'mås', obj: g } }
     const cursor = pressable(h) ? 'pointer' : ''
     if (el.style.cursor !== cursor) el.style.cursor = cursor
     overlay.tip(h ? hooks.tip?.(h.kind, h) || null : null, mouse.x, mouse.y)
@@ -1428,7 +1421,6 @@ export async function createWorld(container, hooks, opts = {}) {
     vehicles.update(clock, dt, reduce, night)
     if (clock - haulsAt > 1 || clock < haulsAt) { haulsAt = clock; showHauls() }
     sites.update(clock, dt, night, reduce, winterK, elapsed)
-    bales.update(dt)
     playerHomeExt.update(clock, dt, camera.position, reduce, winterK, night, winterK + autumn.value + spring.value < .5)
     hindharMan.update(clock, night, reduce)
     houseMesh.updateDetails(camera.position)
@@ -1466,7 +1458,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!sameCover(cover, coverTo)) { cover = easeCover(cover, coverTo, dt, reduce).cover; frameView() }
     if (cruiseNight && performance.now() / 1000 > cruiseNight) cruiseNight = 0
     guest?.update(dt, fp)
-    const nextTime = guest ? { tod: guest.tod, to: null } : stepTod(tod, timeMode, dt, { season, cruise: !!cruiseNight, reduce, manual: manualStart != null })
+    const nextTime = guest?.tod != null ? { tod: guest.tod, to: null } : stepTod(tod, timeMode, dt, { season, cruise: !!cruiseNight, reduce, manual: manualStart != null })
     tod = nextTime.tod
     if (cruiseNight || reduce || tod === nextTime.to) manualStart = null
     { const to = cruiseNight ? 1 : 0; if (deep !== to) deep = reduce ? to : clamp(deep + Math.sign(to - deep) * dt * .35, 0, 1) }
@@ -2412,10 +2404,12 @@ export async function createWorld(container, hooks, opts = {}) {
     get mouseEscaping() { return mouseLock.escaping },
     // in where a way in is near
     goIn: () => goIn(doorPrompt),
-    // make({ scene, emit, ground, renew, map }) → the guest (above): it holds the clock from now on. renew(): its solids have changed;
+    // make({ scene, emit, ground, renew, map }) → the guest (above): it holds the clock from now on, unless its tod is null. renew(): its solids have changed;
     // map(): the main map as it is, for the GPS in the car (story/gps.js)
     host(make) { guest = make({ scene, emit, ground: drawnY, board: () => where, renew: () => fp.renew(), map: () => ({ cv, G, roads: L.roads, lanes, houses, garages, ways, motorway }) }); manualStart = null; fp.renew() },
     get guest() { return guest },
+    // where the clock and the year have got to (climate.js)
+    clock: () => ({ tod, year: yearT }),
     // the car's speed in km/h while driving it, else null (main.js's speedometer)
     get driveSpeed() { return fp.speed },
     // Drivetrain readout for the driving HUD
@@ -2480,8 +2474,6 @@ export async function createWorld(container, hooks, opts = {}) {
     },
     // developer mode on or off (main.js DEV): shift-click sends a vehicle home, B shows the collision boxes
     setDev(on) { dev = !!on; if (!dev) vehicles.showBoxes(false) },
-    // (for scripts: where a hay bale is, to click it)
-    debugBale(i) { const p = bales.spots[i]; return { x: p.x, y: p.y + 1.4, z: p.z } },
     // the panel's cover (main.js): now skips the slide
     setCover(c, now = false) { if (shooting) return; coverTo = { ...c }; if (now) { cover = { ...c }; frameView() } },
     setWeather(mode) { weather.setMode(mode) },

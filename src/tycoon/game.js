@@ -23,8 +23,7 @@ export const BUILD = [
 ]
 const B = Object.fromEntries(BUILD.map(b => [b.id, b]))
 
-// fx: mul = income multiplier per building, click = click multiplier, ang = anger change,
-// clickPct = each click also gives this share of income, infl = influence now, kuvert = influence per envelope,
+// fx: mul = income multiplier per building, ang = anger change, infl = influence now, kuvert = influence per envelope,
 // lobby = influence per second per data centre, mood = council mood now, moodRate = council mood per second,
 // susp = Borgåbladet's suspicion now (see the journalist below), all = multiplier on all income (Kreppelby).
 // dig and haul (on the project, not in fx) = excavators and dump trucks it needs before it can start: the big building projects.
@@ -32,7 +31,7 @@ const B = Object.fromEntries(BUILD.map(b => [b.id, b]))
 // The panel appends the ang and mood effects to the description, so d leaves them out.
 const G = S => S.route === 'googol', O = S => S.route === 'ostbanan'
 export const PROJECTS = [
-  { id: 'p_press', n: 'Hydraulisk höpress', d: 'Dubbelt så mycket per klick', m: 60, when: S => S.clicks >= 12, fx: { click: 2 } },
+  { id: 'p_press', n: 'Hydraulisk höpress', d: 'Traktorer ger dubbelt', m: 60, when: S => S.own.traktor >= 3, fx: { mul: ['traktor', 2] } },
   { id: 'p_lastbil', n: 'Åkeri i Kullo', d: 'Låser upp lastbilar, och grävmaskiner hos Box Schakt', m: 150, when: S => S.earned >= 90 },
   { id: 'p_turbo', n: 'Turbotraktorer', d: 'Traktorer ger dubbelt', m: 450, when: S => S.own.traktor >= 5, fx: { mul: ['traktor', 2] } },
   { id: 'p_buss', n: 'Busstillstånd', d: 'Låser upp bussar', m: 700, i: 2, when: S => S.own.lastbil >= 2 },
@@ -74,7 +73,7 @@ export const PROJECTS = [
   { id: 'p_pendel', n: 'Pendeltåg till Helsingfors', d: 'Tåg ger dubbelt', m: 26000, when: S => O(S) && S.own.tag >= 3, fx: { mul: ['tag', 2] } },
   { id: 'p_station', n: 'Tjusterby C', d: 'Egen station. Tåg ger dubbelt', m: 160000, dig: 6, haul: 3, when: S => O(S) && S.own.tag >= 6, fx: { mul: ['tag', 2], ang: -15 } },
   { id: 'p_arskort', n: 'Gratis årskort åt fullmäktige', d: 'Första klass till Helsingfors. Fullmäktiges humör sjunker långsammare av sig självt', m: 90000, when: S => O(S) && S.own.tag >= 5, fx: { moodRate: 0.02, susp: 10 } },
-  { id: 'p_kiosk', n: 'Hökiosk på perrongen', d: 'Varje klick ger också 3 % av €/s', m: 300000, when: S => O(S) && !!S.done.p_station, fx: { clickPct: 0.03 } },
+  { id: 'p_kiosk', n: 'Hökiosk på perrongen', d: 'Turisterna köper hö i påse. All inkomst +12 %', m: 300000, when: S => O(S) && !!S.done.p_station, fx: { all: 1.12 } },
   { id: 'p_godstag', n: 'Godståg från Sköldvik', d: 'Tåg ger dubbelt', m: 800000, when: S => O(S) && S.own.tag >= 10, fx: { mul: ['tag', 2], ang: 10 } },
   { id: 'p_dubbel', n: 'Dubbelspår till Kervo', d: 'Tåg ger dubbelt', m: 3.5e6, i: 15, dig: 10, haul: 5, when: S => O(S) && S.own.tag >= 14, fx: { mul: ['tag', 2] } },
   { id: 'p_snabb', n: 'Snabbtåg till Kotka', d: 'Tåg ger dubbelt', m: 7e6, when: S => O(S) && S.own.tag >= 20, fx: { mul: ['tag', 2] } },
@@ -95,7 +94,7 @@ export const PROJECTS = [
   { id: 'p_flyg', n: 'Första flyget till Tel Aviv', d: 'Klipp bandet och vinn', m: 2.8e7, i: 25, when: S => O(S) && !!S.done.p_air4, win: true },
 
   // Googol: the bad route (no ending for now)
-  { id: 'p_klickai', n: 'Klick-AI', d: 'Varje klick ger också 3 % av €/s', m: 12000, when: S => G(S) && S.own.dc >= 1, fx: { clickPct: 0.03 } },
+  { id: 'p_klickai', n: 'Hö-AI', d: 'Googols AI säljer ditt hö dygnet runt. All inkomst +12 %', m: 12000, when: S => G(S) && S.own.dc >= 1, fx: { all: 1.12 } },
   { id: 'p_marbella', n: 'Golfresa till Marbella', d: 'Hela fullmäktige följer med. +12 inflytande', m: 18000, when: S => G(S) && S.own.dc >= 2, fx: { infl: 12, mood: 30, susp: 15 } },
   { id: 'p_varme', n: 'Spillvärme till simhallen', d: 'Datacenter ger dubbelt', m: 40000, when: S => G(S) && S.own.dc >= 3, fx: { mul: ['dc', 2], ang: -20 } },
   { id: 'p_styrelse', n: 'Styrelseplatser i Googol Finland', d: 'Kuverten ger tre gånger så mycket inflytande', m: 60000, when: S => G(S) && S.own.dc >= 3, fx: { kuvert: 3, mood: 20, susp: 10 } },
@@ -370,8 +369,9 @@ export const contractsOpen = S => S.route === 'ostbanan' && S.own.tag >= 4 && !S
 // trains away on a contract carry no passengers
 export const busyTrains = S => S.contract ? S.contract.n : 0
 
+// gift: the cult's donation has been given (donate)
 export const fresh = () => ({
-  money: 0, earned: 0, clicks: 0, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, t: 0, won: false,
+  money: 0, earned: 0, gift: false, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, t: 0, won: false,
   susp: 0, ads: 0, adT: 0, exposed: 0, exposeT: 0, jailed: false, // jailed: the game is over (prison, or Albert in Lovisa: albert)
   closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
@@ -409,6 +409,12 @@ export function restore(base, saved) {
 const fx = (S, key) => PROJECTS.filter(p => S.done[p.id] && p.fx?.[key] != null).map(p => p.fx[key])
 export const buildCost = (S, id) => Math.ceil(B[id].cost * (B[id].grow || COST_GROWTH) ** S.own[id])
 export const COST_GROWTH = 1.16
+// The Näste cult's donation, which a game starts with: what GIFT_TRACTORS tractors cost, the first of them. It is the only
+// money there is until something earns, so until then none of it goes to anything that would leave too little for a tractor (keepsStart)
+export const GIFT_TRACTORS = 4
+export const DONATION = Array.from({ length: GIFT_TRACTORS }, (_, n) => Math.ceil(B.traktor.cost * COST_GROWTH ** n)).reduce((a, b) => a + b, 0)
+export function donate(S) { if (S.gift) return false; S.gift = true; S.money += DONATION; return true }
+const keepsStart = (S, cost) => rate(S) > 0 || S.money - cost >= buildCost(S, 'traktor')
 export const dcInfl = S => Math.ceil(B.dc.infl * 1.22 ** S.own.dc * inflMul(S) * (S.done.p_damm ? DAMM_INFL : 1))
 // Googol's dam in Borgå å (p_damm): cheaper data centres, no salmon
 export const DAMM_INFL = .85
@@ -437,18 +443,13 @@ function mulFor(S, id) {
 // share of income left after the protests (before the fork) or the sour council (after it)
 export const incomeFactor = S => councilOn(S) ? 1 - Math.max(0, 50 - moodAvg(S)) / 100 : 1 - S.ang / 200
 // overall pace: everything that runs by itself (income, the lobbyist) is scaled by this, which sets
-// how long both routes take; clicks are not
+// how long both routes take
 export const SPEED = 0.7
 export const unitRate = (S, id) => B[id].rate * mulFor(S, id) * SPEED
 export const allMul = S => fx(S, 'all').reduce((a, b) => a * b, 1)
 // Kreppelby's skyscrapers built so far (0-4)
 export const krepBuilt = S => PROJECTS.filter(p => p.krep && S.done[p.id]).length
 export const rate = S => BUILD.reduce((a, b) => a + (b.id === 'dumper' && dumpState(S) !== 'work' ? 0 : S.own[b.id] - (b.id === 'tag' ? busyTrains(S) : b.id === 'sopbil' ? busySop(S) : 0)) * unitRate(S, b.id), 0) * incomeFactor(S) * allMul(S) * (stromOn(S) ? 1 - STROM_UPKEEP : 1)
-export function clickValue(S) {
-  let v = S.done.p_press ? 2 : 1
-  for (const k of fx(S, 'clickPct')) v += rate(S) * k
-  return v
-}
 export const lobbyRate = S => fx(S, 'lobby').reduce((a, b) => a + b, 0) * S.own.dc * SPEED
 
 // ---------- the council's mood ----------
@@ -610,13 +611,6 @@ export function devFill(S) {
   S.money = Math.max(S.money, DEV_FUND); S.earned = Math.max(S.earned, S.money)
   S.infl = Math.max(S.infl, DEV_FUND)
 }
-export function click(S) {
-  if (S.jailed) return 0
-  const v = clickValue(S)
-  S.clicks++
-  earn(S, v)
-  return v
-}
 export const canBuy = (S, id) => !S.jailed && unlocked(S, id) && !stopped(S, id) && (id === 'dc' ? !blocked(S) && S.infl >= dcInfl(S) : S.money >= buildCost(S, id))
 export function buy(S, id) {
   if (!canBuy(S, id)) return false
@@ -659,9 +653,10 @@ export function project(S, id) {
   return true
 }
 // an envelope; after the election it goes to councillor i
+export const canBribe = (S, i = 0) => !S.jailed && S.money >= kuvertCost(S) && takesKuvert(S, i) && keepsStart(S, kuvertCost(S))
 export function bribe(S, i = 0) {
   const c = kuvertCost(S)
-  if (S.jailed || S.money < c || !takesKuvert(S, i)) return 0
+  if (!canBribe(S, i)) return 0
   const g = kuvertGain(S, i)
   S.money -= c; S.kuvert++
   S.infl += g

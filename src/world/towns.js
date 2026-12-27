@@ -39,7 +39,7 @@ export function kungsportenLot({ up = ROAD_UP, depth = 1.6 } = {}) {
   return g
 }
 
-// ---------- silage bales near Tjusterby: clickable ----------
+// ---------- silage bales near Tjusterby ----------
 // reach: how far from Tjusterby the fields with bales may be; taken(x, z): no bale there (the fields the tractors work)
 export function buildBales(L, scene, { reach = 170, taken = () => false } = {}) {
   const r = rng(8), spots = []
@@ -57,25 +57,9 @@ export function buildBales(L, scene, { reach = 170, taken = () => false } = {}) 
   const geo = baleGeo(), mat = baleMat()
   const im = new THREE.InstancedMesh(geo, mat, spots.length)
   im.castShadow = im.receiveShadow = true
-  const o = new THREE.Object3D(), squash = new Float32Array(spots.length)
-  const set = i => {
-    const p = spots[i], k = squash[i]
-    o.position.set(p.x, p.y + 1.45 * (1 - k * .25), p.z)
-    o.rotation.set(0, p.a, 0)
-    o.scale.set(1 + k * .25, 1 - k * .25, 1 + k * .15)
-    o.updateMatrix()
-    im.setMatrixAt(i, o.matrix)
-  }
-  spots.forEach((_, i) => set(i))
+  const o = new THREE.Object3D()
+  spots.forEach((p, i) => { o.position.set(p.x, p.y + 1.45, p.z); o.rotation.set(0, p.a, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix) })
   im.name = 'bales'
   scene.add(im)
-  return {
-    mesh: im, spots,
-    hit(i) { squash[i] = 1 },
-    update(dt) {
-      let any = false
-      for (let i = 0; i < spots.length; i++) if (squash[i] > 0) { squash[i] = Math.max(0, squash[i] - dt * 6); set(i); any = true }
-      if (any) im.instanceMatrix.needsUpdate = true
-    },
-  }
+  return { mesh: im, spots }
 }

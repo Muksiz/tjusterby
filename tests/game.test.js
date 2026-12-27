@@ -1,7 +1,7 @@
 // Headless tests for the rules in src/tycoon/game.js and the paper in src/tycoon/paper.js: run with `bun test`.
 // An example to copy: import the module, set up a state with fresh(), act, and check the result.
 import { describe, expect, test } from 'bun:test'
-import { fresh, tick, click, buy, buildCost, restore } from '../src/tycoon/game.js'
+import { BUILD, DONATION, GIFT_TRACTORS, bribe, canBribe, fresh, donate, tick, buy, buildCost, project, rate, restore, visibleProjects } from '../src/tycoon/game.js'
 import { freshPaper, note, publish } from '../src/tycoon/paper.js'
 
 describe('game rules', () => {
@@ -18,10 +18,22 @@ describe('game rules', () => {
     expect(S.paper.since).toMatchObject({ flags: ['flood'], buy: { traktor: 1 }, proj: ['p_press'] }); expect(S.money).toBeGreaterThan(0)
   })
 
-  test('clicking the bale earns money', () => {
-    const S = fresh()
-    click(S)
-    expect(S.money).toBeGreaterThan(0)
+  test('the donation is enough for four tractors, and is given once, to an old save too', () => {
+    const S = fresh(); expect(donate(S)).toBe(true); expect(donate(S)).toBe(false); expect(S.money).toBe(DONATION)
+    let n = 0; while (buy(S, 'traktor')) n++
+    expect(n).toBe(GIFT_TRACTORS); expect(rate(S)).toBeGreaterThan(0)
+    const old = restore(fresh(), { money: 7, clicks: 40, own: { traktor: 1 } }); donate(old); expect(old.money).toBe(7 + DONATION)
+    expect(donate(restore(fresh(), JSON.parse(JSON.stringify(old))))).toBe(false)
+  })
+  test('none of it can be spent so that nothing ever earns, whatever is bought and in whatever order', () => {
+    let seed = 5; const rnd = n => (seed = (seed * 16807) % 2147483647) % n
+    for (let k = 0; k < 200; k++) {
+      const S = fresh(); donate(S)
+      for (let i = 0; i < 12; i++) [() => bribe(S), () => buy(S, BUILD[rnd(BUILD.length)].id), () => { const p = visibleProjects(S); if (p.length) project(S, p[rnd(p.length)].id) }][rnd(3)]()
+      expect(rate(S) > 0 || S.money >= buildCost(S, 'traktor')).toBe(true)
+    }
+    // (once something earns, the envelopes are the player's own affair)
+    const S = fresh(); donate(S); while (bribe(S)) { /* as many as go */ } expect(canBribe(S)).toBe(false); buy(S, 'traktor'); S.money = 1e3; expect(canBribe(S)).toBe(true)
   })
 
   test('a tractor costs money, earns over time and makes the next one dearer', () => {

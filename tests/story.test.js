@@ -11,7 +11,7 @@ import { GAMES } from '../src/story/swimgames.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
 import { journalOf } from '../src/story/journal.js'
-import { eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, byDay, hourOf, inbox, missionsOf, openOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
+import { eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, byDay, hourOf, inbox, missionsOf, openOf, readMail, restoreStory, tickStory, unread, wake } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste, nasteGoal } from '../src/story/naste.js'
 import { FADE, HOLE as MAP_HOLE, OIL_PARKED, SMOKERS, START, START_T, HOLE_PARKED, createOuting, inHole, waitsByHole } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
@@ -25,6 +25,8 @@ import { FENCE, GATE, fenceRuns } from '../src/world/refineryplan.js'
 import { planRefinery } from '../src/world/refinery.js'
 import { createCar, createSurface, createWalker, driveStep, solidGrid, walkStep } from '../src/world/walk.js'
 import { MORNING_T, NIGHT_T } from '../src/world/daytime.js'
+import { stepClock } from '../src/climate.js'
+import { DONATION } from '../src/tycoon/game.js'
 import { BODY, createClimber, createEnv, stepClimber, withVehicles } from '../src/world/oil/oilwalk.js'
 import { createRides, outOf } from '../src/world/oil/oildrive.js'
 import { reach } from '../src/world/oil/oilreach.js'
@@ -53,7 +55,7 @@ describe('the mail', () => {
     for (const word of ['1975', 'Eagle S', 'visselblåsar', 'hål i staketet', 'gamla del', 'bilder', '690 tunnor', 'https://fi.wikipedia.org/wiki/Vuoden_1975_arsenikkiskandaali']) expect(body).toContain(word)
   })
   test('the player writes for Borgåbladet: no mail speaks of it as somebody else\'s, nor of another paper', () => {
-    for (const m of MAILS) { expect(m.address).toBe('redaktoren@borgabladet.fi'); expect(m.body.join(' ')).not.toMatch(/Borgåbladet|Gupibladet/) }
+    for (const m of MAILS) { if (m.id === 'naste') expect(m.address).toBe('redaktoren@borgabladet.fi'); expect(m.body.join(' ')).not.toMatch(/Borgåbladet|Gupibladet/) }
   })
   test('a kept story comes back whole, a broken one starts over', () => {
     const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'naste'); Object.assign(S.missions.naste, { begun: true, seen: true, step: 'tak', photos: { fat: 'data:x' }, bensa: 'hemma', keys: 'oppen', cult: 'mote' })
@@ -67,16 +69,23 @@ describe('the mail', () => {
     const S = restoreStory({ v: 1, t: 90, mails: { jobbet: { t: 0, read: true }, naste: { t: 40, read: true }, torsdag: { t: 80, read: false } }, missions: { naste: { begun: true, step: 'clues', clues: ['bricka'], photos: { bricka: 'data:x' }, done: false } } })
     expect(S.missions.naste).toEqual(freshNaste()); expect(inbox(S).map(m => m.id)).toEqual(['naste']); expect(S.tod).toBeNull()
   })
+  test('the cult\'s mail comes as the player gets out of bed the morning after, and says what the donation is enough for', () => {
+    const S = freshStory(), { naste } = S.missions; tickStory(S, TIP_AT)
+    naste.done = true; expect(tickStory(S, 1)).toEqual([]); wake(S)
+    expect(tickStory(S, 1, true)).toEqual([]); expect(tickStory(S, .1).map(m => m.id)).toEqual(['gava']); expect(tickStory(S, .1)).toEqual([])
+    const [m] = inbox(S); expect(m.id).toBe('gava'); expect(m.body.join(' ')).toContain(`${DONATION} euro`)
+  })
   test('every mission a mail gives exists', () => { for (const m of MAILS) if (m.mission) expect(MISSIONS[m.mission]).toBeDefined() })
 })
 
 describe('the hour', () => {
-  test('the game\'s own day, night from the refinery until the player has slept, morning until the swim has begun', () => {
-    const S = freshStory(), { naste, simmaren } = S.missions, now = () => [hourOf(S), byDay(S)]
-    expect(now()).toEqual([null, false]); naste.done = true; expect(now()).toEqual([NIGHT_T, false])
-    expect(missionsOf(S).map(m => m.id)).not.toContain('simmaren')
-    naste.slept = true; expect(now()).toEqual([MORNING_T, true]); expect(missionsOf(S).map(m => m.id)).toContain('simmaren')
-    simmaren.begun = true; expect(now()).toEqual([null, true])
+  test('the game\'s own day, night from the refinery until the player has slept, and from that morning a clock that runs', () => {
+    const S = freshStory(), { naste } = S.missions, now = () => [hourOf(S), byDay(S), S.clock]
+    expect(now()).toEqual([null, false, null]); naste.done = true; expect(now()).toEqual([NIGHT_T, false, null])
+    S.tod = NIGHT_T; wake(S); expect(now()).toEqual([null, true, { tod: MORNING_T, year: 0 }]); expect(S.tod).toBeNull()
+    // (it is kept; a story that had come this far before there was one gets it, and a broken one is started anew)
+    stepClock(S.clock, 60); expect(restoreStory(JSON.parse(JSON.stringify(S))).clock).toEqual(S.clock); expect(S.clock.tod).toBeGreaterThan(MORNING_T)
+    for (const clock of [undefined, null, 7, { tod: 3, year: 0 }, { tod: .1 }]) expect(restoreStory({ ...S, clock }).clock).toEqual({ tod: MORNING_T, year: 0 })
   })
   test('a story kept from when the level had other endings: one that was done stays so, slept; one that was not has the staircase open', () => {
     const from = o => { const k = { ...freshNaste(), photos: { skepp: 'x' }, ...o }; delete k.slept; return restoreStory({ ...freshStory(), missions: { naste: k } }).missions.naste }
@@ -87,9 +96,9 @@ describe('the hour', () => {
 
 describe('the map', () => {
   const open = openOf(freshStory())
-  test('only Tjusterby is open from the start, the rest is black', () => {
-    for (const [x, z] of [[936.7, 505.7], [469.9, 969], [874.8, 1010.9], [0, 0], [1000, 100]]) expect(explored(open, x, z)).toBe(true)
-    for (const [x, z] of [[646.9, 1465.6], [858, 1740], [784, 1556], [-126, 1471], [100, 2400], [1560, 480], [1367, 100], [1400, 1700], [2800, 1500], [3000, 100]]) expect(explored(open, x, z)).toBe(false)
+  test('Tjusterby and Sköldvik, the left side, are open from the start, the rest is black', () => {
+    for (const [x, z] of [[936.7, 505.7], [469.9, 969], [874.8, 1010.9], [0, 0], [1000, 100], [646.9, 1465.6], [858, 1740], [784, 1556], [-126, 1471], [100, 2400]]) expect(explored(open, x, z)).toBe(true)
+    for (const [x, z] of [[1560, 480], [1367, 100], [1400, 1700], [2800, 1500], [3000, 100]]) expect(explored(open, x, z)).toBe(false)
   })
   test('the regions share the board between them', () => {
     const area = P => Math.abs(P.reduce((s, [x, z], i) => { const [u, v] = P[(i + 1) % P.length]; return s + x * v - u * z }, 0)) / 2
@@ -97,22 +106,12 @@ describe('the map', () => {
     expect(REGIONS.reduce((s, r) => s + area(r.poly), 0) / board).toBeCloseTo(1, 6)
     for (let x = RECT.x0 + 7; x < RECT.x1; x += 61) for (let z = RECT.z0 + 7; z < RECT.z1; z += 61) expect(regionAt(x, z)).not.toBeNull()
   })
-  test('each mission done lights up its corner of the map, and nothing else does', () => {
-    const S = freshStory(), { naste, simmaren } = S.missions; tickStory(S, TIP_AT)
-    // (its pin there all the same)
-    expect(missionsOf(S).map(m => m.id)).toEqual(['naste']); expect(explored(openOf(S), ...MISSIONS.naste.at)).toBe(false)
-    naste.begun = naste.seen = true; expect(openOf(S)).toEqual(['vast'])
-    naste.done = true; expect(openOf(S)).toEqual(['vast', 'skoldvik']); expect(explored(openOf(S), 100, 2400)).toBe(true)
-    expect(explored(openOf(S), ...MISSIONS.simmaren.at)).toBe(false)
-    simmaren.begun = true; simmaren.cleared = GAMES.slice(1).map(g => g.id); expect(openOf(S)).toHaveLength(2)
-    simmaren.cleared.push(GAMES[0].id); expect(openOf(S)).toEqual(['vast', 'skoldvik', 'borga'])
-    for (const at of [MISSIONS.simmaren.at, [3100, -200]]) expect(explored(openOf(S), ...at)).toBe(true)
-    expect(explored(openOf(S), 3100, 2400)).toBe(false)
-    S.missions.emsalo = { done: true }; expect(REGIONS.every(r => openOf(S).includes(r.id))).toBe(true)
-  })
-  test('a story kept from when regions were found by going there goes by its missions', () => {
-    const kept = JSON.parse(JSON.stringify(freshStory())); kept.open = ['vast', 'borga', 'emsalo']
-    expect(openOf(restoreStory(kept))).toEqual(['vast'])
+  test('all of it opens as the player has slept after the first mission, and nothing else opens any', () => {
+    const S = freshStory(), { naste, simmaren } = S.missions, left = ['vast', 'skoldvik']
+    naste.begun = naste.done = true; simmaren.begun = true; simmaren.cleared = GAMES.map(g => g.id); expect(openOf(S)).toEqual(left)
+    wake(S); expect(REGIONS.every(r => openOf(S).includes(r.id))).toBe(true)
+    // (a story kept from when regions were found by going there)
+    expect(openOf(restoreStory({ ...freshStory(), open: ['vast', 'borga', 'emsalo'] }))).toEqual(left)
   })
   test('a zoom keeps what is under the pointer there, all the way', () => {
     const c = createMapCam(RECT, { w: 1200, h: 800 }); c.look(900, 900, 1, true)

@@ -1,20 +1,21 @@
 // The simulated player (bun run sim, tests/balance.test.js): a reasonably active, careful player, to tune pacing.
-// play() runs one playthrough of the rules in src/tycoon/game.js at cps clicks a second on route (ostbanan|googol), with
+// play() runs one playthrough of the rules in src/tycoon/game.js on route (ostbanan|googol), with
 // Neste's contracts taken unless contracts is false, and returns the end state, the timeline and a few counts.
 // The Googol route has no ending for now: its playthrough stops once the route has nothing left to buy (no project on
 // offer for OPEN_QUIET seconds), and openAt is when its last project was bought (0 on a playthrough that ended)
 import {
-  fresh, tick, click, buy, project, bribe, party, dinner, BUILD, buildCost, unitRate, unlocked,
+  fresh, donate, tick, buy, project, bribe, party, dinner, BUILD, buildCost, unitRate, unlocked,
   visibleProjects, stopped, rate, dcInfl, projInfl, blocked, councilOn,
   moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, SUSP_KUVERT, contractStep, acceptOffer, digShort, stromOn, toggleStrom, haulShort, jokeritStep, laxfest, gravelStep, acceptGravel, cruise, cruiseCost, lfest, albertStep, RIOT, klagStep, cleanUp, sopStep, acceptSop,
 } from '../../src/tycoon/game.js'
 
 const OPEN_QUIET = 120
 export const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
-export function play({ cps = 4, route = 'ostbanan', contracts = true } = {}) {
+export function play({ route = 'ostbanan', contracts = true } = {}) {
   const S = fresh(), log = []
+  donate(S)
   let contractsPaid = 0
-  let acc = 0, maxAng = 0, minMood = 100, boycott = 0, electedAt = 0, maxSusp = 0, lastProj = 0, openAt = 0
+  let maxAng = 0, minMood = 100, boycott = 0, electedAt = 0, maxSusp = 0, lastProj = 0, openAt = 0
   for (let step = 0; step < 36000 && !S.won && !S.jailed && !openAt; step++) {
     // like the game: the reporter publishes the moment suspicion hits 100, before it sinks again
     if (exposeDue(S)) log.push(`${fmt(S.t)} !! Borgåbladet avslöjar kuverten`)
@@ -22,8 +23,6 @@ export function play({ cps = 4, route = 'ostbanan', contracts = true } = {}) {
     // Lovisa: a crayfish party on the square before the town riots
     if (S.lang > RIOT - 25 && lfest(S)) log.push(`${fmt(S.t)}   kräftskiva i Lovisa (${S.lfests})`)
     tick(S, 0.1)
-    acc += cps * 0.1
-    while (acc >= 1) { click(S); acc-- }
     maxAng = Math.max(maxAng, S.ang); maxSusp = Math.max(maxSusp, S.susp)
     if (S.council && !electedAt) { electedAt = S.t; log.push(`${fmt(S.t)} == Kommunalvalet: fullmäktige tar över`) }
     if (councilOn(S)) { minMood = Math.min(minMood, moodAvg(S)); if (blocked(S)) boycott += 0.1 }

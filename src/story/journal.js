@@ -24,8 +24,9 @@ function wayToNaste(S) {
   if (M.done) items.push({ text: 'Åk hem och sov', done: M.slept })
   return items
 }
-// and the second: the bag by the door (it is what opens the hall: drive.js). No word of the drive there either
-const wayToHall = ({ missions: { simmaren: M } }) => [{ text: 'Ta badväskan vid dörren', done: M.out || M.begun }]
+// and the second, which is told of only once the bag by the door has been taken (state.js MISSIONS; it is what opens the hall:
+// drive.js). No word of the drive there either
+const wayToHall = ({ missions: { simmaren: M } }) => [{ text: 'Ta badväskan vid dörren', done: true }, { text: 'Simma i Borgå Simhall', done: M.begun }]
 
 // what has been done of a level's mission, in order. What to do now is the list's own (kind 'main')
 const DONE = {
@@ -51,7 +52,7 @@ const FEW = 12
 export function journalOf(S, level = null, room = null) {
   const list = level ? activitiesOf(level, S).filter(a => a.kind !== 'other') : [], mission = missionIn(level)
   if (!list.length) return [
-    [S.mails.naste, 'naste', wayToNaste], [S.missions.naste.slept, 'simmaren', wayToHall],
+    [S.mails.naste, 'naste', wayToNaste], [MISSIONS.simmaren.when(S), 'simmaren', wayToHall],
   ].filter(([told]) => told).map(([, id, way]) => ({ id, title: MISSIONS[id].title, items: way(S), at: null, groups: [] }))
   const now = list.find(a => a.kind === 'main'), names = [...new Set(level === 'simmaren' ? [...PARTS, ...Object.values(KINDS)] : Object.values(KINDS))]
   const rest = list.filter(a => a.kind !== 'main'), groups = names.map(title => ({ title, all: rest.filter(a => groupOf(level, a) === title) })).filter(g => g.all.length)

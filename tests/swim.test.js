@@ -6,7 +6,7 @@ import { createBathEnv } from '../src/world/bath/bathsolids.js'
 import { CLOCK, DRAINS, LEDGE, LENGTHS, SHUTTERS, createSwim, freshSwim, playerOf, swimGoal } from '../src/story/swim.js'
 import { CHOIR, COIL, COLD, POSTS, GAMES, HATCH, HOOPS, LANE_Z, NICHES, PRINTS, WRONG, gameOf } from '../src/story/swimgames.js'
 import { MISSIONS, freshStory, missionsOf, restoreStory } from '../src/story/state.js'
-import { START, TRAVEL, createOuting } from '../src/story/drive.js'
+import { START, createOuting } from '../src/story/drive.js'
 import { bathDoor, bathEntryAt } from '../src/world/bathentry.js'
 import { regionAt } from '../src/story/regions.js'
 import { mainMap, restoreMap } from '../scripts/lib/mainmap.js'
@@ -113,18 +113,16 @@ describe('the way there', () => {
     // (out from it again the doors are still open, but nothing leads there)
     const back = createOuting({ job: false, swim: true, swum: true })
     expect(back.target).toBeNull(); expect(back.placeAt(x, z)?.id).toBe('simmaren')
-    // (straight there from the map, once its mission can be completed: the car waits by the hall, clear of its walls and its doors)
-    const car = TRAVEL.swim.parked(), far = Math.hypot(car.x - x, car.z - z)
-    expect(TRAVEL.swim.id).toBe('simmaren'); expect(far).toBeGreaterThan(6); expect(far).toBeLessThan(20); expect(bathEntryAt(car.x, car.z).enter).toBe(false)
     // the errand of the first mission is another
     expect(createOuting({ job: false }).placeAt(x, z)?.id).not.toBe('simmaren')
   })
 })
 
 describe('the save', () => {
-  test('it opens once the first mission is done, and an older save gets it fresh', () => {
+  test('it is a mission from when the bag is taken, not before, and an older save gets it fresh', () => {
     const S = freshStory(); expect(missionsOf(S).map(m => m.id)).not.toContain('simmaren')
-    S.missions.naste.done = S.missions.naste.slept = true; expect(missionsOf(S).map(m => m.id)).toContain('simmaren'); expect(MISSIONS.simmaren.title).toBe('Sista simmaren')
+    S.missions.naste.done = S.missions.naste.slept = true; expect(missionsOf(S).map(m => m.id)).not.toContain('simmaren')
+    S.missions.simmaren.out = true; expect(missionsOf(S).map(m => m.id)).toContain('simmaren'); expect(MISSIONS.simmaren.title).toBe('Sista simmaren')
     const old = JSON.parse(JSON.stringify(S)); delete old.missions.simmaren
     expect(restoreStory(old).missions.simmaren.step).toBe('byt')
   })

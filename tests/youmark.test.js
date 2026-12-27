@@ -116,6 +116,14 @@ describe('out on the map (src/story/outside.js)', () => {
       t.o.back(); expect(t.said.filter(m => m.go)).toEqual([expect.objectContaining({ go: 'home', cars: HOME_SLOTS })])
     } finally { t.done() }
   })
+  test('while the clock runs the map keeps the hour itself, and the page is told where it has got to', async () => {
+    const t = await out('hem', { done: '1', clock: '0.1,30', levels: 'raffinaderi' }); t.world.clock = () => ({ tod: .2, year: 90 })
+    try {
+      expect(t.world.guest.tod).toBeNull(); t.step(null); expect(t.said.at(-1)).toEqual({ ute: true, clock: { tod: .2, year: 90 }, seen: false })
+      t.world.guest.travel('refinery'); expect(t.said.at(-1)).toMatchObject({ go: 'raffinaderi', clock: { tod: .2, year: 90 } })
+    } finally { t.done() }
+    const before = await out('hem'); try { expect(before.world.guest.tod).toBe(.34) } finally { before.done() }
+  })
   test('pressed on the map, a level is travelled to once its mission is completed, and the car waits by it', async () => {
     const S = freshStory(); expect(levelsDone(S)).toEqual([])
     const before = await out('hem', { levels: levelsDone(S).join(',') })

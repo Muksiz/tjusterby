@@ -64,7 +64,7 @@ const PROJ = {
   p_air3: ['Terminalen reser sig', 'Den nya terminalen får gater, taxfree och Finlands dyraste kaffe. En kopp kostar 9 euro, en bulle 7.'],
   p_air4: ['Tornet ser allt', 'Flygledartornet är klart. Flygledarna ser hela Tjusterby, och Tjusterby vinkar tillbaka.'],
   p_flyg: ['Första flyget lyfter', 'Bandet klipps, och första planet till Tel Aviv taxar ut.'],
-  p_klickai: ['AI klickar på höbalar', 'Googols nya AI säljer hö dygnet runt. Den klagar aldrig och vill inte ha semester.'],
+  p_klickai: ['AI säljer höbalar', 'Googols nya AI säljer hö dygnet runt. Den klagar aldrig och vill inte ha semester.'],
   p_marbella: ['Fullmäktige på golfresa', 'Hela fullmäktige befinner sig i Marbella. Mötet om skolskjutsarna är uppskjutet.'],
   p_varme: ['Simhallen håller 31 grader', 'Servrarnas spillvärme värmer Borgås simhall. Badgästerna klagar på att vattnet surrar.'],
   p_styrelse: ['Fullmäktige i Googols styrelse', 'Alla ledamöter sitter nu också i Googol Finlands styrelse. Mötena hålls i samma rum för att spara tid.'],
@@ -121,7 +121,7 @@ const list = a => a.length > 1 ? `${a.slice(0, -1).join(', ')} och ${a.at(-1)}` 
 
 // a slow week: headlines made from the state of things
 const QUIET = [
-  { when: S => !S.route, h: 'Lugnt i Tjusterby', t: S => `Redaktionen åkte ut för säkerhets skull. Det luktade ensilage. Sammanlagt har ${S.clicks} höbalar sålts i byn.` },
+  { when: S => !S.route, h: 'Lugnt i Tjusterby', t: S => `Redaktionen åkte ut för säkerhets skull. Det luktade ensilage. Antal traktorer i byn: ${S.own.traktor}.` },
   { when: S => !S.route, h: 'Höpriset stabilt', t: () => 'Priset på hö har inte rört sig på tre veckor. Experterna kallar det ”hömarknadens lugn före stormen”.' },
   { when: S => S.route === 'ostbanan', h: 'Tågen går som de ska', t: S => `${S.own.tag} tåg rullar genom Tjusterby. Inget av dem är försenat, vilket VR inte kan förklara.` },
   { when: S => flooded(S) && S.route === 'ostbanan', h: 'Hammars fortfarande under vatten', t: S => `Havet står kvar i Hammars. Box Schakt gräver vidare med ${S.own.grav} grävmaskiner och säger att det ”inte syns härifrån”.` },
@@ -237,7 +237,7 @@ const firstSentence = t => t.match(/^.*?[.!?”](?=\s|$)/)?.[0] || t
 
 // put the next edition together and reset what has been noted since the last one
 export function publish(S, P, extra = false) {
-  const s = P.since, r = rng(S.clicks * 31 + P.no * 7919 + 1), pick = a => a[Math.floor(r() * a.length)]
+  const s = P.since, r = rng(Math.floor(S.t) * 31 + P.no * 7919 + 1), pick = a => a[Math.floor(r() * a.length)]
   const FLAG = S.route === 'ostbanan' ? { ...FLAGS, flood: FLAGS.floodBox } : FLAGS
   // stories, most important first
   const stories = [

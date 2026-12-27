@@ -98,8 +98,6 @@ function lowpass(f, out = sfxBus) { const l = ctx.createBiquadFilter(); l.type =
 
 // ---------- effects ----------
 const FX = {
-  // a hay bale thrown on the pile
-  bale() { tone(140, { to: 55, d: .14, vol: .5 }); noise({ f: 2400, q: .8, d: .09, vol: .12 }) },
   // the till
   buy() { const t = now(); noise({ type: 'highpass', f: 5000, d: .05, vol: .12, t }); tone(1320, { type: 'triangle', d: .18, vol: .16, t: t + .03 }); tone(1760, { type: 'triangle', d: .4, vol: .16, t: t + .1 }) },
   // a project goes through: a small major chord

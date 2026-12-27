@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'bun:test'
-import { LEVELS, PINNED, climateOf } from '../src/climate.js'
-import { DAY_T, MORNING_T, NIGHT_T, SEASONS, TIME_MODES } from '../src/world/daytime.js'
+import { LEVELS, PINNED, RUNNING, climateOf, freshClock, stepClock } from '../src/climate.js'
+import { CYCLE, DAY_T, MORNING_T, NIGHT_T, SEASONS, SEASON_DAYS, TIME_MODES } from '../src/world/daytime.js'
 import { daylight } from '../src/world/sky.js'
 import { WEATHER_MODES, createWeather } from '../src/world/weather.js'
 
@@ -19,8 +19,19 @@ describe('the climate', () => {
     expect(climateOf('ute', NIGHT_T).tod).toBe(NIGHT_T); expect(climateOf('ute', 0).tod).toBe(0)
     expect(climateOf('home', NIGHT_T).tod).toBe(NIGHT_T); expect(climateOf('raffinaderi', DAY_T).tod).toBe(DAY_T); expect(climateOf('simmaren', NIGHT_T).tod).toBe(MORNING_T)
   })
+  test('once the clock runs, hour, season and weather go round at home and on the map, not in the levels', () => {
+    const clock = freshClock(), seasons = [], hours = new Set()
+    for (let t = 0; t < 4 * SEASON_DAYS * CYCLE; t += 5) {
+      const c = climateOf('ute', NIGHT_T, clock)
+      expect(climateOf('home', null, clock)).toEqual(c)
+      if (seasons.at(-1) !== c.season) seasons.push(c.season)
+      hours.add(Math.floor(c.tod * 10)); stepClock(clock, 5)
+    }
+    expect(seasons).toEqual(['summer', 'autumn', 'winter', 'spring']); expect(hours.size).toBe(10); expect(climateOf('ute', null, clock)).toMatchObject({ season: 'summer', weather: 'auto' })
+    for (const id of Object.keys(LEVELS)) expect(climateOf(id, null, clock)).toEqual(climateOf(id))
+  })
   test('every word in it is one the world knows', () => {
-    for (const c of [PINNED, ...Object.values(LEVELS)]) {
+    for (const c of [PINNED, RUNNING, ...Object.values(LEVELS)]) {
       if (c.time) expect(TIME_MODES).toContain(c.time)
       if (c.season) expect(SEASONS).toContain(c.season)
       if (c.weather) expect(WEATHER_MODES).toContain(c.weather)
