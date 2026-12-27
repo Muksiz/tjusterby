@@ -44,7 +44,9 @@ Played once in a game ([story-mode.md](../story-mode.md)), as the intro is and b
 
 `createStoreFilm` plays `REELS.enskeri` (`side.js`) through `films.js` when the doors have slammed behind the player (`nasteworld.js`). It is fetched when the player comes within `NEAR` m of the doors the night guard has opened. Afterwards the view is black and lightens in four steps, one for each row of lamps (`LAMPS`). A missing film is passed without a word, and then nothing goes dark. It plays only as the doors slam, not for a save gone on with inside; the red book has it too.
 
-The film ([script](../../cinematics/enskeri-newsreel/SCRIPT.md)) is shot with the archive's `reel.js`. `wear.js` then photographs each picture once more as a worn print, black and white but for Africa, and holds it for a twentieth of a second. `sets.js` and `props.js` are its rooms and things, `lettering.js` its cards and captions, `plan.js` every cut, cue and line. `sound.js` writes the band's music and all the noises itself, and takes Africa from a recording.
+The film ([script](../../cinematics/enskeri-newsreel/SCRIPT.md)) uses the archive's `reel.js` with environment lighting and shadows. `shipping.js` dresses the two tankers, the quay and the chart. `interiors.js` furnishes the dinner, sauna and warehouse. `reef.js` animates the light underwater and raises silt when each drum lands. The receiver and the telephone bell share the ring times in `plan.js`.
+
+`wear.js` photographs each picture once more as a worn print, black and white but for Africa, and holds it for a twentieth of a second. `sets.js` and `props.js` are its rooms and things, `lettering.js` its cards and captions, `plan.js` every cut, cue and line. `sound.js` writes the band's music and all the noises itself, and takes Africa from a recording.
 
 ## The film about how a refinery works (`src/story/unitfilm.js`, `cinematics/how-a-refinery-works/`)
 

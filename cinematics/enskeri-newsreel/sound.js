@@ -3,7 +3,7 @@
 // colour comes, and is torn off with it. Without the recording a drum beat of our own keeps the time for the falling drums.
 import { random } from '../arkivet-lib/print.js'
 import { wav } from '../arkivet-lib/sound.js'
-import { AFRICA, LEAD, REFRAIN, beat, cues, cuts, duration } from './plan.js'
+import { AFRICA, LEAD, REFRAIN, beat, rings, cues, cuts, duration } from './plan.js'
 
 const hz = n => 440 * 2 ** ((n - 69) / 12)
 // a bar of 2/4: three of them under the title, and seventeen to the end of the board's dinner
@@ -161,7 +161,7 @@ export async function soundtrack(song) {
   ping(fx, 230, cues.slap, 0.3, 0.5, 'triangle', 150)
   for (const d of [0.28, 0.56]) hiss(fx, cues.slap + d, 0.06, 0.34, 'bandpass', 900)
   // ---------- the board ----------
-  for (const [a, b] of [[14.45, 15.35], [15.85, 16.75]])
+  for (const [a, b] of rings)
     for (let t = a, k = 0; t < b; t += 0.045, k++) for (const f of k % 2 ? [1390, 3480] : [1130, 2890]) ping(fx, f, t, 0.2, 0.13)
   for (const [k, d] of [0, 0.03, 0.07, 0.1, 0.17].entries()) for (const f of [2350, 3790, 5200]) ping(fx, f * (1 + k * 0.037), cues.toast + 0.4 + d, 0.6, 0.075)
 

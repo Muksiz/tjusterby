@@ -1,13 +1,17 @@
 // The rooms of the newsreel: the board's dinner, the government's sauna, the sea floor and Lager 5. The quay, the ship and
 // the chart are arkivet-lib/voyage.js.
+import { reef } from './reef.js'
+import { cues } from './plan.js'
 import * as T from 'three'
-import { group, box, cyl, round, bar, white, dark, lanterns } from '../arkivet-lib/model.js'
+import { group, box, cyl, round, bar, steel, white, dark, lanterns } from '../arkivet-lib/model.js'
 import { panel, sign } from '../arkivet-lib/fabrication.js'
 import { actor, drums } from '../arkivet-lib/actors.js'
+import { banquet, bathhouse, depot } from './interiors.js'
 import { random } from '../arkivet-lib/print.js'
 import { bather, drum, fish, glass, reach, skulls, telephone } from './props.js'
 
 export function dinner(g) {
+  banquet(g)
   box(g, 0x5c4033, 0, -0.1, 0, 16, 0.2, 12)
   box(g, 0x8c7c66, 0, 2.5, -2.6, 16, 5, 0.2)
   for (let i = -30; i <= 30; i++) box(g, 0x6b4a30, i * 0.265, 0.75, -2.46, 0.245, 1.5, 0.07)
@@ -63,7 +67,7 @@ export function dinner(g) {
         s = up * up * (3 - 2 * up),
         [hx, hy, hz] = [0.24 + 0.02 * s, 1.0 + 0.62 * s, 0.4 + 0.02 * s]
       // all look at the telephone, then at each other, then up at their glasses
-      const look = ring ? 1 : 0
+      const look = t < cues.toast ? 1 : 0
       m.head.rotation.set(0.3 * look * (1 - s) - 0.22 * s, (1 - s) * (look ? -side * 0.2 : 0.55 * Math.sin(t * 1.7 + i * 2.4)), 0, 'YXZ')
       reach(m.arms[1], hx, hy, hz)
       reach(m.arms[0], -0.24, 1.0, 0.46)
@@ -90,6 +94,7 @@ const cloud = (() => {
   }
 })()
 export function sauna(g) {
+  bathhouse(g)
   // logs, benches in two rows
   for (let i = 0; i < 17; i++) {
     bar(g, i % 2 ? 0xb58450 : 0xa87848, [-4.4, 0.1 + i * 0.2, -1.9], [4.4, 0.1 + i * 0.2, -1.9], 0.105)
@@ -150,7 +155,7 @@ export function sauna(g) {
         burst = Math.max(0, hiss) < 0.01 ? 0 : Math.exp(-Math.max(0, hiss - 0.5) * 0.9) * Math.min(1, hiss * 3)
       s.position.set(2.9 - age * (2.4 + 4.6 * a), 1.1 + age * 1.9 + 0.4 * b, -0.7 + age * 2 * (c - 0.3))
       s.scale.setScalar(0.5 + age * 2.4)
-      s.material.opacity = Math.sin(Math.PI * age) * (0.1 + 0.5 * burst)
+      s.material.opacity = Math.sin(Math.PI * age) * (0.045 + 0.27 * burst)
       s.material.rotation = a * 6 + age
     })
   }
@@ -166,6 +171,7 @@ export function seabed(g) {
         gl_FragColor=vec4(mix(vec3(.02,.13,.18),vec3(.13,.62,.66),smoothstep(-.12,.62,y))*1.1,1.);}`,
     }),
   )
+  back.userData.noShadow = true
   g.add(back)
   const rnd = random(1970)
   box(g, 0xc9ac74, 0, -0.5, -6, 90, 1, 60)
@@ -200,10 +206,11 @@ export function seabed(g) {
     return b
   })
   // beats: since the reel began under water, in beats (a drum lands on each); masked: seconds since the mask was called for
-  return { star, school, falling, bubbles, weeds }
+  return { star, school, falling, bubbles, weeds, reef: reef(g) }
 }
 
 export function warehouse(g) {
+  depot(g)
   const W = 11,
     L = 26,
     H = 8.5
@@ -234,20 +241,31 @@ export function warehouse(g) {
   day.material.emissiveIntensity = 1.3
   const leaves = [-1, 1].map(s => {
     const leaf = group(g, s * 5.3, 0, -L + 0.28)
+    for (const y of [0.2, 4.9]) box(leaf, steel, 0, y, 0.1, 3.5, 0.14, 0.12)
+    box(leaf, steel, 0, 2.55, 0.1, 0.13, 5.8, 0.1).rotation.z = s * 0.6
+    bar(leaf, white, [-s * 1.49, 0.96, 0.21], [-s * 1.49, 1.68, 0.21], 0.048)
     for (let i = 0; i < 8; i++) box(leaf, i % 2 ? 0x47535a : 0x55636b, (i - 3.5) * 0.44, 2.55, 0, 0.44, 5.1, 0.1 + (i % 2) * 0.05)
     box(leaf, 0xd8b32a, 0, 1.2, 0.09, 3.5, 0.16, 0.03)
     return leaf
   })
   // drums on both sides of an aisle, stacked three high
   const front = []
+  const aisle = [-1, 1].map(s => {
+    const side = group(g)
+    side.rotation.y = -s * Math.PI / 2
+    return { side, labels: [] }
+  })
   for (const s of [-1, 1])
     for (let y = 0; y < 3; y++) {
       const cols = 7 - y,
         x0 = s < 0 ? -9.2 : 3.1 + y * 0.72
       drums(g, x0, y * 0.9, -20.5, cols * 24, cols, 0.72)
+      const edge = s < 0 ? x0 + (cols - 1) * 0.72 : x0
+      for (let j = 0; j < 24; j++) aisle[s < 0 ? 0 : 1].labels.push([s * (-20.5 + j * 0.72), y * 0.9 + 0.46, -s * edge])
       for (let i = 0; i < cols; i++) front.push([x0 + i * 0.72, y * 0.9 + 0.46, -20.5 + 23 * 0.72])
     }
   skulls(g, front)
+  for (const { side, labels } of aisle) skulls(side, labels)
   const men = [-1, 1].map((s, i) => actor(g, s * 2.6, -L + 1.1, i, 'plant'))
   return { leaves, men, day }
 }

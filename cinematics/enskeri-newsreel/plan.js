@@ -23,6 +23,7 @@ export const cuts = {
   end: 55.2,
 }
 // the smiling label is on, the toast is raised, the fish has its mask, the hands go up, the door is shut
+export const rings = [[14.45, 15.35], [15.85, 16.75]]
 export const cues = { slap: 12.2, toast: 17.6, mask: beat(27), school: beat(29), steam: 41.9, vote: 43.9, mine: 46.7, slam: 55 }
 // [from, to, text, how]: a caption without how; 'title' is the newsreel's own card, 'card' an intertitle
 export const lines = [

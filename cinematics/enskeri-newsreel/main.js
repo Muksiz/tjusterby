@@ -11,14 +11,15 @@ import { drum, label, reach, skulls } from './props.js'
 import { projector, STEP } from './wear.js'
 import { lettering } from './lettering.js'
 import { soundtrack } from './sound.js'
-import { beat, cues, cuts, duration } from './plan.js'
+import { beat, rings, cues, cuts, duration } from './plan.js'
+import { hull, deck, berth, crossing, navigation } from './shipping.js'
 import config from './film.js'
 
 const TICK = beat(1) - beat(0)
 // how long a drum falls from the rail to the water, so that it hits it on the beat
 const FALL = 1.5
 export async function init(size) {
-  const app = await shoot(size, config, { lines: [] }, build, { audio: soundtrack })
+  const app = await shoot(size, config, { lines: [] }, build, { audio: soundtrack, shadows: true, env: true })
   if (size.plan?.model) return app
   const { renderer } = app,
     letters = lettering(renderer),
@@ -64,6 +65,7 @@ function build(stage) {
   // ---------- Sköldvik ----------
   const { wave, ship, pier, buoy } = port(quay)
   buoy.visible = false
+  hull(ship)
   sign(ship, 'ENSKERI', 57, 8.3, 15.75, 15, 3, 0, null, '#f2f0e8')
   drums(ship, 13, 11.56, 6.51, 640, 57, 0.634)
   const rollers = Array.from({ length: 6 }, (_, i) => {
@@ -88,6 +90,7 @@ function build(stage) {
     smile = label(corner, 0.4 + 0.46, true),
     mate = actor(corner, 1.02, -0.5, 1, 'mask', -0.5)
   void bench
+  berth(pier, corner)
   smile.scale.setScalar(1.03)
   const waiting = []
   for (let i = 0; i < 5; i++) for (let k = 0; k < 2; k++) waiting.push(drum(corner, 1.9 + i * 0.68, 0, -0.5 + k * 0.7))
@@ -100,6 +103,9 @@ function build(stage) {
   // ---------- Africa ----------
   const swell = sea(ocean),
     away = tanker(ocean)
+  hull(away)
+  deck(away)
+  const fly = crossing(ocean)
   const cargo = drums(away, 13, 11.56, 6.9, 380, 38, 0.665)
   skulls(away, Array.from({ length: 38 }, (_, i) => [13 + i * 0.665, 12.02, 6.9 + 9 * 0.665]))
   const men = Array.from({ length: 7 }, (_, i) => actor(away, 16 + i * 3, 14.18, i, 'mask'))
@@ -134,6 +140,8 @@ function build(stage) {
   // ---------- the chart ----------
   const route = chart(bridge, false),
     toy = group(bridge)
+  navigation(bridge, toy)
+  toy.scale.setScalar(0.87)
   box(toy, 0x1c2a33, 0, 0.035, 0.03, 0.36, 0.07, 0.07)
   box(toy, red, 0, 0.004, 0.03, 0.34, 0.014, 0.072)
   box(toy, white, -0.12, 0.11, 0.03, 0.08, 0.09, 0.06)
@@ -141,8 +149,8 @@ function build(stage) {
   for (let i = 0; i < 6; i++) cyl(toy, 0x9c4929, -0.05 + i * 0.038, 0.09, 0.03, 0.016, 0.045)
 
   return ({ view, name, t, p, u }) => {
-    const day = { light: 0.8, haze: 0.004 },
-      dusk = { light: 0.9, gold: 0.95 }
+    const day = { light: 0.8, haze: 0.004, shadowCenter: [57, 4, 23], shadowRange: 13 },
+      dusk = { light: 0.9, gold: 0.95, shadowCenter: name === 'dawn' ? [99, 5, 13] : [24, 10, 14], shadowRange: 23 }
     switch (name) {
       case 'quay': {
         wave(t)
@@ -191,14 +199,15 @@ function build(stage) {
         return view(quay, [60.25 - 0.12 * p, 4.45, 27.7 - 0.35 * p], [60.12, 3.68, 24.5], 39, day)
       }
       case 'board': {
-        eat(t, t < cues.toast - 0.35, ease((t - cues.toast) / 0.7))
+        eat(t, rings.some(([start, end]) => t >= start && t < end), ease((t - cues.toast) / 0.7))
         const near = t < cues.toast
-        return view(table, near ? [0.5 - 0.35 * p, 1.62, 2.35] : [0, 1.55, 3.9 - 0.5 * p], near ? [0, 1.18, -0.4] : [0, 1.38, -0.6], near ? 42 : 40, { light: 0.4 })
+        return view(table, near ? [0.5 - 0.35 * p, 1.62, 2.35] : [0, 1.55, 3.9 - 0.5 * p], near ? [0, 1.18, -0.4] : [0, 1.38, -0.6], near ? 42 : 40, { light: 0.4, shadowRange: 4 })
       }
       case 'dawn':
       case 'line':
       case 'masks': {
         swell(t)
+        fly(t - cuts.dawn)
         const k = (t - cuts.line) / TICK
         men.forEach((m, i) => {
           // each has every seventh beat
@@ -244,10 +253,12 @@ function build(stage) {
           { star, school, falling, bubbles, weeds } = under
         // a drum lands on each beat: the first beside the fish, the others behind it
         const land = [[0.95, -1.05, 0.1], [-2.7, -2.4, 0.5], [2.6, -2.2, 1.4], [-1.2, -4.2, 0.2], [1.2, -3.8, 1.5], [3.9, -4.8, 0.3], [-3.6, -4.8, 1.4], [0, -6, 0.1], [-5, -6, 1.2]]
+        under.reef.time.value = t
         falling.forEach((d, i) => {
           const [x, z, tip] = land[i],
             s = (k - i) * TICK,
             h = Math.max(0, -s) * 3.4
+          under.reef.impact(i, x, z, s)
           d.visible = h < 7
           const settle = s > 0 ? Math.exp(-s * 5) * Math.abs(Math.sin(s * 14)) : 0
           d.position.set(x + 0.12 * Math.sin(h * 2), h + 0.12 * settle + (tip > 1 && s > 0 ? 0.27 * ease(s * 3) : 0), z)
@@ -278,13 +289,13 @@ function build(stage) {
           b.position.set(by[0] + (a - 0.5) * 0.9 + 0.08 * Math.sin(t * 5 + a * 9), y, by[1] + (c - 0.5) * 0.6)
           b.scale.setScalar(0.6 + a)
         })
-        return view(deep, [0.25 - 0.1 * p, 1.05, 3.35 - 0.3 * p], [0.15, 0.95, -0.4], 42, { light: 0.72, sky: false, haze: 0.045, fogColor: 0x1d6f7c })
+        return view(deep, [0.25 - 0.1 * p, 1.05, 3.35 - 0.3 * p], [0.15, 0.95, -0.4], 42, { light: 0.72, sunDir: [0.52, 1, 0.23], fillSky: 0x98f3ff, shadowRange: 7, sky: false, haze: 0.045, fogColor: 0x1d6f7c })
       }
       case 'sauna': {
         const hiss = t - cues.steam,
           mine = clamp((t - cues.mine) / 1.5)
         sweat(t, hiss, clamp((t - cues.vote) / 0.8), mine)
-        return view(hot, [0.5 - 0.7 * p, 1.75, 4.5 - 0.75 * p], [0.02 - 0.2 * p, 1.42, -0.9], 42, { light: 0.3, sky: false, haze: 0.012, fogColor: 0xc9b79c, exposure: 0.8 })
+        return view(hot, [0.5 - 0.7 * p, 1.75, 4.5 - 0.75 * p], [0.02 - 0.2 * p, 1.42, -0.9], 42, { light: 0.27, envIntensity: 0.09, shadowRange: 5, sky: false, haze: 0.012, fogColor: 0xc9b79c, exposure: 0.8 })
       }
       case 'turn': {
         const out = 0.66,
@@ -294,9 +305,11 @@ function build(stage) {
           q = 0.05 + (out - 0.05) * (k < stop ? ease(0.75 + k / 3) : 1 - back)
         route(q)
         const [x, y] = route.at(q)
-        toy.position.set(x, y, 0.02 + 0.01 * Math.sin(t * 9))
+        // Keep the full width of the miniature clear of the chart as it pivots.
+        const yaw = Math.PI * (1 - ease((k - 0.45) / 0.5))
+        toy.position.set(x, y, 0.115 + 0.115 * Math.sin(yaw) + 0.01 * Math.sin(t * 9))
         // it spins round once on the spot before it goes home
-        toy.rotation.set(0, Math.PI * (1 - ease((k - 0.45) / 0.5)), 0.07 * Math.sin(t * 8))
+        toy.rotation.set(0, yaw, 0.07 * Math.sin(t * 8))
         const eye = mix([-0.62, -0.2, 2.0], [0.55, 0.5, 2.1], ease((k - 0.9) / 2.1))
         return view(bridge, eye, [eye[0] + 0.02, eye[1] - 0.06, 0], 47)
       }
@@ -310,7 +323,7 @@ function build(stage) {
           m.walk(t * 11 * (s < 1 ? 1 : 0))
         })
         const dark_ = t >= cues.slam ? 0.03 : 2 - 1.3 * k
-        return view(store, [0, 2.0, 0.6 - 0.7 * p], [0, 2.75, -14], 38, { light: 0.35, sky: false, haze: 0.006, fogColor: 0x3a3a38, exposure: dark_ })
+        return view(store, [0, 2.0, 0.6 - 0.7 * p], [0, 2.75, -14], 38, { light: 0.35, envIntensity: 0.08, shadowCenter: [0, 3, -14], sky: false, haze: 0.006, fogColor: 0x3a3a38, exposure: dark_ })
       }
     }
   }

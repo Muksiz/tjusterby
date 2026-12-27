@@ -106,9 +106,11 @@ export function mask(parent, k = 1) {
   for (const s of [-1, 1]) {
     round(g, 0xb9c2c6, s * 0.062, 0.045, 0.058, 0.112, 0.1, 0.055)
     round(g, 0x141d2a, s * 0.062, 0.045, 0.07, 0.088, 0.08, 0.05)
+    round(g, 0xe2ffff, s * 0.062 - 0.014, 0.06, 0.094, 0.018)
   }
   bar(g, dark, [0, -0.025, 0.05], [0, -0.065, 0.14], 0.058)
   bar(g, 0x9a9774, [0, -0.065, 0.14], [0, -0.09, 0.19], 0.068)
+  for (let j = -2; j <= 2; j++) box(g, dark, j * 0.018, -0.09, 0.195, 0.009, 0.082 - Math.abs(j) * 0.012, 0.008).rotation.x = 0.46
   return g
 }
 const bowl = new T.SphereGeometry(1, 16, 8, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.58),
