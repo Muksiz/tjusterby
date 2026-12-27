@@ -79,3 +79,11 @@ export function rounded(corners, step = .02) {
     pos(t, o = [0, 0]) { t = Math.max(0, Math.min(length, t)); let i = Math.min(p.length - 2, Math.floor(t / step)); while (i > 0 && s[i] > t) i--; while (i < p.length - 2 && s[i + 1] < t) i++; const f = (t - s[i]) / (s[i + 1] - s[i] || 1); o[0] = p[i][0] + (p[i + 1][0] - p[i][0]) * f; o[1] = p[i][1] + (p[i + 1][1] - p[i][1]) * f; return o },
   }
 }
+// an outline from the side, pts [[x, y]...], drawn out across from z0 to z1 as one sheet (a dashboard), its outside to the
+// left of the way the points go
+export function profile(b, z0, z1, pts, p) {
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [p0, p1] = [pts[i], pts[i + 1]], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1, nx = -(p1[1] - p0[1]) / l, ny = (p1[0] - p0[0]) / l
+    b.q(...[[p0, z0], [p1, z0], [p1, z1], [p0, z1]].map(([q, z]) => b.v(q[0], q[1], z, nx, ny, 0, p)))
+  }
+}

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import layout from '../src/audio/vanbank.json'
 import { createVanSound } from '../src/audio/vansound.js'
 import { VAN, buildVan } from '../src/assets/oil/van.js'
-import { createRides, dieselRevs } from '../src/world/oil/oildrive.js'
+import { createRides, revsOf } from '../src/world/oil/oildrive.js'
 
 // (what the loading promises have waiting, done)
 const settled = () => new Promise(done => setTimeout(done))
@@ -97,17 +97,23 @@ test('it pulls louder than it idles, eases off for a change of gear and coasts o
   expect(f.loops().every(s => s.loopStart >= coast)).toBe(true)
 })
 
+test('a truck\'s engine is the same recording at half the pace: as many bangs a second as its own revs have', async () => {
+  const f = fixture(), rate = m => { f.sound.update(m); return Math.max(...f.loops().filter(s => s.to.gain.value > .2).map(s => s.playbackRate.value)) }
+  f.sound.update(IDLING); await settled()
+  const pull = { rpm: 2400, load: 1, speed: .3, slack: 0 }, van = rate(pull); expect(rate({ ...pull, pitch: .5 })).toBeCloseTo(van / 2, 5)
+})
+
 const flat = { ground: () => 0, floorAt: () => 0, push: (x, z, y, o) => Object.assign(o, { x, z }), pushWide: (x, z, a, b, o) => Object.assign(o, { x, z }) }
 test('its revs climb through the gears, with the clutch down at each change', () => {
   const R = createRides({ env: flat, gate: -1e9 }), q = R.list.find(o => o.kind === 'van')
   R.list.splice(0, R.list.length, q); q.home = { x: 0, z: 0, h: 0 }; R.park(q); R.enter(q)
   const go = f => { const g = q.gear; R.drive({ f, s: 0 }, 1 / 60); return q.gear !== g }
   for (let i = 0; i < 60; i++) go(0)
-  expect(dieselRevs(q.rpm)).toBeGreaterThan(780); expect(dieselRevs(q.rpm)).toBeLessThan(900)
+  expect(revsOf(q)).toBeGreaterThan(780); expect(revsOf(q)).toBeLessThan(900)
   let changes = 0, top = 0
   for (let i = 0; i < 900; i++) {
     if (go(1)) { changes++; expect(q.slack).toBe(1) }
-    top = Math.max(top, dieselRevs(q.rpm))
+    top = Math.max(top, revsOf(q))
   }
   expect(changes).toBe(4); expect(q.slack).toBe(0)
   expect(top).toBeGreaterThan(3000); expect(top).toBeLessThan(4300)
