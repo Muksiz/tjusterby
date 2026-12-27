@@ -43,7 +43,7 @@ export function controlHouse(S, rnd, pit = null) {
   // the slabs, with the stairs' hole; the panes between them
   const slab = (yy, e, p, hole) => {
     const h = stairs, parts = hole ? [[-W - e, h.x0, -W - e, W + e], [h.x1, W + e, -W - e, W + e], [h.x0, h.x1, -W - e, h.z0], [h.x0, h.x1, h.z1, W + e]] : [[-W - e, W + e, -W - e, W + e]]
-    for (const [a, b, c, d] of parts) { S.box((a + b) / 2, yy - .3, (c + d) / 2, b - a, .24, d - c, p === 'out' ? C.cream : p); S.box((a + b) / 2, yy - .36, (c + d) / 2, b - a, .06, d - c, I.ceil); S.box((Math.max(a, -W) + Math.min(b, W)) / 2, yy - .06, (Math.max(c, -W) + Math.min(d, W)) / 2, Math.min(b, W) - Math.max(a, -W), .06, Math.min(d, W) - Math.max(c, -W), yy > 8 ? DEEP : I.oak); if (hole) S.floor(a, c, b, d, yy, { draw: false, thick: .36 }) }
+    for (const [a, b, c, d] of parts) { S.box((a + b) / 2, yy - .3, (c + d) / 2, b - a, .24, d - c, p === 'out' ? C.cream : p); S.box((a + b) / 2, yy - .36, (c + d) / 2, b - a, .06, d - c, I.ceil); S.box((Math.max(a, -W) + Math.min(b, W)) / 2, yy - .06, (Math.max(c, -W) + Math.min(d, W)) / 2, Math.min(b, W) - Math.max(a, -W), .06, Math.min(d, W) - Math.max(c, -W), yy > 8 ? DEEP : I.oak); if (hole && b > .6 - W) S.floor(a, c, b, d, yy, { draw: false, thick: .36 }) } // (none where the sill leaves no room to stand)
   }
   for (const [x0, z0, x1, z1] of beside([.3 - W, .3 - W, W - .3, W - .3], pit)) S.box((x0 + x1) / 2, .151, (z0 + z1) / 2, x1 - x0, .01, z1 - z0, I.floor)
   for (const k of [1, 2]) {
