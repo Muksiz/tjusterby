@@ -1,4 +1,6 @@
+// Plan the frames and dimensions for review.js. Keep game previews smaller than production masters.
 export function reviewPlan(film, mode, subject, opts = {}) {
+  if (mode === 'preview-film' && film.ship) opts = { width: 1280, fps: 30, ...opts }
   const { shots, beats, models, id } = film
   const model = mode === 'inspect-model'
   const video = mode === 'preview-film' || mode === 'render-film'

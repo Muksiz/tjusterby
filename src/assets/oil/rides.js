@@ -1,12 +1,13 @@
 // Näste's vans and bicycles as one sees them (van.js, bike.js), standing or driven as world/oil/oildrive.js has them: the
-// livery, the lamps, the turning wheels, and for the one that is ridden its dials (none of the
-// rider is seen, as in the player's own car). Everything is made once and shared; one far off is a single plain mesh.
+// livery, the lamps, the turning wheels, and for the one that is ridden its dials and, in chase view, the driver.
+// Everything is made once and shared; one far off is a single plain mesh.
 import { NASTE_DEEP_CSS } from '../../world/refineryplan.js'
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Buf, paint } from '../../world/oil/oilkit.js'
 import { bufGeometry } from './geometry.js'
 import { buildPoints } from './glows.js'
+import { createVanDriver } from './driver.js'
 import { rideMaterials } from './ridemats.js'
 import { RIM, STEERED, VAN, buildSteering, buildVan, buildWheel, vanFlank } from './van.js'
 import { BIKE, buildBikeWheel, buildCrank, buildFarBike, buildFork, buildFrame } from './bike.js'
@@ -154,7 +155,7 @@ export function buildRides(air, list, { low = false } = {}) {
     return rig
   })
   // the dash of the van that is driven
-  const dash = dashboard(M)
+  const dash = dashboard(M), seatDriver = createVanDriver(M.paint, keep)
   const points = buildPoints(air, 12); points.mesh.visible = false; group.add(points.mesh)
   let ridden = null
   const p = new THREE.Vector3(), UPRIGHT = new THREE.Vector3(0, 1, 0)
@@ -183,7 +184,8 @@ export function buildRides(air, list, { low = false } = {}) {
     ride(q) { ridden = q ? rigs[list.indexOf(q)] : null; dash.group.removeFromParent(); if (q?.kind === 'van') ridden.near.add(dash.group) },
     // the rider's eyes, before their head turns: in the world, into o
     eyes(o) { const q = ridden.q, van = q.kind === 'van'; ridden.g.position.set(ridden.q.x, ridden.q.y, ridden.q.z); ridden.g.rotation.set(-ridden.q.roll, ridden.q.h, ridden.q.pitch); if (van) { rock(ridden.hull, q); o.set(...VAN.eye) } else { tilt(ridden.hull, q); o.set(...BIKE.eye); o.y -= Math.abs(q.tip) * .5 } ridden.g.updateMatrix(); ridden.hull.updateMatrix(); return o.applyMatrix4(ridden.hull.matrix).applyMatrix4(ridden.g.matrix) },
-    update(eyes, clock, fullDetail = false) {
+    update(eyes, clock, fullDetail = false, outside = false) {
+      seatDriver(ridden, outside)
       for (const r of rigs) pose(r, eyes, fullDetail)
       // the lamps' glare, and what they light
       let n = 0

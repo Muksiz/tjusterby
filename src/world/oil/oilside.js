@@ -82,14 +82,22 @@ function bowling(s) {
   const { x, z, l, half: w, high: h, stand } = LANE, y = ground(x, z)
   s.chunk('bowling', { near: 220 })
   s.box(x + l / 2 - .5, y - .3, z, l + 1, .32, w * 2, paint(0xb58a56, .6)); s.floor(x - 1, z - w, x + l, z + w, y + .02, { draw: false })
-  for (let k = 0; k < 7; k++) s.box(x + 6, y + .02, z - w + .35 + k * .5, .5, .01, .08, C.dark, { fine: true })
+  // The ten boards, a foul line and seven dark arrows for lining up the barrel.
+  const boards = [0xc59a64, 0xd6ac78, 0xcfa070].map(c => paint(c, .55, { tex: 'plank' }))
+  for (let k = 0; k < 10; k++) s.box(x + l / 2, y + .02, z - w + (k + .5) * .35, l, .007, .345, boards[k % 3])
+  s.box(x + .52, y + .028, z, .1, .006, w * 2, C.soot)
+  for (let k = -3; k <= 3; k++) {
+    const u = x + 7 - Math.abs(k) * .57, v = z + k * .44
+    for (const e of [-1, 1]) s.bar(u - .48, y + .035, v + e * .105, u, y + .035, v, .055, C.soot, { h: .008 })
+    s.box(x + 2.2, y + .028, v, .11, .006, .07, C.soot)
+  }
   for (const e of [-1, 1]) { s.box(x + l / 2 - .5, y - .1, z + e * (w + .42), l + 1, .14, .8, C.dark); s.box(x + l / 2 - .5, y, z + e * (w + .92), l + 1, .34, .2, C.yellow, { solid: true }) }
   // the ramp: a deck to stand on, a slope down to the lane, steps up behind it
   s.floor(x - 5.4, z - w, x - 1.7, z + w, y + h, { see: false, p: WOOD, rail: { n: true, s: true } }); s.box(x - 3.55, y, z, 3.7, h - .1, w * 2, DARKWOOD); s.stairs(x - 7.8, z, x - 5.4, z, y, y + h, 1.6)
   s.bar(x - 1.7, y + h - .06, z, x + .4, y - .02, z, w * 2, C.steel, { h: .1 }); s.wall(x - 1.6, z, .1, w * 2, y, y + h + 1.05)
   // the barrels that wait, and the wall at the end with the scores
-  for (let k = 0; k < 6; k++) s.lathe(x - 5 + (k % 3) * .7, y + h + (k > 2 ? .62 : 0) + .3, z - w + .5, [[0, -.44], [.3, -.44], [.3, .44], [0, .44]], [C.red, C.blue, C.green2][k % 3], { seg: 12, axis: 'z' })
-  s.box(x + l + 1.2, y, z, .4, 5, 9, paint(0x54605a, .2), { solid: true }); s.box(x + l + .4, y, z, .5, .9, w * 2, C.black); for (const e of [-3.6, 3.6]) { s.bar(x + l + 1.1, y + 4.95, z + e, x + l, y + 5.32, z + e, .06, C.steel); s.lamp(x + l, y + 5.2, z + e, 'sodium', 2) } for (const e of [6, 14, 22]) { s.bar(x + e, y, z - 3.4, x + e, y + 4, z - 3.4, .08, C.steel); s.bar(x + e, y + 4, z - 3.4, x + e, y + 4, z - 1, .06, C.steel); s.lamp(x + e, y + 3.9, z - 1, 'sodium', 1.8) }
+  for (let k = 0; k < 6; k++) s.lathe(x - 5 + (k % 3) * .7, y + (k > 2 ? .62 : 0) + .3, z - w - .65, [[0, -.44], [.3, -.44], [.3, .44], [0, .44]], [C.red, C.blue, C.green2][k % 3], { seg: 12, axis: 'z' })
+  s.box(x + l + 1.2, y, z, .4, 5.85, 9, paint(0x54605a, .2), { solid: true }); s.box(x + l + .4, y, z, .5, .9, w * 2, C.black); for (const e of [-3.6, 3.6]) { s.bar(x + l + 1.1, y + 5.8, z + e, x + l, y + 6.17, z + e, .06, C.steel); s.lamp(x + l, y + 6.05, z + e, 'sodium', 2) } for (const e of [6, 14, 22]) { s.bar(x + e, y, z - 3.4, x + e, y + 4, z - 3.4, .08, C.steel); s.bar(x + e, y + 4, z - 3.4, x + e, y + 4, z - 3.1, .06, C.steel); s.lamp(x + e, y + 3.9, z - 3.1, 'sodium', 1.8) }
   s.sign('NATTSKIFTETS BOWLING', x - 3.6, y + h + 2.6, z - w - .1, 3.4, .5, 0, { ...NASTE, double: true }); for (const e of [-5.3, -1.9]) s.bar(x + e, y + h, z - w - .1, x + e, y + h + 2.9, z - w - .1, .07, C.steel)
   s.spot('bowla', x + stand - .2, y + h, z, 'Rulla ett fat', 1.6)
 }
