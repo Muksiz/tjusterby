@@ -21,7 +21,7 @@ Jani has decided these. Don't change them without asking:
 - Text on the screen, in Swedish, and no voices. Voices may come later: keep every line in one list in the film's `plan.js`, with its times.
 - The style of a company information film from the 1970s, at least at first.
 - A film starts a second or two after the player has come to its place. After it they get down by themselves.
-- Film 7 is Bensa's good day.
+- Film 7 is Bensa's good day. It is no longer in the archive's order: it plays in the main mission, when the player has taken her home to the main gate.
 - The end of film 8 is the same for everybody.
 - The films' code is written from scratch. The game's code is there to learn from and copy from (see [below](#what-to-copy-from)).
 - Thriller and jokes, not horror.
@@ -182,7 +182,7 @@ The footsteps find a way to each of these from the one before, checked with `src
 | 7 | 224 | −359 | 20.3 | 20 |
 | 8 | −204.9 | 87.5 | −11.4 | 1.5 |
 
-(Film 1's gallery is 57 m over its own ground, which lies at 6 m. Film 7's roof floats: in the game it lies 4.7 m under the rim, and the film plays on both. The hall can only be reached once the floor over the staircase is open.)
+(Film 1's gallery is 57 m over its own ground, which lies at 6 m. The hall can only be reached once the floor over the staircase is open.)
 
 1. **Start.** The next film in order, and only that one, starts when the player has been at its place for two seconds. Not at the wheel, not while something else has the player's hands
    (the mission's `busy`), and not during a dialogue. The world stands still behind it.

@@ -4,7 +4,7 @@ The canteen's cat has a good day. A breather before the finale, and a walk throu
 
 - **Length:** ~75 s
 - **Year:** today, an ordinary summer's day
-- **Plays:** on the roof of the northernmost tank by the shore, T-109, up its winding stairs, some 20 m up: Bensa's sunbathing place
+- **Plays:** at the main gate, in the main mission, when the player has brought Bensa home to her owner ([the chase](../../docs/story-mode.md#bensa))
 - **Music:** `~/Music/Bill Withers - Simply the Best/02. Bill Withers - Lovely Day.flac`. The long note near the end belongs to the big yawn in beat 6
 - **Look:** Three.js throughout, from the height of a cat, with wide views of the works at the start and end of her shift. It is the only film where nobody is in a hurry.
 - **Hook:** where does the cat go at night?
