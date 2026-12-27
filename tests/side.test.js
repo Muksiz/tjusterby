@@ -4,8 +4,8 @@ import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { BIRDS, CAT_BED, DRUMS_AT, FAULTS, FILMS_AT, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES } from '../src/world/oil/oilside.js'
-import { BIRD_SAYS, BOWLERS, ENOUGH, FAULT_SAYS, FILMS, FILM_WAITS, NOTES, RIDERS, ROUNDS, TUNE, PATIENCE, STAY, bowlTable, clock, createArchive, createBowling, createCup, createDrums, createPaws, createRace, freshSide, hasBook, nextFilm, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
+import { BIRDS, CAT_BED, DRUMS_AT, FILMS_AT, GORAN, LANE, LIFT, RACE, SAUNA, SAUNA_THINGS, VALVES } from '../src/world/oil/oilside.js'
+import { BIRD_SAYS, BOWLERS, ENOUGH, FILMS, FILM_WAITS, NOTES, RIDERS, ROUNDS, TUNE, PATIENCE, STAY, bowlTable, clock, createArchive, createBowling, createCup, createDrums, createPaws, createRace, freshSide, hasBook, nextFilm, paceAt, raceTable, restoreSide, shows, sideOf, turnValve } from '../src/story/side.js'
 import { BEAT, createCat } from '../src/assets/oil/cat.js'
 import { bufGeometry } from '../src/assets/oil/geometry.js'
 import { createSideWorld } from '../src/story/sideworld.js'
@@ -13,7 +13,6 @@ import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
 import { BRIDGE, STORE, STORY_RACK } from '../src/world/oil/oilstory.js'
 import { cultGround } from '../src/world/oil/oilcult.js'
 import { hill, lift } from '../src/world/oil/oilground.js'
-import { BOTTLE, CRATE, GRATE, buildGrill } from '../src/world/oil/oilgrill.js'
 import { createSite } from '../src/world/oil/oilkit.js'
 import { buildPlan, indoorsAt } from '../src/world/oil/oilplan.js'
 import { createEnv } from '../src/world/oil/oilwalk.js'
@@ -21,7 +20,7 @@ import { KINDS, createRides } from '../src/world/oil/oildrive.js'
 import { reach } from '../src/world/oil/oilreach.js'
 
 const { site } = buildPlan({ story: true }), env = createEnv(site, cultGround)
-const IDS = ['hiss', 'goran', 'lapp', 'ventil', 'rutsch', 'bowla', 'cistern', 'hogtalare', 'katt', 'korg', 'affisch', 'loyly', 'bastu', 'vast', 'rapport'], ofSide = site.spots.filter(s => IDS.includes(s.id))
+const IDS = ['hiss', 'goran', 'lapp', 'ventil', 'rutsch', 'bowla', 'cistern', 'hogtalare', 'katt', 'korg', 'affisch', 'loyly', 'bastu'], ofSide = site.spots.filter(s => IDS.includes(s.id))
 
 describe('what is kept', () => {
   test('a new one holds nothing, and what is stored comes back', () => {
@@ -35,8 +34,8 @@ describe('what is kept', () => {
     expect(R).toEqual({ ...freshSide(), films: [FILMS[0].n, FILMS[1].n] })
   })
   test('what is met is only what one has come across, and ticks it off', () => {
-    const K = freshSide(); K.vest = true; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
-    Object.assign(K, { films: FILMS.map(f => f.n), coffee: 'klar', note: true, dark: true, quenched: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, faults: FAULTS.map(f => f.id), diploma: true, birds: BIRDS.map(b => b.id) })
+    const K = freshSide(); K.sauna = ['skopa']; expect(sideOf(K).filter(b => b.met).map(b => b.done)).toEqual([false])
+    Object.assign(K, { films: FILMS.map(f => f.n), coffee: 'klar', note: true, dark: true, quenched: true, race: 80, ride: 30, clean: true, bowl: 90, tune: true, cat: 'hemma', sauna: SAUNA_THINGS.map(t => t.id), bathed: 3, birds: BIRDS.map(b => b.id) })
     const all = sideOf(K).filter(b => b.met); expect(all.length).toBe(11); expect(all.every(b => b.done && b.text)).toBe(true)
   })
   test('done once is done: a game played to its end without beating anyone, the flare lit again', () => {
@@ -55,7 +54,6 @@ describe('what is kept', () => {
   })
   test('there are words for everything', () => {
     expect(FILMS.length).toBe(FILMS_AT.length); for (const f of FILMS) for (const k of ['title', 'year', 'place', 'go']) expect([f.file, k, !!f[k]]).toEqual([f.file, k, true])
-    for (const f of FAULTS) expect(FAULT_SAYS[f.id].length).toBe(2)
     for (const b of BIRDS) expect(BIRD_SAYS[b.id].length).toBe(2)
     expect(clock(88)).toBe('1:28,0'); expect(clock(59.96)).toBe('1:00,0')
   })
@@ -275,15 +273,11 @@ test('the archive: film after film as one stands there, with nothing in the way 
     for (const s of SAUNA_THINGS) use('bastusak', s.id); use('bastu'); go(2); expect(door()).toBeFalsy(); for (let k = 0; k < 3; k++) { use('loyly'); go(6) } expect(K.bathed).toBe(3)
   })
   const aimAt = (x, y, z, back) => { me.x = x; me.z = z + back; eyes.set(me.x, y + .4, me.z); me.yaw = 0; me.pitch = Math.atan2(-.4, back) }
-  test('the inspector: nothing without the vest, ten with it, then the diploma', () => {
-    const f = FAULTS[0], snap = q => { aimAt(q.x, lift(q.x, q.z) + hill(q.x, q.z) + q.y, q.z, 5); return w.shoot({ fov: 68 }) }
-    snap(f); expect(K.faults.length).toBe(0); use('vast'); use('rapport'); expect(K.diploma).toBe(false); for (const q of FAULTS) { expect(snap(q)).toBe(true) } snap(f); expect(K.faults.length).toBe(FAULTS.length); use('rapport'); expect(K.diploma).toBe(true); expect(papers.at(-1).kind).toBe('diplom')
-  })
   test('the birds: too small from afar, taken with the zoom, away when one runs at them', () => {
     const b = BIRDS[0], [x, z, h] = b.at[0], y = lift(x, z) + hill(x, z) + h; go(5); aimAt(x, y, z, 30); go(1); expect(w.shoot({ fov: 68 })).toBe(true); expect(K.birds.length).toBe(0); expect(w.shoot({ fov: 12 })).toBe(true); expect(K.birds).toEqual([b.id])
     for (const q of BIRDS.slice(1)) { const [bx, bz, bh] = q.at[0]; aimAt(bx, lift(bx, bz) + hill(bx, bz) + bh, bz, 14); go(.3); w.shoot({ fov: 14 }) } expect(BIRDS.filter(q => !K.birds.includes(q.id)).map(q => q.id)).toEqual([])
   })
-  test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), coffee: 'kopp', cat: 'famnen', dark: true, sauna: ['skopa'], vest: true }); expect(K.coffee).toBe('fraga'); go(6); expect(w.breath(.01)).toBeLessThan(.05); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); expect(w.off(spot('korg'))).toBe(false); w.dispose() })
+  test('begun again from what was kept, half way through', () => { begin({ ...freshSide(), coffee: 'kopp', cat: 'famnen', dark: true, sauna: ['skopa'] }); expect(K.coffee).toBe('fraga'); go(6); expect(w.breath(.01)).toBeLessThan(.05); expect(w.off(site.spots.findLast(s => s.id === 'bastusak' && s.n === 'skopa'))).toBe(true); expect(w.off(spot('korg'))).toBe(false); w.dispose() })
   test('Bensa in a van: at its wheel wherever it goes, seen from inside or out, and pulling at it', () => {
     begin({ ...freshSide(), cat: 'famnen' }); const v = new THREE.Vector3(), van = { kind: 'van', v: 12, x: 40, y: 0, z: 200, h: 1, roll: .05, pitch: 0, sway: .1, dive: 0, steer: .1, brake: false }, her = stage.getObjectByName('bensa')
     me.x = 0; go(.1); const arms = her.parent; expect(w.paws(.1, van, 0)).toBe(0)
@@ -306,23 +300,4 @@ test('the archive: film after film as one stands there, with nothing in the way 
   })
   test('in all of it the player never thinks aloud', () => { expect(everSaid.length).toBeGreaterThan(5); expect(everSaid.filter(l => l[0] === 'Du')).toEqual([]) })
   test('Göran and the lane are where they can be', () => { expect(Number.isFinite(env.floorAt(GORAN.x + 1, GORAN.z, 1))).toBe(true); expect(LANE.pins).toBeLessThan(LANE.l) })
-})
-
-describe('the grill among the violations', () => {
-  const s = createSite(); s.chunk('safety'); buildGrill(s)
-  test('its embers give light without a lamp hanging in the air over it', () => {
-    expect(s.lamps.map(l => l.kind)).toEqual(['ember'])
-    // (over the grate there is only the lid, the grips and the sign's side: nothing right over the fire)
-    for (const c of s.chunks.values()) for (const b of [c.main, c.fine]) for (let i = 0; i < b.n; i++) if (Math.hypot(b.pos[i * 3], b.pos[i * 3 + 2]) < .25) expect(b.pos[i * 3 + 1]).toBeLessThan(GRATE + .05)
-  })
-  test('nothing is out of shape or under the ground, and it stays cheap: the small things only from near', () => {
-    let n = 0
-    for (const c of s.chunks.values()) for (const b of [c.main, c.fine]) { n += b.m / 3; for (let i = 0; i < b.n * 3; i++) if (!(Math.abs(b.pos[i]) < 3) || i % 3 === 1 && b.pos[i] < -.001) throw new Error(`${c.name}: ${b.pos.slice(i - i % 3, i - i % 3 + 3)}`) }
-    expect(n).toBeLessThan(20000); expect(s.chunks.get('grill').near).toBeLessThan(60); expect(s.chunks.get('safety').main.m / 3).toBeLessThan(6000)
-  })
-  test('one bumps into it, the bottle and the crate, and can still stand by it for the picture', () => {
-    const f = FAULTS.find(q => q.id === 'grill'), y = lift(f.x, f.z) + hill(f.x, f.z), moved = (dx, dz) => { const o = { x: f.x + dx, z: f.z + dz }; env.push(o.x, o.z, y, o); return Math.hypot(o.x - f.x - dx, o.z - f.z - dz) }
-    for (const [x, z] of [[.1, 0], [BOTTLE.x + .02, BOTTLE.z], [CRATE.x, CRATE.z + .05], [-.88, 0]]) expect(moved(x, z)).toBeGreaterThan(.1)
-    for (const [x, z] of [[0, 1.6], [0, -2], [-2, .5]]) expect(moved(x, z)).toBeLessThan(.01)
-  })
 })

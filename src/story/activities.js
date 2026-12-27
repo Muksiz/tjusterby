@@ -7,16 +7,18 @@
 // at: where to go next, { x, z (the level's metres), room (its id, where the level has rooms), floor (the data center's) },
 // or null: nowhere to point at }.
 //
-// All is told of from the start, but for this: Cistern 35 is a secret, and comes once the player has found it;
+// All is told of from the start, but for this: the achievement (kind 'prize') comes with the first violation photographed; Cistern 35 is a secret, and comes once the player has found it;
 // the simhall's games come when its rooms open, as they can't be played before; and the data center tells only of rooms one has been in. A mark stands where one goes next, one for each activity, never at all its parts.
 import { ROOM, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { CONTROL } from '../world/oil/oilground.js'
 import { HALL } from '../world/oil/oilcult.js'
-import { BIRDS, DRUMS_AT, FAULTS, FILMS_AT, GORAN, LANE, LIFT, NOTE_AT, RACE, REPORT, SAUNA, SAUNA_THINGS, SPEAKER, VALVES, VEST } from '../world/oil/oilside.js'
+import { FAULTS } from '../world/oil/oilfaults.js'
+import { BIRDS, DRUMS_AT, FILMS_AT, GORAN, LANE, LIFT, NOTE_AT, RACE, SAUNA, SAUNA_THINGS, SPEAKER, VALVES } from '../world/oil/oilside.js'
 import { ROOMS as HALLS, SPIRAL } from '../world/bath/bathplan.js'
 import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
 import { bensaAt, isHome } from './bensa.js'
+import { PRIZE, allFound } from './faults.js'
 import { metThem, nasteGoal } from './naste.js'
 import { FILMS, nextFilm, sideOf } from './side.js'
 import { MISSIONS } from './state.js'
@@ -25,7 +27,7 @@ import { CLOCK, DRAINS, LEDGE, LENGTHS, swimGoal } from './swim.js'
 import { CHOIR, GAMES, HATCH, HOOPS, LANE_Z, PRINTS, WRONG } from './swimgames.js'
 
 // the kinds, in the order they are listed, and what the map's key calls them ('other' is on the maps only, not in the journal)
-export const KINDS = { main: 'Uppdrag', side: 'Sidouppdrag', game: 'Minispel', other: 'Mer att upptäcka' }
+export const KINDS = { main: 'Uppdrag', side: 'Sidouppdrag', game: 'Minispel', prize: 'Prestationer', other: 'Mer att upptäcka' }
 const of = (n, all) => `${n} av ${all}`, spot = ({ x, z }, place) => ({ at: { x, z }, place }), middle = ([x0, x1, z0, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
 
 // ---------- the refinery ----------
@@ -43,9 +45,9 @@ const GAMES_THERE = ['loppet', 'genvagen', 'bowling', 'cisternerna'], SECRET = [
 const NEW = {
   kaffe: 'Någon sitter ensam på nattskiftet. Säg hej', facklan: 'Läs lappen vid vindskyddet i skogen', loppet: 'Ta en cykel och följ kritpilarna',
   genvagen: 'Åk fatet under röret från facklans topp', bowling: 'Rulla fat mot koner', cisternerna: 'Tryck på högtalaren och lyssna',
-  inspektoren: 'Ta på dig västen och hjälmen', faglar: 'Fotografera en fågel. Zooma, och smyg',
+  faglar: 'Fotografera en fågel. Zooma, och smyg',
 }
-const FOUND = { arkivet: K => [K.films.length, FILMS.length], inspektoren: K => [K.faults.length, FAULTS.length], faglar: K => [K.birds.length, BIRDS.length] }
+const FOUND = { arkivet: K => [K.films.length, FILMS.length], faglar: K => [K.birds.length, BIRDS.length] }
 const BIRD_IN = { berguv: 'Vid aulan', slaguggla: 'Gamla delen', lappuggla: 'Gamla delen', hornuggla: 'Öster om lastbilarna', parluggla: 'Vid kloten', havsorn: 'Facklorna' }
 const THING_IN = { handduk: 'Brandstationen', skopa: 'Matsalen', vihta: 'Gamla delen' }
 const VALVE_IN = { sjunger: 'Söder om kloten', grater: 'Bakom aulan', fryser: 'Öster om lastbilarna' }
@@ -58,7 +60,6 @@ const SIDE_AT = {
   loppet: () => spot(RACE[0], 'Kritstrecket vid gamla delen'), genvagen: () => spot(LIFT, 'Facklan'), bowling: () => spot(LANE, 'Bowlingbanan'),
   cisternerna: K => K.heard || K.tune ? spot(DRUMS_AT[0], 'Cisternparken') : spot(SPEAKER, 'Högtalare 4'),
   bastun: K => { const t = K.bathed ? null : missing(SAUNA_THINGS, K.sauna); return t ? spot(t, THING_IN[t.id]) : spot(SAUNA, 'Cistern 35') },
-  inspektoren: K => { if (!K.vest) return spot(VEST, 'Vid aulan'); const f = missing(FAULTS, K.faults); return f && !K.diploma ? spot(f, 'Ute på området') : spot(REPORT, 'Huvudkontoret') },
   faglar: K => { const b = missing(BIRDS, K.birds) ?? BIRDS[0], [x, z] = b.at[0]; return spot({ x, z }, BIRD_IN[b.id]) },
 }
 function refinery(S) {
@@ -68,6 +69,8 @@ function refinery(S) {
     const [n, all] = FOUND[id]?.(K) ?? []
     out.push({ id, kind: GAMES_THERE.includes(id) ? 'game' : 'side', title, text: met ? text : NEW[id] ?? text, progress: n ? of(n, all) : '', done, ...SIDE_AT[id](K, metThem(M)) })
   }
+  // (told of from the first one found, and never where the rest are: spotting them is all there is to it)
+  if (K.faults.length) out.push({ id: 'tokigheter', kind: 'prize', title: PRIZE.title, text: allFound(K) ? PRIZE.text : 'Fotografera allt på området som bryter mot säkerheten', progress: of(K.faults.length, FAULTS.length), done: allFound(K), at: null, place: '' })
   return out
 }
 

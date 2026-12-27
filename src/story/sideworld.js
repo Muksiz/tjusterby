@@ -8,21 +8,22 @@ import { buildPoints } from '../assets/oil/glows.js'
 import { birdParts, birdSize, part } from '../assets/oil/animals.js'
 import { workerParts, WORKER_H } from '../assets/people/worker.js'
 import { merge } from '../world/kit.js'
-import { Buf, PAINT as C, paint } from '../world/oil/oilkit.js'
+import { PAINT as C, paint } from '../world/oil/oilkit.js'
 import { hill, lift } from '../world/oil/oilground.js'
 import { barred } from '../world/oil/oilstory.js'
-import { BIRDS, CONE, DRUMS_AT, FAULTS, GOLD, GORAN, LANE, LIFT, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, VALVES, VEST, saunaThing } from '../world/oil/oilside.js'
+import { BIRDS, CONE, DRUMS_AT, GORAN, LANE, LIFT, RACE, RACE_BOARD, SAUNA, SAUNA_THINGS, SPEAKER, VALVES, saunaThing } from '../world/oil/oilside.js'
 import { HEAP, TUB, bogie, tub as tubParts } from '../world/oil/oiltub.js'
 import { HEAP_START_PITCH, HEAP_UP_TIME, TUB_IN_TIME, heapGetUp, tubClimbIn } from '../world/oil/oilanim.js'
-import { BARREL, BIRD_SAYS, ENOUGH, FAULT_SAYS, FILMS, NOTES, ROUNDS, TUNE, bowlTable, clock, createArchive, createBowling, createCup, createDrums, createRace, createTub, paceAt, raceTable, shows, turnValve } from './side.js'
+import { BARREL, BIRD_SAYS, ENOUGH, FILMS, NOTES, ROUNDS, TUNE, bowlTable, clock, createArchive, createBowling, createCup, createDrums, createRace, createTub, paceAt, raceTable, shows, turnValve } from './side.js'
+import { createFaultsWorld } from './faultsworld.js'
 import { drawBoard } from './papers.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
-// K: kept.side; hooks: line, paper(what or null), meter(null or { text, k }), save, dust(colour, ms), black, films (films.js), taken(): the mission or
+// K: kept.side; hooks: line, paper(what or null), meter(null or { text, k }), save, dust(colour, ms), black, prize({ title, text }): an achievement won, films (films.js), taken(): the mission or
 // something said has the player just now, knelt(): one of the cult, full(): the player has the cat in their arms
 export function createSideWorld(K, hooks) {
-  let ctx = null, S = null, points = null, clockNow = 0, me = null, eye = null, riding = null, vWas = 0, xWas = 0, zWas = 0, roar = 0, burn = 1, tolled = 0, meterWas = null, brim = null
+  let ctx = null, S = null, points = null, clockNow = 0, me = null, eye = null, riding = null, vWas = 0, xWas = 0, zWas = 0, roar = 0, burn = 1, tolled = 0, meterWas = null
   const throws = [], spots = {}, say = (who, text, secs = 6) => hooks.line([who, text], secs), tell = (text, secs = 6) => say('', text, secs), sound = (n, ...a) => ctx.sound(n, ...a), kept = () => hooks.save()
   const near = (x, z, r) => abs(eye.x - x) < r && abs(eye.z - z) < r
   const loud = (x, z, r) => clamp(1 - hypot(eye.x - x, eye.z - z) / r, 0, 1) ** 1.6
@@ -134,14 +135,8 @@ export function createSideWorld(K, hooks) {
   const BASTU = ['Bra bad. Ett till.', 'Känner du? Så luktar 1975.', 'Tre bad! Nu är du en av oss. Alltså i bastun. Inte det andra gänget.']
   function throwWater() { if (sauna.steam > .2) return; sauna.steam = 1; K.bathed++; kept(); sound('loyly'); hooks.dust('#f4f1ea', 5200, .8); later(2.4, () => say('Kalle', BASTU[min(K.bathed, 3) - 1], 6)); if (K.bathed === 3) later(3, () => sound('win')) }
 
-  // ----- the inspector, and the camera -----
-  const vest = { mesh: null }
-  function report() {
-    if (K.diploma) return hooks.paper(DIPLOMA)
-    if (K.faults.length < FAULTS.length) return tell(`Rapporten ska ha ${FAULTS.length} bilder. Du har ${K.faults.length}.`, 5)
-    sound('page'); K.diploma = true; kept(); later(.8, () => sound('win')); hooks.paper(DIPLOMA)
-  }
-  const DIPLOMA = { kind: 'diplom', head: 'Årets skyddsinspektör', body: ['Tio tokigheter fotograferade.', 'Antal rapporterade: 0.', 'Näste tackar för gott samarbete.', 'Rapporten har arkiverats i pannan.'], art: 'helmet' }
+  // ----- the camera: what breaks the rules out there, and the birds -----
+  const faults = createFaultsWorld(K, hooks)
   const birds = BIRDS.map(b => ({ id: b.id, at: b.at, n: 0, fly: 0, x: 0, y: 0, z: 0, yaw: 0, look: 0, hoot: 3 + b.at[0][0] % 7, parts: null, size: birdSize(b.id) }))
   const perch = (b, n) => { const [x, z, h] = b.at[n]; return [x, y0(x, z) + h, z] }
   // a picture taken: true if it was of something here
@@ -156,11 +151,7 @@ export function createSideWorld(K, hooks) {
       const first = !K.birds.includes(b.id); if (first) { K.birds.push(b.id); kept(); sound(K.birds.length === BIRDS.length ? 'win' : 'chime') }
       const [n, t] = BIRD_SAYS[b.id]; tell(`${n}. ${first ? t : 'Den är redan med. Den vet om det.'}`, 7); return true
     }
-    if (K.vest) for (const f of FAULTS) {
-      const s = shows(e, { x: f.x, y: y0(f.x, f.z) + f.y, z: f.z }, 1.7, .11); if (!s || s === 'liten') continue
-      const first = !K.faults.includes(f.id); if (first) { K.faults.push(f.id); kept(); sound('stamp') }
-      const [n, t] = FAULT_SAYS[f.id]; tell(`${n}, ${K.faults.length} av ${FAULTS.length}. ${first ? t : 'Redan noterad.'}`, 7); return true
-    }
+    if (faults.shoot(e)) return true
     return small
   }
   function fly(b) { if (b.at.length < 2 || b.fly) return; b.fly = .001; b.p = perch(b, b.n); b.n = 1 - b.n; b.q = perch(b, b.n); sound('flap', loud(b.x, b.z, 60)) }
@@ -172,8 +163,7 @@ export function createSideWorld(K, hooks) {
     held.group = new THREE.Group(); c.scene.add(held.group)
     const things = { kopp: part(s => { s.lathe(0, 0, 0, [[0, .004], [.032, .004], [.04, .09], [.037, .09], [.03, .012], [0, .012]], C.white, { seg: 18 }); s.lathe(0, .072, 0, [[.036, 0], [0, 0]], paint(0x24140c, .9), { seg: 16 }); s.pipe([[.038, .074, 0], [.066, .068, 0], [.062, .03, 0], [.036, .026, 0]], .006, C.white, { seg: 6 }); s.lathe(0, .03, 0, [[.0352, 0], [.0368, .02]], C.naste, { seg: 18, fine: true }) }), hjalm: null }
     for (const [k, b] of Object.entries(things)) if (b) { const g = mesh(b); g.visible = false; held.group.add(held.things[k] = g) }
-    { const b = new Buf(), at = (k, r, y) => b.v(cos(PI * k / 24) * r, y, -sin(PI * k / 24) * r, 0, -1, 0, GOLD); for (let k = 3; k < 21; k++) { b.q(at(k, .15, .012), at(k + 1, .15, .012), at(k + 1, .215, 0), at(k, .215, 0)); b.q(at(k, .215, 0), at(k + 1, .215, 0), at(k + 1, .222, .014), at(k, .222, .014)) } brim = mesh(b) }
-    brim.visible = false; c.scene.add(brim)
+    faults.start(c)
     // Göran, and the ones in the sauna
     const goran = person(1, 'stand', GORAN.x, .15, GORAN.z, GORAN.a); goran.name = 'goran'; folk.goran = goran
     for (const [i, x, z, y, a] of [[2, -2.4, -4.6, .9, .4], [3, .6, -5, .9, 0], [0, 2.7, -3.6, .45, -.6]]) sauna.people.push(person(i, 'stand', SAUNA.x + x, lift(SAUNA.x, SAUNA.z) + y, SAUNA.z + z, a))
@@ -190,8 +180,6 @@ export function createSideWorld(K, hooks) {
     lane.barrel = put(mesh(rollG), 0, -50, 0); lane.barrel.visible = false
     const cone = part(s => { s.box(0, 0, 0, .4, .035, .4, C.black); s.lathe(0, .03, 0, [[.15, 0], [.035, .62], [0, .63]], CONE, { seg: 14 }); s.lathe(0, .03, 0, [[.112, .22], [.083, .37]], C.white, { seg: 14, fine: true }) }), one = mesh(cone)
     for (let k = 0; k < 10; k++) { const g = k ? one.clone() : one; pins.push(put(g, 0, -50, 0)) }
-    // the vest on its post
-    vest.mesh = put(mesh(part(s => { s.rbox(0, 1.25, .1, .46, .6, .14, .06, paint(0xf0dc1e, .3)); for (const y of [1.12, 1.32]) s.box(0, y, .1, .47, .05, .15, C.silver); s.lathe(0, 1.72, .08, [[.17, 0], [.14, .1], [.07, .15], [0, .16]], GOLD, { seg: 18 }); s.lathe(0, 1.71, .1, [[0, 0], [.21, .012]], GOLD, { seg: 18 }) })), VEST.x, y0(VEST.x, VEST.z), VEST.z)
     // the birds
     for (const b of birds) { const P = birdParts(b.id), g = new THREE.Group(), h = mesh(P.head), w = [-1, 1].map(e => { const m = mesh(P.wing(e)); m.position.set(e * .12 * P.k, .4 * P.k, -.01); g.add(m); return m }); h.position.y = P.neck; g.add(mesh(P.body), h); [b.x, b.y, b.z] = perch(b, 0); g.position.set(b.x, b.y, b.z); b.yaw = b.x % 3; g.rotation.y = b.yaw; c.scene.add(g); b.parts = { g, h, w } }
     if (K.coffee === 'kopp') K.coffee = 'fraga'
@@ -202,8 +190,6 @@ export function createSideWorld(K, hooks) {
   function off(s) {
     switch (s.id) {
       case 'coffee': return K.coffee === 'kopp' && cup.full > .9 || !!hooks.full?.()
-      case 'vast': return K.vest
-      case 'rapport': return !K.vest
       case 'bastu': return !!sauna.want
       case 'loyly': return !sauna.want || sauna.steam > .2
       case 'bastusak': return K.sauna.includes(s.n)
@@ -239,8 +225,6 @@ export function createSideWorld(K, hooks) {
       case 'bastu': knock(); return true
       case 'loyly': throwWater(); return true
       case 'bastusak': K.sauna.push(s.n); sauna.things[s.n].visible = false; kept(); sound('chime'); return true
-      case 'vast': K.vest = true; vest.mesh.visible = false; kept(); sound('zip'); return true
-      case 'rapport': report(); return true
       default: return false
     }
   }
@@ -320,6 +304,7 @@ export function createSideWorld(K, hooks) {
       for (let i = waits.length; i--;) if ((waits[i][0] -= dt) <= 0) waits.splice(i, 1)[0][1]()
       if (bowl.playing && keys?.back) world.quit()
       const v = ride ? ride.v : 0, walked = ride ? 0 : hypot(me.x - xWas, me.z - zWas) / max(dt, .001), hit = ride && abs(vWas) - abs(v) > 2.2 && !ride.brake ? abs(vWas) - abs(v) : 0; vWas = v; xWas = me.x; zWas = me.z
+      faults.update(dt, t, eyes, camera)
       // the films
       archive.step(dt, me, { free: !ride && !me.on && !me.move && !world.busy && !hooks.taken?.(), air: !!me.legs?.up, knelt: !!hooks.knelt?.() })
       // the coffee
@@ -350,13 +335,11 @@ export function createSideWorld(K, hooks) {
       { const by = near(SAUNA.x, SAUNA.z, 70); if (sauna.want && sauna.open < 1) sauna.open = min(1, sauna.open + dt / 1.1); const k = sauna.open * sauna.open * (3 - 2 * sauna.open); sauna.door.rotation.y = -k * 1.9; sauna.door.visible = by; sauna.people.forEach((p, i) => { p.visible = by; p.rotation.z = sin(t * .7 + i) * .02 }); sauna.steam = max(0, sauna.steam - dt * .2) }
       for (const id in sauna.things) if (!K.sauna.includes(id)) sauna.things[id].visible = near(sauna.things[id].position.x, sauna.things[id].position.z, 60)
       if (folk.goran) { const g = folk.goran; g.visible = near(GORAN.x, GORAN.z, 60); const w = atan2(eye.x - GORAN.x, eye.z - GORAN.z); if (hypot(eye.x - GORAN.x, eye.z - GORAN.z) < 6) g.rotation.y += atan2(sin(w - g.rotation.y), cos(w - g.rotation.y)) * min(1, dt * 3) }
-      vest.mesh.visible = !K.vest && near(VEST.x, VEST.z, 90)
       // the hands
       // (not before the camera behind a van)
       held.group.visible = !keys?.outside; held.group.position.copy(camera.position); held.group.quaternion.copy(camera.quaternion)
       const bob = ride ? 0 : sin((me.stride ?? 0) * 4) * .006
       if (held.what === 'kopp') { const g = held.things.kopp; g.position.set(.2, -.25 + bob, -.42); g.rotation.set(0, .6, ctx.reduce ? 0 : sin(t * 3) * .02) }
-      brim.visible = K.vest && !K.diploma && !down.on && !keys?.outside; if (brim.visible) { brim.quaternion.copy(camera.quaternion); brim.position.copy(camera.position).add(v3.set(0, .155, -.03).applyQuaternion(camera.quaternion)) }
       // what is counted on the screen
       const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : cup.warm && held.what === 'kopp' ? { text: `Koppen ${Math.round(cup.full * 100)} %`, k: cup.full, low: cup.full < ENOUGH } : bowl.playing ? { text: `Omgång ${bowl.round} av ${ROUNDS} · ${bowl.points} poäng${bowl.phase === 'sikta' ? ' · Kraft' : ''}`, k: bowl.phase === 'sikta' ? bowl.power : 0 } : down.on && !down.boarding ? { text: `${clock(down.t)} · ${Math.round(down.v * 3.6)} km/h`, k: down.k } : null
       if (m || meterWas) hooks.meter(m); meterWas = m

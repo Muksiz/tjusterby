@@ -1,7 +1,8 @@
 // What there is to do in the refinery besides the first mission (docs/story-mode.md, Side missions): the rules of all
 // ten, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
 // things stand is world/oil/oilside.js; sideworld.js draws and plays them. No DOM, no three.js (tests/side.test.js).
-import { BIRDS, FAULTS, FILMS_AT, LANE, RACE, SAUNA_THINGS, VALVES } from '../world/oil/oilside.js'
+import { FAULTS } from '../world/oil/oilfaults.js'
+import { BIRDS, FILMS_AT, LANE, RACE, SAUNA_THINGS, VALVES } from '../world/oil/oilside.js'
 import { BUMPS, HEAP, JOINT, LEAN, PUSH, TUB, TUB_START, gather, rideCurve } from '../world/oil/oiltub.js'
 import { hill, lift } from '../world/oil/oilground.js'
 
@@ -9,7 +10,7 @@ const { sin, cos, tan, abs, hypot, min, max, PI, exp, floor } = Math, clamp = (v
 
 export const freshSide = () => ({
   films: [], coffee: null, card: false, note: false, turned: 0, dark: false, quenched: false, race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
-  knocked: false, sauna: [], bathed: 0, vest: false, faults: [], diploma: false, birds: [],
+  knocked: false, sauna: [], bathed: 0, faults: [], birds: [],
 })
 export const COFFEE = ['fraga', 'kopp', 'klar']
 const some = (list, all) => all.filter(id => Array.isArray(list) && list.includes(id)), num = v => Number.isFinite(+v) && +v > 0 ? +v : 0
@@ -21,7 +22,9 @@ export function restoreSide(o) {
   const f = freshSide(); if (!o || typeof o !== 'object') return f
   return {
     films: filmsSeen(o.films), coffee: COFFEE.includes(o.coffee) ? o.coffee : null, card: !!o.card, note: !!o.note, turned: o.dark ? VALVES.length : 0, dark: !!o.dark, quenched: !!(o.quenched || o.dark), race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
-    tune: !!o.tune, heard: !!o.heard, knocked: !!o.knocked, sauna: some(o.sauna, SAUNA_THINGS.map(d => d.id)), bathed: num(o.bathed), vest: !!o.vest, faults: some(o.faults, FAULTS.map(d => d.id)), diploma: !!o.diploma, birds: some(o.birds, BIRDS.map(d => d.id)),
+    tune: !!o.tune, heard: !!o.heard, knocked: !!o.knocked, sauna: some(o.sauna, SAUNA_THINGS.map(d => d.id)), bathed: num(o.bathed), 
+    // (whoever had the diploma of before, for ten of them, has them all)
+    faults: some(o.diploma ? FAULTS.map(d => d.id) : o.faults, FAULTS.map(d => d.id)), birds: some(o.birds, BIRDS.map(d => d.id)),
   }
 }
 export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 600)}:${String(floor(c / 10) % 60).padStart(2, '0')},${c % 10}` }
@@ -296,11 +299,6 @@ export function shows(eye, at, size, least = .05) {
   if (f < cos(half * .92)) return null
   return size / (2 * d * tan(half)) >= least ? 'bra' : d < 160 ? 'liten' : null
 }
-export const FAULT_SAYS = {
-  slackare: ['Branddörren', 'Den hålls stängd av en brandsläckare. Släckaren hålls uppe av dörren.'], nodutgang: ['Nödutgången', 'Målad på väggen. Med handtag.'], grill: ['Grillen', 'Korv, öppen eld och en gasflaska. I den ordningen.'],
-  studsmatta: ['Fallskyddet', 'En studsmatta. Den är godkänd för barn upp till tolv år.'], stege: ['Stegen', 'Står på en stol, som står på en vagn, som har hjul.'], badring: ['Badplatsen', 'En oljepöl med badring och anka.'],
-  brodrost: ['Brödrosten', 'Står på gasledningen. Sladden ligger i en pöl.'], hangmatta: ['Hängmattan', 'Mellan två ventiler. Skylten säger att de stänger sig själva.'], dagar: ['Tavlan', 'Dagar utan olycka: 0. Rekordet: 1.'], domino: ['Rastplatsen', 'En stol, högst upp på nio fat.'],
-}
 export const BIRD_SAYS = {
   berguv: ['Berguv', 'Bubo bubo. Sitter i en belysningsmast och ser besviken ut.'], slaguggla: ['Slaguggla', 'Strix uralensis. Slår den som kommer för nära. Därav namnet.'], lappuggla: ['Lappuggla', 'Strix nebulosa. Skogens största huvud, nästan bara fjädrar.'],
   hornuggla: ['Hornuggla', 'Asio otus. Hornen är inte öron. Ingen vet vad de är till för.'], parluggla: ['Pärluggla', 'Aegolius funereus. Bor i en holk märkt ”El”.'], havsorn: ['Havsörn', 'Haliaeetus albicilla. Två ägg, ett bo och utsikt över hela industrin.'],
@@ -320,7 +318,6 @@ export function sideOf(K, knelt = false) {
   add('bowling', K.bowl, 'Nattskiftets bowling', `Bäst ${K.bowl} poäng. Siv har ${BOWLERS[0].points}`, K.bowl)
   add('cisternerna', K.heard || K.tune, 'Cisternerna', K.tune ? 'De kan den utantill nu' : 'Spela högtalarens melodi på de sex cisternerna', K.tune)
   add('bastun', K.sauna.length || K.bathed || K.knocked, 'Cistern 35', K.bathed >= 3 ? 'Tre bad kastade. Ingen har sett något' : K.sauna.length === 3 ? 'Knacka på' : `De vill se handduk, skopa och vihta. ${K.sauna.length} av 3`, K.bathed >= 3)
-  add('inspektoren', K.vest, 'Skyddsinspektören', K.diploma ? 'Diplomerad. Noll anmärkningar' : K.faults.length < FAULTS.length ? `${K.faults.length} av ${FAULTS.length} tokigheter fotograferade` : 'Lämna in rapporten i den röda lådan vid huvudkontoret', K.diploma)
   add('faglar', K.birds.length, 'Naturspalten', `${K.birds.length} av ${BIRDS.length} fåglar. Zooma, och smyg`, K.birds.length === BIRDS.length)
   return o
 }

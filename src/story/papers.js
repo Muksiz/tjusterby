@@ -1,7 +1,6 @@
-// The papers of the refinery's side missions as pictures: the notes, the diploma, the posters and the boards.
+// The papers of the refinery's side missions as pictures: the notes, the posters and the boards.
 // Drawn on a canvas, in what a typewriter and a felt pen would have made of them (sideworld.js, main.js).
-import { NASTE_CSS } from '../world/refineryplan.js'
-const INK = '#2a2620', { PI } = Math
+const INK = '#2a2620'
 
 // a drawing for each paper, in a box of 300 by 190 round the middle
 const ART = {
@@ -10,24 +9,21 @@ const ART = {
     g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0, -4, 22, 16, 0, 0, 7); g.fill(); for (const e of [-1, 1]) { g.fillStyle = '#c8e86a'; g.beginPath(); g.ellipse(e * 20, -28, 11, 9, 0, 0, 7); g.fill(); g.fillStyle = INK; g.beginPath(); g.ellipse(e * 20, -28, 3, 8, 0, 0, 7); g.fill() }
     g.strokeStyle = INK; g.lineWidth = 2.5; g.beginPath(); for (const e of [-1, 1]) for (let k = -1; k < 2; k++) { g.moveTo(e * 14, -4 + k * 4); g.lineTo(e * 70, -8 + k * 13) } g.moveTo(0, -8); g.lineTo(0, 2); g.stroke(); g.strokeStyle = '#7a4018'; g.lineWidth = 7; g.beginPath(); for (let k = -2; k < 3; k++) { g.moveTo(k * 24, 8 + Math.abs(k) * 6); g.lineTo(k * 27, 40) } g.stroke()
   },
-  helmet(g) { g.fillStyle = '#e2b526'; g.beginPath(); g.arc(0, 20, 72, PI, 0); g.fill(); g.fillRect(-92, 18, 184, 15); g.fillStyle = '#b98f12'; g.fillRect(-9, -56, 18, 74); g.strokeStyle = '#1f7a46'; g.lineWidth = 11; g.beginPath(); g.moveTo(-30, 58); g.lineTo(-6, 82); g.lineTo(44, 34); g.stroke() },
 }
 
 // lines that fit in w, from what is said
 function wrap(g, text, w) { const o = []; let l = ''; for (const s of text.split(' ')) { const t = l ? `${l} ${s}` : s; if (g.measureText(t).width > w && l) { o.push(l); l = s } else l = t } o.push(l); return o }
 
-// a sheet of old paper: { head, body: [...], art }. kind: 'papper', 'diplom'
-export function drawPaper(c, { head, body = [], art, kind = 'papper' }) {
-  const W = c.width = 720, H = c.height = 760, g = c.getContext('2d'), fine = kind === 'diplom'
-  const b = g.createRadialGradient(W / 2, H / 2, 100, W / 2, H / 2, 560); b.addColorStop(0, fine ? '#fbf6e4' : '#f3ebd3'); b.addColorStop(1, fine ? '#e9deb8' : '#d6c69d'); g.fillStyle = b; g.fillRect(0, 0, W, H)
-  if (fine) { g.strokeStyle = NASTE_CSS; g.lineWidth = 12; g.strokeRect(24, 24, W - 48, H - 48); g.strokeStyle = '#c79b45'; g.lineWidth = 3; g.strokeRect(38, 38, W - 76, H - 76) } else {
-    g.strokeStyle = 'rgba(120,90,40,.16)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2 + 2); g.stroke(); g.lineWidth = 13; g.strokeStyle = 'rgba(110,70,30,.13)'; g.beginPath(); g.arc(W - 120, H - 110, 62, .3, 5.9); g.stroke(); g.fillStyle = '#3d3528'; for (const y of [H * .3, H * .7]) { g.beginPath(); g.arc(22, y, 9, 0, 7); g.fill() }
-  }
-  g.fillStyle = INK; g.textAlign = 'center'; g.font = fine ? '400 46px "Alfa Slab One", Georgia, serif' : '700 38px "Courier New", monospace'
-  let y = fine ? 116 : 84; for (const l of wrap(g, head, W - 130)) { g.fillText(l, W / 2, y); y += 46 }
+// a sheet of old paper: { head, body: [...], art }
+export function drawPaper(c, { head, body = [], art }) {
+  const W = c.width = 720, H = c.height = 760, g = c.getContext('2d')
+  const b = g.createRadialGradient(W / 2, H / 2, 100, W / 2, H / 2, 560); b.addColorStop(0, '#f3ebd3'); b.addColorStop(1, '#d6c69d'); g.fillStyle = b; g.fillRect(0, 0, W, H)
+  g.strokeStyle = 'rgba(120,90,40,.16)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2 + 2); g.stroke(); g.lineWidth = 13; g.strokeStyle = 'rgba(110,70,30,.13)'; g.beginPath(); g.arc(W - 120, H - 110, 62, .3, 5.9); g.stroke(); g.fillStyle = '#3d3528'; for (const y of [H * .3, H * .7]) { g.beginPath(); g.arc(22, y, 9, 0, 7); g.fill() }
+  g.fillStyle = INK; g.textAlign = 'center'; g.font = '700 38px "Courier New", monospace'
+  let y = 84; for (const l of wrap(g, head, W - 130)) { g.fillText(l, W / 2, y); y += 46 }
   if (art) { g.save(); g.translate(W / 2, y + 150); g.scale(1.45, 1.45); g.textAlign = 'left'; ART[art](g); g.restore(); y += 322 }
-  g.fillStyle = INK; g.textAlign = fine ? 'center' : 'left'; g.font = fine ? '500 25px Rubik, sans-serif' : '600 24px "Courier New", monospace'
-  for (const t of body) { for (const l of wrap(g, t, W - 130)) { g.fillText(l, fine ? W / 2 : 66, y); y += 32 } y += 9 }
+  g.fillStyle = INK; g.textAlign = 'left'; g.font = '600 24px "Courier New", monospace'
+  for (const t of body) { for (const l of wrap(g, t, W - 130)) { g.fillText(l, 66, y); y += 32 } y += 9 }
 }
 // a poster for the lost cat
 export function drawPoster(c) {

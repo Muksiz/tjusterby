@@ -247,6 +247,8 @@ const FX = {
   hiss() { noise({ type: 'highpass', f: 4200, a: .03, d: .5, vol: .16 }) },
   spill() { const t = now(); noise({ f: 1500, to: 700, q: 1.2, d: .16, vol: .13, t }); tone(420, { to: 880, d: .07, vol: .05, t: t + .05 }) },
   stamp() { const t = now(); tone(120, { to: 60, d: .1, vol: .4, t }); noise({ f: 900, d: .06, vol: .25, t }) },
+  // a welding torch on a wet pipe
+  crackle(k = 1) { const t = now(); noise({ type: 'highpass', f: 3000, d: .35, vol: .05 * k, t }); for (let i = 0; i < 9; i++) noise({ f: rand(2400, 5200), q: 3, d: .018, vol: rand(.04, .12) * k, t: t + Math.random() * .4 }) },
   zip() { noise({ f: 1500, to: 4200, q: 6, a: .02, d: .38, vol: .16 }) },
   tick2() { const t = now(); tone(988, { type: 'triangle', d: .12, vol: .1, t }); tone(1480, { type: 'triangle', d: .22, vol: .1, t: t + .07 }) },
   // the birds: how near, how big (a small owl's is higher)
