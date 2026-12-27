@@ -5,8 +5,8 @@
 // consumed every frame by src/audio/oilsound.js.
 import { COOLERS, PUMPS, UNITS, VAPOUR } from '../refineryplan.js'
 import { CRUDE, HEATER } from './oilcrude.js'
-import { HALL, UNDER } from './oilcult.js'
-import { CONTROL, HOUSES, TWINS, X, Z, ground, houseRect, inR, inWild, lift, oilDeep, pave, storyIs, wooded } from './oilground.js'
+import { HALL } from './oilcult.js'
+import { CONTROL, HOUSES, TWINS, X, Z, ground, houseRect, inR, inWild, lift, pave, storyIs, wooded } from './oilground.js'
 import { inOffice } from './oilkeys.js'
 import { FLARE_AT, HARBOUR, SHIP_AT, fromHarbour, indoorsAt, whereAt } from './oilplan.js'
 import { inRoom } from './oilsafety.js'
@@ -48,18 +48,9 @@ export function spatialOf(ex, ey, ez, rx, rz, sx, sy, sz, ref = 10, maxDist = 18
   return { gain: roll * edge, pan: panTo(ex, ez, rx, rz, sx, sz, 3), dist: d }
 }
 
-// Classify the walking surface under feet at (x, z, y) for surface-accurate footsteps & landings.
-export function surfaceAt(x, z, y) {
-  if (oilDeep(x, z, y) > 0) return 'oil'
-  if (storyIs() && y < UNDER) return 'stone'
-  const g = ground(x, z)
-  const up = y - lift(x, z)
-  if (storyIs() && inOffice(x, z, up)) return 'wood'
-  if (storyIs() && inStore(x, z, y)) return 'concrete'
-  if (indoorsAt(x, z, y)) return 'tile'
-  if (y > g + .45) return 'grating'
-  if (wooded(x, z) || inWild(x, z) || pave(x, z) > .6) return 'grass'
-  return 'asphalt'
+// Road surface under bicycle tyres ('asphalt' vs 'grass' off-road).
+export function bikeSurfaceAt(x, z) {
+  return wooded(x, z) || inWild(x, z) || pave(x, z) > .6 ? 'grass' : 'asphalt'
 }
 
 // Classify which interior room tone belongs to a building position.
@@ -315,7 +306,7 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
     if (ride?.kind === 'bike') {
       scape.bike.speed = clamp(abs(ride.v) / 10.5, 0, 1)
       scape.bike.pedaling = !!pedaling
-      scape.bike.surface = surfaceAt(ride.x, ride.z, ride.y)
+      scape.bike.surface = bikeSurfaceAt(ride.x, ride.z)
     } else {
       scape.bike.speed = 0
       scape.bike.pedaling = false

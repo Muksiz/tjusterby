@@ -20,7 +20,7 @@ import { buildTankers } from '../../assets/oil/tankers.js'
 import { workerParts, WORKER_H } from '../../assets/people/worker.js'
 import { merge } from '../kit.js'
 import { BARS, FLARE_AT, GATE_AT, HARBOUR, LOTS, SEA, SHIP_AT, SPAWN, X, Z, buildSteps, ground, inWild, indoorsAt, noVansAt, inside, lift, whereAt, wooded } from './oilplan.js'
-import { createOilListener, surfaceAt } from './oillisten.js'
+import { createOilListener } from './oillisten.js'
 import { createOilAudio } from '../../audio/oilsound.js'
 import { PIT, UNDER, cultGround } from './oilcult.js'
 import { lightSteps } from './oillight.js'
@@ -253,7 +253,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (rides.on) { switchLights(rides.on); return true }
     const s = nearSpot(), l = ladder(), q = rideNear(s)
     if (q) { climbIn(q); return true }
-    if (l && !(s && s.id !== 'exit')) { clearPose(); grab(me, l); emit('rung'); say(true); return true }
+    if (l && !(s && s.id !== 'exit')) { clearPose(); grab(me, l); say(true); return true }
     if (!s) return false
     const done = mission?.use(s)
     if (done?.sit) {
@@ -331,7 +331,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       if (pose.kind === 'vanOut') vanExit(0, pose.from, pose.to, side, pose.now)
       else bikeDismount(0, pose.from, pose.to, side, pose.now)
     }
-    if (q.kind === 'van') emit('carDoor'); else emit('step', surfaceAt(me.x, me.z, me.y))
+    if (q.kind === 'van') emit('carDoor')
     say(true)
     return true
   }
@@ -421,7 +421,6 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
         const prevYaw = pose.now.yaw, prevPitch = pose.now.pitch
         pose.t += dt
         const p = kneelDown(pose.t, pose.from, pose.to, pose.now)
-        if (!pose.kicked && pose.t >= .74) { pose.kicked = true; emit('kneel') }
         eyes.set(p.x, p.y, p.z)
         me.yaw += p.yaw - prevYaw; me.pitch = clamp(me.pitch + p.pitch - prevPitch, -PITCH_MAX, PITCH_MAX)
         extraRoll = p.roll
@@ -437,10 +436,6 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       if (pose.t >= KNEEL_UP_TIME) clearPose()
     } else {
       const ev = stepClimber(me, input, dt, env)
-      if (ev === 'step' || ev === 'land') {
-        const surf = surfaceAt(me.x, me.z, me.y)
-        emit(ev, surf, input.run ? 1.15 : 1)
-      } else if (ev === 'rung' || ev === 'top' || ev === 'foot') emit('rung')
       if (ev === 'top' && !reduce) { pose.kind = 'mantle'; pose.t = 0; pose.side = me.rung & 1 ? 1 : -1; pose.kicked = false; ladderMantle(0, pose.side, pose.now) }
       // (a truck that comes up from behind nudges one aside)
       if (!me.on && !me.move && !me.legs.up && trucks.push(me.x, me.z, me.y, BODY.r, spot2, me.aboard ? UP.aboard : UP.kerb)) { env.push(spot2.x, spot2.z, me.y, spot2); const h = env.floorAt(spot2.x, spot2.z, me.y); if (h > -5 && Math.abs(h - me.y) < .7) { me.x = spot2.x; me.z = spot2.z } }
@@ -453,7 +448,6 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
         pose.t += dt
         pose.to.x = eyes.x; pose.to.y = eyes.y; pose.to.z = eyes.z
         const p = pose.kind === 'vanOut' ? vanExit(pose.t, pose.from, pose.to, pose.side, pose.now) : bikeDismount(pose.t, pose.from, pose.to, pose.side, pose.now)
-        if (pose.kind === 'vanOut' && !pose.kicked && pose.t >= .46) { pose.kicked = true; emit('step', surfaceAt(me.x, me.z, me.y)) }
         eyes.set(p.x, p.y, p.z)
         me.pitch = clamp(me.pitch + p.dpitch - prevPitch, -PITCH_MAX, PITCH_MAX)
         extraRoll = p.roll

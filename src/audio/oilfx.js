@@ -1,31 +1,35 @@
-// Procedural foley and sound effects for Sköldvik's refinery (first level, Välkommen till familjen).
+// Natural, understated procedural foley and sound effects for Sköldvik's refinery (Level 1).
 // Built on demand by src/audio/oilsound.js with stereo panning, distance attenuation, and automatic
-// routing into the active acoustic space reverb (yard slapback, cavernous metal hall, stone vault,
-// or dry interior). Every oscillator and noise burst is finite and self-cleaning.
+// routing into the active acoustic space reverb (yard slapback, Warehouse 5 metal hall, stone vault,
+// or dry interior). Uses true 1/f pink & brown noise and smooth custom PeriodicWave harmonics (zero
+// raw buzzing sawtooth/square waves, zero player-body footstep/jump/climb sounds, no ear-fatiguing
+// highs). Every oscillator and noise burst is finite and self-cleaning.
 import { spatialOf } from '../world/oil/oillisten.js'
 
-const { min, max, random } = Math
+const { abs, min, max, random } = Math
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const rand = (a, b) => a + random() * (b - a)
 
-// Build the refinery's one-shot SFX player bound to an AudioContext, noise buffers, dry SFX bus,
-// reverb send bus, and live listener pose provider.
-export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, brownBuf, getEye, getSpace }) {
+// Build the refinery's one-shot SFX player bound to an AudioContext, noise buffers, custom waves,
+// dry SFX bus, reverb send bus, and live listener pose provider.
+export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, pinkBuf, brownBuf, waves = {}, getEye, getSpace }) {
+  const pink = pinkBuf || noiseBuf
+  const W = waves || {}
   const now = () => ctx.currentTime
 
   function env(param, t, a, peak, d, end = .0001) {
     const p = max(.0002, peak)
     param.setValueAtTime(.0001, t)
-    param.exponentialRampToValueAtTime(p, t + max(.001, a))
-    param.exponentialRampToValueAtTime(max(.0001, end), t + max(.001, a) + max(.005, d))
+    param.exponentialRampToValueAtTime(p, t + max(.002, a))
+    param.exponentialRampToValueAtTime(max(.0001, end), t + max(.002, a) + max(.006, d))
   }
 
   // Create a routed destination node with optional stereo pan and reverb send amount (0..1).
-  function route(pan = 0, wet = .28, gainScale = 1) {
+  function route(pan = 0, wet = .24, gainScale = 1) {
     const g = ctx.createGain()
-    g.gain.value = clamp(gainScale, 0, 2)
+    g.gain.value = clamp(gainScale, 0, 1.8)
     let out = g
-    if (ctx.createStereoPanner && Math.abs(pan) > .01) {
+    if (ctx.createStereoPanner && abs(pan) > .01) {
       const p = ctx.createStereoPanner()
       p.pan.value = clamp(pan, -1, 1)
       g.connect(p)
@@ -34,7 +38,7 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, brownBuf, getEye, g
     out.connect(sfxOut)
     if (wetOut && wet > .005) {
       const wg = ctx.createGain()
-      wg.gain.value = clamp(wet, 0, 1.5)
+      wg.gain.value = clamp(wet, 0, 1.35)
       out.connect(wg)
       wg.connect(wetOut)
     }
@@ -42,25 +46,27 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, brownBuf, getEye, g
   }
 
   // Resolve optional spatial options: either { x, y, z, ref, maxDist } or { pan, gain }.
-  function place(opts, defaultWet = .28) {
+  function place(opts, defaultWet = .24) {
     if (!opts) return route(0, defaultWet, 1)
     if (opts.x !== undefined && getEye) {
       const e = getEye()
       const sp = spatialOf(e.x, e.y, e.z, e.rx, e.rz, opts.x, opts.y ?? e.y, opts.z, opts.ref ?? 14, opts.maxDist ?? 220)
       if (sp.gain <= .003) return null
-      const wetBoost = clamp(defaultWet + (1 - sp.gain) * .45, 0, 1.1)
+      const wetBoost = clamp(defaultWet + (1 - sp.gain) * .42, 0, 1.05)
       return route(sp.pan, wetBoost, sp.gain * (opts.gain ?? 1))
     }
     return route(opts.pan ?? 0, opts.wet ?? defaultWet, opts.gain ?? 1)
   }
 
-  function tone(freq, { type = 'sine', t = now(), a = .005, d = .25, vol = .2, to = null, glide = d, detune = 0, out = sfxOut } = {}) {
+  // Tone oscillator accepting either standard soft types ('sine', 'triangle') or a PeriodicWave.
+  function tone(freq, { type = 'sine', t = now(), a = .006, d = .25, vol = .16, to = null, glide = d, detune = 0, out = sfxOut } = {}) {
     if (!out || vol <= .0002) return null
     const o = ctx.createOscillator(), g = ctx.createGain()
-    o.type = type
+    if (type && typeof type === 'object' && o.setPeriodicWave) o.setPeriodicWave(type)
+    else o.type = typeof type === 'string' ? type : 'triangle'
     o.frequency.setValueAtTime(max(12, freq), t)
     if (detune) o.detune.setValueAtTime(detune, t)
-    if (to) o.frequency.exponentialRampToValueAtTime(max(12, to), t + max(.005, glide))
+    if (to) o.frequency.exponentialRampToValueAtTime(max(12, to), t + max(.006, glide))
     env(g.gain, t, a, vol, d)
     o.connect(g).connect(out)
     o.start(t)
@@ -68,12 +74,13 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, brownBuf, getEye, g
     return o
   }
 
-  function noise({ buf = noiseBuf, t = now(), a = .004, d = .18, vol = .2, type = 'bandpass', f = 1800, q = 1, to = null, out = sfxOut } = {}) {
+  // Natural filtered noise burst; defaults to true 1/f pink noise for organic, fatigue-free texture.
+  function noise({ buf = pink, t = now(), a = .005, d = .18, vol = .16, type = 'bandpass', f = 1200, q = .9, to = null, out = sfxOut } = {}) {
     if (!out || vol <= .0002) return null
     const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain()
     s.buffer = buf; s.loop = true
     fl.type = type; fl.frequency.setValueAtTime(max(20, f), t); fl.Q.value = q
-    if (to) fl.frequency.exponentialRampToValueAtTime(max(20, to), t + max(.005, a + d))
+    if (to) fl.frequency.exponentialRampToValueAtTime(max(20, to), t + max(.006, a + d))
     env(g.gain, t, a, vol, d)
     s.connect(fl).connect(g).connect(out)
     s.start(t, random() * 5)
@@ -88,166 +95,96 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, brownBuf, getEye, g
     return l
   }
 
-  // Space-aware default reverb wet send for player-centric foley.
-  function spaceWet(base = .22) {
+  // Space-aware default reverb send for nearby interactions and objects.
+  function spaceWet(base = .2) {
     const sp = getSpace?.() ?? 'outdoor'
-    if (sp === 'cult' || sp === 'passage') return min(1, base + .58)
-    if (sp === 'warehouse') return min(1, base + .48)
-    if (sp === 'indoor' || sp === 'oldoffice' || sp === 'cab') return base * .35
+    if (sp === 'cult' || sp === 'passage') return min(1, base + .54)
+    if (sp === 'warehouse') return min(1, base + .44)
+    if (sp === 'indoor' || sp === 'oldoffice' || sp === 'cab') return base * .32
     return base
   }
 
-  // ---------- Footsteps & Surface Foley ----------
-  function footstep(surface = 'asphalt', weight = 1) {
-    const t = now(), w = clamp(weight, .35, 1.8)
-    const out = route(rand(-.08, .08), spaceWet(.2), w)
-    const p = rand(.9, 1.12)
-    if (surface === 'grating') {
-      // Steel catwalk grating: crisp sole hit + hollow steel bar modes + high mesh zing
-      const f = rand(340, 440) * p
-      tone(f, { type: 'triangle', t, a: .002, d: .075, vol: .048, to: f * .86, out })
-      tone(f * 2.71, { t, a: .002, d: .11, vol: .022, out })
-      tone(f * 4.43, { t, a: .001, d: .065, vol: .012, out })
-      noise({ t, a: .002, d: .048, vol: .065, f: rand(2500, 3600), q: 2.2, out })
-      noise({ buf: brownBuf, t, a: .003, d: .05, vol: .08, type: 'lowpass', f: 340, out })
-    } else if (surface === 'wood') {
-      // 1987 Old Office floorboards: hollow wooden box thump + occasional faint creak
-      tone(rand(115, 148) * p, { type: 'sine', t, a: .003, d: .075, vol: .09, to: 68, out })
-      noise({ buf: brownBuf, t, a: .003, d: .055, vol: .08, type: 'bandpass', f: 420 * p, q: 1.8, out })
-      if (random() < .38) {
-        const cf = rand(460, 740)
-        tone(cf, { type: 'sawtooth', t: t + .02, a: .015, d: .12, vol: .012, to: cf * rand(.85, 1.18), out: filterNode('bandpass', cf * 1.4, 4, out) })
-      }
-    } else if (surface === 'stone') {
-      // Damp subterranean stone hall & stairs: crisp hard heel + heavy stone resonance
-      tone(rand(170, 215) * p, { t, a: .002, d: .055, vol: .075, to: 72, out })
-      noise({ t, a: .002, d: .035, vol: .07, f: rand(1900, 2700), q: 1.6, out })
-      noise({ buf: brownBuf, t, a: .003, d: .07, vol: .09, type: 'lowpass', f: 280, out })
-    } else if (surface === 'concrete') {
-      // Warehouse 5 concrete slab: firm work-boot strike with metallic hall echo
-      tone(rand(135, 170) * p, { t, a: .002, d: .06, vol: .08, to: 64, out })
-      noise({ t, a: .002, d: .042, vol: .055, f: rand(1600, 2400), q: 1.3, out })
-      noise({ buf: brownBuf, t, a: .002, d: .05, vol: .075, type: 'lowpass', f: 360, out })
-    } else if (surface === 'tile') {
-      // Control building / office / lab indoor floor: tidy muted sole tap
-      tone(rand(165, 205) * p, { t, a: .002, d: .045, vol: .055, to: 85, out })
-      noise({ t, a: .002, d: .028, vol: .038, f: rand(2100, 2900), q: 1.8, out })
-    } else if (surface === 'grass') {
-      // Overgrown old corner & forest path: soft earth thud + leafy brush
-      noise({ buf: brownBuf, t, a: .006, d: .075, vol: .075, type: 'lowpass', f: 260, out })
-      noise({ t, a: .012, d: .11, vol: .048, f: rand(2600, 4000), q: .7, out })
-    } else if (surface === 'oil') {
-      oilWade(w)
-    } else {
-      // Outdoor refinery asphalt & grit: rubber sole thump + subtle fine gravel grit
-      tone(rand(125, 158) * p, { t, a: .003, d: .058, vol: .075, to: 58, out })
-      noise({ t, a: .004, d: .048, vol: .048, f: rand(2000, 3200), q: 1.1, out })
-      noise({ buf: brownBuf, t, a: .003, d: .05, vol: .06, type: 'lowpass', f: 300, out })
-    }
-  }
-
-  function oilWade(weight = 1) {
-    // Thick viscous crude oil settling pond: heavy low squelch + slow sticky suction bubbles
-    const t = now(), out = route(rand(-.1, .1), spaceWet(.18), clamp(weight, .4, 1.5))
-    noise({ buf: brownBuf, t, a: .02, d: .24, vol: .18, type: 'bandpass', f: rand(240, 380), to: 110, q: 1.6, out })
-    noise({ t: t + .04, a: .03, d: .18, vol: .055, f: rand(650, 980), to: 320, q: 2.4, out })
-    for (let i = 0; i < 3; i++) {
-      const f = rand(140, 290)
-      tone(f, { t: t + .06 + i * .055, a: .006, d: .07, vol: .045, to: f * 1.9, glide: .06, out })
-    }
-  }
-
-  function oilSplash(weight = 1) {
-    // Heavy landing into thick crude oil: dull heavy plop + deep suction + slow heavy droplets
-    const t = now(), out = route(0, spaceWet(.28), clamp(weight, .5, 1.6))
-    tone(115, { t, a: .004, d: .26, vol: .26, to: 42, out })
-    noise({ buf: brownBuf, t, a: .01, d: .45, vol: .32, type: 'lowpass', f: 680, to: 160, out })
-    noise({ t: t + .04, a: .03, d: .38, vol: .12, f: 950, to: 280, q: 1.3, out })
-    for (let i = 0; i < 5; i++) {
-      const f = rand(160, 360)
-      tone(f, { t: t + .12 + i * .07 + random() * .04, a: .005, d: .08, vol: .042, to: f * 2.1, glide: .065, out })
-    }
-  }
-
-  // ---------- Bensa the Cat: Formant Vocal-Tract Synthesis ----------
-  // Three moving bandpass formants mimic a real feline vocal tract (/m/ -> /i/ -> /a/ -> /u/).
+  // ---------- Bensa the Cat: Warm Natural Vocal-Tract Synthesis ----------
+  // Uses smooth glottal PeriodicWave through three soft, wider-Q feline vocal-tract formants
+  // plus a gentle 2.5 kHz low-pass rolloff so every meow sounds soft, organic, and endearing.
   const MEOW_MOODS = {
-    curious: { f0: 470, f1: 710, f2: 490, len: .48, v1: [420, 1550, 2900], v2: [780, 1380, 2750] },
-    steal:   { f0: 560, f1: 860, f2: 520, len: .42, v1: [480, 1850, 3100], v2: [820, 1500, 2850] },
-    hungry:  { f0: 430, f1: 690, f2: 390, len: .66, v1: [450, 1450, 2700], v2: [740, 1220, 2550] },
-    scold:   { f0: 490, f1: 640, f2: 360, len: .54, v1: [520, 1380, 2650], v2: [680, 1120, 2450] },
-    startled:{ f0: 660, f1: 990, f2: 610, len: .30, v1: [560, 2000, 3300], v2: [900, 1650, 3000] },
-    happy:   { f0: 520, f1: 790, f2: 620, len: .44, v1: [440, 1750, 3000], v2: [720, 1560, 2850] },
+    curious: { f0: 440, f1: 650, f2: 455, len: .46, v1: [420, 1450, 2450], v2: [740, 1280, 2250] },
+    steal:   { f0: 510, f1: 770, f2: 480, len: .40, v1: [460, 1650, 2550], v2: [780, 1380, 2350] },
+    hungry:  { f0: 405, f1: 635, f2: 370, len: .64, v1: [430, 1380, 2350], v2: [700, 1180, 2150] },
+    scold:   { f0: 455, f1: 590, f2: 345, len: .50, v1: [490, 1320, 2300], v2: [650, 1080, 2100] },
+    startled:{ f0: 575, f1: 830, f2: 530, len: .28, v1: [520, 1750, 2650], v2: [820, 1460, 2420] },
+    happy:   { f0: 485, f1: 720, f2: 575, len: .42, v1: [440, 1600, 2500], v2: [690, 1420, 2350] },
   }
 
   function meow(k = 1, mood = 'curious', opts = null) {
-    const out = place(opts, spaceWet(.25))
+    const out = place(opts, spaceWet(.22))
     if (!out) return
     const M = MEOW_MOODS[mood] ?? MEOW_MOODS.curious
-    const t = now(), p = rand(.93, 1.07), len = M.len * rand(.9, 1.1), vol = clamp(k, .06, 1.2)
-    // Glottal source: sawtooth + warm triangle one octave up + slight breathiness
+    const t = now(), p = rand(.94, 1.06), len = M.len * rand(.92, 1.08), vol = clamp(k, .06, 1.1)
+    const lp = filterNode('lowpass', 2500, .7, out)
     const src = ctx.createGain(); src.gain.value = 1
     const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g1 = ctx.createGain(), g2 = ctx.createGain()
-    o1.type = 'sawtooth'; o2.type = 'triangle'
+    if (W.voice && o1.setPeriodicWave) o1.setPeriodicWave(W.voice)
+    else o1.type = 'triangle'
+    o2.type = 'sine'
     const a0 = M.f0 * p, a1 = M.f1 * p, a2 = M.f2 * p
     o1.frequency.setValueAtTime(a0, t)
-    o1.frequency.exponentialRampToValueAtTime(a1, t + len * .34)
+    o1.frequency.exponentialRampToValueAtTime(a1, t + len * .36)
     o1.frequency.exponentialRampToValueAtTime(a2, t + len)
     o2.frequency.setValueAtTime(a0 * 2, t)
-    o2.frequency.exponentialRampToValueAtTime(a1 * 2, t + len * .34)
+    o2.frequency.exponentialRampToValueAtTime(a1 * 2, t + len * .36)
     o2.frequency.exponentialRampToValueAtTime(a2 * 2, t + len)
-    // Natural slight feline trill vibrato
+    // Gentle natural feline trill vibrato
     const vib = ctx.createOscillator(), vg = ctx.createGain()
-    vib.frequency.value = rand(18, 25); vg.gain.value = mood === 'happy' ? 28 : 14
+    vib.frequency.value = rand(16, 22); vg.gain.value = mood === 'happy' ? 22 : 11
     vib.connect(vg).connect(o1.detune)
     vib.start(t); vib.stop(t + len + .08)
-    env(g1.gain, t, len * .16, .16 * vol, len * .84)
-    env(g2.gain, t, len * .2, .055 * vol, len * .8)
+    env(g1.gain, t, len * .18, .13 * vol, len * .82)
+    env(g2.gain, t, len * .22, .036 * vol, len * .78)
     o1.connect(g1).connect(src); o2.connect(g2).connect(src)
     o1.start(t); o1.stop(t + len + .08)
     o2.start(t); o2.stop(t + len + .08)
-    // Soft breathy vocal aspiration
-    noise({ t, a: len * .12, d: len * .78, vol: .028 * vol, f: 2400, q: 1.5, out: src })
-    // Three morphing vocal-tract formants
-    const qs = [4.5, 6.5, 8], gains = [1.0, .62, .22]
+    // Soft breathy pink-noise aspiration
+    noise({ t, a: len * .14, d: len * .76, vol: .02 * vol, f: 1750, q: 1.0, out: src })
+    // Three soft morphing vocal-tract formants
+    const qs = [3.2, 4.2, 5.2], gains = [1.0, .54, .18]
     for (let i = 0; i < 3; i++) {
       const bp = ctx.createBiquadFilter(), fg = ctx.createGain()
       bp.type = 'bandpass'; bp.Q.value = qs[i]
       bp.frequency.setValueAtTime(M.v1[i] * p, t)
       bp.frequency.exponentialRampToValueAtTime(M.v2[i] * p, t + len * .52)
-      bp.frequency.exponentialRampToValueAtTime(M.v1[i] * .86 * p, t + len)
+      bp.frequency.exponentialRampToValueAtTime(M.v1[i] * .88 * p, t + len)
       fg.gain.value = gains[i]
-      src.connect(bp).connect(fg).connect(out)
+      src.connect(bp).connect(fg).connect(lp)
     }
   }
 
   function purr(k = 1, opts = null) {
-    const out = place(opts, spaceWet(.12))
+    const out = place(opts, spaceWet(.1))
     if (!out) return
-    const t = now(), dur = 2.1, vol = clamp(k, .08, 1.1)
-    // Continuous thoracic rumble amplitude-modulated at ~26 Hz with breathing swell
-    const chest = ctx.createGain(), lp = filterNode('lowpass', 310, 1.4, out)
+    const t = now(), dur = 2.1, vol = clamp(k, .08, 1.05)
+    // Velvety thoracic rumble amplitude-modulated at ~26 Hz with soft breathing contour
+    const chest = ctx.createGain(), lp = filterNode('lowpass', 260, .9, out)
     chest.connect(lp)
-    // Carrier: warm low sawtooth + brown chest-air noise
     const o = ctx.createOscillator(), og = ctx.createGain()
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(rand(25, 28), t)
-    o.frequency.linearRampToValueAtTime(rand(23, 26), t + dur)
-    og.gain.value = .14 * vol
+    if (W.warm && o.setPeriodicWave) o.setPeriodicWave(W.warm)
+    else o.type = 'triangle'
+    o.frequency.setValueAtTime(rand(25, 27.5), t)
+    o.frequency.linearRampToValueAtTime(rand(23.5, 26), t + dur)
+    og.gain.value = .11 * vol
     o.connect(og).connect(chest)
     const ns = ctx.createBufferSource(), ng = ctx.createGain(), nbp = ctx.createBiquadFilter()
     ns.buffer = brownBuf; ns.loop = true
-    nbp.type = 'bandpass'; nbp.frequency.value = 180; nbp.Q.value = 1.6
-    ng.gain.value = .22 * vol
+    nbp.type = 'bandpass'; nbp.frequency.value = 165; nbp.Q.value = 1.1
+    ng.gain.value = .18 * vol
     ns.connect(nbp).connect(ng).connect(chest)
-    // Breathing envelope (inhale + exhale)
     chest.gain.setValueAtTime(.0001, t)
-    chest.gain.linearRampToValueAtTime(.9, t + .45)
-    chest.gain.linearRampToValueAtTime(.35, t + 1.05)
-    chest.gain.linearRampToValueAtTime(.85, t + 1.55)
+    chest.gain.linearRampToValueAtTime(.85, t + .48)
+    chest.gain.linearRampToValueAtTime(.32, t + 1.08)
+    chest.gain.linearRampToValueAtTime(.8, t + 1.56)
     chest.gain.exponentialRampToValueAtTime(.0001, t + dur)
-    // 26 Hz vocal fold modulation
     const lfo = ctx.createOscillator(), lg = ctx.createGain()
-    lfo.frequency.value = 26; lg.gain.value = .32
+    lfo.frequency.value = 26; lg.gain.value = .28
     lfo.connect(lg).connect(chest.gain)
     o.start(t); o.stop(t + dur + .06)
     ns.start(t, random() * 5); ns.stop(t + dur + .06)
@@ -255,684 +192,625 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, brownBuf, getEye, g
   }
 
   function hiss(k = 1, opts = null) {
-    const out = place(opts, spaceWet(.2))
+    const out = place(opts, spaceWet(.18))
     if (!out) return
-    const t = now(), vol = clamp(k, .2, 1.2)
-    noise({ t, a: .018, d: .42, vol: .19 * vol, type: 'bandpass', f: 4600, to: 2900, q: 1.4, out })
-    noise({ t: t + .01, a: .02, d: .36, vol: .11 * vol, type: 'highpass', f: 6200, out })
-    tone(195, { type: 'sawtooth', t, a: .01, d: .18, vol: .022 * vol, to: 130, out: filterNode('bandpass', 850, 2, out) })
+    const t = now(), vol = clamp(k, .18, 1.05)
+    // Natural airy feline puff (pink noise, soft mouth resonance — never piercing static)
+    noise({ t, a: .022, d: .38, vol: .11 * vol, type: 'bandpass', f: 2450, to: 1450, q: .9, out })
+    noise({ buf: brownBuf, t: t + .01, a: .02, d: .28, vol: .06 * vol, type: 'bandpass', f: 680, q: 1.1, out })
   }
 
-  // ---------- Full Redesigned Level-1 SFX Dictionary ----------
+  // ---------- Natural Environment, Story, Vehicle & Prop SFX Dictionary ----------
   const FX = {
-    step: (surface = 'asphalt', weight = 1) => footstep(surface, weight),
-    land(surface = 'asphalt', weight = 1.25) {
-      if (surface === 'oil') return oilSplash(weight)
-      footstep(surface, weight * 1.2)
-      const t = now(), out = route(0, spaceWet(.28), clamp(weight, .5, 1.6))
-      tone(surface === 'grating' ? 92 : 68, { t, a: .003, d: .14, vol: .15, to: 34, out })
-    },
-    grating: (w = 1) => footstep('grating', w),
-    grass: (w = 1) => footstep('grass', w),
-    wade: (w = 1) => oilWade(w),
-    splash: (w = 1) => oilSplash(w),
-    oilWade,
-    oilSplash,
-
-    // Hands & boots on steel ladder rungs
-    rung() {
-      const t = now(), out = route(rand(-.1, .1), spaceWet(.24), 1), f = rand(520, 680)
-      tone(f, { type: 'triangle', t, a: .002, d: .14, vol: .042, to: f * .95, out })
-      tone(f * 2.52, { t, a: .001, d: .09, vol: .018, out })
-      tone(f * 4.18, { t, a: .001, d: .045, vol: .009, out })
-      noise({ t, a: .002, d: .042, vol: .065, type: 'bandpass', f: rand(1400, 2200), q: 1.8, out })
-    },
-
-    // Kneeling onto cold stone in the cult hall
-    kneel() {
-      const t = now(), out = route(0, spaceWet(.35), 1)
-      noise({ t, a: .03, d: .24, vol: .075, type: 'bandpass', f: 1100, to: 620, q: .9, out })
-      tone(88, { t: t + .08, a: .008, d: .12, vol: .12, to: 42, out })
-    },
-
     // ----- Story Events -----
     // Night guard pressing button to open Warehouse 5's giant steel doors
     doorMotor(opts = null) {
-      const out = place(opts, .55)
+      const out = place(opts, .5)
       if (!out) return
       const t = now()
-      // Button relay click + electric motor engage + steel chain & track roll
-      noise({ t, a: .002, d: .022, vol: .12, f: 2800, q: 3, out })
-      tone(98, { type: 'sawtooth', t: t + .08, a: .22, d: 2.55, vol: .075, to: 112, glide: .5, out: filterNode('lowpass', 360, 1.5, out) })
-      tone(196, { type: 'triangle', t: t + .08, a: .25, d: 2.5, vol: .035, out: filterNode('bandpass', 480, 2, out) })
-      noise({ buf: brownBuf, t: t + .12, a: .3, d: 2.5, vol: .26, type: 'bandpass', f: 210, to: 290, q: 1.2, out })
-      noise({ t: t + .15, a: .25, d: 2.4, vol: .055, type: 'bandpass', f: 1450, to: 1150, q: 2.2, out })
-      // Final limit-switch clunk
-      tone(76, { t: t + 2.75, a: .004, d: .18, vol: .18, to: 40, out })
-      noise({ t: t + 2.75, a: .003, d: .07, vol: .14, f: 1800, q: 2, out })
+      // Soft switch click + warm industrial worm-gear motor + rolling door track
+      noise({ t, a: .003, d: .022, vol: .07, f: 1750, q: 1.8, out })
+      tone(92, { type: W.warm, t: t + .08, a: .26, d: 2.5, vol: .06, to: 104, glide: .55, out: filterNode('lowpass', 300, 1.0, out) })
+      tone(184, { type: 'sine', t: t + .08, a: .28, d: 2.45, vol: .022, out })
+      noise({ buf: brownBuf, t: t + .12, a: .32, d: 2.48, vol: .22, type: 'bandpass', f: 185, to: 250, q: 1.0, out })
+      noise({ t: t + .16, a: .28, d: 2.35, vol: .038, type: 'bandpass', f: 920, to: 760, q: 1.4, out })
+      // Damped limit-switch settle
+      tone(72, { t: t + 2.74, a: .006, d: .18, vol: .13, to: 42, out })
+      noise({ t: t + 2.74, a: .004, d: .06, vol: .08, f: 1150, q: 1.4, out })
     },
 
-    // Warehouse 5's 7-metre steel doors slamming shut behind the player
+    // Warehouse 5's 7-metre steel doors closing behind the player
     slam(opts = null) {
-      const out = place(opts, .88)
+      const out = place(opts, .82)
       if (!out) return
       const t = now()
-      // Air rush just before impact
-      noise({ buf: brownBuf, t, a: .02, d: .14, vol: .22, type: 'lowpass', f: 420, to: 180, out })
-      // Colossal sub-bass shockwave + dual steel leaf collision
-      tone(58, { t: t + .01, a: .003, d: .85, vol: .58, to: 24, out })
-      noise({ buf: brownBuf, t: t + .01, a: .004, d: .55, vol: .68, type: 'lowpass', f: 340, to: 90, out })
-      // Metallic sheet-steel reverberation modes
-      for (const [f, d, v] of [[118, .9, .14], [247, .65, .09], [412, .45, .055], [735, .28, .035]]) {
-        tone(f, { type: 'triangle', t: t + .012, a: .002, d, vol: v, to: f * .96, out })
+      // Air cushion just before the heavy leaves meet
+      noise({ buf: brownBuf, t, a: .025, d: .15, vol: .18, type: 'lowpass', f: 340, to: 150, out })
+      // Deep weighty low-frequency impact + muted steel sheet resonance (felt, never ear-piercing)
+      tone(56, { t: t + .012, a: .005, d: .82, vol: .36, to: 26, out })
+      noise({ buf: brownBuf, t: t + .012, a: .006, d: .52, vol: .46, type: 'lowpass', f: 280, to: 85, out })
+      for (const [f, d, v] of [[112, .85, .095], [228, .58, .055], [374, .38, .028]]) {
+        tone(f, { type: 'triangle', t: t + .014, a: .004, d, vol: v, to: f * .96, out })
       }
-      // Second rebound bounce + locking bolt rattle
-      noise({ t: t + .015, a: .002, d: .14, vol: .28, f: 1200, to: 420, q: 1.1, out })
-      tone(72, { t: t + .16, a: .004, d: .32, vol: .22, to: 36, out })
-      noise({ t: t + .17, a: .003, d: .09, vol: .16, f: 2200, q: 2.5, out })
-      noise({ t: t + .32, a: .002, d: .05, vol: .09, f: 3400, q: 3.5, out })
+      // Rebound settle & latch catch
+      noise({ t: t + .018, a: .004, d: .12, vol: .14, f: 880, to: 360, q: .9, out })
+      tone(68, { t: t + .17, a: .006, d: .28, vol: .15, to: 38, out })
+      noise({ t: t + .18, a: .004, d: .075, vol: .085, f: 1450, q: 1.6, out })
     },
 
     // Stone floor opening beneath the Control Building
     stoneGrind(opts = null) {
-      const out = place(opts, .75)
+      const out = place(opts, .72)
       if (!out) return
       const t = now()
-      // Deep seismic rumble + grinding granite on concrete + subterranean air draft
-      tone(38, { t, a: .35, d: 3.1, vol: .36, to: 29, out })
-      tone(57, { type: 'sawtooth', t: t + .1, a: .4, d: 2.9, vol: .075, to: 44, out: filterNode('lowpass', 140, 2, out) })
-      noise({ buf: brownBuf, t, a: .35, d: 3.1, vol: .48, type: 'lowpass', f: 185, to: 105, q: 1.8, out })
-      noise({ t: t + .18, a: .45, d: 2.6, vol: .085, type: 'bandpass', f: 520, to: 290, q: 1.5, out })
-      // Falling dust / stone grains
-      for (let i = 0; i < 6; i++) {
-        noise({ t: t + .5 + i * .38 + random() * .15, a: .01, d: .12, vol: .035, f: rand(1600, 3200), q: 2, out })
+      // Deep seismic weight + granite sliding on concrete + subtle falling grains
+      tone(38, { t, a: .38, d: 3.05, vol: .26, to: 30, out })
+      tone(56, { type: W.warm, t: t + .12, a: .42, d: 2.85, vol: .065, to: 44, out: filterNode('lowpass', 125, 1.2, out) })
+      noise({ buf: brownBuf, t, a: .36, d: 3.05, vol: .38, type: 'lowpass', f: 170, to: 98, q: 1.3, out })
+      noise({ t: t + .2, a: .45, d: 2.55, vol: .06, type: 'bandpass', f: 440, to: 260, q: 1.2, out })
+      for (let i = 0; i < 5; i++) {
+        noise({ t: t + .55 + i * .42 + random() * .15, a: .012, d: .11, vol: .022, f: rand(1100, 2000), q: 1.4, out })
       }
-      // Heavy final lock thud into place
-      tone(52, { t: t + 3.15, a: .006, d: .65, vol: .42, to: 26, out })
-      noise({ buf: brownBuf, t: t + 3.15, a: .005, d: .45, vol: .36, type: 'lowpass', f: 240, to: 80, out })
+      // Solid seated stone stop
+      tone(50, { t: t + 3.15, a: .008, d: .62, vol: .28, to: 28, out })
+      noise({ buf: brownBuf, t: t + 3.15, a: .008, d: .42, vol: .28, type: 'lowpass', f: 210, to: 76, out })
     },
 
-    // Legacy name alias routed to stoneGrind so any generic caller gets rich audio
     grind(opts = null) { FX.stoneGrind(opts) },
 
     // Every candle in the cult hall blown out at once by the camera flash
     blowOut() {
-      const t = now(), out = route(0, .85, 1)
-      // Sharp sucking draft across 50 flames + sub-pressure drop into dead hush
-      noise({ t, a: .012, d: .95, vol: .32, type: 'bandpass', f: 1350, to: 260, q: .75, out })
-      noise({ buf: brownBuf, t: t + .04, a: .04, d: 1.85, vol: .52, type: 'lowpass', f: 140, to: 42, out })
-      tone(64, { t: t + .02, a: .01, d: 1.1, vol: .32, to: 28, out })
-      // Distant whispering hush across stereo field
-      noise({ t: t + .12, a: .08, d: .7, vol: .06, type: 'highpass', f: 3400, out: route(-.6, .5, 1) })
-      noise({ t: t + .16, a: .08, d: .7, vol: .06, type: 'highpass', f: 3100, out: route(.6, .5, 1) })
+      const t = now(), out = route(0, .82, 1)
+      // Natural rushing air draft snuffing 50 flames into vaulted silence
+      noise({ t, a: .018, d: .9, vol: .2, type: 'bandpass', f: 960, to: 220, q: .7, out })
+      noise({ buf: brownBuf, t: t + .04, a: .05, d: 1.75, vol: .38, type: 'lowpass', f: 135, to: 46, out })
+      tone(60, { t: t + .02, a: .015, d: 1.0, vol: .22, to: 30, out })
+      // Soft stereo hush of air settling across the chamber
+      noise({ t: t + .14, a: .1, d: .65, vol: .035, type: 'bandpass', f: 1600, to: 900, q: .75, out: route(-.55, .45, 1) })
+      noise({ t: t + .18, a: .1, d: .65, vol: .035, type: 'bandpass', f: 1450, to: 850, q: .75, out: route(.55, .45, 1) })
     },
 
-    // Each subsequent flash in the dark: robed figures closing in step by step
+    // Each subsequent flash in the dark: robed figures quietly closing in
     nearer(step = 1) {
-      const t = now(), k = clamp(step / 5, .2, 1.15)
-      const out = route(0, .9, 1)
-      // Deepening dread heartbeat + beating sub-bass interval
-      tone(38 + k * 4, { t: t + .03, a: .012, d: 1.15, vol: .42 * (.6 + .5 * k), to: 33, out })
-      tone(40.8 + k * 4.6, { t: t + .03, a: .012, d: 1.15, vol: .36 * (.6 + .5 * k), to: 35, out })
-      // Robe cloth rustling & soft steps closing in from left & right
-      const spread = clamp(.2 + k * .75, .2, .95)
-      noise({ t: t + .14, a: .12, d: .65, vol: .055 * k, type: 'bandpass', f: 950 + k * 900, to: 1800, q: 1.6, out: route(-spread, .65, 1) })
-      noise({ t: t + .19, a: .12, d: .65, vol: .055 * k, type: 'bandpass', f: 1050 + k * 900, to: 1900, q: 1.6, out: route(spread, .65, 1) })
-      // Dark low bowed-string tritone cluster growing more tense with each flash
-      const lp = filterNode('lowpass', 620 + k * 680, 1.4, out)
-      for (const [f, v] of [[110, .028], [155.6, .026], [233.1, .022]]) {
-        tone(f, { type: 'sawtooth', t: t + .02, a: .06, d: .75 + k * .35, vol: v * (.5 + .7 * k), detune: rand(-8, 8), out: lp })
+      const t = now(), k = clamp(step / 5, .2, 1.1)
+      const out = route(0, .88, 1)
+      // Subtle low dread heartbeat + gentle beating sub-interval (atmospheric, never startling)
+      tone(38 + k * 3.5, { t: t + .04, a: .02, d: 1.1, vol: .26 * (.6 + .45 * k), to: 33, out })
+      tone(40.4 + k * 4.0, { t: t + .04, a: .02, d: 1.1, vol: .21 * (.6 + .45 * k), to: 35, out })
+      // Soft heavy wool robe rustle closing in from left & right
+      const spread = clamp(.22 + k * .68, .22, .9)
+      noise({ t: t + .14, a: .14, d: .62, vol: .042 * k, type: 'bandpass', f: 680 + k * 480, to: 1150, q: 1.1, out: route(-spread, .6, 1) })
+      noise({ t: t + .19, a: .14, d: .62, vol: .042 * k, type: 'bandpass', f: 740 + k * 480, to: 1220, q: 1.1, out: route(spread, .6, 1) })
+      // Warm dark low cello-like cluster (glottal PeriodicWave, softly low-passed)
+      const lp = filterNode('lowpass', 420 + k * 340, .9, out)
+      for (const [f, v] of [[110, .026], [155.6, .022], [220, .016]]) {
+        tone(f, { type: W.voice, t: t + .04, a: .1, d: .8 + k * .35, vol: v * (.55 + .6 * k), detune: rand(-6, 6), out: lp })
       }
     },
 
     // Candles relighting after the final flash in the dark
     relight() {
-      const t = now(), out = route(0, .85, 1)
-      noise({ t, a: .06, d: 1.1, vol: .18, type: 'bandpass', f: 420, to: 1200, q: .8, out })
-      noise({ buf: brownBuf, t, a: .08, d: 1.3, vol: .24, type: 'lowpass', f: 260, out })
-      const lp = filterNode('lowpass', 950, 1, out)
-      for (const f of [146.8, 220, 293.7]) tone(f, { type: 'triangle', t: t + .15, a: .35, d: 1.6, vol: .035, out: lp })
+      const t = now(), out = route(0, .82, 1)
+      noise({ t, a: .07, d: 1.05, vol: .14, type: 'bandpass', f: 380, to: 920, q: .75, out })
+      noise({ buf: brownBuf, t, a: .09, d: 1.25, vol: .2, type: 'lowpass', f: 220, out })
+      const lp = filterNode('lowpass', 760, .85, out)
+      for (const f of [146.8, 220, 293.7]) {
+        tone(f, { type: W.voice, t: t + .16, a: .38, d: 1.55, vol: .028, out: lp })
+      }
     },
 
-    // Mechanical 35mm SLR camera shutter + mirror slap + film advance whirr
+    // Mechanical 35mm SLR camera shutter + mirror flip + quiet film advance
     shutter() {
-      const t = now(), out = route(0, spaceWet(.14), 1)
-      // Mirror slap up
-      noise({ t, a: .001, d: .022, vol: .26, type: 'bandpass', f: 3400, q: 1.8, out })
-      tone(190, { t, a: .001, d: .028, vol: .11, to: 95, out })
-      // Second shutter curtain close
-      noise({ t: t + .072, a: .001, d: .032, vol: .22, type: 'bandpass', f: 2100, q: 1.6, out })
-      tone(145, { t: t + .072, a: .001, d: .035, vol: .09, to: 78, out })
-      // Subtle motorized film advance whirr
-      noise({ t: t + .14, a: .025, d: .17, vol: .048, type: 'bandpass', f: 1650, to: 1950, q: 3.5, out })
-      tone(420, { type: 'sawtooth', t: t + .14, a: .025, d: .16, vol: .012, to: 470, out: filterNode('bandpass', 1200, 2, out) })
+      const t = now(), out = route(0, spaceWet(.12), 1)
+      noise({ t, a: .002, d: .02, vol: .14, type: 'bandpass', f: 2150, q: 1.3, out })
+      tone(175, { t, a: .002, d: .026, vol: .08, to: 92, out })
+      noise({ t: t + .07, a: .002, d: .026, vol: .12, type: 'bandpass', f: 1550, q: 1.3, out })
+      tone(135, { t: t + .07, a: .002, d: .03, vol: .065, to: 76, out })
+      // Quiet mechanical film wind
+      noise({ t: t + .14, a: .025, d: .15, vol: .032, type: 'bandpass', f: 1150, to: 1400, q: 2.0, out })
     },
 
-    // Mission photo worth keeping: warm understated documentary tone
+    // Mission photo worth keeping: very soft, warm understated acoustic confirmation
     photoKeep() {
-      const t = now(), out = route(0, .38, 1), lp = filterNode('lowpass', 2200, .8, out)
-      for (const [f, d, v, at] of [[587.3, .85, .07, 0], [880, 1.15, .06, .12], [1174.7, 1.4, .035, .24]]) {
-        tone(f, { type: 'triangle', t: t + at, a: .012, d, vol: v, out: lp })
-        tone(f * 2, { t: t + at, a: .015, d: d * .7, vol: v * .25, out: lp })
+      const t = now(), out = route(0, .35, 1), lp = filterNode('lowpass', 1750, .7, out)
+      for (const [f, d, v, at] of [[523.3, .85, .048, 0], [784, 1.15, .042, .12], [1046.5, 1.3, .022, .24]]) {
+        tone(f, { type: 'sine', t: t + at, a: .016, d, vol: v, out: lp })
+        tone(f * 2, { type: 'sine', t: t + at, a: .02, d: d * .55, vol: v * .16, out: lp })
       }
     },
 
-    // "Välkommen till familjen": solemn resonant fifth bloom in the stone vault
+    // "Välkommen till familjen": solemn velvet choir/organ fifth bloom in the stone vault
     cultSworn() {
-      const t = now(), out = route(0, .95, 1), lp = filterNode('lowpass', 1200, .9, out)
-      for (const [f, v] of [[73.4, .11], [110, .09], [146.8, .085], [220, .065], [293.7, .048], [329.6, .028]]) {
-        tone(f, { type: 'sawtooth', t, a: .45, d: 3.8, vol: v * .55, detune: -5, out: lp })
-        tone(f, { type: 'triangle', t, a: .35, d: 4.1, vol: v * .85, detune: 5, out: lp })
+      const t = now(), out = route(0, .92, 1), lp = filterNode('lowpass', 920, .8, out)
+      for (const [f, v] of [[73.4, .095], [110, .078], [146.8, .07], [220, .052], [293.7, .036]]) {
+        tone(f, { type: W.voice, t, a: .5, d: 3.8, vol: v * .65, detune: -4, out: lp })
+        tone(f, { type: 'triangle', t, a: .42, d: 4.0, vol: v * .6, detune: 4, out: lp })
       }
-      noise({ buf: brownBuf, t, a: .25, d: 2.2, vol: .18, type: 'lowpass', f: 160, out })
+      noise({ buf: brownBuf, t, a: .3, d: 2.1, vol: .14, type: 'lowpass', f: 145, out })
     },
 
-    // General understated confirmation chime (minigame non-record finish, etc.)
     chime() { FX.photoKeep() },
 
-    // Putting on Näste workwear + helmet in the changing room
+    // Taking Näste workwear & hard hat off the hook (soft cloth rustle + muted plastic tap)
     zip() {
       const t = now(), out = route(0, spaceWet(.12), 1)
-      // Heavy work-jacket fabric rustle
-      noise({ t, a: .03, d: .22, vol: .085, type: 'bandpass', f: 1100, q: .8, out })
-      // Metal zipper teeth zipping up
-      for (let i = 0; i < 14; i++) {
-        const u = i / 14
-        noise({ t: t + .07 + i * .022, a: .002, d: .018, vol: .055 + u * .03, type: 'bandpass', f: 2200 + u * 2600, q: 5.5, out })
-      }
-      // Hard-hat clack
-      tone(320, { t: t + .44, a: .002, d: .06, vol: .07, to: 185, out })
-      noise({ t: t + .44, a: .002, d: .035, vol: .05, f: 2400, q: 2, out })
+      noise({ t, a: .045, d: .26, vol: .065, type: 'bandpass', f: 780, to: 1050, q: .75, out })
+      noise({ t: t + .18, a: .035, d: .2, vol: .05, type: 'bandpass', f: 1150, to: 820, q: .8, out })
+      tone(285, { t: t + .38, a: .004, d: .055, vol: .048, to: 175, out })
+      noise({ t: t + .38, a: .003, d: .03, vol: .032, f: 1650, q: 1.4, out })
     },
 
-    // Picking up Rolf's brass & steel key bunch in the 1987 Old Office
+    // Picking up Rolf's brass & steel key bunch in the 1987 Old Office (warm metal, zero ear fatigue)
     keys() {
-      const t = now(), out = route(0, spaceWet(.2), 1)
+      const t = now(), out = route(0, spaceWet(.18), 1), lp = filterNode('lowpass', 3400, .7, out)
       const partials = [
-        [2950, 0, .048], [4120, .035, .04], [3420, .075, .045],
-        [5180, .115, .032], [2680, .16, .042], [4690, .21, .035], [3890, .27, .028],
+        [2180, 0, .032], [2840, .038, .026], [2460, .08, .028],
+        [3240, .125, .02], [1980, .17, .028], [2960, .22, .022],
       ]
       for (const [f, at, v] of partials) {
-        tone(f, { t: t + at, a: .001, d: .18, vol: v, out })
-        tone(f * 1.47, { t: t + at, a: .001, d: .12, vol: v * .5, out })
-        noise({ t: t + at, a: .001, d: .028, vol: v * 1.2, f: f * 1.15, q: 6, out })
+        tone(f, { t: t + at, a: .002, d: .15, vol: v, out: lp })
+        tone(f * 1.41, { t: t + at, a: .002, d: .1, vol: v * .42, out: lp })
+        noise({ t: t + at, a: .002, d: .022, vol: v * .8, f: f * 1.05, q: 2.8, out: lp })
       }
     },
 
-    // Unlocking the Control Building's heavy glass-and-steel door
+    // Unlocking the Control Building's heavy door
     unlock() {
-      const t = now(), out = route(0, spaceWet(.28), 1)
-      // Key sliding into cylinder
-      noise({ t, a: .004, d: .05, vol: .08, f: 3400, q: 4, out })
-      // Lock tumblers clicking
-      for (const [at, f] of [[.11, 2900], [.19, 3500], [.28, 2500]]) {
-        noise({ t: t + at, a: .001, d: .018, vol: .11, f, q: 4.5, out })
-        tone(f * .28, { t: t + at, a: .001, d: .035, vol: .05, out })
+      const t = now(), out = route(0, spaceWet(.25), 1)
+      // Key entering brass cylinder
+      noise({ t, a: .005, d: .048, vol: .055, f: 2250, q: 2.2, out })
+      // Tumbler pins clicking softly
+      for (const [at, f] of [[.11, 2100], [.19, 2450], [.28, 1850]]) {
+        noise({ t: t + at, a: .002, d: .018, vol: .065, f, q: 2.4, out })
+        tone(f * .26, { t: t + at, a: .002, d: .032, vol: .038, out })
       }
-      // Heavy deadbolt throw + door unlatching
-      tone(138, { t: t + .36, a: .002, d: .11, vol: .18, to: 72, out })
-      noise({ t: t + .36, a: .002, d: .065, vol: .18, type: 'lowpass', f: 1400, out })
-      // Subtle hinge sigh as leaves swing open
-      tone(295, { type: 'sawtooth', t: t + .52, a: .09, d: .55, vol: .014, to: 345, out: filterNode('bandpass', 640, 3.5, out) })
+      // Solid deadbolt slide & latch release
+      tone(132, { t: t + .36, a: .004, d: .11, vol: .14, to: 74, out })
+      noise({ t: t + .36, a: .003, d: .06, vol: .11, type: 'lowpass', f: 1100, out })
+      // Faint oiled door hinge movement
+      tone(270, { type: W.warm, t: t + .52, a: .1, d: .48, vol: .012, to: 310, out: filterNode('bandpass', 520, 2.2, out) })
     },
 
     // Logbook or note page turn
     page() {
-      const t = now(), out = route(0, spaceWet(.12), 1)
-      noise({ t, a: .012, d: .09, vol: .08, type: 'bandpass', f: 2800, to: 4200, q: .9, out })
-      noise({ t: t + .07, a: .01, d: .11, vol: .065, type: 'bandpass', f: 4400, to: 2600, q: 1.1, out })
+      const t = now(), out = route(0, spaceWet(.1), 1)
+      noise({ t, a: .016, d: .09, vol: .058, type: 'bandpass', f: 1650, to: 2400, q: .8, out })
+      noise({ t: t + .075, a: .014, d: .11, vol: .048, type: 'bandpass', f: 2300, to: 1400, q: .9, out })
     },
 
-    // Pressing the forbidden flare surge button
+    // Pressing the forbidden flare surge button: pure physical valve + rolling thermal gas flame roar
     flareUp(opts = null) {
-      const out = place(opts, .62)
+      const out = place(opts, .58)
       if (!out) return
       const t = now()
-      // Pneumatic valve slam + gas release hiss + ignition boom + soaring flame roar
-      noise({ t, a: .002, d: .04, vol: .18, f: 2400, q: 2.5, out })
-      noise({ t: t + .05, a: .04, d: .7, vol: .18, type: 'highpass', f: 2600, out })
-      tone(54, { t: t + .28, a: .04, d: 1.2, vol: .38, to: 28, out })
-      noise({ buf: brownBuf, t: t + .25, a: .55, d: 7.5, vol: .52, type: 'lowpass', f: 160, to: 680, q: .9, out })
-      noise({ t: t + .4, a: .8, d: 6.2, vol: .14, type: 'bandpass', f: 880, to: 1550, q: .65, out })
-      // Industrial warning klaxon (three brassy dual-tone pulses)
-      const lp = filterNode('bandpass', 1100, 1.4, out)
-      for (let i = 0; i < 3; i++) {
-        const s = t + .18 + i * .68
-        tone(540, { type: 'sawtooth', t: s, a: .02, d: .36, vol: .036, out: lp })
-        tone(680, { type: 'sawtooth', t: s, a: .02, d: .36, vol: .03, out: lp })
-      }
+      // Pneumatic control valve click + soft gas line rush + warm rolling ignition & flame roar
+      noise({ t, a: .003, d: .038, vol: .11, f: 1550, q: 1.6, out })
+      noise({ t: t + .05, a: .06, d: .75, vol: .11, type: 'bandpass', f: 1450, to: 720, q: .75, out })
+      tone(52, { t: t + .28, a: .05, d: 1.25, vol: .28, to: 28, out })
+      noise({ buf: brownBuf, t: t + .24, a: .6, d: 7.4, vol: .42, type: 'lowpass', f: 150, to: 520, q: .8, out })
+      noise({ t: t + .4, a: .85, d: 6.2, vol: .12, type: 'bandpass', f: 520, to: 920, q: .65, out })
     },
 
     // ----- Bensa the Cat -----
     meow,
     purr,
     hiss,
+
     barrelTip(pitch = 150, intensity = .9, opts = null) {
-      const out = place(opts, .48)
+      const out = place(opts, .44)
       if (!out) return
-      const t = now(), v = clamp(intensity, .2, 1.2)
-      // Hollow 200L oil drum tipping over & ringing on concrete
-      noise({ buf: brownBuf, t, a: .004, d: .18, vol: .32 * v, type: 'lowpass', f: 420, out })
-      for (const [m, d, a] of [[1, .95, .18], [1.94, .65, .11], [2.87, .42, .06], [4.31, .22, .03]]) {
-        tone(pitch * m, { type: 'triangle', t, a: .003, d, vol: a * v, to: pitch * m * .97, out })
+      const t = now(), v = clamp(intensity, .2, 1.1)
+      // Hollow 200L oil drum tipping over & rolling onto concrete
+      noise({ buf: brownBuf, t, a: .005, d: .18, vol: .26 * v, type: 'lowpass', f: 360, out })
+      for (const [m, d, a] of [[1, .88, .14], [1.94, .58, .08], [2.87, .36, .038]]) {
+        tone(pitch * m, { type: 'triangle', t, a: .004, d, vol: a * v, to: pitch * m * .97, out })
       }
-      // Secondary rim clatter as it settles
-      tone(pitch * 1.15, { t: t + .28, a: .003, d: .35, vol: .09 * v, out })
-      noise({ t: t + .28, a: .003, d: .08, vol: .12 * v, f: 1850, q: 1.8, out })
+      tone(pitch * 1.15, { t: t + .28, a: .004, d: .32, vol: .068 * v, out })
+      noise({ t: t + .28, a: .004, d: .075, vol: .08 * v, f: 1250, q: 1.4, out })
     },
+
     catJump(k = .6, opts = null) {
-      const out = place(opts, spaceWet(.18))
+      const out = place(opts, spaceWet(.15))
       if (!out) return
       const t = now()
-      noise({ t, a: .015, d: .14, vol: .07 * k, type: 'bandpass', f: 900, to: 2100, q: 1.1, out })
-      tone(160, { t, a: .004, d: .06, vol: .045 * k, to: 240, out })
+      noise({ t, a: .018, d: .13, vol: .048 * k, type: 'bandpass', f: 720, to: 1450, q: .9, out })
+      tone(148, { t, a: .006, d: .055, vol: .032 * k, to: 210, out })
     },
 
     // ----- Vehicles & Traffic -----
     carDoor() {
-      const t = now(), out = route(0, spaceWet(.25), 1)
-      // Heavy 1980s van door: latch click + hollow sheet-metal body slam + weatherstrip seal
-      noise({ t, a: .002, d: .035, vol: .15, type: 'bandpass', f: 2400, q: 2.4, out })
-      tone(94, { t: t + .12, a: .003, d: .16, vol: .3, to: 44, out })
-      noise({ buf: brownBuf, t: t + .12, a: .003, d: .14, vol: .36, type: 'lowpass', f: 460, to: 140, out })
-      tone(215, { type: 'triangle', t: t + .125, a: .002, d: .09, vol: .08, out })
-      noise({ t: t + .15, a: .002, d: .03, vol: .09, f: 3100, q: 3, out })
+      const t = now(), out = route(0, spaceWet(.22), 1)
+      // Heavy 1980s van door: latch click + damped body thump + weatherstrip seal
+      noise({ t, a: .003, d: .03, vol: .085, type: 'bandpass', f: 1650, q: 1.6, out })
+      tone(90, { t: t + .12, a: .004, d: .16, vol: .24, to: 44, out })
+      noise({ buf: brownBuf, t: t + .12, a: .004, d: .14, vol: .28, type: 'lowpass', f: 380, to: 130, out })
+      tone(198, { type: 'triangle', t: t + .125, a: .003, d: .085, vol: .055, out })
+      noise({ t: t + .15, a: .003, d: .028, vol: .055, f: 1950, q: 1.8, out })
     },
 
     vanStart() {
-      // Brief vintage Volvo D24 diesel starter crank catching into idle
-      const t = now(), out = route(0, .1, 1), lp = filterNode('lowpass', 620, 1.2, out)
+      // Brief vintage Volvo D24 diesel starter compression pulses catching into idle
+      const t = now(), out = route(0, .08, 1), lp = filterNode('lowpass', 460, .9, out)
       for (let i = 0; i < 4; i++) {
-        const s = t + i * .105
-        tone(82 + i * 7, { type: 'sawtooth', t: s, a: .012, d: .085, vol: .07, to: 108 + i * 8, out: lp })
-        noise({ buf: brownBuf, t: s, a: .01, d: .08, vol: .09, type: 'bandpass', f: 240, q: 1.5, out })
+        const s = t + i * .108
+        tone(78 + i * 6, { type: W.brass, t: s, a: .015, d: .085, vol: .055, to: 100 + i * 7, out: lp })
+        noise({ buf: brownBuf, t: s, a: .012, d: .08, vol: .08, type: 'bandpass', f: 210, q: 1.2, out })
       }
-      // Compression catch bark
-      tone(56, { type: 'sawtooth', t: t + .44, a: .015, d: .22, vol: .11, to: 42, out: lp })
+      tone(54, { type: W.brass, t: t + .45, a: .018, d: .22, vol: .085, to: 42, out: lp })
     },
 
     vanHorn() {
-      const t = now(), out = route(0, spaceWet(.35), 1)
-      const bp = filterNode('bandpass', 950, 1.1, out)
-      for (const [f, v] of [[398, .065], [502, .058], [796, .022]]) {
-        tone(f, { type: 'sawtooth', t, a: .012, d: .42, vol: v, detune: rand(-4, 4), out: bp })
+      const t = now(), out = route(0, spaceWet(.3), 1)
+      const bp = filterNode('bandpass', 820, .95, out)
+      for (const [f, v] of [[395, .052], [498, .046], [790, .016]]) {
+        tone(f, { type: W.brass, t, a: .016, d: .4, vol: v, detune: rand(-3, 3), out: bp })
       }
     },
 
     truckHorn(opts = null) {
-      const out = place(opts, .62)
+      const out = place(opts, .58)
       if (!out) return
-      const t = now(), lp = filterNode('lowpass', 1250, 1.2, out)
+      const t = now(), lp = filterNode('lowpass', 960, .95, out)
       // Twin-trumpet compressed-air tanker horn (deep resonant major third)
-      noise({ t, a: .01, d: .12, vol: .09, type: 'bandpass', f: 1600, q: 1.2, out })
-      for (const [f, v] of [[164.8, .085], [207.6, .078], [329.6, .032], [415.3, .022]]) {
-        tone(f, { type: 'sawtooth', t: t + .01, a: .035, d: .82, vol: v, detune: rand(-5, 5), out: lp })
+      noise({ t, a: .014, d: .11, vol: .06, type: 'bandpass', f: 1150, q: 1.0, out })
+      for (const [f, v] of [[164.8, .068], [207.6, .062], [329.6, .022]]) {
+        tone(f, { type: W.brass, t: t + .012, a: .04, d: .8, vol: v, detune: rand(-4, 4), out: lp })
       }
     },
 
     airBrake(opts = null) {
-      const out = place(opts, .38)
+      const out = place(opts, .34)
       if (!out) return
       const t = now()
-      noise({ t, a: .015, d: .48, vol: .14, type: 'highpass', f: 2800, to: 1400, out })
-      noise({ t: t + .01, a: .02, d: .36, vol: .1, type: 'bandpass', f: 4200, q: 1.8, out })
-      noise({ t: t + .46, a: .002, d: .025, vol: .08, f: 1900, q: 3, out })
+      // Soft realistic pneumatic brake air release (pink noise, gentle mid-high rolloff)
+      noise({ t, a: .02, d: .45, vol: .11, type: 'bandpass', f: 1750, to: 780, q: .85, out })
+      noise({ t: t + .44, a: .003, d: .024, vol: .055, f: 1350, q: 1.8, out })
     },
 
     bell() {
-      // Classic brass bicycle thumb-bell: crisp double-strike "bring-bring!"
-      const t = now(), out = route(0, spaceWet(.32), 1)
+      // Warm brass bicycle thumb-bell: clean natural double-strike
+      const t = now(), out = route(0, spaceWet(.28), 1), lp = filterNode('lowpass', 3600, .7, out)
       for (const at of [0, .14]) {
-        for (const [f, d, v] of [[2240, .62, .055], [3720, .44, .03], [5980, .24, .016]]) {
-          tone(f, { t: t + at, a: .001, d, vol: v, detune: rand(-6, 6), out })
+        for (const [f, d, v] of [[1980, .58, .042], [3260, .38, .018]]) {
+          tone(f, { t: t + at, a: .002, d, vol: v, detune: rand(-4, 4), out: lp })
         }
-        noise({ t: t + at, a: .001, d: .015, vol: .05, f: 5200, q: 3, out })
+        noise({ t: t + at, a: .002, d: .014, vol: .028, f: 2800, q: 1.8, out: lp })
       }
     },
 
     freewheel() {
-      const t = now(), out = route(0, .06, 1)
-      noise({ t, a: .001, d: .009, vol: .038, f: rand(3900, 4700), q: 5.5, out })
-      tone(rand(1900, 2300), { t, a: .001, d: .008, vol: .014, out })
+      const t = now(), out = route(0, .05, 1)
+      noise({ t, a: .002, d: .009, vol: .022, f: rand(2200, 2750), q: 2.6, out })
+      tone(rand(1350, 1650), { t, a: .002, d: .008, vol: .008, out })
     },
 
     lightSwitch() {
-      const t = now(), out = route(0, .05, 1)
-      noise({ t, a: .001, d: .014, vol: .08, f: 2900, q: 3.5, out })
-      tone(820, { t: t + .008, a: .001, d: .018, vol: .035, to: 520, out })
+      const t = now(), out = route(0, .04, 1)
+      noise({ t, a: .002, d: .014, vol: .05, f: 1950, q: 2.0, out })
+      tone(740, { t: t + .008, a: .002, d: .018, vol: .022, to: 480, out })
     },
 
     bikeMount() {
-      const t = now(), out = route(0, spaceWet(.18), 1)
-      tone(620, { t, a: .002, d: .09, vol: .05, to: 490, out })
-      noise({ t: t + .02, a: .002, d: .04, vol: .07, f: 2600, q: 3, out })
+      const t = now(), out = route(0, spaceWet(.14), 1)
+      tone(560, { t, a: .003, d: .085, vol: .035, to: 440, out })
+      noise({ t: t + .02, a: .003, d: .038, vol: .045, f: 1850, q: 1.8, out })
     },
 
     bump(k = 1) {
-      const t = now(), s = clamp(k, .1, 1.2), out = route(0, spaceWet(.26), 1)
-      tone(78, { t, a: .003, d: .18 + .14 * s, vol: .16 + .28 * s, to: 32, out })
-      noise({ buf: brownBuf, t, a: .003, d: .16 + .12 * s, vol: .18 + .28 * s, type: 'lowpass', f: 420, out })
+      const t = now(), s = clamp(k, .1, 1.2), out = route(0, spaceWet(.24), 1)
+      tone(74, { t, a: .004, d: .18 + .12 * s, vol: .14 + .22 * s, to: 34, out })
+      noise({ buf: brownBuf, t, a: .004, d: .16 + .11 * s, vol: .16 + .22 * s, type: 'lowpass', f: 340, out })
       if (s > .28) {
-        // Metallic chassis rattle + old van suspension spring creak
-        noise({ t: t + .01, a: .003, d: .14, vol: .14 * s, f: 1750, q: 1.5, out })
-        tone(280, { type: 'triangle', t: t + .05, a: .02, d: .16, vol: .03 * s, to: 195, out })
+        noise({ t: t + .012, a: .004, d: .12, vol: .08 * s, f: 1150, q: 1.2, out })
+        tone(240, { type: 'triangle', t: t + .05, a: .02, d: .14, vol: .022 * s, to: 175, out })
       }
     },
 
     // ----- Minigames (sideworld.js) -----
     liftStart(opts = null) {
-      const out = place(opts, .36)
+      const out = place(opts, .34)
       if (!out) return
       const t = now()
-      // Heavy contactor relay clack + brake release clunk
-      noise({ t, a: .002, d: .028, vol: .16, f: 2100, q: 2.5, out })
-      tone(112, { t: t + .04, a: .004, d: .16, vol: .2, to: 58, out })
-      noise({ buf: brownBuf, t: t + .04, a: .004, d: .14, vol: .22, type: 'lowpass', f: 440, out })
+      noise({ t, a: .003, d: .026, vol: .09, f: 1550, q: 1.8, out })
+      tone(106, { t: t + .04, a: .005, d: .16, vol: .15, to: 56, out })
+      noise({ buf: brownBuf, t: t + .04, a: .005, d: .14, vol: .18, type: 'lowpass', f: 360, out })
     },
 
     liftArrive(opts = null) {
-      const out = place(opts, .44)
+      const out = place(opts, .4)
       if (!out) return
       const t = now()
-      // Brake clunk + crisp industrial elevator bell ding
-      tone(94, { t, a: .004, d: .16, vol: .18, to: 48, out })
-      noise({ buf: brownBuf, t, a: .003, d: .12, vol: .16, type: 'lowpass', f: 380, out })
-      tone(1174.7, { t: t + .09, a: .002, d: 1.05, vol: .095, out })
-      tone(2349.3, { t: t + .09, a: .002, d: .6, vol: .038, out })
-      tone(3520, { t: t + .09, a: .001, d: .28, vol: .014, out })
+      tone(90, { t, a: .005, d: .15, vol: .14, to: 48, out })
+      noise({ buf: brownBuf, t, a: .004, d: .11, vol: .14, type: 'lowpass', f: 320, out })
+      // Warm gentle elevator bell ding
+      tone(1046.5, { t: t + .09, a: .004, d: 1.0, vol: .062, out })
+      tone(2093, { t: t + .09, a: .004, d: .5, vol: .02, out })
     },
 
     raceStart: () => FX.bell(),
+
     raceGate() {
-      const t = now(), out = route(0, .3, 1), lp = filterNode('lowpass', 3200, .7, out)
-      tone(880, { type: 'triangle', t, a: .004, d: .14, vol: .085, out: lp })
-      tone(1318.5, { type: 'triangle', t: t + .065, a: .004, d: .28, vol: .095, out: lp })
+      const t = now(), out = route(0, .28, 1), lp = filterNode('lowpass', 2200, .7, out)
+      tone(784, { type: 'sine', t, a: .006, d: .14, vol: .058, out: lp })
+      tone(1174.7, { type: 'sine', t: t + .065, a: .006, d: .26, vol: .062, out: lp })
     },
 
     win() {
-      const t = now(), out = route(0, .45, 1), lp = filterNode('lowpass', 2600, .7, out)
+      const t = now(), out = route(0, .42, 1), lp = filterNode('lowpass', 2000, .7, out)
       const notes = [523.3, 659.3, 784, 1046.5, 784, 1046.5]
       notes.forEach((f, i) => {
         const at = t + i * .13, last = i === 5
-        tone(f, { type: 'triangle', t: at, a: .008, d: last ? 1.35 : .26, vol: last ? .11 : .085, out: lp })
-        tone(f * .5, { t: at, a: .01, d: last ? 1.2 : .22, vol: .035, out: lp })
+        tone(f, { type: 'triangle', t: at, a: .01, d: last ? 1.3 : .25, vol: last ? .075 : .058, out: lp })
+        tone(f * .5, { t: at, a: .012, d: last ? 1.15 : .2, vol: .028, out: lp })
       })
     },
 
     // Genvägen ner (Oil Drum Shortcut)
     tubLaunch() {
-      const t = now(), out = route(0, .4, 1)
-      tone(145, { t, a: .004, d: .18, vol: .2, to: 72, out })
-      noise({ buf: brownBuf, t, a: .01, d: .38, vol: .28, type: 'bandpass', f: 280, to: 520, q: 1.2, out })
-      noise({ t: t + .06, a: .01, d: .28, vol: .12, f: 1650, q: 2, out })
+      const t = now(), out = route(0, .36, 1)
+      tone(138, { t, a: .005, d: .18, vol: .16, to: 70, out })
+      noise({ buf: brownBuf, t, a: .012, d: .36, vol: .24, type: 'bandpass', f: 240, to: 440, q: 1.0, out })
+      noise({ t: t + .06, a: .012, d: .26, vol: .08, f: 1150, q: 1.4, out })
     },
 
     tubValveHit(pitch = 175) {
-      const t = now(), out = route(0, .52, 1)
-      // Heavy metallic steel-drum gong + escaping valve steam blast
-      tone(68, { t, a: .003, d: .28, vol: .36, to: 32, out })
-      for (const [m, d, v] of [[1, 1.05, .2], [2.26, .7, .12], [3.74, .45, .06], [5.12, .25, .03]]) {
-        tone(pitch * m, { type: 'triangle', t, a: .002, d, vol: v, out })
+      const t = now(), out = route(0, .48, 1)
+      // Hollow steel-drum thump + soft escaping valve steam rush
+      tone(66, { t, a: .004, d: .26, vol: .26, to: 32, out })
+      for (const [m, d, v] of [[1, .95, .14], [2.22, .62, .078], [3.6, .38, .034]]) {
+        tone(pitch * m, { type: 'triangle', t, a: .004, d, vol: v, out })
       }
-      noise({ t, a: .002, d: .06, vol: .24, f: 2200, q: 1.5, out })
-      // Escaping steam hiss
-      noise({ t: t + .03, a: .025, d: 1.45, vol: .15, type: 'highpass', f: 3600, to: 1100, out })
-      noise({ t: t + .04, a: .03, d: 1.2, vol: .09, type: 'bandpass', f: 2100, to: 900, q: 1.2, out })
+      noise({ t, a: .003, d: .055, vol: .14, f: 1450, q: 1.2, out })
+      noise({ t: t + .035, a: .035, d: 1.35, vol: .11, type: 'bandpass', f: 1750, to: 780, q: .8, out })
     },
 
     tubWhoosh(k = 1) {
-      const t = now(), s = clamp(k, .15, 1.1), out = route(rand(-.55, .55), .25, 1)
-      noise({ t, a: .045, d: .24, vol: .18 * s, type: 'bandpass', f: 420, to: 1850, q: .9, out })
-      noise({ buf: brownBuf, t, a: .04, d: .22, vol: .16 * s, type: 'lowpass', f: 360, out })
+      const t = now(), s = clamp(k, .15, 1.05), out = route(rand(-.5, .5), .22, 1)
+      noise({ t, a: .05, d: .24, vol: .13 * s, type: 'bandpass', f: 380, to: 1350, q: .8, out })
+      noise({ buf: brownBuf, t, a: .045, d: .22, vol: .14 * s, type: 'lowpass', f: 310, out })
     },
 
     tubSeam(k = .2) {
-      const t = now(), s = clamp(k, .05, .6), out = route(0, .18, 1)
-      tone(165, { t, a: .002, d: .06, vol: .14 * s, to: 88, out })
-      noise({ t, a: .002, d: .038, vol: .14 * s, f: 1900, q: 2.2, out })
+      const t = now(), s = clamp(k, .05, .55), out = route(0, .16, 1)
+      tone(155, { t, a: .003, d: .06, vol: .1 * s, to: 84, out })
+      noise({ t, a: .003, d: .036, vol: .09 * s, f: 1350, q: 1.5, out })
     },
 
     tubOffPipe() {
-      const t = now(), out = route(0, .48, 1)
-      for (const [f, d, v] of [[112, .9, .22], [254, .55, .12], [438, .3, .06]]) tone(f, { type: 'triangle', t, a: .002, d, vol: v, out })
-      noise({ t: t + .02, a: .04, d: .55, vol: .2, type: 'bandpass', f: 700, to: 1600, q: .7, out })
+      const t = now(), out = route(0, .44, 1)
+      for (const [f, d, v] of [[110, .85, .16], [244, .52, .08], [410, .28, .038]]) {
+        tone(f, { type: 'triangle', t, a: .004, d, vol: v, out })
+      }
+      noise({ t: t + .025, a: .045, d: .5, vol: .14, type: 'bandpass', f: 580, to: 1200, q: .7, out })
     },
 
     sulphurLand() {
-      // Soft powdery yellow sulphur heap landing: muffled deep thump + granular powder burst
-      const t = now(), out = route(0, .35, 1)
-      tone(74, { t, a: .008, d: .36, vol: .42, to: 30, out })
-      noise({ buf: brownBuf, t, a: .012, d: .48, vol: .38, type: 'lowpass', f: 480, to: 140, out })
-      noise({ t: t + .02, a: .03, d: .65, vol: .15, type: 'bandpass', f: 2200, to: 900, q: .75, out })
+      // Soft powdery yellow sulphur heap landing: muffled deep cushion + gentle granular rustle
+      const t = now(), out = route(0, .32, 1)
+      tone(70, { t, a: .01, d: .36, vol: .32, to: 30, out })
+      noise({ buf: brownBuf, t, a: .015, d: .46, vol: .32, type: 'lowpass', f: 400, to: 125, out })
+      noise({ t: t + .025, a: .035, d: .62, vol: .11, type: 'bandpass', f: 1550, to: 720, q: .75, out })
     },
 
     // Nattskiftets bowling
     rollBarrel(v = 9) {
-      const t = now(), dur = clamp(24 / max(3, v), .9, 4.5), out = route(0, .32, 1)
-      // Hollow steel drum rolling over timber bowling planks
-      noise({ buf: brownBuf, t, a: .12, d: dur, vol: .36, type: 'lowpass', f: 220, to: 320, out })
-      noise({ t, a: .1, d: dur, vol: .055, type: 'bandpass', f: 680, to: 880, q: 1.6, out })
-      // Periodic barrel rib + plank seam thumps
+      const t = now(), dur = clamp(24 / max(3, v), .9, 4.5), out = route(0, .3, 1)
+      noise({ buf: brownBuf, t, a: .14, d: dur, vol: .3, type: 'lowpass', f: 200, to: 280, out })
+      noise({ t, a: .12, d: dur, vol: .045, type: 'bandpass', f: 560, to: 720, q: 1.2, out })
       const step = clamp(1.3 / max(3, v), .12, .28)
       for (let at = .08; at < dur; at += step) {
-        tone(rand(70, 82), { t: t + at, a: .006, d: .07, vol: .075, to: 52, out })
+        tone(rand(68, 80), { t: t + at, a: .008, d: .07, vol: .062, to: 50, out })
       }
     },
 
     pins(k = 1) {
-      const t = now(), s = clamp(k, .15, 1.1), out = route(rand(-.18, .18), .38, 1)
+      const t = now(), s = clamp(k, .15, 1.05), out = route(rand(-.16, .16), .35, 1)
       const count = 3 + Math.round(s * 5)
       for (let i = 0; i < count; i++) {
-        const at = t + i * .032 + random() * .025
-        // Plastic traffic cones knocking & bouncing
-        tone(rand(220, 380) + i * 32, { type: 'triangle', t: at, a: .002, d: .095, vol: .12 * s, to: 135, out })
-        noise({ t: at, a: .002, d: .055, vol: .11 * s, f: rand(1050, 2100), q: 1.4, out })
+        const at = t + i * .034 + random() * .025
+        tone(rand(210, 340) + i * 26, { type: 'triangle', t: at, a: .004, d: .09, vol: .09 * s, to: 130, out })
+        noise({ t: at, a: .003, d: .05, vol: .075 * s, f: rand(900, 1650), q: 1.2, out })
       }
     },
 
     gutter() {
-      const t = now(), out = route(0, .3, 1)
-      tone(86, { t, a: .005, d: .26, vol: .3, to: 38, out })
-      noise({ buf: brownBuf, t, a: .005, d: .28, vol: .26, type: 'lowpass', f: 540, to: 160, out })
+      const t = now(), out = route(0, .28, 1)
+      tone(82, { t, a: .006, d: .25, vol: .24, to: 38, out })
+      noise({ buf: brownBuf, t, a: .006, d: .26, vol: .22, type: 'lowpass', f: 440, to: 145, out })
     },
 
     backWall() {
-      const t = now(), out = route(0, .5, 1)
-      tone(92, { t, a: .003, d: .75, vol: .26, to: 48, out })
-      tone(210, { type: 'triangle', t, a: .002, d: .45, vol: .09, out })
-      noise({ buf: brownBuf, t, a: .003, d: .24, vol: .24, type: 'lowpass', f: 420, out })
+      const t = now(), out = route(0, .46, 1)
+      tone(88, { t, a: .005, d: .72, vol: .22, to: 46, out })
+      tone(196, { type: 'triangle', t, a: .004, d: .42, vol: .068, out })
+      noise({ buf: brownBuf, t, a: .004, d: .22, vol: .2, type: 'lowpass', f: 360, out })
     },
 
     // Cisternerna (Musical Storage Tanks)
     tank(f = 130, loudness = 1, opts = null) {
-      const out = place(opts, .62)
+      const out = place(opts, .58)
       if (!out) return
-      const t = now(), v = clamp(loudness, .12, 1.15)
-      // Monumental hollow steel storage tank: deep fundamental + cylindrical shell partials + striker ping
+      const t = now(), v = clamp(loudness, .12, 1.1)
+      // Monumental hollow steel storage tank: deep warm shell resonance + damped mallet thump
       const modes = [
-        [1, 3.8, .3, 'sine'],
-        [1.003, 3.5, .14, 'sine'],
-        [2, 2.5, .14, 'triangle'],
-        [2.76, 1.5, .065, 'sine'],
-        [4.07, .85, .035, 'sine'],
-        [5.4, .42, .018, 'sine'],
+        [1, 3.6, .25, 'sine'],
+        [1.003, 3.3, .11, 'sine'],
+        [2, 2.3, .11, 'triangle'],
+        [2.76, 1.3, .046, 'sine'],
+        [4.07, .7, .02, 'sine'],
       ]
       for (const [m, d, amp, type] of modes) {
-        tone(f * m, { type, t, a: .004, d, vol: amp * v, out })
+        tone(f * m, { type, t, a: .005, d, vol: amp * v, out })
       }
-      // Physical mallet / wrench strike on painted steel plate
-      noise({ buf: brownBuf, t, a: .002, d: .08, vol: .24 * v, type: 'lowpass', f: 750, out })
-      noise({ t, a: .001, d: .025, vol: .12 * v, f: 2400, q: 2.2, out })
+      noise({ buf: brownBuf, t, a: .003, d: .08, vol: .2 * v, type: 'lowpass', f: 620, out })
+      noise({ t, a: .002, d: .022, vol: .075 * v, f: 1650, q: 1.6, out })
     },
 
     speaker(f = 262, opts = null) {
-      const out = place(opts, .52)
+      const out = place(opts, .48)
       if (!out) return
       const t = now()
-      // Pole-mounted horn PA loudspeaker: nasal compression-driver bandpass + faint static click
-      const horn = filterNode('bandpass', 1420, 1.45, out)
-      noise({ t, a: .002, d: .018, vol: .045, f: 2600, q: 2, out })
-      tone(f * 2, { type: 'sawtooth', t: t + .008, a: .015, d: .44, vol: .062, out: horn })
-      tone(f * 4, { type: 'triangle', t: t + .008, a: .015, d: .34, vol: .042, out: horn })
+      // Realistic mellow pole-mounted PA loudspeaker (warm PeriodicWave through horn bandpass)
+      const horn = filterNode('bandpass', 1150, 1.2, out)
+      noise({ t, a: .003, d: .018, vol: .028, f: 1850, q: 1.5, out })
+      tone(f * 2, { type: W.warm, t: t + .008, a: .018, d: .44, vol: .052, out: horn })
+      tone(f * 4, { type: 'sine', t: t + .008, a: .02, d: .32, vol: .028, out: horn })
     },
 
     tankWrong() {
-      const t = now(), out = route(0, .3, 1), lp = filterNode('lowpass', 720, 1.4, out)
-      tone(124, { type: 'sawtooth', t, a: .01, d: .28, vol: .065, to: 96, out: lp })
-      tone(131, { type: 'sawtooth', t, a: .01, d: .28, vol: .055, to: 102, out: lp })
+      const t = now(), out = route(0, .28, 1), lp = filterNode('lowpass', 480, 1.0, out)
+      // Soft muted low double-thud (never an abrasive buzzer)
+      tone(118, { type: W.warm, t, a: .014, d: .26, vol: .058, to: 92, out: lp })
+      tone(125, { type: 'triangle', t, a: .014, d: .26, vol: .045, to: 98, out: lp })
     },
 
     // ----- Interactive Refinery Props & Easter Eggs (oilworld.js SAYS) -----
     coffee() {
-      const t = now(), out = route(0, spaceWet(.14), 1)
-      // Industrial machine pump buzz + percolating steam gurgle + hot coffee pouring into mug
-      tone(100, { type: 'sawtooth', t, a: .08, d: .7, vol: .03, out: filterNode('lowpass', 260, 1, out) })
-      noise({ t: t + .35, a: .2, d: 1.75, vol: .06, type: 'bandpass', f: 1450, to: 720, q: 1.5, out })
+      const t = now(), out = route(0, spaceWet(.12), 1)
+      tone(98, { type: W.warm, t, a: .09, d: .68, vol: .026, out: filterNode('lowpass', 220, .9, out) })
+      noise({ t: t + .35, a: .22, d: 1.7, vol: .048, type: 'bandpass', f: 1150, to: 620, q: 1.1, out })
       for (let i = 0; i < 6; i++) {
-        const f = rand(520, 1150) + i * 75
-        tone(f, { t: t + 1.85 + i * .11, a: .004, d: .055, vol: .028, to: f * 1.45, glide: .04, out })
+        const f = rand(480, 960) + i * 65
+        tone(f, { t: t + 1.82 + i * .11, a: .006, d: .055, vol: .022, to: f * 1.4, glide: .042, out })
       }
     },
 
     piano() {
       // "Ostämt sedan oljekrisen — någon har lagt en skiftnyckel i det"
-      const t = now(), out = route(0, .55, 1), lp = filterNode('lowpass', 2600, .9, out)
-      // Gloriously honky-tonk detuned chord + metallic wrench rattle on strings
-      for (const [f, det, at] of [[261.6, -24, 0], [261.6, 19, 0], [311.1, 31, .03], [392, -18, .06], [466.2, 27, .09]]) {
-        tone(f, { type: 'sawtooth', t: t + at, a: .004, d: 1.4, vol: .035, detune: det, out: lp })
-        tone(f * 2, { type: 'triangle', t: t + at, a: .003, d: .85, vol: .022, detune: det * 1.3, out: lp })
+      const t = now(), out = route(0, .5, 1), lp = filterNode('lowpass', 2000, .8, out)
+      for (const [f, det, at] of [[261.6, -22, 0], [261.6, 17, 0], [311.1, 28, .03], [392, -16, .06], [466.2, 24, .09]]) {
+        tone(f, { type: W.warm, t: t + at, a: .006, d: 1.4, vol: .034, detune: det, out: lp })
+        tone(f * 2, { type: 'triangle', t: t + at, a: .005, d: .8, vol: .018, detune: det * 1.25, out: lp })
       }
-      // Wrench buzzing against the soundboard strings
-      for (let i = 0; i < 5; i++) {
-        tone(rand(1480, 1920), { t: t + .05 + i * .065, a: .002, d: .08, vol: .024 * (1 - i * .15), out })
+      // Subtle muted wrench buzz on strings
+      for (let i = 0; i < 4; i++) {
+        tone(rand(1220, 1580), { t: t + .06 + i * .07, a: .003, d: .075, vol: .016 * (1 - i * .18), out: lp })
       }
     },
 
     forge() {
-      // "Klang. Det hörs ända till Emsalö"
-      const t = now(), out = route(0, .72, 1)
-      for (const [f, d, v] of [[680, 2.2, .12], [1190, 1.7, .08], [1890, 1.1, .048], [2940, .6, .025]]) {
-        tone(f, { type: 'triangle', t, a: .001, d, vol: v, out })
+      // "Klang. Det hörs ända till Emsalö" — warm resonant anvil ring, never ear-piercing
+      const t = now(), out = route(0, .68, 1), lp = filterNode('lowpass', 3000, .7, out)
+      for (const [f, d, v] of [[640, 2.1, .085], [1120, 1.55, .052], [1780, .95, .026]]) {
+        tone(f, { type: 'triangle', t, a: .002, d, vol: v, out: lp })
       }
-      noise({ t, a: .001, d: .035, vol: .18, f: 3400, q: 1.6, out })
+      noise({ t, a: .002, d: .032, vol: .11, f: 2200, q: 1.3, out: lp })
     },
 
     forklift() {
-      // Cheeky short double electric forklift horn ("Tut tut")
-      const t = now(), out = route(0, spaceWet(.3), 1), bp = filterNode('bandpass', 1500, 1.5, out)
-      for (const at of [0, .18]) {
-        tone(640, { type: 'square', t: t + at, a: .008, d: .11, vol: .038, out: bp })
-        tone(805, { type: 'square', t: t + at, a: .008, d: .11, vol: .03, out: bp })
+      // Polite short double electric forklift horn ("Tut tut")
+      const t = now(), out = route(0, spaceWet(.26), 1), bp = filterNode('bandpass', 1200, 1.1, out)
+      for (const at of [0, .19]) {
+        tone(620, { type: W.brass, t: t + at, a: .012, d: .11, vol: .038, out: bp })
+        tone(780, { type: W.brass, t: t + at, a: .012, d: .11, vol: .03, out: bp })
       }
     },
 
     switchgear() {
-      // High-voltage 50 Hz transformer hum & faint relay crackle
-      const t = now(), out = route(0, spaceWet(.25), 1), lp = filterNode('lowpass', 780, 1.3, out)
-      for (const [f, v] of [[50, .08], [100, .06], [150, .04], [250, .02]]) {
-        tone(f, { type: 'sawtooth', t, a: .04, d: .95, vol: v, out: lp })
+      // Calm 50 Hz high-voltage transformer hum & faint relay click
+      const t = now(), out = route(0, spaceWet(.22), 1), lp = filterNode('lowpass', 380, 1.0, out)
+      for (const [f, v] of [[50, .068], [100, .048], [150, .028]]) {
+        tone(f, { type: W.warm, t, a: .05, d: .95, vol: v, out: lp })
       }
-      noise({ t: t + .12, a: .004, d: .07, vol: .06, f: 4200, q: 3.5, out })
+      noise({ t: t + .14, a: .005, d: .055, vol: .032, f: 2200, q: 2.0, out })
     },
 
     campfire() {
-      const t = now(), out = route(0, .15, 1)
-      noise({ buf: brownBuf, t, a: .08, d: .9, vol: .14, type: 'lowpass', f: 320, out })
-      for (let i = 0; i < 8; i++) {
-        noise({ t: t + i * .1 + random() * .07, a: .001, d: .018, vol: rand(.03, .08), f: rand(2600, 5200), q: 2.8, out })
+      const t = now(), out = route(0, .14, 1)
+      noise({ buf: brownBuf, t, a: .09, d: .9, vol: .12, type: 'lowpass', f: 280, out })
+      for (let i = 0; i < 7; i++) {
+        noise({ t: t + i * .11 + random() * .07, a: .002, d: .018, vol: rand(.022, .052), f: rand(1650, 2900), q: 1.8, out })
       }
     },
 
     lathe() {
-      const t = now(), out = route(0, spaceWet(.22), 1), bp = filterNode('bandpass', 620, 1.6, out)
-      tone(125, { type: 'sawtooth', t, a: .18, d: .85, vol: .065, to: 185, glide: .4, out: bp })
-      noise({ t: t + .1, a: .12, d: .7, vol: .05, f: 2400, to: 3200, q: 2.5, out })
+      const t = now(), out = route(0, spaceWet(.2), 1), bp = filterNode('bandpass', 520, 1.2, out)
+      tone(120, { type: W.warm, t, a: .2, d: .85, vol: .055, to: 175, glide: .42, out: bp })
+      noise({ t: t + .12, a: .14, d: .68, vol: .036, f: 1650, to: 2150, q: 1.6, out })
     },
 
     bubble() {
-      const t = now(), out = route(0, spaceWet(.16), 1)
+      const t = now(), out = route(0, spaceWet(.14), 1)
       for (let i = 0; i < 6; i++) {
-        const f = rand(380, 880)
-        tone(f, { t: t + i * .11 + random() * .06, a: .004, d: .065, vol: .038, to: f * 1.9, glide: .055, out })
+        const f = rand(360, 780)
+        tone(f, { t: t + i * .11 + random() * .06, a: .006, d: .065, vol: .03, to: f * 1.8, glide: .055, out })
       }
     },
 
     pumphouse() {
-      // Single echoing drop in a damp 1987 concrete cellar
-      const t = now(), out = route(rand(-.2, .2), .75, 1)
-      for (const [at, f, v] of [[0, 920, .065], [.55, 780, .05]]) {
-        tone(f, { t: t + at, a: .002, d: .08, vol: v, to: f * 1.75, glide: .05, out })
+      const t = now(), out = route(rand(-.2, .2), .72, 1)
+      for (const [at, f, v] of [[0, 860, .048], [.55, 740, .038]]) {
+        tone(f, { t: t + at, a: .003, d: .075, vol: v, to: f * 1.65, glide: .048, out })
       }
     },
 
     peephole() {
-      // Hot puff of 350°C furnace roar when peering in
-      const t = now(), out = route(0, .35, 1)
-      noise({ buf: brownBuf, t, a: .06, d: .85, vol: .32, type: 'lowpass', f: 260, to: 520, out })
-      noise({ t: t + .04, a: .08, d: .7, vol: .08, f: 1100, q: .8, out })
+      const t = now(), out = route(0, .32, 1)
+      noise({ buf: brownBuf, t, a: .07, d: .85, vol: .26, type: 'lowpass', f: 240, to: 440, out })
+      noise({ t: t + .05, a: .09, d: .68, vol: .065, f: 860, q: .75, out })
     },
 
     crudepumps() {
       // "Fyra pumpar, fyra toner. Tillsammans blir det nästan Finlandia"
-      const t = now(), out = route(0, .38, 1), lp = filterNode('lowpass', 540, 1.4, out)
-      for (const [f, at] of [[116.5, 0], [130.8, .22], [146.8, .44], [130.8, .66]]) {
-        tone(f, { type: 'sawtooth', t: t + at, a: .03, d: .26, vol: .055, out: lp })
+      const t = now(), out = route(0, .34, 1), lp = filterNode('lowpass', 420, 1.0, out)
+      for (const [f, at] of [[116.5, 0], [130.8, .23], [146.8, .46], [130.8, .69]]) {
+        tone(f, { type: W.brass, t: t + at, a: .035, d: .26, vol: .048, out: lp })
       }
     },
 
     water() {
-      const t = now(), out = route(0, spaceWet(.2), 1)
-      noise({ t, a: .04, d: .65, vol: .09, type: 'bandpass', f: 2400, to: 1600, q: .9, out })
+      const t = now(), out = route(0, spaceWet(.18), 1)
+      noise({ t, a: .05, d: .65, vol: .07, type: 'bandpass', f: 1650, to: 1150, q: .8, out })
       for (let i = 0; i < 4; i++) {
-        const f = rand(720, 1300)
-        tone(f, { t: t + .1 + i * .12, a: .003, d: .05, vol: .028, to: f * 1.6, glide: .04, out })
+        const f = rand(640, 1120)
+        tone(f, { t: t + .1 + i * .12, a: .004, d: .05, vol: .022, to: f * 1.55, glide: .04, out })
       }
     },
 
-    // Micro ambient accents called periodically by oilsound.js (thermal steel creak, owls, gulls, drips, relays)
+    // ----- Subtle Real-World Ambient Micro-Events (called by oilsound.js) -----
     steelCreak(pan = 0, vol = .5) {
-      const t = now(), out = route(pan, .55, vol)
-      const f = rand(180, 340)
-      const bp = filterNode('bandpass', f * 2.2, 5, out)
-      tone(f, { type: 'sawtooth', t, a: .12, d: .85, vol: .028, to: f * rand(.78, 1.16), out: bp })
-      noise({ t: t + .05, a: .1, d: .45, vol: .02, f: rand(1200, 2100), q: 3, out })
+      const t = now(), out = route(pan, .5, vol)
+      const f = rand(170, 290)
+      const bp = filterNode('bandpass', f * 2.0, 2.8, out)
+      tone(f, { type: W.warm, t, a: .16, d: .85, vol: .024, to: f * rand(.82, 1.12), out: bp })
+      noise({ t: t + .06, a: .12, d: .42, vol: .015, f: rand(850, 1450), q: 1.8, out })
     },
 
     distantOwl(pan = 0, vol = .6) {
-      const t = now(), out = route(pan, .4, vol)
-      tone(375, { t, a: .07, d: .36, vol: .048, to: 352, out })
-      tone(378, { t: t + .58, a: .08, d: .72, vol: .055, to: 342, out })
+      const t = now(), out = route(pan, .38, vol)
+      tone(370, { t, a: .08, d: .36, vol: .038, to: 348, out })
+      tone(374, { t: t + .58, a: .09, d: .72, vol: .044, to: 338, out })
     },
 
     distantGull(pan = 0, vol = .5) {
-      const t = now(), out = route(pan, .38, vol)
-      const base = rand(1480, 1820)
+      const t = now(), out = route(pan, .38, vol), lp = filterNode('lowpass', 2200, .7, out)
+      const base = rand(1220, 1500)
       for (let i = 0; i < 2; i++) {
-        const s = t + i * .32
-        const o = tone(base, { t: s, a: .02, d: .24, vol: .035, to: base * .64, glide: .24, out })
+        const s = t + i * .34
+        const o = tone(base, { t: s, a: .028, d: .24, vol: .024, to: base * .66, glide: .24, out: lp })
         if (o) {
           const lfo = ctx.createOscillator(), lg = ctx.createGain()
-          lfo.frequency.value = 36; lg.gain.value = 60
+          lfo.frequency.value = 30; lg.gain.value = 42
           lfo.connect(lg).connect(o.frequency); lfo.start(s); lfo.stop(s + .3)
         }
       }
     },
 
-    vaultDrip(pan = 0, vol = .55) {
-      const t = now(), out = route(pan, .95, vol)
-      const f = rand(760, 1420)
-      tone(f, { t, a: .002, d: .065, vol: .048, to: f * 1.85, glide: .045, out })
+    vaultDrip(pan = 0, vol = .5) {
+      const t = now(), out = route(pan, .9, vol)
+      const f = rand(720, 1250)
+      tone(f, { t, a: .003, d: .06, vol: .036, to: f * 1.75, glide: .045, out })
     },
 
     controlRelay(pan = 0) {
-      const t = now(), out = route(pan, .12, .55)
-      noise({ t, a: .001, d: .012, vol: .04, f: rand(2600, 3800), q: 4, out })
+      const t = now(), out = route(pan, .1, .45)
+      noise({ t, a: .002, d: .012, vol: .026, f: rand(1850, 2650), q: 2.2, out })
     },
 
     distantThunder(pan = 0) {
-      const t = now() + rand(1.4, 3.0), out = route(pan, .65, 1)
+      const t = now() + rand(1.4, 3.0), out = route(pan, .62, 1)
       for (let i = 0; i < 4; i++) {
-        noise({ buf: brownBuf, t: t + i * .45, type: 'lowpass', f: 300 - i * 52, to: 58, q: 1.3, a: .08 + i * .12, d: 3.1 + i * .5, vol: .58 / (1 + i * .4), out })
+        noise({ buf: brownBuf, t: t + i * .45, type: 'lowpass', f: 260 - i * 44, to: 55, q: 1.1, a: .1 + i * .12, d: 3.1 + i * .5, vol: .46 / (1 + i * .4), out })
       }
     },
   }

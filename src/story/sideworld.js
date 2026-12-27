@@ -178,7 +178,7 @@ export function createSideWorld(K, hooks) {
           tubIn.t = 0; tubIn.dropped = false
           Object.assign(tubIn.from, { x: eye ? eye.x : me.x, y: eye ? eye.y : me.y + 1.66, z: eye ? eye.z : me.z, yaw: me.yaw, pitch: me.pitch })
           Object.assign(tubIn.seat, { x: o.x - o.tx * TUB.back, y: o.y - TUB.eye, z: o.z - o.tz * TUB.back, yaw: seatYaw, pitch: -.1 })
-          tubClimbIn(0, tubIn.from, tubIn.seat, tubIn.now); sound('step', 'grating')
+          tubClimbIn(0, tubIn.from, tubIn.seat, tubIn.now)
         }
         return true
       }

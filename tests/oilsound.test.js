@@ -1,12 +1,13 @@
 // Level 1 (Välkommen till familjen) audio redesign tests: pure spatial acoustics (world/oil/oillisten.js),
-// synthetic reverb impulse responses, continuous soundscape beds, exterior occlusion, cult choir phrasing,
-// full redesigned foley/SFX suite (audio/oilfx.js), and complete node disposal (audio/oilsound.js).
+// true 1/f pink-noise synthesis, smooth PeriodicWave harmonics, synthetic reverb impulse responses,
+// continuous soundscape beds, exterior occlusion, cult choir phrasing, silent player movement (zero
+// player-body footsteps/jumps/climbs), natural SFX library (audio/oilfx.js), and complete node disposal.
 import { describe, expect, test } from 'bun:test'
-import { buildImpulse, createOilAudio } from '../src/audio/oilsound.js'
+import { buildImpulse, buildPinkNoise, createOilAudio } from '../src/audio/oilsound.js'
 import { HALL } from '../src/world/oil/oilcult.js'
-import { CONTROL, POND, lift, pondTop, storyGround } from '../src/world/oil/oilground.js'
+import { CONTROL, lift, storyGround } from '../src/world/oil/oilground.js'
 import { OFFICE } from '../src/world/oil/oilkeys.js'
-import { createOilListener, panTo, spatialOf, surfaceAt } from '../src/world/oil/oillisten.js'
+import { bikeSurfaceAt, createOilListener, panTo, spatialOf } from '../src/world/oil/oillisten.js'
 import { FLARE_AT, GATE_AT, SPAWN } from '../src/world/oil/oilplan.js'
 import { LIFT } from '../src/world/oil/oilside.js'
 import { STORE } from '../src/world/oil/oilstory.js'
@@ -43,13 +44,17 @@ function fakeAudio() {
       const data = Array.from({ length: ch }, () => new Float32Array(len))
       return { numberOfChannels: ch, length: len, getChannelData: i => data[i] }
     },
+    createPeriodicWave(real, imag) {
+      return { real, imag, periodic: true }
+    },
     createGain: () => node('gain', { gain: param(1) }),
-    createBiquadFilter: () => node('filter', { type: 'lowpass', frequency: param(1000), Q: param(1) }),
+    createBiquadFilter: () => node('filter', { type: 'lowpass', frequency: param(1000), Q: param(1), gain: param(0) }),
     createStereoPanner: () => node('panner', { pan: param(0) }),
     createConvolver: () => node('convolver', { buffer: null }),
     createOscillator() {
       const o = node('osc', {
-        type: 'sine', frequency: param(440), detune: param(0), started: false, stopped: null,
+        type: 'sine', wave: null, frequency: param(440), detune: param(0), started: false, stopped: null,
+        setPeriodicWave(w) { o.type = 'custom'; o.wave = w },
         start() { o.started = true },
         stop(t = 0) { o.stopped = t },
       })
@@ -71,7 +76,7 @@ function fakeAudio() {
   return { ctx, bus: { ctx, sfx, amb, noise, brown }, sources, nodes, params }
 }
 
-describe('oillisten spatial acoustics & surface classification', () => {
+describe('oillisten spatial acoustics & environment classification', () => {
   test('panTo follows right-handed yaw signs on both left and right sides', () => {
     // Facing north (yaw = 0): right is (+1, 0) = +x
     expect(panTo(0, 0, 1, 0, 20, 0)).toBeCloseTo(1, 3)
@@ -94,18 +99,18 @@ describe('oillisten spatial acoustics & surface classification', () => {
     expect(near.pan).toBeGreaterThan(.8)
   })
 
-  test('classifies every major acoustic space, occlusion, room tone, and foot surface', () => {
+  test('classifies every major acoustic space, occlusion, room tone, and bike tyre surface', () => {
     storyGround(true)
     const L = createOilListener({ steams: [{ x: 10, y: 2, z: 10 }], hasBurner: true, day: false })
 
-    // 1. Outdoor refinery road vs verge
+    // 1. Outdoor refinery road vs verge (bicycle tyre surface)
     const s1 = L.sample({ eye: { x: SPAWN.x, y: 1.7, z: SPAWN.z }, yaw: 0 })
     expect(s1.space).toBe('outdoor')
     expect(s1.reverb).toBe('yard')
     expect(s1.occlusion).toBe(0)
     expect(s1.plant.level).toBeGreaterThan(.15)
-    expect(surfaceAt(GATE_AT.x + 9, GATE_AT.z, 0)).toBe('asphalt')
-    expect(surfaceAt(SPAWN.x, SPAWN.z, 0)).toBe('grass')
+    expect(bikeSurfaceAt(GATE_AT.x + 9, GATE_AT.z)).toBe('asphalt')
+    expect(bikeSurfaceAt(SPAWN.x, SPAWN.z)).toBe('grass')
 
     // Zero-allocation reuse of scape object
     const s1b = L.sample({ eye: { x: SPAWN.x + 1, y: 1.7, z: SPAWN.z }, yaw: 0 })
@@ -117,7 +122,6 @@ describe('oillisten spatial acoustics & surface classification', () => {
     expect(sHigh.space).toBe('high')
     expect(sHigh.wind.high).toBeGreaterThan(.8)
     expect(sHigh.flare.level).toBeGreaterThan(.7)
-    expect(surfaceAt(fl.x, fl.z, fl.y - 1.6)).toBe('grating')
 
     // 3. Inside Warehouse 5 (Lager 5): cavernous metal hall & roof rain
     const wx = (STORE.x0 + STORE.x1) / 2, wz = (STORE.z0 + STORE.z1) / 2
@@ -127,22 +131,19 @@ describe('oillisten spatial acoustics & surface classification', () => {
     expect(sWh.room.kind).toBe('warehouse')
     expect(sWh.occlusion).toBeGreaterThan(.6)
     expect(sWh.rain.roof).toBeGreaterThan(.8)
-    expect(surfaceAt(wx, wz, 0)).toBe('concrete')
 
     // 4. Inside Control Building
     const sCtrl = L.sample({ eye: { x: CONTROL.x, y: lift(CONTROL.x, CONTROL.z) + 1.8, z: CONTROL.z }, yaw: 0 })
     expect(sCtrl.space).toBe('indoor')
     expect(sCtrl.room.kind).toBe('control')
     expect(sCtrl.occlusion).toBeGreaterThan(.7)
-    expect(surfaceAt(CONTROL.x, CONTROL.z, lift(CONTROL.x, CONTROL.z) + .2)).toBe('tile')
 
-    // 5. Inside 1987 Old Office (wood floor, dry room)
+    // 5. Inside 1987 Old Office (dry room)
     const oy = lift(OFFICE.x, OFFICE.z) + OFFICE.floor
     const sOld = L.sample({ eye: { x: OFFICE.x, y: oy + 1.7, z: OFFICE.z }, yaw: 0 })
     expect(sOld.space).toBe('oldoffice')
     expect(sOld.reverb).toBe('dry')
     expect(sOld.room.kind).toBe('oldoffice')
-    expect(surfaceAt(OFFICE.x, OFFICE.z, oy + .05)).toBe('wood')
 
     // 6. Van cab interior vs chase camera exterior
     const van = { kind: 'van', x: SPAWN.x, y: 0, z: SPAWN.z, v: 10 }
@@ -153,10 +154,7 @@ describe('oillisten spatial acoustics & surface classification', () => {
     expect(sChase.space).toBe('outdoor')
     expect(sChase.occlusion).toBe(0)
 
-    // 7. Abandoned crude-oil settling pond
-    expect(surfaceAt(POND.x, POND.z, pondTop() - .6)).toBe('oil')
-
-    // 8. Subterranean Cult Hall (stone vault, refinery completely silenced, abyss + choir active)
+    // 7. Subterranean Cult Hall (stone vault, refinery completely silenced, abyss + choir active)
     const mission = {
       under: true,
       cult: { open: true, dark: false, kneeling: false, knelt: 0, bow: 0, power: 1 },
@@ -171,9 +169,8 @@ describe('oillisten spatial acoustics & surface classification', () => {
     expect(sCult.flare.level).toBe(0)
     expect(sCult.cult.level).toBeGreaterThan(.6)
     expect(sCult.cult.abyss).toBeGreaterThan(.4)
-    expect(surfaceAt(HALL.x, HALL.z, HALL.y)).toBe('stone')
 
-    // 9. Candles blown out in the cult hall -> choir cuts to 0 while dark flag stays true
+    // 8. Candles blown out in the cult hall -> choir cuts to 0 while dark flag stays true
     mission.cult.dark = true
     const sDark = L.sample({ eye: { x: HALL.x, y: HALL.y + 1.7, z: HALL.z }, yaw: 0, mission })
     expect(sDark.cult.level).toBe(0)
@@ -216,7 +213,26 @@ describe('oillisten spatial acoustics & surface classification', () => {
   })
 })
 
-describe('oilsound engine, reverb bank, choir phrasing, SFX library, and clean disposal', () => {
+describe('oilsound natural engine, pink noise, reverb bank, SFX library, and clean disposal', () => {
+  test('buildPinkNoise produces finite, warm 1/f-tilted noise without harsh white fizz', () => {
+    const { ctx } = fakeAudio()
+    const buf = buildPinkNoise(ctx, 1)
+    expect(buf.numberOfChannels).toBe(1)
+    expect(buf.length).toBe(ctx.sampleRate)
+    const d = buf.getChannelData(0)
+    let lowE = 0, highE = 0, lp = 0
+    for (let i = 1; i < d.length; i++) {
+      expect(Number.isFinite(d[i])).toBe(true)
+      lp = lp * .92 + d[i] * .08
+      const hp = d[i] - d[i - 1]
+      lowE += lp * lp
+      highE += hp * hp
+    }
+    expect(lowE).toBeGreaterThan(.5)
+    // True pink noise carries significantly more warm low-frequency energy than sample-to-sample hiss
+    expect(lowE).toBeGreaterThan(highE * .25)
+  })
+
   test('buildImpulse creates finite stereo non-zero impulse responses for all three spaces', () => {
     const { ctx } = fakeAudio()
     for (const kind of ['yard', 'metal', 'stone']) {
@@ -236,7 +252,7 @@ describe('oilsound engine, reverb bank, choir phrasing, SFX library, and clean d
     }
   })
 
-  test('stays idle when audio is locked/muted, builds lazily, crossfades spaces, and disposes every source', () => {
+  test('stays idle when muted, builds lazily with soft waveforms, stays silent on player movement, and disposes cleanly', () => {
     let unlocked = false
     const fake = fakeAudio()
     const engine = createOilAudio(() => unlocked ? fake.bus : null)
@@ -269,8 +285,8 @@ describe('oilsound engine, reverb bank, choir phrasing, SFX library, and clean d
       fake.ctx.currentTime += .2
       engine.update(L.sample({ eye: { x: HALL.x, y: HALL.y + 1.7, z: HALL.z + 3 }, yaw: 0, mission }), .2)
     }
-    expect(engine.levels().cult).toBeGreaterThan(.15)
-    expect(engine.levels().abyss).toBeGreaterThan(.08)
+    expect(engine.levels().cult).toBeGreaterThan(.1)
+    expect(engine.levels().abyss).toBeGreaterThan(.06)
     expect(engine.levels().plant).toBe(0)
 
     // Kneel + bow, then candles blown out -> dread sub-pulse turns on, choir drops to 0
@@ -279,7 +295,7 @@ describe('oilsound engine, reverb bank, choir phrasing, SFX library, and clean d
     mission.cult.kneeling = false; mission.cult.bow = 0; mission.cult.dark = true
     engine.update(L.sample({ eye: { x: HALL.x, y: HALL.y + 1.7, z: HALL.z + 3 }, yaw: 0, mission }), .1)
     expect(engine.levels().cult).toBe(0)
-    expect(engine.levels().dread).toBeGreaterThan(.1)
+    expect(engine.levels().dread).toBeGreaterThan(.08)
 
     // Braking tanker triggers one-shot airBrake on rising edge
     const beforeBrake = fake.sources.length
@@ -292,11 +308,15 @@ describe('oilsound engine, reverb bank, choir phrasing, SFX library, and clean d
     engine.play('doorMotor', { x: STORE.x0, y: 3, z: STORE.door.z })
     expect(fake.sources.length).toBe(beforeCulled)
 
-    // Exercise every redesigned SFX in oilfx.js to verify zero throws and finite bounded envelopes
+    // Player body makes zero sound: footstep/jump/climb/kneel/wade events must be absent (no-ops)
+    const beforeBody = fake.sources.length
+    for (const name of ['step', 'land', 'grating', 'grass', 'wade', 'splash', 'oilWade', 'oilSplash', 'rung', 'kneel']) {
+      engine.play(name)
+    }
+    expect(fake.sources.length).toBe(beforeBody)
+
+    // Exercise every natural environment, story, cat, vehicle, minigame, and prop SFX
     const calls = [
-      ['step', 'asphalt'], ['step', 'concrete'], ['step', 'grating'], ['step', 'wood'],
-      ['step', 'stone'], ['step', 'tile'], ['step', 'grass'], ['step', 'oil'],
-      ['land', 'grating', 1.3], ['land', 'oil', 1.2], ['rung'], ['kneel'],
       ['doorMotor', { x: SPAWN.x + 12, y: 3, z: SPAWN.z }],
       ['slam', { x: SPAWN.x + 12, y: 3, z: SPAWN.z }],
       ['stoneGrind'], ['blowOut'], ['nearer', 1], ['nearer', 5], ['relight'],
@@ -322,6 +342,10 @@ describe('oilsound engine, reverb bank, choir phrasing, SFX library, and clean d
       engine.play(name, ...args)
       expect(fake.sources.length, name).toBeGreaterThan(before)
     }
+
+    // Zero raw buzzing digital sawtooth or square oscillators anywhere in the level audio graph
+    const harshOscs = fake.sources.filter(s => s.kind === 'osc' && (s.type === 'sawtooth' || s.type === 'square'))
+    expect(harshOscs.length).toBe(0)
 
     // Dispose: every single looping & one-shot source has a stop time, root buses disconnected, inactive
     engine.dispose()
