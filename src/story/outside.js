@@ -8,7 +8,7 @@ import { WORKER_MOUTH as MOUTH } from '../assets/people/worker.js'
 import { part, merge, mesh } from '../world/kit.js'
 import { walkerYaw } from '../world/walk.js'
 import { CAR, CARS, HOME_SLOTS } from './cars.js'
-import { HOLE, OIL_PARKED, SMOKERS, START, START_T, TRAVEL, createOuting, homeAt } from './drive.js'
+import { HOLE, OIL_PARKED, SMOKERS, START, START_T, TRAVEL, createOuting, homeAt, waitsByHole } from './drive.js'
 
 export { HOLE }
 const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise: .4, drift: .2, spread: .04, alpha: .5 }
@@ -43,9 +43,9 @@ export function goOutside(world, params) {
     const men = atHole({ scene, emit, ground, spots: out.men.length ? out.men : SMOKERS })
     men.show(out.men.length > 0)
     const happen = e => {
-      // (the film is the page's: nightfall.js. It has the view black before 'night', and stops the world here then)
+      // (the film is the page's: nightfall.js. It has the view black before 'night', and then leaves here for the refinery behind it)
       if (e === 'film') tellParent({ film: 'fade' })
-      if (e === 'night') tellParent({ film: 'play', tod: out.tod, seen: out.seen })
+      if (e === 'night') { const cars = world.cars(), kind = me.drive ?? CAR; gone = true; tellParent({ film: 'play', tod: out.tod, seen: out.seen, cars: { ...cars, [kind]: waitsByHole(cars[kind]) } }) }
       if (e === 'open') { men.show(false); renew() }
     }
     return guest = {

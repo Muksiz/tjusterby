@@ -13,7 +13,7 @@ import { createMapCam, MAX } from '../src/story/mapcam.js'
 import { journalOf } from '../src/story/journal.js'
 import { eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, byDay, hourOf, inbox, missionsOf, openOf, readMail, restoreStory, tickStory, unread } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste, nasteGoal } from '../src/story/naste.js'
-import { FADE, HOLE as MAP_HOLE, OIL_PARKED, SMOKERS, START, START_T, createOuting, inHole } from '../src/story/drive.js'
+import { FADE, HOLE as MAP_HOLE, OIL_PARKED, SMOKERS, START, START_T, HOLE_PARKED, createOuting, inHole, waitsByHole } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
 import { GATE_AT, ground, storyGround } from '../src/world/oil/oilground.js'
 import { buildPlan, noVansAt } from '../src/world/oil/oilplan.js'
@@ -199,6 +199,12 @@ describe('the drive to the refinery', () => {
     const n = createOuting({ tod: NIGHT_T }); expect([...run(n, 1, by, 'walk'), ...run(n, 1, by, 'drive')]).toEqual([]); expect(n.placeAt(MAP_HOLE.x, MAP_HOLE.z).id).toBe('raffinaderi')
     const w = createOuting({ seen: true }), out = []; for (let i = 0; i < 4000 && !w.open; i++) out.push(...w.step(.5, by, 'walk'))
     expect(out).toEqual(['open'])
+  })
+  test('the car waits by the hole after the film: where it was left there, else on the gravel road by it, clear of the way out', () => {
+    const near = { x: MAP_HOLE.x + 6, z: MAP_HOLE.z + 9, h: 1, board: 'main' }
+    expect(waitsByHole(near)).toBe(near)
+    for (const c of [{ ...far, h: 0, board: 'main' }, { ...near, sunk: true }, { ...near, board: 'lovisa' }, null]) expect(waitsByHole(c)).toBe(HOLE_PARKED)
+    expect(waitsByHole(HOLE_PARKED)).toBe(HOLE_PARKED); expect(Math.hypot(HOLE_PARKED.x - START.hal.x, HOLE_PARKED.z - START.hal.z)).toBeGreaterThan(3)
   })
   test('the clock stands still for everyone else: at the start, on the way, and away from the hole', () => {
     const o = createOuting(); run(o, 900, far, 'drive'); expect(o.tod).toBe(START_T)

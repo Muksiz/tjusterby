@@ -213,7 +213,7 @@ async function go(to) {
   if (busy) return
   busy = true; keys.clear()
   const ok = await switcher.enter(to)
-  if (ok) { const p = switcher.place; if (p.frame) { lock.want(false); p.focus() } else if (!intro.on) lock.want(true) }
+  if (ok) { const p = switcher.place; if (p.frame) { lock.want(false); p.focus() } else if (!filming()) lock.want(true) }
   if (ok && !backTo) arrived(to)
   backTo = null
   busy = false
@@ -268,12 +268,18 @@ async function buildSwim() {
 function leaveSwim() {
   save(); leaveFor('ute', 'simhall')
 }
-// The film in which night falls (nightfall.js), over the map, which stands still meanwhile
+// The film in which night falls (nightfall.js): the map is left behind it, and the refinery loaded, in through the hole
 const nightfall = createNightfall({
-  reduce, volume: () => level(prefs.vol.master), stop: hold,
-  go(esc) { escAt = esc; goOn() },
-  done() { film = false },
+  reduce, volume: () => level(prefs.vol.master),
+  leave() { hold(); wayIn = 'hal'; go('raffinaderi') },
+  over(esc) { release(); filmOver(esc) },
 })
+// a film with a place loaded behind it is over: the mouse is the game's, once the Esc that ended it is up (and once the place is there: go)
+function filmOver(esc) {
+  last = tick = performance.now()
+  if (esc) lock?.escHeld(esc)
+  if (!busy && !pc.open && !menuUp() && switcher.place && !switcher.place.frame) lock.want(true)
+}
 // The films of Arkivet 1975 (films.js), over the place the player is in, which stands still meanwhile
 const films = createFilms({
   reduce, volume: () => level(prefs.vol.master),
@@ -292,7 +298,7 @@ function heardOutside(m) {
   if (m.fps !== undefined) return text(fpsBox, `${m.fps} fps`)
   // (kept at once: it never plays again, however this ends)
   if (m.film === 'fade') { film = S.missions.naste.nightfall = true; save(); nightfall.fade() }
-  if (m.film === 'play') nightfall.play()
+  if (m.film === 'play') { for (const k in m.cars) place(S, k, m.cars[k]); nightfall.play() }
   if (m.tod !== undefined) { S.tod = m.tod; if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() } }
   if (m.seen && !S.missions.naste.nightfall && !S.missions.naste.done) nightfall.ready()
   // (asked for while the veil is still going up, it is done after)
@@ -361,8 +367,8 @@ function frame(now) {
   const p = switcher.place
   countFrame(now, p)
   vanSound.update(p?.motor ?? null)
-  // (the room built behind the film waits for it to end, once its first frames are drawn)
-  if (intro.on && !settling) return
+  // (the place built behind a film waits for it to end, once its first frames are drawn)
+  if ((intro.on || nightfall.on) && !settling) return
   // (behind the computer's window there is nothing to see: the room waits)
   if (!p || p.frame || pc.open || api.paused || still()) return
   clock += dt
@@ -647,10 +653,5 @@ async function boot() {
   await Promise.all([go(at).then(() => { starting = false }), document.fonts.load('600 20px Rubik').catch(() => {})])
   switcher.place?.refreshScreen?.()
 }
-// (the film over: the mouse is the game's, once the Esc that ended it is up)
-intro.over.then(() => {
-  last = tick = performance.now()
-  if (intro.escAt) lock?.escHeld(intro.escAt)
-  if (!busy && !pc.open && !menuUp() && switcher.place && !switcher.place.frame) lock.want(true)
-})
+intro.over.then(() => filmOver(intro.escAt))
 boot()

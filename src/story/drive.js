@@ -48,6 +48,12 @@ export const inHole = (x, z) => Math.abs(x - HOLE.x) < HOLE.w / 2 + .1 && z < HO
 const poolDoor = () => { const [x, z] = bathDoor(); return { x, z } }
 export const homeAt = [homeLocalToWorld(PLAYER_HOME.door.u, PLAYER_HOME.door.v), 12]
 
+// Where the car waits while the player is inside after the film: where it was left, if that is by the hole, else at the end of
+// the gravel road there, near where the film has it (cinematics/nightfall/plan.js park), so that it is there on the way out
+const LEFT = 40
+export const HOLE_PARKED = { x: 857.4, z: 1754.11, h: .058, board: 'main' }
+export const waitsByHole = car => car && car.board !== 'lovisa' && !car.sunk && hypot(car.x - HOLE.x, car.z - HOLE.z) < LEFT ? car : HOLE_PARKED
+
 // how long the view takes to go black before the film (s; nightfall.js): only then is it night
 export const FADE = .5
 // The player's time out there. tod: the hour it starts at; seen: whether the men have been seen before; job: whether the
@@ -65,7 +71,7 @@ export function createOuting({ tod = START_T, seen = false, job = true, done = f
     // the men there are to see
     get men() { return done ? aside : open ? [] : SMOKERS },
     // dt seconds on; me: where the player is { x, z }, mode: 'walk', 'drive'...; what came of it: 'seen', 'film' (the view
-    // goes black for it), 'night' (behind the black, FADE later: the film can play), 'open'
+    // goes black for it), 'night' (behind the black, FADE later: the film can play, and the refinery is loaded behind it), 'open'
     step(dt, me, mode) {
       const out = []
       by = !!me && hypot(me.x - HOLE.x, me.z - HOLE.z) < SEEN

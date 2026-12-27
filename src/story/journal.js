@@ -9,7 +9,7 @@ import { GOALS, STEPS } from './swim.js'
 import { met } from './tipster.js'
 
 const missionIn = level => Object.keys(MISSIONS).find(id => MISSIONS[id].world === level)
-const mail = S => S.mails.naste ? [{ text: 'Öppna e-posten', done: S.mails.naste.read }] : []
+const mail = S => S.mails.naste ? [{ text: 'Läs e-posten', done: S.mails.naste.read }] : []
 // (there: the men by the hole have been seen, or one has been in through it)
 const there = ({ seen, begun, done }) => seen || begun || done
 const HOLE = 'Ta dig in genom hålet i staketet'
