@@ -27,7 +27,7 @@ function trisWhere(geo, keep) {
   return out
 }
 // a lamp's glass, unlit, in one colour
-const glass = (geo, hex) => { const g = geo.clone(), c = g.attributes.color, col = new THREE.Color(hex); for (let i = 0; i < c.count; i++) c.setXYZ(i, col.r, col.g, col.b); return g }
+export const glass = (geo, hex) => { const g = geo.clone(), c = g.attributes.color, col = new THREE.Color(hex); for (let i = 0; i < c.count; i++) c.setXYZ(i, col.r, col.g, col.b); return g }
 
 // a model's parts: paint; rest; lamps { front, rear } (lit, meshes of their own in the traffic); blink: its right
 // indicators (model +z), front and back, drawn mirrored (z scaled -1) for the left, lit while they blink; parked: the
@@ -80,8 +80,8 @@ const spotHash = (it, k) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 export const parkedOld = it => spotHash(it, 0) < PARKED_OLD
-// a parked car's model (its index in ROAD_MODELS)
-export const parkedModel = it => roadModel(parkedOld(it), spotHash(it, 1))
+// a parked car's model (its index in ROAD_MODELS): the one it is given (model), or by where it stands
+export const parkedModel = it => it.model ?? roadModel(parkedOld(it), spotHash(it, 1))
 
 // the paints of the cars people come to work in
 export const STAFF_COLORS = [0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a, 0xb8a27a]
@@ -93,6 +93,7 @@ export function carParts(items, opts) {
   g.userData.parkedCars = items
   for (const [k, { M }] of ROAD_MODELS.entries()) {
     const list = items.filter(it => parkedModel(it) === k)
+    if (!list.length) continue
     g.add(instanced(M.paint, MAT.vcShiny, list, opts), instanced(M.parked, MAT.vcShiny, list.map(({ color, ...it }) => it), opts))
   }
   return g

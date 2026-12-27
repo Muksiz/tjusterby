@@ -3,7 +3,7 @@
 // scripts/junctionplot.js show).
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
-import { keyOf, nodeFor, moveNode, tuneNet, movedPlaces, nodeAt, junctionList } from '../src/world/junctiontune.js'
+import { keyOf, nodeFor, moveNode, tuneNet, movedPlaces, nodeAt, junctionList, evenNodes } from '../src/world/junctiontune.js'
 import { plotSvg, tightCorners } from '../src/world/junctionplot.js'
 import { nodeShape, reachOf } from '../src/world/roadgeom.js'
 import { mainMap } from '../scripts/lib/mainmap.js'
@@ -115,5 +115,16 @@ describe('the junction list', () => {
     expect(new Set(list.map(r => r.nid)).size).toBe(list.length)
     expect(list.some(r => r.kind === 'rondell')).toBe(true)
     for (const r of list) expect(N.nodes[r.nid]).toBeTruthy()
+  })
+})
+
+describe('evenNodes', () => {
+  const road = (a, b, y0, y1) => ({ a, b, type: 'vag', pts: Array.from({ length: 11 }, (_, i) => [i * 4, 0, y0 + (y1 - y0) * i / 10]) })
+  test('a joint left lower than the roads that meet in it comes up to them; a road end off the others is eased to them', () => {
+    const N = { nodes: { n: { kind: 'plain', y: 1, x: 0, z: 0 }, p: { kind: 'plain', y: 2 }, q: { kind: 'plain', y: 2 }, r: { kind: 'plain', y: 2 } }, segs: { s1: road('n', 'p', 2, 2), s2: road('n', 'q', 2, 2), s3: road('n', 'r', 1.5, 2) } }
+    evenNodes(N)
+    expect(N.nodes.n.y).toBe(2)
+    expect(N.segs.s3.pts[0][2]).toBeCloseTo(2, 6); expect(N.segs.s3.pts.at(-1)[2]).toBeCloseTo(2, 6)
+    expect(N.segs.s1.pts.every(p => p[2] === 2)).toBe(true)
   })
 })

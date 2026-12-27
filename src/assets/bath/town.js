@@ -139,7 +139,7 @@ export function* townSteps(S, map, { low = false, autumn = false } = {}) {
     yield
   }
   for (const h of houses.old) block(h, h.h + (h.rh ?? 2) * .55)
-  for (const q of houses.sights) { const g = sight(q.id), box = new THREE.Box3().setFromObject(g); whole[sectorOf(...q.at)].model(g, spot(q.x, yAt(q.x, q.z), q.z, q.a), { foot: town.y(...q.at), seed: 90 }); block(q, box.max.y * .8); gone(g) }
+  for (const q of houses.sights) { const g = sight(q.id), box = new THREE.Box3().setFromObject(g); q.cars = g.userData.cars; whole[sectorOf(...q.at)].model(g, spot(q.x, yAt(q.x, q.z), q.z, q.a), { foot: town.y(...q.at), seed: 90 }); block(q, box.max.y * .8); gone(g) }
   if (houses.church) {
     const [x, z, a] = houses.church, g = cathedral(), tower = g.getObjectByName('bellTower'), y = yAt(x, z), at = toHere(x, z)
     if (tower) { const c = Math.cos(a), s = Math.sin(a), tx = x + tower.position.x * c + tower.position.z * s, tz = z - tower.position.x * s + tower.position.z * c, p = toHere(tx, tz); tower.position.y = yAt(tx, tz) - y; blocks.push({ x: p[0], z: p[1], w: 14, d: 14, h: 50, a: a - HALL_TURN }) }
@@ -278,5 +278,7 @@ function parkedCars(town, houses, low) {
   const r = rng(746), still = []
   for (const h of houses.near) if (still.length < (low ? 4 : 14) && h.away < 240 && r() < .4) { const t = h.a - HALL_TURN, o = (h.d / 2 + 2.4) * PER, u = (r() - .5) * h.w * PER * .5, x = h.at[0] + Math.sin(t) * o + Math.cos(t) * u, z = h.at[1] + Math.cos(t) * o - Math.sin(t) * u; if (lotD(x, z) > 4 && town.y(x, z) > RIVER + 1) still.push([x, town.y(x, z), z, t]) }
   for (let x = PARK.x0 + PARK.bay / 2; x < PARK.x1; x += PARK.bay) if (r() < .62) still.push([x, town.y(x, 46.6), 46.6 + r.range(-.2, .2), Math.PI / 2 * (r() < .7 ? 1 : -1)])
+  // (and on the lots of the shops near it)
+  for (const q of houses.sights) if (q.cars && !low) for (const c of q.cars) { const n = Math.sin(q.a), k = Math.cos(q.a), p = toHere(q.x + c.x * k + c.z * n, q.z - c.x * n + c.z * k); if (Math.hypot(...p) < 240) still.push([p[0], town.y(...p), p[1], c.ry + q.a - HALL_TURN]) }
   return still
 }

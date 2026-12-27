@@ -56,8 +56,8 @@ describe('vehicle assets', () => {
     expect(CAR_HEAD.x).toBeCloseTo(box(carLamps.front).max.x, 5); expect(CAR_HEAD.z).toBeGreaterThan(.3)
     // (parked: the two, each car in both, the paint with its colour)
     const g = carParts([{ x: 0, y: 0, z: 0, color: 0xc8312a }, { x: 5, y: 0, z: 0, color: 0x2f6fb3 }])
-    // (each model's paint, coloured, and its rest, not; the two cars between them)
-    expect(g.children.length).toBe(10); expect(g.children.filter((m, k) => k % 2 === 0).reduce((t, m) => t + m.count, 0)).toBe(2)
+    // (the paint, coloured, and the rest, not, of each model there is a car of; the two cars between them)
+    expect(g.children.length % 2).toBe(0); expect(g.children.length).toBeLessThanOrEqual(4); expect(g.children.filter((m, k) => k % 2 === 0).reduce((t, m) => t + m.count, 0)).toBe(2)
     expect(g.children.some((m, k) => k % 2 === 0 && m.instanceColor)).toBe(true); expect(g.children.some((m, k) => k % 2 === 1 && m.instanceColor)).toBe(false)
     // (a parked car has its lamps' glass, unlit, where the traffic's lamps go: no holes in its nose and tail)
     const parked = box(carParkedGeo)
@@ -83,6 +83,12 @@ describe('vehicle assets', () => {
     const share = { oktania: .3 * .25, bassat: .7 * .43, busaru: .7 * .43, baris: .3 * .33 + .7 * .14, betta: .3 * .42 }
     for (const k of Object.keys(share)) expect(Math.abs(count[k] / 400 - share[k])).toBeLessThan(.08)
     expect(carParts(items).children.map(m => m.count)).toEqual(g.children.map(m => m.count))
+  })
+  test('a parked car may be given its model; parked tankers are two meshes however many they are', async () => {
+    const { ROAD_MODELS, carParts } = await import('../src/assets/vehicles/car.js'), { parkedTankers } = await import('../src/assets/vehicles/tanker.js')
+    for (const [model, m] of ROAD_MODELS.entries()) expect(carParts([{ x: 3, y: 0, z: 8, model, color: 0xffffff }]).children[0].geometry).toBe(m.M.paint)
+    const g = parkedTankers([0, 5, 10].map(x => ({ x, y: 0, z: 0 })))
+    expect(g.children.map(m => m.count)).toEqual([3, 3])
   })
   test("the Busaru: a modern car with LED lamps only, taller than the others", async () => {
     const { CARS, ROAD_MODELS, roadModel } = await import('../src/assets/vehicles/car.js')

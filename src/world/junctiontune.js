@@ -132,3 +132,24 @@ export function junctionList(graphNodes, N) {
   }
   return out.sort((a, b) => +a.kid.slice(1) - +b.kid.slice(1))
 }
+
+// Every plain junction as high as the roads that meet in it, and they as high as each other: an edit of a road's end or of
+// its height can leave the node behind (drawn as a dip or a step across the road). Where all the ends agree the node goes
+// to them; an end that is off is eased to the others over EVEN units of its road.
+const EVEN = 16
+export function evenNodes(N) {
+  const ends = new Map()
+  for (const s of Object.values(N.segs)) for (const [id, first] of [[s.a, true], [s.b, false]]) { if (!ends.has(id)) ends.set(id, []); ends.get(id).push({ s, first, y: s.pts.at(first ? 0 : -1)[2] }) }
+  for (const [id, E] of ends) {
+    const nd = N.nodes[id]
+    if (nd?.kind !== 'plain' || nd.y == null || E.some(e => e.y == null || e.s.type === 'motorvag' || e.s.type === 'ramp')) continue
+    const ys = E.map(e => e.y).sort((a, b) => a - b), y = ys[ys.length >> 1]
+    nd.y = y
+    for (const e of E) {
+      const d = y - e.y, P = e.s.pts
+      if (Math.abs(d) < .02 || Math.abs(d) > 1) continue
+      let far = 0
+      for (let k = 0, i = e.first ? 0 : P.length - 1, was = P[i]; k < P.length && far < EVEN; k++, i += e.first ? 1 : -1) { far += Math.hypot(P[i][0] - was[0], P[i][1] - was[1]); was = P[i]; const t = Math.max(0, 1 - far / EVEN); P[i][2] += d * t * t * (3 - 2 * t) }
+    }
+  }
+}

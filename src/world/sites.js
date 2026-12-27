@@ -565,7 +565,7 @@ export function snigel(L) {
   const g = new THREE.Group()
   // (what of it is in the way: not the box round it all, canopy, sign and shop, which shut the whole forecourt)
   g.userData.solids = snigelSolids()
-    const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK, X = SNIGEL_PUMPS.X, { shop: { c: [sx, sz], size: [sw, sd] }, disc, grass } = SNIGEL_YARD
+    const Y = 0xffd21f, R = 0xe1251b, T = SNIGEL_TANK, X = SNIGEL_PUMPS.X, { shop: { c: [sx, sz], size: [sw, sd] }, grass } = SNIGEL_YARD
   // (a grass island: a light kerb round it, the grass just inside and above it)
   // (the lot's asphalt: in the light the roads' textured asphalt shows in, so the forecourt and Snigels infart, which runs
   // on into it from the roundabout, read as one surface, not a pale slab laid over the road)
@@ -580,7 +580,6 @@ export function snigel(L) {
     // tankers turning off it and onto it inside the lot (land.js snigelTankWays); on the ground levelled under it
     drape(L, T.apron, TARMAC, .5, ROAD_UP, [snigelAt, SITES.snigel], snigelApron),
     ...grass.flatMap(island),
-    part(cyl(disc, disc, .2, 40), KERB, { x: sx, y: ROAD_UP - .05, z: sz }), part(cyl(disc - .25, disc - .25, .2, 40), GRASS, { x: sx, y: ROAD_UP - .03, z: sz }),
     // (and on it, so they show over it: the pump islands, the raggare's meet bays, the tanks' lids in their yellow box)
     ...SNIGEL_PUMPS.ISLANDS.map(z => part(box(6.4, .3, 1.3), 0xb9b6ad, { x: X, z })),
     // the raggare's meet bays along the lot's west edge (SNIGEL_MEET): white lines between them

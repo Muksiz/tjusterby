@@ -10,6 +10,8 @@ import { kungsportenStores } from '../assets/buildings/kungsporten.js'
 import { manor } from '../assets/buildings/manor.js'
 import { sight } from '../assets/buildings/sights.js'
 import { SIGHTS, sightOf } from './sights.js'
+import { carParts } from '../assets/vehicles/car.js'
+import { CAR_SIZE } from './vehicles.js'
 import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh } from './kit.js'
 import {
   TANK_WHITES, HEATER_STACK, rackParts, tankFarm, bunds, sphereSet, stack, flareStack, FLARE_H, flareFlame,
@@ -27,6 +29,8 @@ import { rackRuns, bundFloor, workersOut, flareLook, flareTurn, barStep, ROADS, 
 const BANDED = [0, 3], RACK_LAMP = 14
 // from how far off the flags before the gate are seen to stir
 const FLAGS_NEAR = 140
+// the squares the cars parked on the lots are drawn by, units
+const PARK_CELL = 256
 import { workers as workerMesh } from '../assets/people/worker.js'
 import { WIND } from './particles.js'
 import { CLOTH_STEP } from './breeze.js'
@@ -62,6 +66,23 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
   g.manorObj = manorAt ? put(manor(), [manorAt[0], manorAt[1], -.04]) : null
   // Borgå's sights (sights.js), each clicked and named by its id
   g.sights = SIGHTS.map(({ id, x, z, a }) => { const m = put(sight(id), [x, z, a]); m.name = 'sight-' + id; m.userData.kind = 'sight'; m.userData.sight = id; m.scale.setScalar(sightOf(id).k ?? 1); return m })
+  // the cars parked on their lots, drawn together a square of the map at a time (again when the map editor moves a lot)
+  g.parkOnLots = () => {
+    if (g.parked) { g.remove(g.parked); g.parked.traverse(m => { if (m.isInstancedMesh) m.dispose() }) }
+    const cells = new Map(), v = new THREE.Vector3()
+    for (const m of g.sights) if (m.visible) {
+      m.updateMatrix()
+      for (const c of m.userData.cars ?? []) {
+        v.set(c.x, c.y, c.z).applyMatrix4(m.matrix)
+        const k = Math.floor(v.x / PARK_CELL) * 131071 + Math.floor(v.z / PARK_CELL), it = { x: v.x, y: v.y, z: v.z, ry: c.ry + m.rotation.y, s: CAR_SIZE, color: c.color }
+        if (cells.has(k)) cells.get(k).push(it); else cells.set(k, [it])
+      }
+    }
+    g.parked = new THREE.Group(); g.parked.name = 'parked-lots'
+    for (const list of cells.values()) g.parked.add(carParts(list))
+    g.add(g.parked)
+  }
+  g.parkOnLots()
   scene.add(g)
   return g
 }

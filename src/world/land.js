@@ -414,10 +414,10 @@ export const SNIGEL_MEET = {
 }
 // Snigel's yard (sites.js snigel(), its frame): asphalt lanes with grass between them. shop: its middle and size [x, z],
 // in the middle of the tankers' loop (SNIGEL_TANK.round: the trailer cuts in to about 7.5 from it), facing the forecourt
-// (+x) on a grass disc (disc: its radius); grass: the other islands [x0, x1, z0, z1], clear of every way across the lot
+// (+x); grass: the islands [x0, x1, z0, z1], clear of every way across the lot
 // (behind the canopy, where the shop stood; the lot's front west corner beside the raggare's way out; a strip between
 // the tankers' ways in and out along the front)
-export const SNIGEL_YARD = { shop: { c: [-27.5, .4], size: [5, 11] }, disc: 6.9, grass: [[-13.8, 13, -11.5, -4.5], [-50, -45, 9, 20], [-25, -3, 14.4, 16.2]] }
+export const SNIGEL_YARD = { shop: { c: [-27.5, .4], size: [5, 11] }, grass: [[-13.8, 13, -11.5, -4.5], [-50, -45, 9, 20], [-25, -3, 14.4, 16.2]] }
 // Snigel's pumps (sites.js snigel(), its frame): two islands along x (at z ISLANDS), a pump at each end of each side, and
 // three lanes past them (LANES), the canopy's middle at x X (west of the lot's middle, towards the raggare's bays);
 // r23 comes in from +x level with them. A car leaves r23 short of its end, drives in on the
