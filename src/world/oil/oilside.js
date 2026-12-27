@@ -204,6 +204,8 @@ export function sideOpenings(s) { s.open(LIFT.x, T.z + 2.5, LIFT.top, 1.4); s.op
 export function sideSite(s) {
   // (where nothing may grow: the bowling lane, before the board and the sauna's door)
   const L = LANE, B = RACE_BOARD, T = SAUNA; s.bare = [[L.x - 9, L.x + L.l + 3, L.z - 5, L.z + 5], [B.x - 4, B.x + 4, B.z - 2, B.z + 7], [T.x - T.r - 4, T.x + T.r + 4, T.z - T.r - 4, T.z + T.r + 8], ...BIRDS.slice(1, 3).flatMap(b => b.at.map(([x, z]) => [x - 5, x + 5, z - 4, z + 13]))]
+  // (no tree grows in the race's way)
+  RACE.forEach((a, i) => { const b = RACE[(i + 1) % RACE.length], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2); for (let k = 0; k < n; k++) { const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n; s.bare.push([x - 1.5, x + 1.5, z - 1.5, z + 1.5]) } })
   // (nor any tree where the drum swings)
   s.noTree = inRideWay
   tower(s); coffee(s); valves(s); race(s); shortcut(s); bowling(s); drums(s); sauna(s); safety(s); perches(s)

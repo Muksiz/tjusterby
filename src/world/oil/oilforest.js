@@ -204,7 +204,8 @@ export function grow(s, more = null) {
   }
   // the grass, thick by the woods' edges, thin on the open lawns
   for (let x = BOX.x0; x < BOX.x1; x += 1.7) for (let z = BOX.z0; z < BOX.z1; z += 1.7) { const px = x + r() * 1.7, pz = z + r() * 1.7; if (r() < .25 + noise(mapX(px), mapZ(pz), 5, 33) && inside(px, pz) && !inWild(px, pz, -1) && pave(px, pz) > .4 && free(px, pz)) s.plant('grass', px, hill(px, pz), pz, r.range(.5, 1.15)) }
-  deep(s, r, free, tree)
+  // (dice of its own: what is built elsewhere on the site doesn't move the stones and trees one finds one's way between here)
+  deep(s, rng(2027), free, tree)
   climbers(s, r)
 }
 // the abandoned corner. Old spruces close together, pines where it is dry, birches at the light's edge; between them moss,
