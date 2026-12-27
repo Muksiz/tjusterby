@@ -39,10 +39,11 @@ describe('the refinery', () => {
   test('a side mission is where one goes next', () => {
     const S = freshStory(), K = S.missions.naste.side, xz = ({ x, z }) => ({ x, z })
     const archive = () => get('raffinaderi', S, 'arkivet')
-    for (let n = 0; n < 7; n++) { K.films = FILMS.slice(0, n).map((f, i) => i + 1); expect(archive()).toMatchObject({ progress: n ? `${n} av 8` : '', at: xz(FILMS_AT[n]), text: FILMS[n].go, place: FILMS[n].place }) }
+    const all = FILMS.length, last = all - 1
+    for (let n = 0; n < last; n++) { K.films = FILMS.slice(0, n).map(f => f.n); expect(archive()).toMatchObject({ progress: n ? `${n} av ${all}` : '', at: xz(FILMS_AT[n]), text: FILMS[n].go, place: FILMS[n].place }) }
     // (the last: nothing is told of the hall before one has knelt in it)
-    K.films.push(7); expect(archive()).toMatchObject({ progress: '7 av 8', at: { x: CONTROL.x, z: CONTROL.z }, text: FILM_WAITS, done: false })
-    S.missions.naste.end = 'kna'; expect(archive()).toMatchObject({ at: xz(FILMS_AT[7]), text: FILMS[7].go }); K.films.push(8); expect(archive()).toMatchObject({ done: true, progress: '8 av 8' })
+    K.films.push(FILMS[last - 1].n); expect(archive()).toMatchObject({ progress: `${last} av ${all}`, at: { x: CONTROL.x, z: CONTROL.z }, text: FILM_WAITS, done: false })
+    S.missions.naste.end = 'kna'; expect(archive()).toMatchObject({ at: xz(FILMS_AT[last]), text: FILMS[last].go }); K.films.push(FILMS[last].n); expect(archive()).toMatchObject({ done: true, progress: `${all} av ${all}` })
     K.note = true; K.turned = 1; expect(get('raffinaderi', S, 'facklan').at).toEqual(xz(VALVES[1]))
     for (const cat of CAT) { K.cat = cat; whole([get('raffinaderi', S, 'bensa')]) }
   })

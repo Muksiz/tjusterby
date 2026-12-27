@@ -1,9 +1,9 @@
-// The films of Arkivet 1975 on the screen (docs/story-mode.md, Side missions): one at a time is fetched, and played over the
-// whole window by the intro's own code (intro.js showFilm: Esc, sound, a lost window). Which and when is side.js createArchive's
-// in the refinery, and the red book's at home (redbook.js). The videos are rendered for production and not in git
-// (cinematics/README.md): one that isn't there is found out before anything is seen of it.
+// The films of the refinery on the screen, those of Arkivet 1975 and the main mission's own (docs/story-mode.md): one at a time
+// is fetched, and played over the whole window by the intro's own code (intro.js showFilm: Esc, sound, a lost window). Which
+// one is n: side.js filmOf. When is side.js createArchive's and tipster.js's in the refinery, and the red book's at home
+// (redbook.js). The videos are rendered for production and not in git (cinematics/README.md): one that isn't there is found out before anything is seen of it.
 import { lift, showFilm } from './intro.js'
-import { FILMS } from './side.js'
+import { filmOf } from './side.js'
 
 // (some browsers, on phones, fetch no more than the head of a video before it is played: then so long after that it is taken as ready)
 const HEAD = 2500, FADE = 350
@@ -15,10 +15,10 @@ export function createFilms({ volume, stop, go, reduce = false, show = showFilm,
     const box = doc.createElement('div'), video = doc.createElement('video'), line = doc.createElement('p'), f = { n, box, video, state: 'hamtas', told: [] }
     const is = state => { if (f.state !== 'hamtas') return; f.state = state; for (const t of f.told.splice(0)) t(state) }
     box.className = 'cinema'; line.textContent = 'Klicka på videon för ljud'; line.hidden = true; box.append(video, line)
-    video.preload = 'auto'; video.playsInline = true; video.disablePictureInPicture = true; video.setAttribute('aria-label', FILMS[n].title)
+    video.preload = 'auto'; video.playsInline = true; video.disablePictureInPicture = true; video.setAttribute('aria-label', filmOf(n).title)
     video.addEventListener('canplay', () => is('finns')); video.addEventListener('error', () => is('saknas'))
     video.addEventListener('loadedmetadata', () => setTimeout(() => is('finns'), HEAD))
-    video.src = base + FILMS[n].file
+    video.src = base + filmOf(n).file
     return f
   }
   // (a video goes on being fetched for as long as it has its address)
@@ -42,7 +42,7 @@ export function createFilms({ volume, stop, go, reduce = false, show = showFilm,
         doc.activeElement?.blur()
         doc.body.append(box)
         box.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: reduce ? 1 : FADE, easing: 'ease-in' })
-        film = show(box, FILMS[n].file, volume())
+        film = show(box, filmOf(n).file, volume())
         await film.over
       } finally {
         const old = now

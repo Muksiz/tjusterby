@@ -4,6 +4,7 @@
 // said here. No DOM, no three.js (tests/wayfind.test.js).
 import { GATE_AT, CONTROL } from '../world/oil/oilground.js'
 import { BIRDS, FILMS_AT, HIDES, LANE, POSTERS, RACE, SAUNA_THINGS, FAULTS } from '../world/oil/oilside.js'
+import { CLOTHES, DOOR, GUARD, SEAT, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { spotGoals } from '../world/oil/oilway.js'
 import { FLOAT, PORTALS, ROOMS, SPOTS, poolAt } from '../world/bath/bathplan.js'
@@ -11,6 +12,7 @@ import { activitiesOf } from './activities.js'
 import { metThem } from './naste.js'
 import { filmWaits, nextFilm } from './side.js'
 import { DRAINS } from './swim.js'
+import { met } from './tipster.js'
 
 // ---------- what is followed ----------
 // S.follow: { level: the activity's id }, as chosen in Dagbok. Otherwise the main mission, and once that is done or leads
@@ -23,9 +25,7 @@ export function followed(S, level, at = null) {
 }
 
 // ---------- the refinery ----------
-// by the sheets of steel at the quay, where one comes nearest to Eagle S on the ground; and the spot on the warehouse's roof
-// that she is seen best from
-export const QUAY = { x: 292, z: 38, y: null, r: 3 }
+// the spot on the warehouse's roof that Eagle S is seen best from
 export const EDGE = { x: STORE.x1 - .9, z: STORE.z0 + 12, y: STORE.h, r: 1 }
 const EXITS = [{ x: HOLE.x, z: HOLE.z - 1.4, y: null, r: 1 }, { x: GATE_AT.x + 1, z: GATE_AT.z, y: null, r: 2 }]
 const near = ({ x, z }, r, y = null) => ({ x, z, y, r })
@@ -34,7 +34,9 @@ function mission(M) {
   if (M.step === 'lager') return [near(LADDER, 2, STORE.h)]
   if (M.photos.skepp) return metThem(M) ? EXITS : [M.cult === 'tomt' || M.cult === 'mote' ? { spot: 'kna' } : { spot: 'seat', by: CONTROL }]
   if (M.step !== 'in') return [EDGE]
-  return [M.tried ? { x: STORE.x0 + 6.5, z: STORE.door.z, y: null, r: .8 } : QUAY]
+  // (to the whistleblower, whom one follows from there; in the changing room to what is next; and to the night guard)
+  if (!met(M)) return [M.tip === 'torn' ? near(WAITS, 1.6, WAITS.y) : M.tip === 'rum' ? near({ x: CLOTHES.x, z: CLOTHES.z + .9 }, .5) : M.tip === 'klader' ? near({ x: SEAT.x - .9, z: SEAT.z }, .5) : near({ x: DOOR.x, z: DOOR.z + 1.3 }, .6)]
+  return [M.open ? { x: STORE.x0 + 6.5, z: STORE.door.z, y: null, r: .8 } : near({ x: GUARD.x - 1.6, z: GUARD.z }, 1)]
 }
 const left = (all, have) => all.filter(q => !have.includes(q.id))
 const SIDE = {
