@@ -37,7 +37,7 @@ export function buildSpray(S) {
     fallMat.colorNode = vec4(vec3(.8, .95, .97).mul(S.irradiance).mul(strands.mul(.42).add(.12)), 1)
     fallMat.opacityNode = body.mul(.66).add(.12).mul(smoothstep(0, .6, air.y)).mul(smoothstep(.2, .8, positionView.z.negate()))
   }
-  const room = id => rooms[id] ??= (() => { const g = new THREE.Group(); g.visible = false; group.add(g); return g })()
+  const room = id => rooms[id] ??= (() => { const g = new THREE.Group(); group.add(g); return g })() // (seen until the first frame, so that its shaders are made behind the veil and not at the first turn of the head)
   for (const [id, L] of Object.entries(sheets)) {
     const g = new THREE.BufferGeometry(), n = L.pos.length / 3
     g.setAttribute('position', new THREE.Float32BufferAttribute(L.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(L.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(L.uv, 2)); g.setAttribute('air', new THREE.Float32BufferAttribute(L.air, 2)); g.setAttribute('color', new THREE.BufferAttribute(new Uint16Array(n * 4).fill(2184), 4, true)); g.setIndex(L.idx); probeCoords(g, id)
@@ -61,7 +61,7 @@ export function buildSpray(S) {
   const burst = {}
   for (const [id, x, z] of [['dBastu', -24.65, 8.4], ['hBastu', -31.85, 8.4]]) burst[id] = [0, 1, 2, 3].map(i => cloud(id, x + (i - 1.5) * .5, UP + 1.6 + i * .22, z + (i % 2 - .5) * .7, 2.4, 0, .5, [.95, .8, .66]))
   // the jet of a shower: a cone of strands from the head, set wherever one is running
-  const jet = new THREE.Group(); jet.visible = false
+  const jet = new THREE.Group()
   { const g = new THREE.CylinderGeometry(.1, .3, 2.05, 28, 1, true), n = g.attributes.position.count, U = g.attributes.uv; for (let i = 0; i < n; i++) U.setXY(i, U.getX(i) * 3.4, (1 - U.getY(i)) * 2.05); g.setAttribute('air', new THREE.Float32BufferAttribute(Array.from({ length: n * 2 }, (_, i) => i % 2 ? 1 : .5), 2)); g.setAttribute('color', new THREE.BufferAttribute(new Uint16Array(n * 4).fill(2184), 4, true)); probeCoords(g, 'dDusch'); own.push(g); for (const s of [1, .62, .3]) { const m = new THREE.Mesh(g, fallMat); m.scale.set(s, 1, s); m.position.y = 1.13; m.rotation.y = s * 5; m.renderOrder = 7; jet.add(m) } }
   group.add(jet)
   return {

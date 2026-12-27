@@ -5,7 +5,7 @@ import { COLUMNS, DECKS, PORTALS, POOLS, ROOMS, ROTUNDA, SPIRAL, STAIRS, TOP, UP
 import { archTop, circle, grow, rect } from '../../world/bath/bathshapes.js'
 import { LAMPS } from '../../world/bath/bathlight.js'
 import { bevel, drum, pipe, ring, rod, slab } from '../home/pieces.js'
-import { archCuts, reveal, rim, triangulate, tuck, wall } from './kit.js'
+import { along, archCuts, reveal, rim, triangulate, tuck, wall } from './kit.js'
 import { ROOM_SKINS, SKINS } from './skins.js'
 
 const CHROME = 0xd6dbde, FRAME = 0xf4f3ee, HALF = Math.PI / 2
@@ -30,7 +30,7 @@ function glaze(m, at, c, o, { color = FRAME, surf = 'plain', bar = .07, deep = .
   put(wide, bar, (o.u0 + o.u1) / 2, o.y0)
   if (!o.arch) put(wide, bar, (o.u0 + o.u1) / 2, o.y1 - bar)
   else m.add(pipe(us.map(u => P(Math.min(o.u1 - bar / 2, Math.max(o.u0 + bar / 2, u)), archTop(o, u) - bar / 2)), bar / 2, 40, 5), color, {}, surf, { rough })
-  for (let i = 0; i <= o.panes; i++) { const u = o.u0 + bar / 2 + (wide - bar) * i / o.panes, top = archTop(o, Math.min(o.u1 - 1e-4, Math.max(o.u0 + 1e-4, u))); if (top - o.y0 > .1) put(bar, top - o.y0, u, o.y0) }
+  for (let i = 0; i <= o.panes; i++) { const u = o.u0 + bar / 2 + (wide - bar) * i / o.panes, top = archTop(o, Math.min(o.u1 - 1e-4, Math.max(o.u0 + 1e-4, u))); if (top - o.y0 > .1) put(bar, top - o.y0, u, o.y0, deep + .006) } // (a hair deeper than those across: where they meet, two alike would flicker)
   for (let i = 1; i <= o.bars; i++) { const y = o.arch ? o.y1 - Math.min(wide / 2, high) - bar / 2 : o.y0 + high * i / (o.bars + 1) - bar / 2; put(wide, bar * .85, (o.u0 + o.u1) / 2, y, deep * .8) }
 }
 // a wall of glass in six-sided cells (the jellyfish hall)
@@ -130,7 +130,7 @@ function buildPool(m, p) {
           const Q = (u, v) => axis === 0 ? [a, v, u] : [u, v, a], one = [Q(s[k], lo), Q(s[k + 1], lo), Q(s[k + 1], hi), Q(s[k], hi)], q = (axis === 0) === faceUp ? [one[1], one[0], one[3], one[2]] : one
           m.quad(...q, basin)
           const w = faceUp ? -.045 : .045, E = u => axis === 0 ? [a + w, hi + .002, u] : [u, hi + .002, a + w], F = u => axis === 0 ? [a, hi + .002, u] : [u, hi + .002, a]
-          const e = [F(s[k]), F(s[k + 1]), E(s[k + 1]), E(s[k])], g = (axis === 0) === faceUp ? e : [e[1], e[0], e[3], e[2]]
+          const e = [F(s[k]), F(s[k + 1]), E(s[k + 1]), E(s[k])], g = (axis === 0) === faceUp ? [e[1], e[0], e[3], e[2]] : e
           m.quad(...g, { ...basin, c: blend(basin.c, 0x14324a, .82), s: 5, k: 'grid' })
         }
         continue
@@ -149,7 +149,8 @@ function buildPool(m, p) {
       if (from) m.band(o, y - d, y - from, basin, { flip: true, smooth: round })
       else sides(o, y, () => y - d, true, round)
       if (!sub) break
-      { const n = sub.outline, inner = grow(n, -.001); m.band(n, y - d - .05, y - d + .003, { ...basin, c: blend(basin.c, 0x14324a, .75), s: 5, k: 'grid' }, { flip: true, smooth: round }); void inner }
+      // (a dark line round the edge of the deeper part, a hair in front of its side)
+      m.band(grow(sub.outline, -.004), y - d - .05, y - d + .003, { ...basin, c: blend(basin.c, 0x14324a, .75), s: 5, k: 'grid' }, { flip: true, smooth: round })
       from = d; o = sub.outline; d = sub.depth; sub = sub.sub
     }
   }
@@ -160,7 +161,16 @@ function buildPool(m, p) {
   const skip = (x, z) => atWall(x, z) || !!open?.(x, z) || p.brink === 'n' && z < p.bounds.z0 + .01 || p.slope && depthOn(p.slope.pts, axis ? z : x) < .06
   const lip = (o, s) => {
     const a = grow(o, 0), b = grow(o, .012 * s), c = grow(o, .035 * s)
-    const strip = (P, y0, Q, y1) => { const N = P.length; let u = 0; for (let i = 0; i < N; i++) { const j = (i + 1) % N, l = Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]); if (!skip((P[i][0] + P[j][0]) / 2, (P[i][1] + P[j][1]) / 2)) { const q = [[P[i][0], y0, P[i][1]], [Q[i][0], y1, Q[i][1]], [Q[j][0], y1, Q[j][1]], [P[j][0], y0, P[j][1]]]; m.quad(...(s > 0 ? q : [q[1], q[0], q[3], q[2]]), curb, { ground: true, uv: s > 0 ? [[u, 0], [u, .02], [u + l, .02], [u + l, 0]] : [[u, .02], [u, 0], [u + l, 0], [u + l, .02]] }) } u += l } }
+    const strip = (P, y0, Q, y1) => {
+      const N = P.length
+      let u = 0
+      for (let i = 0; i < N; i++) {
+        const j = (i + 1) % N, l = Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1])
+        // (facing up: from the edge at i to the one at j, and back along the far side)
+        if (!skip((P[i][0] + P[j][0]) / 2, (P[i][1] + P[j][1]) / 2)) { const q = [[P[j][0], y0, P[j][1]], [Q[j][0], y1, Q[j][1]], [Q[i][0], y1, Q[i][1]], [P[i][0], y0, P[i][1]]], [a, b] = along(P[i], P[j], Q[i], Q[j], u), t = [[u + l, 0], [b, .02], [a, .02], [u, 0]]; m.quad(...(s > 0 ? q : [q[1], q[0], q[3], q[2]]), curb, { ground: true, uv: s > 0 ? t : [t[1], t[0], t[3], t[2]] }) }
+        u += l
+      }
+    }
     strip(a, y, b, y + .016); strip(b, y + .016, c, y + .022)
     if (s > 0) rim(m, c, .27, y + .022, curb, { box: deckBox, skip }); else rim(m, grow(c, -.27), .27, y + .022, curb, { skip })
     if (p.id === 'tavling') rim(m, grow(o, .32), .24, y + .012, { c: 0xe9eeec, s: 4, r: .4, v: .02, k: 'bond' }, { box, skip })
@@ -194,11 +204,14 @@ function buildStair(m, s, K) {
     m.block(box, y, y, tread, 'u', true); m.block(box, y - rise, y, K.dado ?? K.wall.surf ? K.floor : K.wall, front)
     const nose = alongZ ? [x0, x1, dir > 0 ? lo : hi - .05, dir > 0 ? lo + .05 : hi] : [dir > 0 ? lo : hi - .05, dir > 0 ? lo + .05 : hi, z0, z1]
     m.block(nose, y + .002, y + .002, edge, 'u', true)
-    if (open) { const t = .16, under = [...box]; m.block(under, y - t - rise, y - t - rise, { c: 0xf3f1ea, surf: 'plain', r: .6 }, 'd'); m.block(under, y - rise - t, y, { c: 0xe8e4d8, surf: 'plain', r: .5 }, alongZ ? 'ew' : 'ns') }
-    else m.block(box, P ? s.y0 - .05 : Math.min(s.y0, ROOMS[s.room].y), y, K.wall.surf ? { c: 0xece6d8, s: 10, r: .18, v: .08, k: 'bond' } : K.wall, alongZ ? 'ew' : 'ns')
+    if (open) { const t = .16, under = [...box]; m.block(under, y - t - rise, y - t - rise, { c: 0xf3f1ea, surf: 'plain', r: .6 }, 'd'); if (i + 1 < s.n) m.block(under, y - t - rise, y - t, { c: 0xf3f1ea, surf: 'plain', r: .6 }, s.up); m.block(under, y - rise - t, y, { c: 0xe8e4d8, surf: 'plain', r: .5 }, alongZ ? 'ew' : 'ns') }
+    else m.block(box, P ? (y > 0 ? 0 : s.y0 - .05) : s.y0, y, K.wall.surf ? { c: 0xece6d8, s: 10, r: .18, v: .08, k: 'bond' } : K.wall, alongZ ? 'ew' : 'ns')
     if (P && y > 0) { m.pool = P; m.block(box, s.y0 - .05, 0, SKINS.white.basin, alongZ ? 'ew' : 'ns') }
   }
   m.pool = null
+  // (its back, where the floor it leads up to is open underneath)
+  const top = DECKS.find(d => d.open && d.room === s.room && d.y === s.y1)
+  if (!open && top && s.up === 's') m.block([x0, x1, z0, z1], s.y0, s.y1 - top.thick, K.wall.surf ? { c: 0xece6d8, s: 10, r: .18, v: .08, k: 'bond' } : K.wall, 's')
 }
 function stairRails(m, s, sides) {
   const [x0, x1, z0, z1] = s.box, dir = s.up === 's' ? 1 : -1, a = dir > 0 ? z0 : z1, b = dir > 0 ? z1 : z0, k = (s.y1 - s.y0) / s.n
@@ -255,7 +268,7 @@ function slope(m, P, us, ts, holes, skin, up, { flip = false, step = 1 } = {}) {
   }
   for (const h of holes) {
     const c = [P(h[0], h[2]), P(h[1], h[2]), P(h[1], h[3]), P(h[0], h[3])], d = c.map(lift), w = { c: 0xf4f1e8, surf: 'plain', r: .6 }
-    for (let k = 0; k < 4; k++) q(c[k], d[k], d[(k + 1) % 4], c[(k + 1) % 4], w)
+    for (let k = 0; k < 4; k++) q(c[(k + 1) % 4], d[(k + 1) % 4], d[k], c[k], w)
     m.pane(...d)
   }
 }
@@ -291,7 +304,7 @@ function hallRoof(m, r, K) {
       const a = pts[i], b = pts[i + 1], c = out[i + 1], d = out[i], S = { c: PINE, surf: 'wood', r: .42 }, V = (p, k) => [x + k * W, p[1], p[0]]
       const face = (q, k) => { const o = s * k > 0 ? q : [q[1], q[0], q[3], q[2]]; m.quad(...o, S, { uv: s * k > 0 ? [uv(i, 0), uv(i + 1, 0), uv(i + 1, 1), uv(i, 1)] : [uv(i + 1, 0), uv(i, 0), uv(i, 1), uv(i + 1, 1)] }) }
       face([V(a, 1), V(b, 1), V(c, 1), V(d, 1)], -1); face([V(a, -1), V(b, -1), V(c, -1), V(d, -1)], 1)
-      const lo = [V(d, -1), V(c, -1), V(c, 1), V(d, 1)]; m.quad(...(s < 0 ? lo : [lo[1], lo[0], lo[3], lo[2]]), S, { uv: [uv(i, 0), uv(i + 1, 0), uv(i + 1, .4), uv(i, .4)] })
+      const lo = [V(d, -1), V(c, -1), V(c, 1), V(d, 1)]; m.quad(...(s > 0 ? lo : [lo[1], lo[0], lo[3], lo[2]]), S, { uv: s > 0 ? [uv(i, 0), uv(i + 1, 0), uv(i + 1, .4), uv(i, .4)] : [uv(i + 1, 0), uv(i, 0), uv(i, .4), uv(i + 1, .4)] })
     }
     const foot = pts[0]
     m.add(bevel(.38, .5, .7, .01), 0x3c4346, { x, y: foot[1] - .9, z: e - s * .36 }, 'plain', { rough: .5 })
@@ -338,7 +351,7 @@ function domeRoom(m, r, K) {
       }
       if (through) m.quad(P(a, R.r, ya), P(a, out, ya), P(b, out, yb), P(b, R.r, yb), K.trim)
     }
-    for (const s of [-1, 1]) { const a = mid + s * half, q = [P(a, R.r, 0), P(a, out, 0), P(a, out, archTop(o, s * R.w / 2)), P(a, R.r, archTop(o, s * R.w / 2))]; m.quad(...(s < 0 ? [q[1], q[0], q[3], q[2]] : q), K.trim) }
+    for (const s of [-1, 1]) { const a = mid + s * half, q = [P(a, R.r, 0), P(a, out, 0), P(a, out, archTop(o, s * R.w / 2)), P(a, R.r, archTop(o, s * R.w / 2))]; m.quad(...(s > 0 ? [q[1], q[0], q[3], q[2]] : q), K.trim) }
   }
   // the dome: tiles paling upwards, eight ribs of darker ones, a ring of light behind the cornice, and the open eye
   const prof = [], H = R.crown - R.top, n = 22, end = Math.acos(R.eye / R.r)
@@ -389,7 +402,7 @@ function spiralStair(m, K) {
     const a = S.a0 + i * da, b = a + da, y = S.y0 + rise * (i + 1), mid = (a + b) / 2, wet = y <= pool.level, sk = wet ? { ...tread, c: 0xdff0ea } : tread
     m.pool = wet ? pool : null
     const top = [P(a, S.r0, y), P(b, S.r0, y), P(b, S.r1, y), P(a, S.r1, y)], uv = [[0, 0], [da * S.r0, 0], [da * S.r1, S.r1 - S.r0], [0, S.r1 - S.r0]]
-    m.quad(top[0], top[3], top[2], top[1], sk, { ground: true, uv: [uv[0], uv[3], uv[2], uv[1]] })
+    m.quad(...top, sk, { ground: true, uv })
     const lo = y - rise - .004
     m.quad(P(a, S.r1, lo), P(a, S.r0, lo), P(a, S.r0, y), P(a, S.r1, y), sk, { uv: [[2.2, 0], [0, 0], [0, rise], [2.2, rise]] })
     // the soffit: one smooth ribbon under the steps, and their outer edge
@@ -464,7 +477,7 @@ export function buildShell(m, id) {
   for (const p of own) if (p.low === id) {
     const o = { u0: p.c - p.w / 2, u1: p.c + p.w / 2, y0: p.wet ? -p.wet : p.y, y1: p.y + p.h, arch: p.arch }, B = ROOM_SKINS[p.high]
     const trim = p.see ? { c: 0xd2a56f, surf: 'wood', r: .5 } : K.trim.surf && !B.trim.surf ? B.trim : K.trim
-    if (p.wet) { const w = POOLS.find(q => q.id === 'rosa'); m.pool = w; reveal(m, p.at, p.lo, p.hi, { ...o, y1: w.level }, SKINS.rose.basin, { sill: SKINS.rose.basin }); m.pool = null; reveal(m, p.at, p.lo, p.hi, { ...o, y0: w.level }, B.trim, { sill: null }) }
+    if (p.wet) { const w = POOLS.find(q => q.id === 'rosa'); m.pool = w; reveal(m, p.at, p.lo, p.hi, { ...o, y1: w.level }, SKINS.rose.basin, { sill: SKINS.rose.basin, lintel: false }); m.pool = null; reveal(m, p.at, p.lo, p.hi, { ...o, y0: w.level }, B.trim, { sill: null }) }
     else {
       reveal(m, p.at, p.lo, p.hi, o, trim, { sill: p.see ? trim : null })
       if (!p.see) m.flat(rect(...p.box), p.y, K.floor.surf || !B.floor.surf && p.high !== 'hall' ? B.floor : K.floor)

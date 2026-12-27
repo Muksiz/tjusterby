@@ -33,7 +33,8 @@ export function createWater(S, { ripples = null, mirror = null, bent = true } = 
   const near = float(1).div(dist.mul(.55).add(1)), bend = tilt.mul(near)
   const seen = bent ? viewportSharedTexture(screenUV.add(vec2(bend.x, bend.y).mul(.42)).clamp(.001, .999)).rgb : null
   const soft = S.mirrored(v.reflect(n), .1)
-  const mirrored = mirror ? select(positionWorld.y.sub(S.uniforms.mirrorY).abs().lessThan(.05), texture(mirror, vec2(screenUV.x, screenUV.y.oneMinus()).add(vec2(tilt.x, tilt.y).mul(near.mul(.5).add(.12))).clamp(.001, .999)).level(way.y.mul(2)).rgb, soft) : soft
+  // (the mirror fades in and out as it moves between the heights: never a blink)
+  const mirrored = mirror ? select(positionWorld.y.sub(S.uniforms.mirrorY).abs().lessThan(.05), mix(soft, texture(mirror, vec2(screenUV.x, screenUV.y.oneMinus()).add(vec2(tilt.x, tilt.y).mul(near.mul(.5).add(.12))).clamp(.001, .999)).level(way.y.mul(2)).rgb, S.uniforms.mirror), soft) : soft
   const F = cos.oneMinus().max(0).pow(5).mul(.95).add(.045)
   // from under: past 48 degrees off straight up all of it is mirror, and what it mirrors is the pool
   const window = smoothstep(.6, .72, cos), pool = mk.rgb.mul(mk.rgb).mul(S.irradiance).mul(.5).add(S.net(p.mul(1.4)).mul(.05).mul(S.irradiance))

@@ -651,49 +651,8 @@ export function slideAt(s, out) {
   return out
 }
 
-// ---------- what can be seen from where ----------
-// Rooms are seen through the ways between them. From the room the eye is in, each way whose opening is in the picture
-// (m: the camera's projection × view matrix, column by column) shows the room behind it, within that opening's own
-// rectangle of the picture, and so on. Adds the rooms' ids to `seen`, and returns it
-const _r = [0, 0, 0, 0]
-function openingIn(p, m, eye) {
-  let x0 = 9, x1 = -9, y0 = 9, y1 = -9
-  const [bx0, bx1, bz0, bz1] = p.box, top = p.y + p.h, bottom = Math.min(p.floor, p.y)
-  // (the eye in it, or nearly: all of the picture)
-  if (eye.x > bx0 - .4 && eye.x < bx1 + .4 && eye.z > bz0 - .4 && eye.z < bz1 + .4) { _r[0] = _r[2] = -1; _r[1] = _r[3] = 1; return true }
-  let ahead = 0
-  for (let i = 0; i < 8; i++) {
-    const x = i & 1 ? bx1 : bx0, y = i & 2 ? top : bottom, z = i & 4 ? bz1 : bz0, w = m[3] * x + m[7] * y + m[11] * z + m[15]
-    if (w < .05) continue
-    ahead++
-    const u = (m[0] * x + m[4] * y + m[8] * z + m[12]) / w, v = (m[1] * x + m[5] * y + m[9] * z + m[13]) / w
-    if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v
-  }
-  if (!ahead) return false
-  // (partly behind the eye: how far it reaches can't be told)
-  if (ahead < 8) { x0 = y0 = -1; x1 = y1 = 1 }
-  _r[0] = x0; _r[1] = x1; _r[2] = y0; _r[3] = y1
-  return true
-}
+// ---------- the ways out of each room ----------
 export const WAYS = Object.fromEntries(ROOM_IDS.map(id => [id, portalsOf(id)]))
 // (the lantern stands over the hole its stair comes up through)
-const HOLE = { box: [SPIRAL.x - 3.3, SPIRAL.x + 3.3, SPIRAL.z - 3.3, SPIRAL.z + 3.3], y: 5, h: .6, floor: 5, a: 'spiral', b: 'lykta' }
+const HOLE = { box: [SPIRAL.x - 3.3, SPIRAL.x + 3.3, SPIRAL.z - 3.3, SPIRAL.z + 3.3], y: 5, h: .6, floor: 5, flat: true, a: 'spiral', b: 'lykta' }
 WAYS.spiral.push(HOLE); WAYS.lykta.push(HOLE)
-export function roomsSeen(eye, m, seen = new Set()) {
-  seen.clear()
-  const path = [], look = (id, x0, x1, y0, y1, deep) => {
-    seen.add(id); path.push(id)
-    if (deep < 6) for (const p of WAYS[id]) {
-      const to = p.a === id ? p.b : p.a
-      if (path.includes(to) || !openingIn(p, m, eye)) continue
-      const a = Math.max(x0, _r[0]), b = Math.min(x1, _r[1]), c = Math.max(y0, _r[2]), d = Math.min(y1, _r[3])
-      if (a < b && c < d) look(to, a, b, c, d, deep + 1)
-    }
-    path.pop()
-  }
-  const y = eye.y - BATHER.eye, here = roomAt(eye.x, eye.z, Math.max(y + .6, -1))
-  if (here) look(here.id, -1, 1, -1, 1, 0)
-  else for (const p of PORTALS) if (inBox(p.box, eye.x, eye.z) && Math.abs(p.y - y) < 3) { look(p.a, -1, 1, -1, 1, 0); look(p.b, -1, 1, -1, 1, 0) }
-  if (!seen.size) for (const id of ROOM_IDS) seen.add(id)
-  return seen
-}

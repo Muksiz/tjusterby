@@ -36,7 +36,8 @@ export function buildOutside(S, { winter = false, low = false } = {}) {
     for (const side of 'nsew') {
       const f = faceOf(R, side), out = { ...f, c: f.c + f.out * off[side], a: f.a - off[f.at === 'x' ? 'n' : 'w'], b: f.b + off[f.at === 'x' ? 's' : 'e'] }, doors = portalsOf(id).filter(p => sideOf(p, id) === side).map(p => ({ u0: p.c - p.w / 2, u1: p.c + p.w / 2, y0: Math.min(p.y, p.floor), y1: p.y + p.h, arch: p.arch }))
       const mid = (b[2] + b[3]) / 2, gable = R.crown && f.at === 'x' && R.custom !== 'dome'
-      wall(m, out, y - (y ? .5 : 3), gable ? u => y + R.h + .4 + (R.crown - R.h) * clamp(1 - Math.abs(u - mid) / (mid - b[2]), 0, 1) : R.custom === 'glasshouse' ? y + R.h : H, [{ to: 99, skin }], [...doors, ...windowsOf(R, side)], { flip: true, cuts: gable ? [mid] : [] })
+      // (the lantern's east wall goes on where that of the room under it ends)
+      wall(m, out, id === 'lykta' && side === 'e' ? ROOMS.spiral.h + .55 : y - (y ? .5 : 3), gable ? u => y + R.h + .4 + (R.crown - R.h) * clamp(1 - Math.abs(u - mid) / (mid - b[2]), 0, 1) : R.custom === 'glasshouse' ? y + R.h : H, [{ to: 99, skin }], [...doors, ...windowsOf(R, side)], { flip: true, cuts: gable ? [mid] : [] })
     }
     if (R.crown && R.custom !== 'dome' ) continue
     const roof = [[b[0] - off.w, b[2] - off.n], [b[1] + off.e, b[2] - off.n], [b[1] + off.e, b[3] + off.s], [b[0] - off.w, b[3] + off.s]], holes = R.sky.map(([x0, x1, z0, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]])
