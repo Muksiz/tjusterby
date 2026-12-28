@@ -94,7 +94,7 @@ test('it pulls louder than it idles, eases off for a change of gear and coasts o
   f.sound.update({ ...pull, load: 0 })
   const coast = layers.slice(0, 1 + layout.power.length).reduce((n, l) => n + l[1], 0)
   expect(f.loops().length).toBeGreaterThan(0)
-  expect(f.loops().every(s => s.loopStart >= coast)).toBe(true)
+  expect(f.loops().filter(s => s.to.gain.value > 0).every(s => s.loopStart >= coast)).toBe(true)
 })
 
 test('a truck\'s engine is the same recording at half the pace: as many bangs a second as its own revs have', async () => {

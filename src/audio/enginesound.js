@@ -49,9 +49,18 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
 
   const { blend, stop: stopLoops } = loopVoices(ctx, intake, buffer, idle, D.idle)
 
+  // The Supra's pops were recorded close to its pipes, with far more treble than the M5's: as they are, they crackle
+  const pipe = isSupra && !cabin ? ctx.createBiquadFilter() : master
+  if (pipe !== master) {
+    pipe.type = 'lowpass'
+    pipe.frequency.value = 1400
+    pipe.Q.value = -3
+    pipe.connect(master)
+  }
+
   let previous = -1
   function pop(box, t) {
-    const source = ctx.createBufferSource(), level = gain(ctx, master)
+    const source = ctx.createBufferSource(), level = gain(ctx, pipe)
     let index = Math.floor(rnd() * (layout.pops - (previous >= 0 ? 1 : 0)))
     if (previous >= 0 && index >= previous) index++
     previous = index
