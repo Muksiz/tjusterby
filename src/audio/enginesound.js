@@ -3,7 +3,7 @@
 // and support distinct recorded banks and acoustics per drivable car (M5, Supra).
 import m5Layout from './m5bank.json'
 import supraLayout from './suprabank.json'
-import { gain, loopVoices, parseBank } from './enginebank.js'
+import { LEAD, gain, loopVoices, parseBank } from './enginebank.js'
 import { drivetrain } from '../world/m5drive.js'
 import { carSpec, KMH } from '../world/walk.js'
 
@@ -82,7 +82,7 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
   }
 
   function update(car, distance) {
-    const { box } = car, t = ctx.currentTime
+    const { box } = car, t = ctx.currentTime + LEAD
     if (distance !== lastDistance) {
       lastDistance = distance
       const volumeScale = (cabin ? (isSupra ? .76 : .72) : 1) / (1 + distance * distance / 36)
@@ -126,7 +126,7 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
     bangs = box.bangs
   }
   function stop() {
-    const t = ctx.currentTime
+    const t = ctx.currentTime + LEAD
     master.gain.setTargetAtTime(0, t, .025)
     stopLoops(t + .15)
     motor?.stop(t + .15)

@@ -37,7 +37,8 @@ test('both local M5 banks fit the loop and pop boundaries without silent or clip
 
 function fixture(kind = 'm5') {
   const sources = [], requests = []
-  const param = () => ({ value: 0, setTargetAtTime(v) { this.value = v } })
+  const early = [] // how far ahead of the clock each glide begins
+  const param = () => ({ value: 0, setTargetAtTime(v, t) { this.value = v; early.push(t - ctx.currentTime) } })
   function node() {
     return {
       gain: param(), frequency: param(), playbackRate: param(), Q: param(),
@@ -51,7 +52,7 @@ function fixture(kind = 'm5') {
     requests.push(cabin)
     return cabin ? 'cabin' : 'exterior'
   }, () => .5)
-  return { ctx, sources, requests, sound, car: createCar(0, 0, 0, 0, kind) }
+  return { ctx, early, sources, requests, sound, car: createCar(0, 0, 0, 0, kind) }
 }
 
 test('lazy loading, late decode, camera change, exit and reuse', async () => {
@@ -132,6 +133,16 @@ test('the rev limiter keeps the same loops running instead of starting them agai
     sound.update(null)
     expect(sources.every(s => s.end), kind).toBe(true)
   }
+})
+
+test('every glide begins ahead of the clock: one that begins in the past is a step, and crackles in Firefox', async () => {
+  const { ctx, early, sound, car } = fixture('supra')
+  sound.update(car, true)
+  await Promise.resolve()
+  for (let i = 0; i < 60; i++) { ctx.currentTime += 1 / 60; boxStep(car.box, 60, i < 40 ? 1 : 0, 1 / 60); sound.update(car, true) }
+  sound.update(null)
+  expect(early.length).toBeGreaterThan(500)
+  expect(Math.min(...early)).toBeGreaterThan(.03)
 })
 
 test('tyre squeal tracks a skid, softens on snow and stops at rest', async () => {

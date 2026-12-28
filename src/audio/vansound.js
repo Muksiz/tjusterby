@@ -3,7 +3,7 @@
 // Volkswagen's LT van had too. scripts/vanaudio.py bakes them as they are heard through a bulkhead, and out in the open. With it the turbo, the
 // tyres and the wind, and the drone and rattle of an empty van. A truck's engine is the same, played at half the pace (oildrive.js motorOf).
 import layout from './vanbank.json'
-import { gain, loopVoices, parseBank } from './enginebank.js'
+import { LEAD, gain, loopVoices, parseBank } from './enginebank.js'
 
 const IDLE = 830, TOP = 4060
 const { idle, power, coast } = parseBank(layout)
@@ -36,7 +36,7 @@ function build({ ctx, out, noise }, buffer, outside) {
     // m: { rpm, load 0..1, speed 0..1, slack: 0..1 the clutch down for a change of gear,
     // outside: heard from behind the van, pitch: how much slower than recorded it is played (1: as it is) }
     update(m) {
-      const t = ctx.currentTime, pitch = m.pitch ?? 1, revs = clamp((m.rpm - IDLE) / (TOP - IDLE)), load = m.load * (1 - m.slack), speed = clamp(m.speed)
+      const t = ctx.currentTime + LEAD, pitch = m.pitch ?? 1, revs = clamp((m.rpm - IDLE) / (TOP - IDLE)), load = m.load * (1 - m.slack), speed = clamp(m.speed)
       master.gain.setTargetAtTime(.58, t, .09)
       intake.frequency.setTargetAtTime(outside ? 1500 + 6500 * load + 1500 * revs : 1150 + 1900 * load + 1300 * revs, t, .06)
       drone.gain.setTargetAtTime(outside ? 0 : .3 + .35 * load, t, .1)
@@ -52,7 +52,7 @@ function build({ ctx, out, noise }, buffer, outside) {
       loops.blend(coast, 2, m.rpm, volume * lift, t, pitch)
     },
     stop() {
-      const t = ctx.currentTime
+      const t = ctx.currentTime + LEAD
       master.gain.setTargetAtTime(0, t, .04)
       loops.stop(t + .25)
       for (const a of [tyres, wind, turbo]) a.source.stop(t + .25)
