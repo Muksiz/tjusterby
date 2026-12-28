@@ -11,7 +11,7 @@ import { officeFurniture, rotary, paperwork, award } from './municipal.js'
 import { builder } from './builder.js'
 import { building } from './building.js'
 import { robeMesh } from './cult.js'
-import { cuts } from './plan.js'
+import { action, cuts } from './plan.js'
 
 const brass = 0xe7a542, wood = 0x62382a, ink = 0x161921
 // The receiver pivots about the grip. The sleeve folds between the shoulder and
@@ -33,12 +33,12 @@ function telephone(room, official) {
   const shoulder = new T.Vector3(-.2, 1.36, 0), wrist = new T.Vector3()
   return (call, u) => {
     sleeve.visible = glove.visible = call
-    const raised = call ? 1 - ease((u - .94) / 1.56) : 0
+    const raised = call ? 1 - ease((u - action.hangUp + 1.4) / 1.4) : 0
     receiver.rotation.z = -raised * 1.32
     receiver.position.set(.29 * raised, .17 + .58 * raised, -.04 - .64 * raised)
     cord()
     if (!call) return
-    const release = ease((u - 2.5) / .86)
+    const release = ease((u - action.hangUp) / .86)
     glove.position.set(.12 * release, .12 * release + .054 * Math.sin(Math.PI * release), -.42 * release)
     wrist.set(0, .037, -.066).applyEuler(receiver.rotation).add(glove.position).add(receiver.position).add(phone.position)
     const elbow = bend.position
@@ -58,7 +58,7 @@ function coffee(room) {
   const wisp = steam(mug, 0, .105, 0, .18, .28, { gain: .32, pace: 1.4 })
   return u => {
     wisp(u)
-    const ripple = .014 + .059 * Math.exp(-Math.abs(u - 2.5) * 4)
+    const ripple = .014 + .059 * Math.exp(-Math.abs(u - action.hangUp) * 4)
     liquid.rotation.set(ripple * Math.sin(u * 18), 0, ripple * Math.cos(u * 15))
   }
 }
@@ -108,7 +108,7 @@ function office(stage) {
     hangUp(call, u)
     stir(u)
     for (const [key, sheet] of Object.entries(docs)) sheet.visible = key === name
-    const fed = ease((u - .4) / 2)
+    const fed = ease((u - action.shred) / action.feed)
     const page = docs.rival.userData.paper
     strips.scale.z = Math.max(.001, fed)
     page.scale.y = Math.max(.001, 1 - fed)
@@ -117,9 +117,9 @@ function office(stage) {
     shredder.visible = rival
     stamp.visible = !rival && name !== 'paper' && !call
     // Clear the overhead camera on the return stroke.
-    const lift = ease(Math.abs(u - 1.2) / .5)
+    const lift = ease(Math.abs(u - action.stamp) / .5)
     stamp.position.set(.07 + .42 * lift, .806 + .19 * lift, .995)
-    seal.visible = stamp.visible && u >= 1.2
+    seal.visible = stamp.visible && u >= action.stamp
     if (call) return view(room, [.55 - p * .6, 1.62, 3.28 - p * .36], [-.06, 1.22, .45], 40, { sky: false, sunIntensity: 1.42, warmth: .57, shadowRange: 3.6 })
     if (rival) return view(room, [0, 1.64, .97], [0, .8, .83], 42, { sky: false, roll: -.06 })
     view(room, [p * .05 - .025, 1.42 - .05 * p, 1.01], [0, .8, .91], 39, { sky: false, roll: -.06, gold: .48 })

@@ -221,7 +221,7 @@ export async function shoot({ width, height, plan }, config, filmPlan, build, op
     renderer.setPixelRatio(1)
     renderer.setSize(width, height)
     renderer.toneMapping = T.ACESFilmicToneMapping
-    const target = await opts.models[plan.model](plan.frames?.[0]?.t ?? 0)
+    const target = await opts.models[plan.model](plan.frames?.[0]?.t ?? 0, renderer)
     batch(target)
     return { renderer, target }
   }
@@ -246,7 +246,7 @@ export async function shoot({ width, height, plan }, config, filmPlan, build, op
     sets.push(g)
     return g
   }
-  const animate = build(stage)
+  const animate = build(stage, renderer)
   // A location rendered by the game's WebGPU renderer still gets the archive lettering.
   const plate = opts.location && new T.CanvasTexture(opts.location.canvas)
   if (plate) {

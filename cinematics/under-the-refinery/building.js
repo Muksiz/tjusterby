@@ -6,6 +6,7 @@ import { spruce } from '../arkivet-lib/oldworks.js'
 import { panel, rng } from '../arkivet-lib/fabrication.js'
 import { actor } from '../arkivet-lib/actors.js'
 import { ease, mix } from '../arkivet-lib/reel.js'
+import { action } from './plan.js'
 import { builder } from './builder.js'
 import { slab, finish, surfaceMat } from '../trailer/art/workshop.js'
 
@@ -180,7 +181,7 @@ export function building(stage) {
     man.g.position.set(...(rising ? [-1.1, 0, 10.4] : [-3.35, 0, 4.3]))
     man.g.rotation.y = rising ? -2.7 : -.42
     // First he looks at the sign. Then the telephone rings.
-    man.head.rotation.y = rising ? .25 * sin(u) : .9 - 1.1 * ease((p - .28) * 4)
+    man.head.rotation.y = rising ? .25 * sin(u) : .9 - 1.1 * ease((u - action.ring) / .86)
     man.arms[1].rotation.x = rising ? -1.5 * ease(p * 3) : 0
     crew.forEach((c, i) => { c.arms[1].rotation.x = -1.1 - .7 * Math.abs(sin(u * 5 + i * 1.7)); c.head.rotation.x = .16 })
     const scoop = ease(sin(u * 1.1) * .5 + .5)

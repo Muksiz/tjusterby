@@ -1,34 +1,37 @@
 // The ritual, the simhall builder's career and the journalist's file. Shared by main.js and the render tools.
-export const duration = 117.4
-export const cuts = {
-  hood: 0, plants: 6, builder: 13, phone: 17, contract: 21,
-  site: 25, credit: 28, hall: 31, rival: 34, rooms: 37,
-  paper: 44, award: 49, applause: 53, network: 58,
-  abyss: 64, upsidedown: 70, eye: 76,
-  surveillance: 81, file: 89, sign: 93, home: 99, future: 103, reset: 106.4,
-  promise: 108.4, company: 111.4,
-}
-// The dark in the hood has filled the picture, and the music begins.
+// Wraith's pulse lands at 0.18 s and every half second thereafter. The first big lift at 48.18 reveals the audience.
 export const black = 4.3
+export const cuts = {
+  hood: 0, plants: 5.5, precedent: 10.5, builder: 14.5, phone: 18,
+  rival: 21.5, contract: 25.5, credit: 28.5, site: 31.5, hall: 34.5, rooms: 37.5,
+  paper: 43.5, award: 48.5, applause: 52.5, network: 56.5,
+  abyss: 62.5, upsidedown: 66.5, eye: 70.5,
+  surveillance: 75, car: 77, fence: 79, file: 82, sign: 86,
+  home: 91, future: 93, refinery: 95, reset: 97, promise: 100, company: 103,
+}
+export const duration = 107
 export const lines = [
-  [107.6, 111.4, 'Vi skapar möjligheter.', true, 51],
-  [111.4, 117.4, 'Näste', true, 51],
+  [cuts.promise, cuts.company, 'Vi skapar möjligheter.', true, 51],
+  [cuts.company, duration, 'Näste', true, 51],
 ]
 export const fade = t => t >= cuts.promise ? 0 : 1
 
-// Wraith audition 1. It begins in the dark. Leave the eye silent and resume at 88.2 s in the recording.
+// Physical contacts, in seconds from their cuts. Picture and Foley share these.
+export const action = { ring: .5, hangUp: 2, shred: 2, feed: 1.65, stamp: 1, pen: .75, stroke: 2.25 }
+
+// Leave the open eye silent. Pick up just before the quieter phrase at 88.18 s,
+// bringing the swell at 104.18 to the house, then pull away for the same telephone.
 export const mix = {
-  start: black, resume: 88.2,
+  start: black, resume: 88.16,
   music: [
-    [black, .27], [10, .27], [12.96, .21], [13.7, .095], [17, .11], [20, .13],
-    [25, .17], [42, .165], [50, .14], [58, .21], [64, .17], [74, .18], [82, .26],
-    [88, .18], [93, .12], [96.5, .11], [99, .24], [106.4, .29], [111.4, .23], [113.4, .22],
+    [black, .32], [5.5, .39], [9.5, .38], [11, .23], [13.5, .23], [15, .12],
+    [18, .135], [20.5, .14], [21.5, .093], [23.5, .08], [25.5, .135],
+    [28.5, .14], [31.5, .16], [37.5, .19], [42.5, .2], [44, .145],
+    [48.5, .124], [51.5, .105], [52.5, .188], [56.5, .215], [62.5, .24], [70.5, .26],
+    [75, .155], [79, .159], [82, .13], [86, .075], [89, .068], [91, .27],
+    [93, .32], [95, .34], [96.5, .32], [97.45, .039], [99.4, .039],
+    [100.5, .19], [103, .22], [104, .19],
   ],
-  fades: [[0, 1], [cuts.eye - .7, 1], [cuts.eye, 0], [cuts.surveillance, 0],
-    [cuts.surveillance + .75, 1], [duration - 3.5, 1], [duration - .1, 0]],
-  effects: [
-    [0, 1.35], [13, 1.35], [14, 1.85], [17, 1.85], [19, 1.3], [33, 1.3], [34, 1.6],
-    [57, 1.6], [58, 1.25], [76, 1.25], [81, 1.65], [93, 1.7], [94, 2.1], [97, 2.1],
-    [98, 1.55], [109.4, 1.55], [111.4, 1.25],
-  ],
+  fades: [[0, 1], [cuts.eye - .13, 1], [cuts.eye, 0], [cuts.surveillance, 0],
+    [cuts.surveillance + .32, 1], [duration - 3, 1], [duration - .12, 0]],
 }

@@ -10,7 +10,7 @@ What happens in a film is in its `SCRIPT.md`; the list of them is in [README.md]
 Jani has decided these. Don't change them without asking:
 
 - The cult has one film, *Under raffinaderiet*, and is left out of the others. No names, faces or main characters among the cultists. In the finale the eye in the drop opens above the inverted refinery.
-- Follow each script for sound. *Under raffinaderiet* has effects alone.
+- Follow each script for sound. *Under raffinaderiet* uses the local recording of *Wraith* when available.
 - Text on the screen, in Swedish, and no voices.
 - Thriller and jokes, not horror.
 - No film is longer than a minute, but for the safety film (27 December 2026). The two old ones, *Bensas dag* and *Under raffinaderiet*, are longer still.

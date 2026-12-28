@@ -1,7 +1,8 @@
 // The red book on the desk in main.js: its covers and pages, and the name written in it.
 // Its proportions are those of src/assets/home/redbook.js.
 import * as T from 'three'
-import { box, cyl } from '../arkivet-lib/model.js'
+import { builder } from './builder.js'
+import { batch, box, cyl, white } from '../arkivet-lib/model.js'
 import { surfaceMat } from '../trailer/art/workshop.js'
 import { random } from '../arkivet-lib/print.js'
 
@@ -63,8 +64,32 @@ function signature() {
   }
 }
 
+// Photograph the same builder in his site helmet once, then mount the print on the old entry.
+function portrait(renderer, page) {
+  const studio = new T.Scene(), camera = new T.PerspectiveCamera(26, .8, .1, 4)
+  studio.background = new T.Color(0x638196)
+  const key = new T.DirectionalLight(0xffedcd, 2.1)
+  key.position.set(-2, 3, 3)
+  studio.add(key, new T.HemisphereLight(0xfff6ef, 0x8795a7, 1.65))
+  builder(studio, 0, 0, -.16, white)
+  batch(studio)
+  camera.position.set(0, 1.52, 1.58)
+  const target = new T.WebGLRenderTarget(320, 400, { samples: 4 })
+  renderer.setRenderTarget(target)
+  renderer.clear()
+  renderer.render(studio, camera)
+  renderer.setRenderTarget(null)
+  const border = new T.Mesh(new T.PlaneGeometry(.066, .082), new T.MeshStandardMaterial({ color: 0xfff6df }))
+  border.position.set(.063, .08, .002)
+  border.rotation.z = -.087
+  const print = new T.Mesh(new T.PlaneGeometry(.059, .074), new T.MeshStandardMaterial({ map: target.texture }))
+  print.position.z = .0002
+  border.add(print)
+  page.add(border)
+}
+
 // Animated Red Book: hinged red cloth covers, pale label, gold ribbon, turning pages, progressive writing.
-export function redBook() {
+export function redBook(renderer) {
   const root = new T.Group()
   const W = 0.24, // single page width
     H = 0.32, // book height (z)
@@ -167,9 +192,29 @@ export function redBook() {
     for (let i = 0; i < 14500; i++) g.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 1)
   }
 
-  // Left page (N Ä S T E)
-  const leftPageTex = canvasTex(768, 960, (g, w, h) => {
-    paintRuledBase(g, w, h, 'N  Ä  S  T  E')
+  const write = signature()
+  function entry(g, title, job) {
+    g.textAlign = 'left'
+    g.fillStyle = '#202b46'
+    g.font = 'bold 53px Georgia, serif'
+    g.fillText(title, 135, 302)
+    g.font = '48px Georgia, serif'
+    g.fillText('Yrke: ' + job, 135, 418)
+    g.fillText('Framtida roll', 135, 478)
+  }
+  const leftPageTex = canvasTex(1536, 1920, g => {
+    g.scale(2, 2)
+    paintRuledBase(g, 768, 960, 'N  Ä  S  T  E')
+    entry(g, '§ 7   Borgå', 'byggmästare')
+    write(g, 1)
+    g.translate(450, 714)
+    g.rotate(-.093)
+    g.strokeStyle = g.fillStyle = '#962d21'
+    g.lineWidth = 6
+    g.strokeRect(-202, -41, 404, 82)
+    g.font = 'bold 55px Rubik'
+    g.textAlign = 'center'
+    g.fillText('VERKSTÄLLT', 0, 20, 383)
   }).tex
 
   // Right page dynamic canvas (re-painted only when page or writeProgress changes)
@@ -182,6 +227,7 @@ export function redBook() {
   leftPageMesh.rotation.x = -PI / 2
   leftPageMesh.position.set(-W / 2 - 0.002, THICK * 0.45 + 0.0058, 0)
   root.add(leftPageMesh)
+  portrait(renderer, leftPageMesh)
 
   const rightPageMesh = new T.Mesh(
     new T.PlaneGeometry(W - 0.012, H - 0.018, 48, 1),
@@ -223,7 +269,6 @@ export function redBook() {
   turnPivot.visible = false
   root.add(turnPivot)
 
-  const write = signature()
   const tip = new T.Vector3()
   let lastProgress
   function drawRightPage(writeProgress) {
@@ -234,16 +279,11 @@ export function redBook() {
     const w = canvas.width / 2,
       h = canvas.height / 2
     paintRuledBase(g, w, h, 'P  R  O  T  O  K  O  L  L')
-    g.textAlign = 'left'
-    g.fillStyle = '#202b46'
-    g.font = 'bold 50px Georgia, serif'
-    g.fillText('§ 8   Tjusterby', 135, 302)
-    g.font = '46px Georgia, serif'
-    g.fillText('Yrke: journalist', 135, 418)
-    g.fillText('Framtida roll -', 135, 478)
+    rightCanvas.tex.needsUpdate = true
+    if (q === null) return // Still an empty page when the builder is chosen.
+    entry(g, '§ 8   Tjusterby', 'journalist')
     const { x, y } = write(g, q)
     tip.set(rightPageMesh.position.x + (x / w - .5) * (W - .012), rightPageMesh.position.y + .0005, (y / h - .5) * (H - .018))
-    rightCanvas.tex.needsUpdate = true
   }
 
   function setState({ open = 1, flip = 0, writeProgress = 1 } = {}) {

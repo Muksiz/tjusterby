@@ -1,19 +1,21 @@
 # Under raffinaderiet
 
-Näste shows how it chooses who gets to run a business. The film begins as the player kneels under the control building, immediately after the leader says *Välkommen till familjen*. It lasts 1 minute 57 seconds.
+Näste shows how it chooses who gets to run a business. The film begins as the player kneels under the control building, immediately after the leader says *Välkommen till familjen*. It lasts 1 minute 47 seconds.
 
 All the dealings and people in this story are fictional. The score is John Carpenter’s *Wraith* from *Lost Themes*, with no narration. The sounds of the offices above and the machinery below carry the cuts.
 
 ## Shots
 
-1. **The hood and the plants, 0–13 s.** The game fades into the same view from the player's knees, right before the leader, in the game's own colours and without music. The head rises and goes into the dark in the hood. *Wraith* starts at 4.3 s, once the picture is black. At 6 s, golden pipes feed a secret refinery: columns, gas holders, tanks and flares on rocks adrift among nebulae. Nobody is there.
-2. **The builder, 13–25 s.** Some years earlier. A phone rings by the empty plot where a businessman means to build. In a municipal office an empty robe puts the receiver down. A stamp approves the contract for Borgå simhall.
-3. **The favours, 25–44 s.** The arches rise. An unsecured loan. The finished hall, and its owner with his arms out. The bid from the firm offering the same simhall for half the price goes through a shredder. Then the rooms nobody asked for: the dome, the jungle, the jellyfish, the pink passage.
-4. **The award, 44–58 s.** Borgåbladet credits hard work. The builder raises the trophy under the words *Alla har samma möjligheter.* Cut behind the applauding audience and pull back. Three rows of black hoods.
-5. **The network, 58–81 s.** Golden lines converge on Borgå simhall. Far below, a pipe coils between two floating refineries. The upper one hangs upside down. Around them the small plants hang every way up, before the nebulae. Pass the tank wagons and Pumphus 3. The machinery falls silent as the eye in the drop opens and turns towards us.
-6. **The file, 81–99 s.** The house and the blue Supra, then the young journalist in glasses coming through the fence towards the camera. The book has only the place and *Yrke: journalist*. A gloved hand writes *affärsman* under *Framtida roll -*.
-7. **The future, 99–111.4 s.** The house, Borgå and Sköldvik, then the house again. *Vi skapar möjligheter.*
-8. **Company card, 111.4–117.4 s.** *Näste*. The stamp lands as the card appears.
+1. **The hood and the plants, 0–10.5 s.** The game fades into the same view from the player's knees, in the game's own colours. The head rises and enters the hood. *Wraith* begins in the dark at 4.3 s. Golden pipes link refineries on rocks adrift among nebulae.
+2. **The first entry, 10.5–18 s.** A photograph of the builder in his white hard hat, § 7 Borgå, *Yrke: byggmästare*. Under *Framtida roll*, a hand has written *affärsman*. The stamp reads *VERKSTÄLLT*. Cut to the man on an empty plot. The telephone rings twice.
+3. **The favours, 18–34.5 s.** At Borgå stad a robed official hangs up. The offer to build the same simhall for half the price goes into the shredder. The contract and an unsecured loan receive identical stamps. The arches go up.
+4. **The award, 34.5–56.5 s.** The owner spreads his arms in the finished hall. The dome, jungle, jellyfish and pink passage follow. Borgåbladet credits hard work. He lifts the trophy under the words *Alla har samma möjligheter.* At 52.5 s the music rises and the camera pulls back behind three rows of black hoods. The applause dies away.
+5. **The network, 56.5–75 s.** Borgå stad, the bank and Borgå simhall light up on the map. A web of golden lines converges on the hall. Follow a wire into the hub and cut to the pipes between the floating refineries. Pass the upside-down Pumphus 3. From 70.5 s the eye opens and looks at us in complete silence.
+6. **The second entry, 75–91 s.** The house, the blue Supra and the journalist coming through the fence. The camera moves from the builder's entry to § 8 Tjusterby, *Yrke: journalist*. A gloved hand writes *affärsman* in the same red ink.
+7. **The future, 91–100 s.** The house, the growing network over Borgå, Sköldvik and the house again. The music recedes. The same telephone rings twice.
+8. **Company cards, 100–107 s.** *Vi skapar möjligheter.* The stamp lands on *Näste* at 103 s.
+
+The short audience effect in `applause.ogg` was generated with Sound for the award ceremony. The local recording is `~/Music/John Carpenter - Lost Themes/07. John Carpenter - Wraith.flac`. The cuts follow its half-second pulse. The audience appears on the change at 48.18 s in the recording. After the eye, the score resumes at 88.16 s. The song and video stay out of Git. Without the recording the film plays with effects alone.
 
 The player gets up in the hall. Leaving the refinery still completes the mission. The final leaf of the red book at home names the journalist and replays the film.
 
@@ -23,4 +25,4 @@ The two local WebP plates in evidence.js are views from scripts/look.js at 1280 
 
 ## Places
 
-The hall under the control building and Borgå simhall are the game's own worlds (`location.js`). After a change to either, take the stills at 0–4.3, 33 and 37–44 s again. Compare the first with the game: `bun scripts/look.js -204.9,-11.4,88.6 --up 1.02 --heading 180 --pitch 29.8 --fov 68 --in raffinaderi --time night`.
+The hall under the control building and Borgå simhall are the game's own worlds (`location.js`). After a change to either, take the stills at 0–4.3, 36 and 37.5–43.5 s again. Compare the first with the game: `bun scripts/look.js -204.9,-11.4,88.6 --up 1.02 --heading 180 --pitch 29.8 --fov 68 --in raffinaderi --time night`.

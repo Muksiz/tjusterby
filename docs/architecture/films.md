@@ -111,11 +111,11 @@ its `refinery.js` starts a private instance of the level with Nightfall's dressi
 [Under raffinaderiet](../../cinematics/under-the-refinery/SCRIPT.md) takes two of its places from the game itself. Its `location.js` builds the cult's
 hall (`cultSite` and `buildCult`, with finer robes from `robeGeometry`) and the simhall (`buildBathWorld`, its `mission` holding the camera), and draws them with
 Nightfall's lens. The first picture is what the kneeling player sees (`KNEEL` in `oilcult.js`, drawn with the lens's `plain`), and the game
-fades into it for as long as the film's `fade` in `side.js` says: change them together. The robes of the office and the audience and the writing hand are in `cult.js`, the red book in `book.js`.
+fades into it for as long as the film's `fade` in `side.js` says: change them together. The robes of the office and the audience and the writing hand are in `cult.js`, the red book in `book.js`. The latter uses the renderer passed to the set builder by `reel.js` to photograph the builder once for § 7. Both entries share the same handwriting path.
 In space under the hall (`abyss.js`, whose sky shader has the nebulae), `modules.js` puts small refinery plants on rocks along the golden pipes, before the distant works in `cavern.js`.
 The two floating refineries in `works.js` use the archive’s equipment kit. The upper one is built upright in its own coordinates
 and turned over as a whole. Its gallery lamps colour the steel at build time and shine as points in the shot.
 The simhall’s builder is `builder.js`. His career (`career.js`) moves between the building site in `building.js`, the finished simhall in `location.js` and the office and award stage in `municipal.js`.
-The committee’s evidence board and the cut fence are in `evidence.js`, which loads a view from the first-person home, one from the simhall, a map view
+The committee’s evidence board and the cut fence are in `evidence.js`, which loads a view from the first-person home, a map view
 and two of the game’s loading pictures before the renderer takes the first frame.
 Its `sound.js` mixes John Carpenter’s *Wraith* from the local library with the effects using the cues in `plan.js`. Without the recording it renders effects alone.
