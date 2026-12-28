@@ -24,6 +24,10 @@ export function gain(ctx, to) {
 }
 
 const HOLD = .4 // s
+// How far ahead of the clock (s) everything about an engine is scheduled. The clock a frame reads is behind what the audio
+// thread has already played, most of all in Firefox: a glide that begins at "now" has begun in the past and arrives as a
+// step, sixty times a second, which crackles.
+export const LEAD = .05
 
 // idle: the bank's idle loop, idleRpm: the revs this engine idles at. blend(layers, offset, ...) takes offset 0 for the
 // loops under power and 2 for the coasting ones
