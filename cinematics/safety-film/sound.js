@@ -79,7 +79,7 @@ function noises(tone, noise) {
     stampel: t => thud(t, 0.8), pip: t => { for (const d of [0, 0.12]) tone(t + d, 2350, 0.08, 0.2, { type: 'square' }) }, klick: t => { noise(t, 0.03, 0.6, { f: 2500 }); tone(t + 0.05, 300, 0.05, 0.4) },
     fyll: t => { noise(t, 2.9, 0.24, { type: 'lowpass', f: 300, end: 1100, hold: true }); for (let i = 0; i < 14; i++) tone(t + i * 0.2, 180 + i * 16 + (i % 3) * 60, 0.13, 0.13, { end: 330 + i * 20 }) },
     bank: t => { tone(t, 210, 0.2, 0.5, { end: 150 }); tone(t, 640, 0.35, 0.13) },
-    buller: t => { const len = 3.7; noise(t, len, 0.5, { type: 'lowpass', f: 900, hold: true }); for (let i = 0; i < len / 0.085; i++) tone(t + i * 0.085, 95, 0.08, 0.6, { type: 'sawtooth', end: 60 }) },
+    buller: t => { const len = 2.2; noise(t, len, 0.5, { type: 'lowpass', f: 900, hold: true }); for (let i = 0; i < len / 0.085; i++) tone(t + i * 0.085, 95, 0.08, 0.6, { type: 'sawtooth', end: 60 }) },
   }
 }
 

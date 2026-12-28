@@ -101,9 +101,11 @@ The two-file `example/` film demonstrates the shared interface.
 
 ## The refinery's films in `cinematics/`
 
-[Their guide](../../cinematics/ARKIVET.md) says how they are made, and `arkivet-lib/` is what they share. Drawings on a Three.js plane (`arkivet-lib/print.js`) are only in
-[the safety film](../../cinematics/safety-film/SCRIPT.md): `plan.js` is its list of jokes, `work.js`, `people.js` and `tanks.js` draw one each,
-`cast.js` has the people and `sound.js` makes the tune and the noises. [Tidsresan](../../cinematics/time-lapse/SCRIPT.md) (just under a minute) builds the whole site from
+[Their guide](../../cinematics/ARKIVET.md) says how they are made, and `arkivet-lib/` is what they share. [The safety film](../../cinematics/safety-film/SCRIPT.md)
+uses drawings on a Three.js plane (`arkivet-lib/print.js`). Its `plan.js` lists the jokes in order. `work.js`, `people.js` and `tanks.js` draw the scenes,
+sharing the people in `cast.js` and the backdrops, fittings and title borders in `scenery.js`. Its `sound.js` makes the tune and the noises.
+
+[Tidsresan](../../cinematics/time-lapse/SCRIPT.md) (just under a minute) builds the whole site from
 `buildPlan` and keeps the old works as a set of its own. [Bensas dag](../../cinematics/bensas-day/SCRIPT.md) uses the game's story refinery for its exteriors:
 its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens, and finds the tank with the winding stairs in `world/oil/oilbensa.js` (`TANK`).
 `reel.js` composites that renderer's canvas under the same lettering as the studio shots. The game itself still plays a single video.
