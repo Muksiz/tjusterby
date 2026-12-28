@@ -1,6 +1,6 @@
 // The safety film's painted backdrops, industrial fittings and title borders. Drawn behind the action in work, people and tanks.
 import { at, blue, box, brown, gold, orange, oval, paper, red, shape } from '../arkivet-lib/print.js'
-import { PI, line, night, puff, sin, steel } from './cast.js'
+import { PI, line, night, puff, sin } from './cast.js'
 
 // Two planes of cut paper. A little steam drifts seaward even when the foreground holds still.
 export function works(c, t, y = 520, ink = night, opacity = .24) {
@@ -80,17 +80,6 @@ export function panels(c) {
   box(c, '#9d795377', -8, 320, 1296, 7)
   for (let x = 35; x < 1280; x += 92) box(c, '#8c60302d', x, 327, 3, 188)
   box(c, '#8c603061', -8, 506, 1296, 14)
-}
-
-export function dial(c, x, y, angle, k = 1) {
-  at(c, x, y, k, 0, () => {
-    oval(c, night, 0, 0, 40)
-    oval(c, steel, 0, 0, 36)
-    oval(c, paper, 0, 0, 32)
-    for (let i = -4; i <= 4; i++) at(c, 0, 0, 1, i * .48, () => box(c, i > 2 ? red : brown, -1.5, -29, 3, 7))
-    at(c, 0, 0, 1, angle, () => box(c, red, -2, -25, 4, 31))
-    oval(c, brown, 0, 0, 5)
-  })
 }
 
 export function surround(c, t) {

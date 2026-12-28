@@ -1,8 +1,8 @@
 // The safety film's opening, its heights, its fires and its end. Each drawing gets the canvas and the seconds since its
-// joke began (plan.js has the order and the narrator's lines).
+// joke began (plan.js has the order and timing).
 import { at, blue, box, brown, card, clamp, gold, oil, orange, oval, paper, red, shape, type } from '../arkivet-lib/print.js'
-import { PI, abs, burst, desk, ease, figure, fire, floor, grass, ground, helmet, line, max, min, narrator, night, pipe, puff, sand, sea, sin, skin, steel, stool, wall } from './cast.js'
-import { dial, panels, rail, rivets, surround, valve, windowPane, works } from './scenery.js'
+import { PI, burst, desk, ease, figure, fire, floor, grass, ground, helmet, line, min, narrator, night, pipe, puff, sea, sin, skin, steel, stool, wall } from './cast.js'
+import { panels, rail, surround, valve, works } from './scenery.js'
 import { texts } from './plan.js'
 
 // the narrator's room: a desk before a map of the works
@@ -28,6 +28,10 @@ export function studio(c, t, talk = true, more = {}) {
   for (const x of [895, 1150]) shape(c, brown, `M${x} 314h26l-26 26Z`)
   narrator(c, 640, 640, 460, t, { talk, r: [0.5, 1.5 + sin(t * 2.2) * 0.15], l: [0.25, 0.6], ...more })
   desk(c, 640, 480, 620)
+  // A small enamel sign on the front of the reception desk.
+  box(c, brown, 490, 538, 300, 64)
+  box(c, paper, 495, 543, 290, 54)
+  type(c, texts.welcome, 640, 572, 27, blue, true, 272)
   oval(c, '#49271c66', 430, 477, 65, 6)
   box(c, brown, 701, 432, 45, 48)
   for (let i = 0; i < 3; i++) line(c, [red, blue, gold][i], 6, 710 + i * 12, 432, 698 + i * 22, 396 + i * 5)
@@ -63,59 +67,20 @@ export function stege(c, t) {
   const n = 1 + floor(t * 1.2); for (let i = 0; i < min(n, 6); i++) box(c, blue, 800 + (i % 2) * 3, 92 + i * 14, 90 + i * 17, 12)
 }
 
-export function nat(c, t) {
-  box(c, '#8fb0b4', -8, -8, 1296, 736)
-  works(c, t)
-  const bang = max(0, 1 - abs(t - 3.35) * 5) * 14
-  c.save(); c.translate(0, bang * sin(t * 80))
-  ground(c, sand); for (const x of [150, 330, 510]) box(c, brown, x, 220, 14, 302)
-  for (const y of [220, 365]) box(c, '#8a5a35', 120, y, 440, 18); line(c, brown, 8, 157, 520, 337, 378, 517, 520); line(c, brown, 8, 157, 365, 337, 230)
-  for (const x of [157, 337, 517]) for (const y of [228, 374]) oval(c, gold, x, y, 5)
-  // the net, on its stand
-  for (const x of [735, 1115]) box(c, brown, x, 430, 14, 92)
-  box(c, orange, 700, 372, 460, 66); for (let i = 0; i < 12; i++) line(c, '#a94f18', 4, 706 + i * 39, 374, 730 + i * 39, 436); for (const x of [780, 930, 1080]) box(c, paper, x, 366, 12, 78)
-  oval(c, '#c9662a', 700, 405, 16, 33); oval(c, '#c9662a', 1160, 405, 16, 33)
-  box(c, brown, 924, 300, 10, 70); box(c, gold, 780, 190, 300, 120); rivets(c, 795, 204, 270, 92); type(c, texts.nat, 930, 252, 34, brown)
-  const f = t - 2.1, x = 330 + 150 * min(1, t / 1.9) + 120 * ease(t, 1.8, 0.6)
-  if (f < 0) figure(c, x, 221, 190, { step: sin(t * 9) * 0.35, look: 1, r: [0.3, 1.3], holdR: () => box(c, paper, -20, -26, 40, 30) })
-  else if (f < 1.2) { const y = 221 + 261 * min(1.3, f / 1.05) ** 2; if (f < 1.12) figure(c, 600 + 10 * f, y, 190, { l: [2.6, 0.2], r: [2.6, 0.2], mouth: 'o', tilt: f * 0.2, look: 0, step: 0.4 }) }
-  if (t > 3.2) {
-    shape(c, '#6f5236', 'M540 528L575 512L600 524L640 508L678 526L650 544H570Z')
-    at(c, 610, 526, 1.5, PI, () => { for (const s of [-1, 1]) at(c, s * 13, 0, 1, s * (0.24 + 0.12 * sin(t * 8) * (t < 4.6)), () => { box(c, blue, -10, 0, 19, 66); oval(c, brown, 3, 66, 14, 6) }) })
-    const k = clamp((t - 3.25) * 1.4); for (let i = 0; i < 6; i++) puff(c, 610 + (i - 2.5) * 95 * k, 505 - 30 * k, 26 + 24 * k, 0.8 * (1 - k), '#c8b58c')
-    helmet(c, 720 + 40 * ease(t, 3.3, 0.8), 517, 0.95)
-  }
-  c.restore()
-}
-
-export function rokning(c, t) {
-  box(c, wall, -8, -8, 1296, 736); ground(c, '#a08a62')
-  panels(c)
-  windowPane(c, 312, 89, 190, 132, t)
-  box(c, paper, 92, 90, 190, 190); c.strokeStyle = red; c.lineWidth = 15; c.beginPath(); c.arc(187, 185, 72, 0, 7); c.stroke(); box(c, brown, 142, 178, 74, 15); box(c, orange, 216, 178, 14, 15); line(c, red, 15, 136, 134, 238, 236)
-  // the pipe that leaks
-  pipe(c, steel, 56, 800, -20, 800, 250, 1300, 250); box(c, '#5f707a', 756, 160, 88, 20); box(c, '#5f707a', 930, 208, 20, 84)
-  rivets(c, 767, 170, 66, 0)
-  valve(c, 1114, 250, .88, .3)
-  line(c, steel, 10, 800, 132, 870, 132)
-  dial(c, 888, 132, 1.24 + .12 * sin(t * 11))
-  for (let i = 0; i < 7; i++) { const u = (t * 0.55 + i / 7) % 1; puff(c, 940 + sin(i * 3 + t) * 30, 300 + u * 190, 18 + 44 * u, 0.55 * (1 - u), '#a7b34a') }
-  oval(c, oil, 942, 292 + ((t * 1.4) % 1) * 220, 6, 10); oval(c, oil, 942, 526, 70, 9)
-  const out = t > 3, nodding = t > 1.9 && t < 2.8, weld = t > 3.5
-  figure(c, 620, 524, 330, { look: t < 1.8 ? -0.8 : out ? 1 : 0, nod: nodding ? 0.16 * sin((t - 1.9) * 14) : 0, mouth: out ? 'smile' : 'flat', l: out ? [0.12, 0] : [0.5, 2.3], r: out ? [1.25 + 0.03 * sin(t * 20), 0.35] : [0.12, 0], step: t > 2.75 && t < 3.1 ? 0.3 : 0,
-    holdL: t < 2.75 ? () => { box(c, paper, -4, -6, 26, 6); box(c, red, -8, -6, 5, 6); puff(c, -14, -26 - (t % 1) * 20, 10, 0.5) } : null,
-    holdR: out ? () => { line(c, steel, 9, -8, 6, 26, -8, 44, -4); if (weld) { burst(c, 58, 0, 17 + 7 * sin(t * 40), gold, 9, t * 9); burst(c, 58, 0, 9, paper, 7, t * 6) } } : null })
-  if (t > 2.75) { box(c, paper, 540, 518, 26, 6); if (t < 3) puff(c, 550, 505, 14, 0.5) }
-  if (weld) for (let i = 0; i < 12; i++) { const u = (t * 2 + i / 12) % 1; oval(c, i % 2 ? gold : orange, 850 + 100 * u * sin(i * 5), 340 + 190 * u * u, 4) }
-  if (t > 5.25) burst(c, 900, 380, 1600 * clamp((t - 5.25) * 1.7), paper, 13, 0.2)
-}
-
 export function brandvakt(c, t) {
   box(c, '#7f97a0', -8, -8, 1296, 736); works(c, t); ground(c, '#8b8676')
   pipe(c, steel, 60, -20, 210, 560, 210, 560, 540)
   valve(c, 120, 210, .88, .6)
   for (const x of [196, 220, 464]) box(c, '#536874', x, 166, 12, 88)
-  figure(c, 300, 524, 280, { look: 0.8, r: [1.35, 0.3], l: [0.4, 0.6], holdR: () => { line(c, brown, 8, -6, 4, 40, -6); line(c, night, 6, 40, -6, 76, -24) }, extra: () => { shape(c, steel, 'M-27 -186H27V-144H-27Z'); box(c, oil, -16, -172, 32, 14) } })
+  figure(c, 300, 524, 280, { look: 0.8, r: [1.35, 0.3], l: [0.4, 0.6], holdR: () => { line(c, brown, 8, -6, 4, 40, -6); line(c, night, 6, 40, -6, 76, -24) }, extra: () => {
+    // Two smoked lenses under the brim leave the face visible against the grey sky.
+    line(c, brown, 4, -26, -169, 26, -169)
+    for (const x of [-10, 10]) {
+      oval(c, night, x, -168, 11, 9)
+      oval(c, '#365651', x, -168, 8, 6)
+      line(c, paper, 1.8, x - 5, -168, x - 2, -171)
+    }
+  } })
   for (let i = 0; i < 16; i++) { const u = (t * 1.7 + i / 16) % 1; oval(c, i % 2 ? gold : paper, 530 + (150 + 20 * i) * u, 330 - 90 * u + 280 * u * u, 4.5) }
   burst(c, 528, 330, 26 + 9 * sin(t * 37), gold, 9, t * 7); burst(c, 528, 330, 13, paper, 7, -t * 7)
   // what he guards, with great interest
@@ -161,49 +126,6 @@ export function aska(c, t) {
   at(c, 1010, 260, 1, 0.5 + floor(t) * 0.1, () => box(c, red, -4, -76, 8, 82)); at(c, 1010, 260, 1, -1.2 + floor(t) * 0.01, () => box(c, brown, -5, -50, 10, 54))
 }
 
-export function buller(c, t) {
-  const loud = t > 2.2, j = loud ? 3 : 0
-  c.save(); c.translate(j * sin(t * 71), j * sin(t * 53))
-  box(c, wall, -8, -8, 1296, 736); ground(c, '#8b8676')
-  panels(c)
-  windowPane(c, 546, 60, 390, 144, t)
-  // the compressor
-  box(c, '#42698f', 700, 250, 470, 230); box(c, brown, 680, 480, 510, 44); oval(c, brown, 800, 365, 94); at(c, 800, 365, 1, loud ? t * 23 : 0.3, () => { oval(c, steel, 0, 0, 78); for (let i = 0; i < 5; i++) at(c, 0, 0, 1, i * PI * 0.4, () => box(c, brown, -7, -72, 14, 60)) })
-  for (let i = 0; i < 6; i++) box(c, '#2f4f70', 950 + i * 32, 290, 16, 150); pipe(c, steel, 40, 1080, 250, 1080, -20)
-  rivets(c, 714, 263, 442, 204)
-  oval(c, gold, 800, 365, 18)
-  dial(c, 922, 362, loud ? 1.5 + .35 * sin(t * 14) : -.6, .7)
-  narrator(c, 330, 640, 480, t * (loud ? 1.3 : 1), { r: [0.9, 1.2 + 0.3 * sin(t * 4)], l: [0.3, 1.1 + 0.3 * sin(t * 5)] })
-  if (loud) { c.globalAlpha = 0.85; for (let i = 0; i < 4; i++) { const r = 150 + ((t * 3 + i) % 4) * 90; c.strokeStyle = i % 2 ? orange : red; c.lineWidth = 9; c.beginPath(); for (let k = 0; k <= 30; k++) { const a = 2.2 + k * 0.065, q = r + (k % 2 ? 14 : -14); c.lineTo(800 + q * Math.cos(a), 365 + q * sin(a)) } c.stroke() } c.globalAlpha = 1 }
-  c.restore()
-}
-
-export function paus(c, t) {
-  box(c, wall, -8, -8, 1296, 736); ground(c, '#a08a62'); box(c, '#c4b182', -8, 120, 1296, 10)
-  windowPane(c, 559, 38, 440, 119, t)
-  for (const x of [1106, 1167]) pipe(c, steel, 26, x, -12, x, 530)
-  valve(c, 1167, 292, .88, .3)
-  box(c, night, 38, 149, 399, 375)
-  rivets(c, 48, 160, 378, 350)
-  for (let i = 0; i < 5; i++) {
-    const x = 89 + i * 74
-    box(c, '#718695', x - 33, 170, 66, 326)
-    dial(c, x, 214, sin(t * 2 + i) * .6 + (t > 4.5 ? 1.6 : 0), .79)
-    box(c, paper, x - 20, 264, 40, 15)
-    box(c, brown, x - 12, 270, 24, 3)
-    oval(c, night, x, 315, 17)
-    oval(c, t > 4.5 ? red : gold, x, 315, 12)
-    if (t > 4.5) oval(c, '#ff751e55', x, 315, 23 + 4 * sin(t * 12))
-    for (let j = 0; j < 6; j++) box(c, night, x - 21, 390 + j * 13, 42, 5)
-  }
-  // the big red button
-  const x = 850, press = ease(t, 4.35, 0.2) * 26; box(c, gold, x - 130, 432, 260, 92); for (let i = 0; i < 6; i++) shape(c, brown, `M${x - 130 + i * 42} 524L${x - 104 + i * 42} 500H${x - 82 + i * 46}L${x - 108 + i * 42} 524Z`)
-  box(c, '#8d231a', x - 84, 400 + press, 168, 40 - press); oval(c, red, x, 400 + press, 84, 20)
-  const go = clamp(t / 3), X = 420 + 300 * go, up = ease(t, 3.1, 0.5), sit = t > 3.5
-  figure(c, sit ? x : X + (x - X) * up, (sit ? 0 : 524 * (1 - up)) + (sit ? 478 + press : 478 * up), 270, { hat: 'bandage', sit, step: go < 1 ? sin(t * 5) * 0.2 : 0, tilt: go < 1 ? 0.05 * sin(t * 5) : 0, eyes: t > 3.7 && t < 4.4 ? 'happy' : 'open', mouth: t > 4.6 ? 'o' : t > 3.6 ? 'smile' : 'flat', l: [0.5, 1.4], r: [0.14, 0.2], look: t > 4.6 ? 0 : 0.8,
-    extra: () => { box(c, paper, -30, -122, 62, 9); box(c, paper, -28, -98, 58, 9); box(c, paper, -27, -76, 54, 9) }, holdR: () => { if (!sit) line(c, brown, 8, 0, -4, 0, 84); box(c, paper, -11, -9, 22, 13) } })
-  if (t > 5.2) { c.globalAlpha = clamp((t - 5.2) * 5); box(c, '#fffdf2', -8, -8, 1296, 736); c.globalAlpha = 1 }
-}
 export function slut(c, t) {
   box(c, '#fffdf2', -8, -8, 1296, 736)
   c.globalAlpha = clamp(t * 1.6); box(c, paper, -8, -8, 1296, 736); c.globalAlpha = 1

@@ -1,5 +1,5 @@
 // The safety film's people: the archive's cut-paper staff with a face, two bending arms and
-// whatever they hold. Nobody has a name, and only the narrator speaks.
+// whatever they hold. Nobody has a name or spoken lines.
 import { at, blue, box, brown, clamp, gold, orange, oval, paper, red, shape } from '../arkivet-lib/print.js'
 
 export const { sin, cos, min, max, PI, floor, abs } = Math
@@ -12,7 +12,7 @@ export function line(c, ink, w, ...p) {
   c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke()
 }
 
-// Keep the ridges and rolled brim on the helmets left outside the tank too.
+// The ridges and rolled brim are visible even on the smallest helmets.
 export const helmet = (c, x, y, k = 1, ink = gold) => at(c, x, y, k, 0, () => {
   shape(c, ink, 'M-30 0A30 28 0 0 1 30 0H39V7H-30Z')
   shape(c, '#54290042', 'M11 -26Q21 -15 20 0H30Q29 -19 11 -26')
@@ -25,7 +25,6 @@ const HATS = {
   helmet: (c, _hair, ink) => helmet(c, 0, -182, 1, ink),
   hat: c => { shape(c, brown, 'M-40 -183H-24L-20 -209H20L24 -183H40V-176H-40Z'); box(c, red, -24, -190, 48, 7) },
   none: (c, hair) => shape(c, hair, 'M-26 -168Q-30 -190 -9 -196Q7 -204 22 -191L28 -193Q27 -176 14 -180L-3 -185Q-11 -180 -21 -180L-22 -168Z'),
-  bandage: c => { for (let i = 0; i < 4; i++) box(c, i % 2 ? '#d9ccb0' : paper, -26, -204 + i * 7, 52, 8); box(c, red, -3.5, -202, 7, 20); box(c, red, -10, -195, 20, 7) },
 }
 function boot(c, x, y) {
   shape(c, brown, `M${x-10} ${y-10}h18l2 5q9 0 9 9h-29Z`)
@@ -35,7 +34,7 @@ function boot(c, x, y) {
 // (x, y): the feet; h: how tall. l, r: the arm on the left and right of the picture, [from the shoulder, from the elbow] in
 // radians, 0 hangs down and PI / 2 is straight out. holdL, holdR: draws what is in that hand, upright. look: -1 to 1, where
 // the eyes go; mouth: flat, smile, sad, open, o. hat: one of HATS, or how much taller than a hat (a number). sit: on something
-export function figure(c, x, y, h, { hat = 'helmet', helmetInk = gold, coat = blue, tilt = 0, nod = 0, l = [0.12, 0], r = [0.12, 0], holdL, holdR, look = 0, eyes = 'open', mouth = 'flat', sit = false, step = 0, vest = false, brow = 0, hair = brown, extra } = {}) {
+export function figure(c, x, y, h, { hat = 'helmet', helmetInk = gold, coat = blue, tilt = 0, nod = 0, l = [0.12, 0], r = [0.12, 0], holdL, holdR, look = 0, eyes = 'open', mouth = 'flat', sit = false, step = 0, vest = false, brow = 0, hair = brown, handsBehind = false, extra } = {}) {
   at(c, x, y, h / 200, tilt, () => {
     const shade = '#2c1e2140'
     if (!sit) oval(c, '#30251526', 4, 3, 42, 5)
@@ -50,6 +49,10 @@ export function figure(c, x, y, h, { hat = 'helmet', helmetInk = gold, coat = bl
       box(c, shade, -10, 52, 19, 3)
       boot(c, 0, 66)
     })
+    // In the group portrait the standing row keeps its hands behind its back.
+    if (handsBehind) for (const s of [-1, 1]) {
+      line(c, coat, 17, s * 24, -120, s * 31, -94, s * 13, -78)
+    }
     shape(c, coat, 'M-28 -121Q-28 -141 0 -141T28 -121L25 -62H-25Z')
     shape(c, shade, 'M17 -133L28 -121L25 -62H-25V-67H18Z')
     if (vest) {
@@ -67,7 +70,7 @@ export function figure(c, x, y, h, { hat = 'helmet', helmetInk = gold, coat = bl
       box(c, paper, 7, -114, 13, 5)
       box(c, orange, 8, -114, 4, 5)
     }
-    for (const [s, [a, b], hold] of [[-1, l, holdL], [1, r, holdR]])
+    if (!handsBehind) for (const [s, [a, b], hold] of [[-1, l, holdL], [1, r, holdR]])
       at(c, s * 27, -119, 1, -s * a, () => {
         oval(c, coat, 0, 0, 9); box(c, coat, -9, 0, 18, 29)
         at(c, 0, 29, 1, -s * b, () => {
@@ -100,7 +103,7 @@ export function figure(c, x, y, h, { hat = 'helmet', helmetInk = gold, coat = bl
 }
 // the boss: a brown coat and a hat; the worker: whom everything happens to
 export const boss = (c, x, y, h, o) => figure(c, x, y, h, { hat: 'hat', coat: brown, ...o })
-// the narrator, whose words are the captions: grey hair, glasses and a bow tie. talk: seconds, or false while silent
+// The presenter at the desk wears glasses and a bow tie.
 export function narrator(c, x, y, h, t, o = {}) {
   const talk = o.talk ?? true
   figure(c, x, y, h, { coat: '#7d3b2e', mouth: talk && floor(t * 6) % 2 ? 'o' : 'smile', nod: talk ? sin(t * 3) * 0.05 : 0, ...o, hat: 'none', hair: '#a9a08f', extra: () => {

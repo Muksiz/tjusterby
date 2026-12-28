@@ -56,16 +56,32 @@ export function namn(c, t) {
   box(c, '#7d3b2e', -8, -8, 1296, 736); box(c, brown, 130, 40, 1020, 530); box(c, gold, 142, 52, 996, 506); box(c, '#a9bfae', 162, 72, 956, 466); box(c, grass, 162, 430, 956, 108)
   c.save(); c.beginPath(); c.rect(162, 72, 956, 466); c.clip()
   at(c, 150, 0, .8, 0, () => works(c, 0, 450, night, .23))
-  const he = [1, 2], hx = 280 + he[1] * 164 + 80, slow = ease(t, 3, 1.3)
+  const hx = 640, slow = ease(t, 3, 1.3)
   for (const row of [0, 1]) for (let i = 0; i < 6 - row; i++) {
-    const x = 230 + i * 164 + row * 82, me = row === 1 && i === he[1], side = Math.sign(hx - x)
-    figure(c, x, (row ? 610 : 470) + 30, 300, { look: me ? (t > 4.4 ? 0.9 * sin(t * 5) : 0) : side * slow, nod: me ? 0 : side * 0.12 * slow, mouth: me ? (t > 4 ? 'sad' : 'smile') : t > 3.6 ? 'flat' : 'smile', hat: (i + row) % 3 === 1 ? 'none' : 'helmet', coat: (i + row) % 4 === 3 ? '#5b6b46' : blue })
-    if (me && t > 4.2) oval(c, '#8fc0d4', x + 42, 322 + ((t * 0.8) % 1) * 50, 5, 9)
+    const x = 230 + i * 164 + row * 82, me = row === 1 && x === hx, side = Math.sign(hx - x)
+    figure(c, x, row ? 640 : 500, 300, { handsBehind: !row, look: me ? (t > 4.4 ? 0.9 * sin(t * 5) : 0) : side * slow, nod: me ? 0 : side * 0.12 * slow, mouth: me ? (t > 4 ? 'sad' : 'smile') : t > 3.6 ? 'flat' : 'smile', hat: (i + row) % 3 === 1 ? 'none' : 'helmet', coat: (i + row) % 4 === 3 ? '#5b6b46' : blue })
+    if (me && t > 4.2) oval(c, '#8fc0d4', x + 19, 399 + ease(t, 4.2, .92) * 45, 5, 9)
   }
   c.restore()
-  // the narrator's pointer: it passes over them all, and stops
+  // The pointer passes over the group and stops on the man in the middle.
   const p = ease(t, 0.6, 1.5), tap = t > 2.1 && t < 2.8 ? Math.abs(sin((t - 2.1) * 13)) * 16 : 0
   line(c, brown, 13, 1010, 760, hx + 34 + (1 - p) * 420 + tap, 440 - (1 - p) * 200); oval(c, red, hx + 32 + (1 - p) * 420 + tap, 438 - (1 - p) * 200, 12)
+}
+
+// The woman in blue wears the same work clothes and hard hat as her colleague.
+function complainant(c, x, y, h, pose) {
+  figure(c, x, y, h, { ...pose, extra: () => bob(c) })
+}
+function bob(c) {
+  const auburn = '#753921'
+  for (const s of [-1, 1]) at(c, 0, 0, 1, 0, () => {
+    c.scale(s, 1)
+    shape(c, auburn, 'M19 -175H28C32 -160 26 -149 36 -144Q30 -134 13 -140Q26 -151 19 -175Z')
+    line(c, brown, 1.8, 14, -173, 18, -175)
+    line(c, brown, 1.5, 15, -171, 19, -172)
+    oval(c, gold, 24, -158, 2.4)
+  })
+  shape(c, auburn, 'M-21 -175H4Q-4 -169 -21 -171Z')
 }
 
 export function baken(c, t) {
@@ -83,13 +99,17 @@ export function baken(c, t) {
         oval(c, gold, a + 58, 356, 4)
       }
     }
-    // the colleague behind, up to no good
-    at(c, 760 + 130 * gone, 500 - 12 * gone - 110 * sin(PI * gone), 1, 1.5 * gone, () => figure(c, 0, 0, 320, { look: hit ? 0 : -1, eyes: hit ? 'shut' : 'open', mouth: hit ? 'o' : 'smile', l: hit ? [2, 0.4] : [0.55 + 0.06 * sin(t * 6), 0.35], r: [0.2, 0.3], hat: hit ? 'none' : 'helmet', coat: '#5b6b46', extra: () => { shape(c, brown, 'M-15 -159Q0 -166 15 -159Q8 -153 0 -157Q-8 -153 -15 -159Z') } }))
-    figure(c, 560, 500, 320, { look: t < 0.8 ? 0 : t > 6 ? 1 : 0.9, eyes: t > 1.2 && t < 1.35 ? 'shut' : 'open', brow: t > 1 ? 1 : 0, mouth: t < 1 ? 'smile' : 'flat', l: [0.3, 0.9], r: t < 6 ? [0.12, 0] : hit ? [1.5, 0.1] : [2.7 - (1 - back) * 1.2, 0.2 * back],
+    // Bring his hand close to her hip before she turns round.
+    const reach = ease(t, .5, .45) - ease(t, 1.48, .55)
+    at(c, 760 - 42 * reach + 130 * gone, 500 - 12 * gone - 110 * sin(PI * gone), 1, 1.5 * gone, () => figure(c, 0, 0, 320, { look: hit ? 0 : -1, eyes: hit ? 'shut' : 'open', mouth: hit ? 'o' : 'smile', l: hit ? [2, 0.4] : [.2 + .5 * reach, .35], r: [0.2, 0.3], hat: hit ? 'none' : 'helmet', coat: '#5b6b46', extra: () => { shape(c, brown, 'M-15 -159Q0 -166 15 -159Q8 -153 0 -157Q-8 -153 -15 -159Z') } }))
+    complainant(c, 560, 500, 320, { look: t < 0.8 ? 0 : t > 6 ? 1 : 0.9, eyes: t > 1.2 && t < 1.35 ? 'shut' : 'open', brow: t > 1 ? 1 : 0, mouth: t < 1 ? 'smile' : 'flat', l: [0.3, 0.9], r: t < 6 ? [.16 + .26 * reach, .3 + 1.55 * reach] : hit ? [1.5, 0.1] : [2.7 - (1 - back) * 1.2, 0.2 * back],
       holdR: t < 6 ? null : () => at(c, 0, 0, 1, hit ? 1.5 : 0.5 + (1 - back), () => { box(c, red, -8, -96, 16, 104); box(c, brown, -4, -85, 5, 60); oval(c, oil, 0, 0, 4); box(c, steel, -13, -122, 26, 30); shape(c, steel, 'M-13 -120H34V-138H-13ZM8 -100H34V-112H8Z') }) })
-    if (t < 3) burst(c, 655, 372, 15 + 4 * sin(t * 12), red, 7, t)
+    if (t >= .92 && t < 1.58) burst(c, 604, 393, 22 + 4 * sin(t * 12), red, 7, t)
     if (hit && t < 7.4) { burst(c, 720, 250, 150 * (1 - 0.5 * (t - 6.75)), gold, 11, 0.3); burst(c, 720, 250, 80, paper, 9, 0.1) }
-    if (hit) helmet(c, 860 + 260 * gone, 160 + 326 * ease(t, 6.9, 0.5), 1.2)
+    if (hit) {
+      const fly = clamp((t - 6.75) / .86)
+      helmet(c, 760 - 52 * fly, 206 + 282 * fly * fly - 136 * sin(PI * fly), 1.4)
+    }
     if (t > 7.7) { const on = floor(t * 5) % 2; for (const [x, y] of [[170, 150], [1110, 150]]) { oval(c, brown, x, y, 66); oval(c, on ? red : '#8d231a', x, y, 54); line(c, paper, 15, x - 22, y - 22, x + 22, y + 22); line(c, paper, 15, x + 22, y - 22, x - 22, y + 22) } }
     return
   }
@@ -115,7 +135,7 @@ export function chef(c, t) {
   box(c, brown, x - 190, 396, 60, 34)
   for (let i = 0; i < 3; i++) line(c, [red, blue, gold][i], 6, 462 + i * 18, 396, 450 + i * 30, 356 + i * 5)
   const w = ease(u, 0.1, 0.7), X = 40 + 200 * w
-  figure(c, X, 540, 300, { look: 1, step: u < 0.8 ? sin(t * 12) * 0.3 : 0, mouth: u > 1 && floor(t * 6) % 2 ? 'o' : 'sad', nod: n === 2 ? -0.22 : n * -0.08, r: [0.7, 1.2], holdR: () => { box(c, paper, -4, -34, 42, 52); for (let i = 0; i < 3; i++) box(c, brown, 2, -26 + i * 13, 28, 4) } })
+  complainant(c, X, 540, 300, { look: 1, step: u < 0.8 ? sin(t * 12) * 0.3 : 0, mouth: u > 1 && floor(t * 6) % 2 ? 'o' : 'sad', nod: n === 2 ? -0.22 : n * -0.08, r: [0.7, 1.2], holdR: () => { box(c, paper, -4, -34, 42, 52); for (let i = 0; i < 3; i++) box(c, brown, 2, -26 + i * 13, 28, 4) } })
 }
 
 const complaintPipe = [610, 300, 760, 300, 760, 130, 1300, 130, 1300, 200, 1900, 200, 1900, 90, 2560, 90, 2560, 470, 2900, 470]
@@ -136,7 +156,7 @@ export function ladan(c, t) {
   oval(c, gold, 500, 364, 15)
   line(c, brown, 4, 500, 361, 500, 369)
   const put = ease(t, .7, .6) - ease(t, 1.3, .3)
-  figure(c, 250 + 49 * put, 524, 320, { look: 1, mouth: t > 1.3 ? 'smile' : 'flat', r: [1.05 + .69 * put, .6 * (1 - put) + .1], holdR: t < 1.3 ? () => {
+  complainant(c, 250 + 49 * put, 524, 320, { look: 1, mouth: t > 1.3 ? 'smile' : 'flat', r: [1.05 + .69 * put, .6 * (1 - put) + .1], holdR: t < 1.3 ? () => {
     box(c, paper, 0, -30, 58, 40)
     line(c, brown, 3, 0, -30, 29, -7, 58, -30)
   } : null })
@@ -206,38 +226,10 @@ export function utredning(c, t) {
   if (shake) { burst(c, 640, 330, 40 + 8 * sin(t * 12), gold, 12, t); at(c, 640, 108, ease(t, 6.4, 0.2), -0.05, () => { box(c, '#2f7a4a', -152, -38, 304, 76); type(c, 'FRIAD', 0, 4, 52, paper, true) }) }
 }
 
-export function ursakt(c, t) {
-  room(c)
-  windowPane(c, 822, 58, 320, 126, t)
-  const n = floor(t / 1.25), u = t - n * 1.25, step = ease(u, .55, .6)
-  const down = n && u < .17 ? 1 - ease(u, .08, .09) : ease(u, 1.08, .17)
-  for (let i = -3; i < 5; i++) {
-    const x = 640 + (i - step) * 190, done = i <= 0 && n > 0
-    if (n + i < 1) continue
-    figure(c, x, 540, 300, { look: i > 0 ? -1 : done ? 0 : 0.3, step: step > 0 && step < 1 ? sin(t * 14) * 0.25 : 0, hat: 'none', mouth: done ? (i % 2 ? 'sad' : 'flat') : 'smile', coat: (n + i) % 3 === 1 ? '#5b6b46' : blue, extra: () => { if (done) at(c, 0, -186, 1, 0, () => { box(c, paper, -27, -9, 54, 18); c.strokeStyle = red; c.lineWidth = 2; c.strokeRect(-26, -8, 52, 16); type(c, texts.forlat, 0, 1, 13, red, true, 48) }) } })
-  }
-  // the boss, on a box, looking elsewhere
-  box(c, brown, 330, 440, 190, 100)
-  for (let i = 0; i < 3; i++) box(c, '#8a5a35', 336, 445 + i * 31, 178, 28)
-  line(c, '#b68046', 14, 346, 524, 504, 454)
-  rivets(c, 348, 456, 154, 68)
-  boss(c, 430, 442, 310, {
-    look: -1, mouth: 'flat', l: [.5, 1.7], r: [2.28 - .45 * down, .15],
-    holdL: () => box(c, paper, -34, -26, 40, 50),
-    holdR: () => {
-      c.scale(200 / 310, 200 / 310)
-      line(c, brown, 16, 0, 0, 85, -18)
-      box(c, '#8a5a35', 77, -34, 16, 52)
-      oval(c, brown, 85, -36, 19, 14)
-      box(c, red, 49, 18, 72, 18)
-    },
-  })
-}
-
 export function gava(c, t) {
   room(c); const open = t > 2.6, k = ease(t, 2.6, 0.35)
   boss(c, 330, 524, 350, { look: 1, mouth: 'smile', eyes: open ? 'happy' : 'open', r: t < 1.4 ? [1.2, 0.4] : [0.5, 1.6 + 0.2 * sin(t * 9) * (open ? 1 : 0)], l: open ? [0.5, 1.6 - 0.2 * sin(t * 9)] : [0.2, 0.3] })
-  figure(c, 960, 524, 330, { look: t > 3.4 ? 0 : -1, mouth: t > 3.4 ? 'sad' : 'smile', l: [0.8, 0.5], r: [0.3, 0.8] })
+  complainant(c, 960, 524, 330, { look: t > 3.4 ? 0 : -1, mouth: t > 3.4 ? 'sad' : 'smile', l: [0.8, 0.5], r: [0.3, 0.8] })
   const x = 480 + 200 * ease(t, 0.5, 0.8); table(c, 590, 440, 410)
   oval(c, '#38241752', x + 6, 440, 94, 6)
   box(c, red, x - 80, 324, 160, 116)
