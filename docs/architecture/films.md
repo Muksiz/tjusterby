@@ -108,7 +108,9 @@ sharing the people in `cast.js` and the backdrops, fittings and title borders in
 [Tidsresan](../../cinematics/time-lapse/SCRIPT.md) (just under a minute) builds the whole site from
 `buildPlan` and keeps the old works as a set of its own. [Bensas dag](../../cinematics/bensas-day/SCRIPT.md) uses the game's story refinery for its exteriors:
 its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens, and finds the tank with the winding stairs in `world/oil/oilbensa.js` (`TANK`).
-`reel.js` composites that renderer's canvas under the same lettering as the studio shots. The game itself still plays a single video.
+The film has no lettering. Its private location omits the signs and screens, and `location-detail.js` dresses the tanker, pipe rack and tank stairs.
+For the studio sets, `finishes.js` builds and caches 2048-pixel tiles, `props.js` adds the close-up fixtures and `woodland.js` plants the forest and pond.
+`reel.js` combines both kinds of shot into the single video the game plays.
 
 [Under raffinaderiet](../../cinematics/under-the-refinery/SCRIPT.md) takes two of its places from the game itself. Its `location.js` builds the cult's
 hall (`cultSite` and `buildCult`, with finer robes from `robeGeometry`) and the simhall (`buildBathWorld`, its `mission` holding the camera), and draws them with

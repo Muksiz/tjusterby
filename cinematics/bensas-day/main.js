@@ -3,6 +3,7 @@
 import { ease, mix, shoot } from '../arkivet-lib/reel.js'
 import { clamp } from '../arkivet-lib/print.js'
 import { refinery } from './refinery.js'
+import { contactShadow } from './props.js'
 import { createBensa } from './bensa.js'
 import { createFox, createPike, createFrog } from './animals.js'
 import {
@@ -71,8 +72,16 @@ function build(stage) {
 
   // One hero Bensa instance moved cleanly into whichever set is active on each frame
   const bensa = createBensa()
+  const shade = contactShadow(bensa.root, .81, .39)
+  contactShadow(sPond.fox.root, .98, .42)
+  contactShadow(sBasket.g, 1.45, 1.45)
+  contactShadow(sLunch.kibbleBowl, .46, .46)
+  contactShadow(sLunch.pikeTray, 1, .53)
+  // Mount the cat before the reel assigns the studio shadow casters.
+  sBasket.g.add(bensa.root)
   const placeBensa = (set, x, y, z, ry = 0) => {
     if (bensa.root.parent !== set) set.add(bensa.root)
+    shade.visible = set !== sStairs.g && !(set === sConsole.g && y > .86) && !(set === sPumphus.g && y > 1.34)
     bensa.root.visible = true
     bensa.root.position.set(x, y, z)
     bensa.root.rotation.set(0, ry, 0)
@@ -318,32 +327,29 @@ function build(stage) {
         const pushStart = 5.35
         const fallStart = 5.62
         const shatterAt = 6.02
+        sPumphus.scatter(u - shatterAt)
         if (u < pushStart) {
           sPumphus.mug.visible = true
-          sPumphus.shards.visible = false
           sPumphus.mug.position.set(2.5, 1.335, 4.84)
           sPumphus.mug.rotation.set(0, 0, 0)
         } else if (u < fallStart) {
           const slide = ease((u - pushStart) / (fallStart - pushStart))
           sPumphus.mug.visible = true
-          sPumphus.shards.visible = false
           sPumphus.mug.position.set(2.5 + slide * 0.04, 1.335, 4.84 - slide * 0.28)
           sPumphus.mug.rotation.set(-slide * 0.35, 0, -slide * 0.15)
         } else if (u < shatterAt) {
           const dt = u - fallStart
           sPumphus.mug.visible = true
-          sPumphus.shards.visible = false
-          sPumphus.mug.position.set(2.54, Math.max(0.04, 1.335 - 0.5 * 9.8 * dt * dt), 4.56 - dt * 0.45)
+          sPumphus.mug.position.set(2.54, Math.max(0.04, 1.335 - 1.3 * dt - 0.5 * 9.8 * dt * dt), 4.56 - dt * 0.45)
           sPumphus.mug.rotation.set(-0.35 - dt * 6.5, dt * 2.2, -0.15 - dt * 4.0)
         } else {
           sPumphus.mug.visible = false
-          sPumphus.shards.visible = true
         }
-        const tiltDown = ease(clamp((u - 5.65) / 0.8))
+        const tiltDown = ease(clamp((u - 5.53) / 0.63))
         return view(
           sPumphus.g,
           mix([1.88, 1.66, 2.72], [2.04, 1.62 - tiltDown * 0.05, 2.92], ease(p)),
-          [2.48, 1.68 - tiltDown * 0.28, 4.95 - tiltDown * 0.12],
+          [2.48, 1.68 - tiltDown * 1.46, 4.95 - tiltDown * .54],
           54,
           {
             sunDir: [0.42, 0.58, 0.7],
@@ -394,7 +400,7 @@ function build(stage) {
         const reach = sin(clamp(u / 1.45) * PI)
         sBook.sleeve.position.x = -0.95 + reach * 0.42
         sBook.pikePlate.position.x = -0.82 + ease(clamp(u / 0.75)) * 0.34
-        // Bensa lies across the open book briefly, then steps off to reveal §7. + brown paw print + Justerat.
+        // Bensa lies across the open book briefly, then steps off to reveal a single paw print.
         const stepOff = ease(clamp((u - 1.15) / 0.95))
         sBook.entry.visible = u > 1.25
         placeBensa(sBook.g, 0.16 - stepOff * 0.48, 0.075, 0.02 + stepOff * 0.08, PI)
@@ -408,7 +414,7 @@ function build(stage) {
         const push = ease(clamp((u - 1.35) / 1.6))
         return view(
           sBook.g,
-          mix([0.24, 0.56, 0.62], [0.175, 0.44, 0.16], push),
+          mix([0.24, 0.56, 0.62], [0.175, 0.51, 0.15], push),
           mix([0.04, 0.12, 0.0], [0.175, 0.075, 0.0], push),
           40,
           {
@@ -421,7 +427,7 @@ function build(stage) {
             fogColor: 0x140e0a,
             haze: 0.02,
             warmth: 0.85,
-            exposure: 0.94,
+            exposure: 0.8,
           },
         )
       }

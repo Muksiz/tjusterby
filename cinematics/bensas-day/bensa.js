@@ -62,8 +62,12 @@ function colorPart(geo, hex, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx =
 function loftColored(rings, seg, hue) {
   const pos = []
   const col = []
-  const P = rings.map(([x, y, h, w], ri) => {
-    const u = ri / (rings.length - 1)
+  // Sample the coat between control rings so several stripes can cross one bend.
+  const sections = (rings.length - 1) * 7
+  const P = Array.from({ length: sections + 1 }, (_, ri) => {
+    const f = ri / sections * (rings.length - 1), index = min(rings.length - 2, Math.floor(f))
+    const [x, y, h, w] = rings[index].map((v, k) => v + (rings[index + 1][k] - v) * (f - index))
+    const u = ri / sections
     return Array.from({ length: seg }, (_, i) => {
       const a = (i / seg) * TAU
       const ny = sin(a),
@@ -87,11 +91,11 @@ function loftColored(rings, seg, hue) {
         c = P[k][j],
         d = P[k][i]
       pushV(a)
+      pushV(c)
       pushV(b)
-      pushV(c)
       pushV(a)
-      pushV(c)
       pushV(d)
+      pushV(c)
     }
   }
   for (const [ring, [x, y], out, u] of [
@@ -103,8 +107,8 @@ function loftColored(rings, seg, hue) {
       const a = ring[i],
         b = ring[(i + 1) % seg]
       pushV(center)
-      pushV(out > 0 ? a : b)
       pushV(out > 0 ? b : a)
+      pushV(out > 0 ? a : b)
     }
   }
   const g = new THREE.BufferGeometry()
@@ -141,6 +145,7 @@ function growHair(geo, length, rnd, { density = 26000, spread = 0.0026, sweepX =
       root.copy(a).addScaledVector(b, u - v).addScaledVector(d, v)
       if (bald && bald(root.x, root.y, root.z)) continue
       const w = length * rnd.range(0.35, 1.0)
+      const sweep = sweepX + rnd.range(-.16, .16)
       const tint = rnd.range(0.76, 1.18)
       const cr = color.getX(i),
         cg = color.getY(i),
@@ -149,7 +154,7 @@ function growHair(geo, length, rnd, { density = 26000, spread = 0.0026, sweepX =
         const h = e ? -0.0008 : w
         const sp = e * spread
         p.push(
-          root.x + h * (normal.x + sweepX) + sp * 0.5,
+          root.x + h * (normal.x + sweep) + sp * 0.5,
           root.y + h * (normal.y + sweepY) + sp * 0.35,
           root.z + h * normal.z - sp,
         )
@@ -265,6 +270,8 @@ function createFurMaterial() {
     side: THREE.DoubleSide,
   })
   mat.onBeforeCompile = shader => {
+    // Each tuft inherits the skin normal, even on the back of a hair triangle.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);')
     // Soft warm velvet lift so fur stays plush and warm even in deep shadow.
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
@@ -359,10 +366,10 @@ export function createBensa() {
       [0.88, 0.012, 0.072, 0.068],
       [1.0, 0.015, 0.044, 0.044],
     ],
-    22,
+    36,
     tabbyBody,
   )
-  const bendSpine = bendPair(addFurry(bodyGroup, spineLoft, 0.019, { density: 28000, spread: 0.0028 }), 48)
+  const bendSpine = bendPair(addFurry(bodyGroup, spineLoft, 0.019, { density: 51000, spread: 0.00155 }), 48)
 
   // ----- Ringed tail (X in [0, 1]) -----
   const tailLoft = loftColored(
@@ -374,22 +381,22 @@ export function createBensa() {
       [0.88, 0.0, 0.02, 0.02],
       [1.0, 0.0, 0.008, 0.008],
     ],
-    14,
+    22,
     tabbyTail,
   )
-  const bendTail = bendPair(addFurry(bodyGroup, tailLoft, 0.022, { density: 30000, spread: 0.0028 }), 36)
+  const bendTail = bendPair(addFurry(bodyGroup, tailLoft, 0.022, { density: 46000, spread: 0.00165 }), 36)
 
   // ----- Blue collar + brass bell (attached to neck anchor) -----
   const collarGroup = new THREE.Group()
   bodyGroup.add(collarGroup)
-  const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.0095, 12, 32), collarMat)
+  const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.091, 0.011, 16, 64), collarMat)
   collarRing.rotation.y = PI / 2
   collarGroup.add(collarRing)
   const bell = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 12, 10), brassMat)
-  bell.position.set(0.022, -0.082, 0)
+  bell.position.set(0.022, -0.106, 0)
   collarGroup.add(bell)
   const bellSlit = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.009, 0.003), pupilMat)
-  bellSlit.position.set(0.034, -0.086, 0)
+  bellSlit.position.set(0.034, -0.110, 0)
   collarGroup.add(bellSlit)
 
   // ----- Head (facing +X, origin at center of skull) -----
@@ -407,12 +414,12 @@ export function createBensa() {
       [0.086, -0.014, 0.026, 0.031],
       [0.097, -0.015, 0.01, 0.012],
     ],
-    28,
+    48,
     tabbyFace,
   )
   addFurry(head, skullLoft, 0.011, {
-    density: 32000,
-    spread: 0.002,
+    density: 78000,
+    spread: 0.00128,
     bald: (x, y, z) => hypot(abs(z) - EYE[2], y - EYE[1], (x - EYE[0]) * 0.55) < 0.024 || (x > 0.074 && abs(z) < 0.018),
   })
 
