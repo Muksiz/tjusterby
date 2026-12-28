@@ -1,6 +1,6 @@
-// The hollow outside the cult's windows as it is seen (what stands in it: world/oil/oilabyss.js; the hall: cultworld.js). Far
+// Space outside the cult's windows as it is seen (what stands in it: world/oil/oilabyss.js; the hall: cultworld.js). Far
 // scenery: a handful of models, each drawn many times in one go with its lamps' light already on it, points of light that never get
-// smaller than a pixel or so, and a haze that is the very sky behind. All of it sways, slowly and more the further off it is, by
+// smaller than a pixel or so, and a haze in the colour of the gas behind. All of it sways, slowly and more the further off it is, by
 // one and the same function (sway), so that pipes stay joined and lamps stay on their towers. A dozen draw calls.
 import * as THREE from 'three/webgpu'
 import { Fn, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cos, cross, exp, float, fract, max, mix, mod, normalize, positionGeometry, pow, select, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
@@ -27,18 +27,45 @@ export function buildAbyssWorld(air, { low = false, reduce = false } = {}) {
   // the colours of a film of oil, round and round with x
   const film = x => cos(x.add(vec3(0, .33, .67)).mul(6.2832)).mul(.5).add(.5)
   const TO = new THREE.Vector3(DROP.x, DROP.y, DROP.z).normalize(), to = vec3(TO.x, TO.y, TO.z)
-  // the hollow's own dim light in a direction: the poison's glow far down, violet at eye level, nothing at all above
+  // space's own dim light in a direction: the poison's glow far down, violet at eye level, nothing at all above
   const haze = Fn(([d]) => {
     const up = max(d.y, 0), down = max(d.y.negate(), 0)
     return vec3(.0065, .0095, .026).mul(exp(up.mul(-2.6))).mul(exp(down.mul(-1.6))).add(vec3(.004, .05, .036).mul(smoothstep(.02, .9, down))).add(vec3(.02, .013, .042).mul(pow(max(d.dot(to), 0), 9))).add(vec3(.0012, .001, .003))
   })
 
-  // ----- the hollow itself: slow bands of oil film, folded into each other -----
+  // ----- space itself: clouds of gas along a slanting river of stars, dark lanes through them, and a planet of oil with a ring -----
+  const PLANET = new THREE.Vector3(.7, .33, .63).normalize(), PX = new THREE.Vector3(0, 1, 0).cross(PLANET).normalize(), PY = PLANET.clone().cross(PX), v3 = v => vec3(v.x, v.y, v.z), SIZE = .15
+  const chance = c => fract(sin(c.dot(vec2(12.9898, 78.233))).mul(43758.5453))
+  // (stars in cells n to a radian, one in so many of them; big: how much of its cell one takes)
+  const stars = (p, n, few, big) => {
+    const q = p.mul(n), c = q.floor(), k = chance(c), at = vec2(chance(c.add(17.3)), chance(c.add(41.7))).mul(.6).add(.2), r = fract(q).sub(at).length(), hue = chance(c.add(5.1))
+    const on = smoothstep(few, 1, k), beat = reduce ? float(1) : sin(u.time.mul(hue.mul(1.6).add(.5)).add(k.mul(90))).mul(.22).add(.78)
+    return mix(vec3(1, .72, .5), vec3(.6, .78, 1.25), hue).mul(exp(r.mul(r).mul(-1 / (big * big)))).mul(on.mul(on).mul(2.2).add(on.greaterThan(0).select(.12, 0))).mul(beat)
+  }
   const sky = air.material(THREE.BackSide); sky.depthWrite = false
   sky.colorNode = Fn(() => {
-    const d = normalize(varying(positionGeometry)), t = u.time.mul(.006), q = d.xz.div(d.y.abs().add(.75)).mul(.36), a = texture(air.noise, q.add(vec2(t, t.mul(-.6)))), b = texture(air.noise, q.mul(1.7).add(vec2(a.x, a.y).mul(.55)).sub(t.mul(1.3))).x
-    const fold = b.mul(2.6).add(a.y).add(u.time.mul(.012)), bands = smoothstep(.42, .72, b).mul(smoothstep(-.75, .1, d.y)).mul(.03)
-    return vec4(haze(d).mul(a.x.mul(.9).add(.55)).add(film(fold).mul(film(fold)).mul(bands).mul(vec3(.75, .8, 1.25))).mul(power), 1)
+    const d = normalize(varying(positionGeometry)), t = u.time.mul(.0012), p = vec2(d.x.atan(d.z), d.y.mul(1.25)).toVar()
+    const a = texture(air.noise, p.mul(.13).add(vec2(t, .31))), b = texture(air.noise, p.mul(.27).add(a.xy.mul(.42)).sub(vec2(t.mul(1.7), 0))), c = texture(air.noise, p.mul(.83).add(b.xy.mul(.3)))
+    const gas = a.x.mul(.45).add(b.x.mul(.37)).add(c.x.mul(.18)), lane = p.y.sub(p.x.mul(.42)).sub(.2).add(a.y.sub(.5).mul(1.1)), river = exp(lane.mul(lane).mul(-5.5)), dust = smoothstep(.47, .66, b.w.mul(.62).add(c.w.mul(.38)))
+    const thick = smoothstep(.4, .7, gas), hue = smoothstep(.36, .64, b.y.mul(.6).add(a.w.mul(.4)))
+    const col = haze(d).mul(.75).toVar()
+    col.addAssign(mix(vec3(.012, .036, .115), vec3(.105, .014, .085), hue).mul(thick.mul(thick)).mul(river.mul(1.35).add(.2)))
+    col.addAssign(vec3(.004, .1, .1).mul(smoothstep(.52, .72, a.w.mul(.5).add(c.y.mul(.5)))).mul(thick.mul(.8).add(.2)))
+    // (the river's own light, warm where it is thickest)
+    col.addAssign(vec3(.3, .165, .11).mul(river.mul(river)).mul(pow(gas, 3)).mul(1.9))
+    col.mulAssign(dust.mul(river.mul(.55).add(.25)).oneMinus())
+    // (a breath of the oil's colours over all of it)
+    col.addAssign(film(b.x.mul(2.4).add(a.y).add(u.time.mul(.008))).mul(vec3(.8, .8, 1.25)).mul(smoothstep(.56, .74, b.x)).mul(.013))
+    col.addAssign(stars(p, 58, .9, .075).mul(river.mul(1.1).add(.55)).mul(dust.mul(.7).oneMinus()).mul(.8))
+    if (!low) col.addAssign(stars(p.add(3.7), 21, .93, .05).mul(1.7))
+    // the planet: bands of oil in slow whirls, day on one side of it; its ring passes before it and behind
+    const x = d.dot(v3(PX)).div(SIZE), y = d.dot(v3(PY)).div(SIZE), here = d.dot(v3(PLANET)).greaterThan(0).select(1, 0), r = vec2(x, y).length(), z = r.mul(r).oneMinus().max(0).sqrt(), n = vec3(x, y, z)
+    const lat = y.mul(.93).add(x.mul(.36)), lon = x.mul(.93).sub(y.mul(.36)), swirl = texture(air.noise, vec2(lon.mul(.16).add(z.mul(.1)).add(t.mul(4)), lat.mul(.5))), belt = film(lat.mul(1.7).add(swirl.x.sub(.5).mul(1.9)).add(swirl.y.mul(.6)))
+    const day = smoothstep(-.12, .85, n.dot(v3(new THREE.Vector3(-.62, .5, .4).normalize()))), rim = pow(z.oneMinus(), 3), ball = smoothstep(1, .985, r).mul(here)
+    col.assign(mix(col, mix(vec3(.42, .2, .075), vec3(.035, .16, .2), smoothstep(.25, .8, belt.x)).mul(belt.y.mul(.6).add(.35)).add(belt.mul(belt).mul(.07)).mul(day.mul(1.25).add(.03)).add(vec3(.1, .22, .4).mul(rim).mul(day.add(.12))), ball))
+    const across = lat.mul(4.6), ring = vec2(lon, across).length(), grain = texture(air.noise, vec2(ring.mul(1.9), .37)).z, band = smoothstep(1.28, 1.36, ring).mul(smoothstep(2.25, 2.1, ring)).mul(smoothstep(.035, .06, ring.sub(1.79).abs()).mul(.8).add(.2)).mul(here)
+    col.addAssign(mix(vec3(.26, .19, .12), vec3(.12, .17, .27), smoothstep(1.4, 2.1, ring)).mul(grain.mul(1.3).add(.1)).mul(band).mul(ball.mul(lat.greaterThan(0).select(1, 0)).oneMinus()).mul(.75))
+    return vec4(col.mul(power), 1)
   })()
   add(new THREE.SphereGeometry(4000, 32, 20), sky, 1)
 

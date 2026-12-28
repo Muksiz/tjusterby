@@ -1,4 +1,5 @@
-// The same haulier before and after each favour. The yard, office and award stage go with main.js.
+// The simhall's builder before and after each favour. The building site, office and award stage go with main.js.
+// The finished hall is the game's own, in location.js.
 import * as T from 'three'
 import { steam } from '../trailer2/art/fire.js'
 import { fit, slab, turn, walnut, finish } from '../trailer/art/workshop.js'
@@ -7,7 +8,7 @@ import { actor, cup } from '../arkivet-lib/actors.js'
 import { sign, panel } from '../arkivet-lib/fabrication.js'
 import { ease, mix } from '../arkivet-lib/reel.js'
 import { officeFurniture, rotary, paperwork, award } from './municipal.js'
-import { yard } from './yard.js'
+import { building } from './building.js'
 import { robeMesh } from './cult.js'
 
 const brass = 0xe7a542, wood = 0x62382a, ink = 0x161921
@@ -69,10 +70,9 @@ function office(stage) {
   sign(room, 'BORGÅ STAD', 0, .895, 1.4, .59, .2, 0, '#30231d', '#ffdf95')
   const docs = {}
   for (const [key, title, detail] of [
-    ['contract','BORGÅ STAD','Avtal om skolmatstransporter'],
-    ['credit','KREDITBESLUT','Fordonslån utan säkerhet'],
-    ['zoning','DETALJPLAN','Parkmark blir terminalområde'],
-    ['rival','ANBUD NR 2','Samma körningar till halva priset'],
+    ['contract','BORGÅ STAD','Avtal om Borgå simhall'],
+    ['credit','KREDITBESLUT','Byggnadslån utan säkerhet'],
+    ['rival','ANBUD NR 2','Samma simhall till halva priset'],
     ['paper','Borgåbladet','FRÅN INGENTING TILL MILJONÄR'],
   ]) {
     const sheet = docs[key] = group(room, 0, .8, .91)
@@ -163,9 +163,9 @@ function ceremony(stage) {
 }
 
 export function career(stage) {
-  const trucking = yard(stage), paperwork = office(stage), prize = ceremony(stage)
+  const site = building(stage), paperwork = office(stage), prize = ceremony(stage)
   return shot => {
-    if (['driver', 'alone', 'five', 'fleet'].includes(shot.name)) return trucking(shot)
+    if (['builder', 'site'].includes(shot.name)) return site(shot)
     if (['award', 'applause'].includes(shot.name)) return prize(shot)
     return paperwork(shot)
   }

@@ -1,11 +1,11 @@
-// Endless iridescent hollow, upward-falling oil drops, hanging chambers, spiralling pipe,
+// Space under the refinery: nebulae and a planet of oil, upward-falling oil drops, small plants on rocks, a spiralling pipe,
 // and the intact upside-down 1966 NYA DELEN refinery outside the hall's great window.
 // Adapted locally from src/world/oil/oilabyss.js, src/story/abyssworld.js, and arkivet-lib/oldworks.js.
 import * as T from 'three'
 import { random } from '../arkivet-lib/print.js'
 import { group, box, cyl, bar, steel, dark, white, yellow } from '../arkivet-lib/model.js'
 import { cavern } from './cavern.js'
-import { chambers } from './chambers.js'
+import { modules } from './modules.js'
 import { upperWorks, lowerWorks, pumpHouse } from './works.js'
 import { sign } from '../arkivet-lib/fabrication.js'
 
@@ -196,7 +196,7 @@ export function buildAbyss(parent, height = 720) {
     uBreath: { value: 1 },
   }
 
-  // Endless iridescent hollow sky dome
+  // The sky, all the way round
   const skyMat = new T.ShaderMaterial({
     uniforms,
     side: T.BackSide,
@@ -209,46 +209,78 @@ export function buildAbyss(parent, height = 720) {
     fragmentShader: `
       uniform float uTime, uBreath;
       varying vec3 vDir;
-      float hash(vec2 p){
-        vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));
-        v+=dot(v,v.yzx+33.33);
-        return fract((v.x+v.y)*v.z);
+      float hash(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+      float noise(vec3 p){
+        vec3 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
+        return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+          mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+1.),f.x),f.y),f.z);
       }
-      float mist(vec2 p) {
-        vec2 i=floor(p),u=fract(p);u*=u*(3.-2.*u);
-        return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),
-          mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);
+      const mat3 turn=mat3(0.,.8,.6,-.8,.36,-.48,-.6,-.48,.64);
+      float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*noise(p);p=turn*p*2.03+7.1;a*=.5;}return s;}
+      vec3 film(float x){return .5+.5*cos(6.28318*(x+vec3(0.,.33,.67)));}
+      // One star at most to a cell of the direction, with a small cross of light on the brightest.
+      vec3 stars(vec3 d,float n,float few,float size){
+        vec3 q=d*n,c=floor(q);
+        float k=hash(c+3.7);
+        if(k<few)return vec3(0.);
+        vec3 at=c+.25+.5*vec3(hash(c+11.),hash(c+23.),hash(c+37.));
+        float r=length(q-at)/size,b=(k-few)/(1.-few);
+        vec3 tint=mix(vec3(1.,.67,.42),vec3(.55,.76,1.3),hash(c+51.));
+        return tint*exp(-r*r)*(.25+2.6*b*b*b)*(.82+.18*sin(uTime*(1.+2.*b)+k*400.));
       }
-      vec3 film(float x) {
-        return 0.5 + 0.5 * cos(6.28318 * (x + vec3(0.0, 0.33, 0.67)));
-      }
-      void main() {
-        vec3 d = normalize(vDir);
-        float up = max(d.y, 0.0);
-        float down = max(-d.y, 0.0);
-        // Deep indigo-violet horizon, emerald-teal glow below, abyssal obsidian above
-        vec3 hor = vec3(0.032, 0.045, 0.11) * exp(-2.4 * up) * exp(-1.5 * down);
-        vec3 below = vec3(0.015, 0.11, 0.085) * smoothstep(0.02, 0.85, down);
-        vec3 base = hor + below + vec3(0.008, 0.01, 0.022);
-        // Subtle folded oil-film rainbow bands in the distance
-        float wave = sin(d.x * 5.0 + d.z * 3.5 + uTime * 0.08) * 0.5
-                   + sin(d.y * 8.0 - d.x * 4.0 - uTime * 0.06) * 0.5;
-        float band = smoothstep(0.25, 0.85, wave * 0.5 + 0.5) * exp(-abs(d.y) * 2.2);
-        vec3 col = base + film(wave * 1.4 + uTime * 0.04) * band * 0.055;
-        // Oil-coloured vapour behind the chimney lights, with thin vertical
-        // shafts where the blue of the hollow leaks between the rock strata.
-        vec2 p=vec2(atan(d.x,d.z)*2.5,d.y*5.)+vec2(uTime*.009,0.);
-        float cloud=0.,gain=.5;
-        for(int i=0;i<5;i++){
-          cloud+=gain*mist(p);
-          p=mat2(1.71,1.08,-1.08,1.71)*p+13.;
-          gain*=.52;
+      const vec3 HOME=vec3(-.496,.283,.821);
+      void main(){
+        vec3 d=normalize(vDir);
+        // Gas folded into itself twice, along a slanting river through the sky.
+        vec3 p=d*2.1+vec3(uTime*.0024,0.,0.);
+        vec3 w=vec3(fbm(p+1.7),fbm(p+9.2),fbm(p+17.3))-.5;
+        vec3 v=vec3(fbm(p+2.6*w+3.1),fbm(p+2.6*w+12.8),0.)-.5;
+        float gas=fbm(p+2.4*vec3(v.xy,w.z)),fine=fbm(p*4.+3.*w);
+        float lane=dot(d,normalize(vec3(.38,.86,.24)))-.12+.55*w.x;
+        float river=exp(-lane*lane*7.);
+        float cloud=smoothstep(.36,.74,gas),dust=smoothstep(.47,.68,fine+.35*v.y);
+        vec3 col=vec3(.0035,.004,.014);
+        col+=mix(vec3(.018,.045,.19),vec3(.2,.022,.15),smoothstep(-.13,.13,w.y))*cloud*cloud*(.3+1.5*river);
+        col+=vec3(.006,.15,.15)*smoothstep(.02,.22,v.x)*cloud*(.35+.8*river);
+        col+=vec3(.55,.24,.09)*pow(river,2.)*pow(cloud,3.)*(.35+.65*fine);
+        col+=film(gas*3.4+w.z*2.+uTime*.012)*smoothstep(.05,.2,abs(v.y))*cloud*.035;
+        // Bright edges where the gas is thinnest, then dust in front of it all.
+        col+=vec3(.5,.3,.62)*pow(1.-abs(2.*fbm(p*2.3+2.*w)-1.),14.)*cloud*.3;
+        col*=1.-.78*dust*(.35+.65*river);
+        float clear=1.-.75*dust;
+        col+=stars(d,170.,.955,.13)*.75*clear*(.6+river);
+        col+=stars(d+4.,74.,.972,.1)*1.5*clear;
+        col+=stars(d+9.,27.,.985,.06)*2.6;
+        // A small spiral galaxy, seen aslant.
+        vec3 G=normalize(vec3(.42,.36,.84)),gx=normalize(cross(vec3(.3,1.,0.),G)),gy=cross(G,gx);
+        vec2 g=vec2(dot(d,gx),dot(d,gy)*2.1)/.12;float gr=length(g);
+        if(dot(d,G)>0.&&gr<2.){
+          float arm=.5+.5*cos(2.*atan(g.y,g.x)-7.*log(gr+.12)+uTime*.02);
+          col+=(vec3(1.4,.95,.6)*exp(-gr*gr*26.)+vec3(.3,.42,.9)*arm*arm*exp(-gr*2.7)*(.5+fine))*.8*smoothstep(2.,1.,gr);
         }
-        float shaft=mist(vec2(d.x*29.+d.y*2.,d.y*.75))*.6+mist(d.xy*vec2(67.,1.))*.4;
-        float veil=smoothstep(.15,.83,cloud+.21*shaft);
-        col*=.51+.65*veil;
-        col+=vec3(.013,.083,.105)*veil*veil*exp(-abs(d.y)*2.)+vec3(.043,.061,.14)*shaft*shaft*up;
-        gl_FragColor = vec4(col * (0.35 + 0.65 * uBreath), 1.0);
+        // The planet of oil. Its bands creep, and its ring goes behind it and comes round in front.
+        vec3 X=normalize(cross(vec3(0.,1.,0.),HOME)),Y=cross(HOME,X);
+        vec2 s=vec2(dot(d,X),dot(d,Y))/.17;
+        if(dot(d,HOME)>0.){
+          float r=length(s),lat=s.y*.92+s.x*.39,lon=s.x*.92-s.y*.39;
+          float z=sqrt(max(0.,1.-r*r));vec3 n=vec3(s,z);
+          vec3 q=vec3(lon*1.2+uTime*.011,lat*3.4,z*1.2);
+          float curl=fbm(q+2.2*fbm(q*1.7));
+          float belt=lat*2.3+curl*1.5;
+          vec3 skin=mix(vec3(.025,.09,.12),vec3(.62,.27,.075),.5+.5*sin(belt*7.));
+          skin=mix(skin,film(belt*1.1),.2)*(.45+curl);
+          float day=smoothstep(-.1,.9,dot(n,normalize(vec3(.66,.5,.42))));
+          vec3 ball=skin*(.012+1.05*day)+vec3(.18,.36,.75)*pow(1.-z,3.5)*(.08+day);
+          float over=smoothstep(1.,.985,r);
+          col=mix(col,ball,over);
+          col+=vec3(.1,.2,.45)*exp(-max(0.,r-1.)*9.)*.3*(1.-over);
+          vec2 e=vec2(lon,lat*4.3);float k=length(e);
+          float band=smoothstep(1.3,1.38,k)*smoothstep(2.3,2.16,k)*(.25+.75*smoothstep(.02,.05,abs(k-1.83)));
+          band*=.35+.9*noise(vec3(k*34.,2.,1.));
+          float front=1.-over*step(0.,lat);
+          col=mix(col,mix(vec3(.5,.34,.18),vec3(.2,.3,.5),smoothstep(1.4,2.2,k)),band*.62*front);
+        }
+        gl_FragColor=vec4(col*(.35+.65*uBreath),1.);
       }
     `,
   })
@@ -262,10 +294,10 @@ export function buildAbyss(parent, height = 720) {
   // Inverted intact 1966 NYA DELEN refinery
   const { inv, poolMat, fumes, fans } = buildInvertedRefinery(g, lampPoints, breathLights)
 
-  const lower = lowerWorks(g, lampPoints), distant = cavern(g, uniforms, lampPoints)
+  const lower = lowerWorks(g, lampPoints), distant = cavern(g, uniforms)
 
   trunk(g, lampPoints)
-  const suspend = chambers(g, lampPoints)
+  const plants = modules(g, lampPoints)
 
   // Narrow travelling highlights carry the pulse from the map along the pipes.
   const current = new T.ShaderMaterial({
@@ -279,13 +311,13 @@ export function buildAbyss(parent, height = 720) {
         gl_FragColor=vec4(vec3(1.,.51,.07)*beam,1.);
       }`,
   })
-  // Branches of the same golden pipeline pass each meeting room.
+  // Branches of the same golden pipeline feed each small plant.
   const pipe = new T.MeshStandardMaterial({ color: 0xa86818, metalness: .7, roughness: .24, emissive: 0x502500 })
   for (let i = 0; i < 36; i++) {
     const x = (i % 2 ? 1 : -1) * (58 + 28 * (Math.floor(i / 2) % 3) + 13 * sin((i - 6) * 5))
     const y = 10 + 34 * (Math.floor(i / 6) % 3 - 1) + 4 * sin((i - 6) * 2.8)
     const z = 96 + 48 * Math.floor(i / 18) + 10 * (i % 3)
-    suspend(x, y, z, i)
+    plants.place(x, y, z, i)
     const route = new T.CatmullRomCurve3([
       new T.Vector3(x, y, z), new T.Vector3(x * .82, y - 6, z - 10),
       new T.Vector3(x * .48, y - 5, z - 15), new T.Vector3(0, 25, 74),
@@ -439,6 +471,7 @@ export function buildAbyss(parent, height = 720) {
 
   function update({ t = 0, breath = 1 } = {}) {
     distant(t)
+    plants.update(t)
     lower(t)
     fumes(t)
     fans(t)

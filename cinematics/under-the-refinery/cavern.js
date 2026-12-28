@@ -1,9 +1,9 @@
-// The hollow beyond the committee rooms. The broken ledges and two distant works
-// are in world space so they move past one another on the descent in main.js.
+// What drifts beyond the small plants of modules.js: distant works on broken ledges, and dust.
+// All in world space, so they move past one another on the descent in main.js.
 import * as T from 'three'
 import { plant, steam } from '../trailer2/art/fire.js'
 import { random } from '../arkivet-lib/print.js'
-import { group, box, bar, piece } from '../arkivet-lib/model.js'
+import { group, piece } from '../arkivet-lib/model.js'
 
 const { sin, cos, PI } = Math
 const tau = PI * 2
@@ -75,9 +75,9 @@ function dust(g, uniforms, rand) {
   })))
 }
 
-export function cavern(g, uniforms, lamps) {
-  const rand = random(917), smoke = []
-  dust(g, uniforms, rand)
+export function cavern(g, uniforms) {
+  const smoke = []
+  dust(g, uniforms, random(917))
   // Mineral fragments catch the cold light high above the suspended island.
   const splinter = new T.IcosahedronGeometry(1, 0)
   const faults = random(145)
@@ -87,22 +87,6 @@ export function cavern(g, uniforms, lamps) {
     piece(g, splinter, 0x516278, cos(a) * d + 6, 51 + faults() * 19 - d * .48,
       57 + d * sin(a), l, l * 1.4, l).rotation.z = a
   }
-  // Two overlapping rims, with seams of service lights tracing the cut in the rock.
-  const spire = new T.DodecahedronGeometry(1, 0)
-  for (const sign of [-1, 1]) {
-    const rim = group(g)
-    for (let i = 0; i < 340; i++) {
-      const a = rand() * 4.2 - 2.1, r = 190 + rand() * 112
-      const x = r * sin(a), z = r * cos(a), y = sign * (159 + 24 * cos(a * 8))
-      const h = 38 + 65 * rand(), w = 9 + 29 * rand()
-      piece(rim, spire, rand() < .5 ? 0x222535 : 0x293445, x, y, z, w, h, w).rotation.z = .3 * sin(a * 7)
-      if (i % 3) continue
-      for (let j = 0; j < 8; j++) {
-        const d = r - w - 3, b = a + j * .012
-        lamps.push({ pos: new T.Vector3(d * sin(b), y - sign * h * .72, d * cos(b)), col: [.28, .56, .8], size: .75 })
-      }
-    }
-  }
   for (const [x, y, z, angle, seed] of [[-176, -44, 99, 2.25, 173], [34, -60, 202, PI, 484], [179, -31, 82, -2.2, 195]]) {
     const ledge = group(g, x, y, z)
     ledge.rotation.y = angle
@@ -110,20 +94,6 @@ export function cavern(g, uniforms, lamps) {
     const works = plant(ledge, { seed, glow: 1.4, width: 166 })
     smoke.push(t => works.burn(t, [.78 + .13 * sin(t * 3 + x), .42 + .08 * sin(t * 5)]))
     for (const f of works.flares) smoke.push(steam(ledge, f.x, f.y + 3, f.z, 42, 69, { seed, gain: .18, color: 0x859fd9 }))
-  }
-  // High trestles and service levels disappearing into the blue.
-  for (const [y, z] of [[49, 171], [-32, 160]]) {
-    for (let i = -10; i <= 10; i++) {
-      const x = 16 * i
-      box(g, 0x384252, x, y, z, 16, .6, 5)
-      for (const dy of [1, 3]) box(g, 0x73767a, x, y + dy, z, 16, .6, .6)
-      for (const a of [-1, 1]) bar(g, 0x475161, [x - 8, y + 2 + a * 2, z - 2], [x + 8, y + 2 - a * 2, z - 2], .16)
-      if (!(i % 3)) {
-        box(g, 0x313947, x, y + Math.sign(y) * 47, z, 1.7, 94, 2)
-        smoke.push(steam(g, x, y + 1, z, 25, 29, { gain: .12, color: 0x8db4e9, seed: i }))
-      }
-      lamps.push({ pos: new T.Vector3(x, y + 1, z - 2.4), col: [1, .53, .18], size: 2 })
-    }
   }
   return t => { for (const animate of smoke) animate(t) }
 }

@@ -108,11 +108,13 @@ The two-file `example/` film demonstrates the shared interface.
 its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens, and finds the tank with the winding stairs in `world/oil/oilbensa.js` (`TANK`).
 `reel.js` composites that renderer's canvas under the same lettering as the studio shots. The game itself still plays a single video.
 
-[Under raffinaderiet](../../cinematics/under-the-refinery/SCRIPT.md) opens in the cult hall (`hall.js`, with robes and the writing hand in `cult.js`).
-In the hollow (`abyss.js`), `chambers.js` hangs the meeting rooms above the distant works and flares in `cavern.js`.
+[Under raffinaderiet](../../cinematics/under-the-refinery/SCRIPT.md) takes two of its places from the game itself. Its `location.js` builds the cult's
+hall (`cultSite` and `buildCult`, with finer robes from `robeGeometry`) and the simhall (`buildBathWorld`, its `mission` holding the camera), and draws them with
+Nightfall's lens. The robes of the office and the audience and the writing hand are in `cult.js`, the red book in `book.js`.
+In space under the hall (`abyss.js`, whose sky shader has the nebulae and the planet), `modules.js` puts small refinery plants on rocks along the golden pipes, before the distant works in `cavern.js`.
 The two floating refineries in `works.js` use the archive’s equipment kit. The upper one is built upright in its own coordinates
 and turned over as a whole. Its gallery lamps colour the steel at build time and shine as points in the shot.
-The haulier’s career (`career.js`) moves between the growing fleet in `yard.js` and the office and award stage in `municipal.js`.
-The committee’s evidence board and the cut fence are in `evidence.js`, which loads a view from the first-person home, two map views
+The simhall builder’s career (`career.js`) moves between the building site in `building.js`, the finished simhall in `location.js` and the office and award stage in `municipal.js`.
+The committee’s evidence board and the cut fence are in `evidence.js`, which loads a view from the first-person home, one from the simhall, a map view
 and two of the game’s loading pictures before the renderer takes the first frame.
 Its `sound.js` mixes John Carpenter’s *Wraith* from the local library with the effects using the cues in `plan.js`. Without the recording it renders effects alone.

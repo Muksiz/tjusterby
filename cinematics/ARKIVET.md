@@ -58,7 +58,7 @@ Keep the songs, videos and soundtracks out of Git.
 ### What to copy from
 
 Bensa’s present-day location shots are an exception to the isolation rule below. They use the story refinery directly,
-as Nightfall does, and *Tidsresan* builds the site from the game's own plan. After a change to the level or Nightfall’s set, check the crossing at the gate, the upper green pipe
+as Nightfall does, and *Tidsresan* builds the site from the game's own plan. *Under raffinaderiet* shows the game's cult hall and simhall themselves (`location.js`). After a change to the level or Nightfall’s set, check the crossing at the gate, the upper green pipe
 and the winding steps and rim of T-109.
 
 Write the films' code from scratch, under `cinematics/`. Take ideas, shapes, numbers and whole pieces of code from the game and from

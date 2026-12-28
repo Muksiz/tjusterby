@@ -86,7 +86,19 @@ export async function audio(song) {
     tone(t, .107, 520, 285, .14)
   }
   tone(hangUp, .23, 144, 74, .11)
-  for (const t of [cuts.contract, cuts.credit, cuts.zoning]) impact(t + 1.2)
+  for (const t of [cuts.contract, cuts.credit]) impact(t + 1.2)
+  // The site: a digger's engine on the empty plot, hammers in the frame.
+  tone(cuts.builder, 3.9, 61, 57, .07, 'triangle')
+  noiseBurst(cuts.builder + 1.3, 1.5, 420, .8, .1)
+  for (const t of [.3, .72, 1.5, 1.9, 2.45]) {
+    noiseBurst(cuts.site + t, .06, 2600, 2, .16)
+    tone(cuts.site + t, .16, 810, 640, .05)
+  }
+  // Water and its echo in the simhall.
+  for (const [from, to, peak] of [[cuts.hall, cuts.rival, .1], [cuts.rooms, cuts.paper, .12]]) {
+    noiseBurst(from, to - from, 780, .5, peak)
+    for (let t = from + .4; t < to - .3; t += .57) tone(t, .13, 1240 + 420 * Math.sin(t * 9), 880, .018)
+  }
   // Motor under the tearing paper, ending as the last strip clears the blades.
   tone(cuts.rival + .35, 2.2, 108, 93, .047, 'triangle')
   for (let i = 0; i < 36; i++) noiseBurst(cuts.rival + .4 + i * .055, .15, 1600, 1, .13)

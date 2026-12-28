@@ -10,8 +10,8 @@ import { ease } from '../arkivet-lib/reel.js'
 export async function photographs() {
   const loader = new T.TextureLoader()
   const photos = {}
-  await Promise.all(['garden', 'future', 'depot', 'supra-e18', 'raffinaderi-topp'].map(async name => {
-    const local = ['garden', 'future', 'depot'].includes(name)
+  await Promise.all(['garden', 'future', 'simhall', 'supra-e18', 'raffinaderi-topp'].map(async name => {
+    const local = ['garden', 'future', 'simhall'].includes(name)
     const map = await loader.loadAsync((local ? '/cinematics/under-the-refinery/' : '/entry/') + name + '.webp')
     map.colorSpace = T.SRGBColorSpace
     photos[name] = map
@@ -154,8 +154,13 @@ export function evidence(stage, photos) {
     const file = name === 'surveillance'
     if (file && u >= 5.2) {
       const walk = u - 5.2, z = 1.95 - walk * 1.4
+      // The arms swing from the shoulder within reach, so the elbows never lock. The palms keep to his sides.
+      const stride = Math.sin(walk * 7.7), arms = [-1, 1].map(s => {
+        const a = -.42 * stride * s, reach = .545 - .025 * Math.max(0, Math.sin(a))
+        return { hand: [s * .232, .423 - reach * Math.cos(a), reach * Math.sin(a) + .03], wrist: [Math.PI - a - .16, 0, 0] }
+      })
       reporter.pose(walk, {
-        at: [.77, .97, z], turn: Math.PI, stride: Math.sin(walk * 7.7),
+        at: [.77, .97, z], turn: Math.PI, stride, hands: arms.map(a => a.hand), wrists: arms.map(a => a.wrist),
         lean: .1, yaw: -.78 * Math.sin(walk * 1.5), pitch: -.06,
       })
       // Track him from inside the fence, looking back through the gap.
@@ -164,7 +169,7 @@ export function evidence(stage, photos) {
         shadowRange: 12, focus: 1 / (3.8 + z), iris: 6, exposure: 1.16 })
     }
     const key = file ? u < 2.6 ? 'garden' : 'supra-e18'
-      : name === 'future' ? u < 1.6 ? 'depot' : u < 3.4 ? 'future' : 'raffinaderi-topp'
+      : name === 'future' ? u < 1.6 ? 'simhall' : u < 3.4 ? 'future' : 'raffinaderi-topp'
       : name === 'network' ? 'future' : 'garden'
     for (const [id, print] of Object.entries(prints)) print.visible = key === id
     network.visible = name === 'network'

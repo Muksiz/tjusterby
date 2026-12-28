@@ -1,7 +1,7 @@
-// Robes adapted from src/assets/people/robe.js and the gloved hand that signs the book in main.js.
+// The robes in the office and in the audience, and the gloved hand that signs the book in main.js.
+// The leader and the circle in the hall are the game's own (location.js, src/assets/people/robe.js).
 import * as T from 'three'
-import { group, round } from '../arkivet-lib/model.js'
-import { finish, slab, tube, hoop, drum, oval, surfaceMat } from '../trailer/art/workshop.js'
+import { tube, drum, oval, surfaceMat } from '../trailer/art/workshop.js'
 
 const { sin, cos, PI, hypot, min, max } = Math
 const TAU = PI * 2
@@ -99,7 +99,7 @@ const goldMat = new T.MeshStandardMaterial({ color: 0xd9ae52, roughness: 0.24, m
 
 // Sweep back from the mouth of the cowl, over the brow to the nape.
 // The lining returns into the opening. It stays black even at candle height.
-function cowl(hood, leader, cloth, hem) {
+function cowl(hood, cloth, hem) {
   function surface(u, v) {
     const a = u * TAU, x = sin(a), y = cos(a)
     const th = .52 + v * (PI - .52)
@@ -114,7 +114,7 @@ function cowl(hood, leader, cloth, hem) {
       .022 + .215 * cos(th) + front * (.014 * y - .02 * x * x),
     ]
   }
-  const geo = buildSheet(leader ? 128 : 64, leader ? 64 : 32, surface, (u, v) => {
+  const geo = buildSheet(64, 32, surface, (u, v) => {
     if (v < .048) return hem
     const k = .9 + .16 * cos(u * TAU * 9 + 3 * v)
     return cloth.map(c => c * k)
@@ -125,70 +125,28 @@ function cowl(hood, leader, cloth, hem) {
     return [x * (1 - v), mix(y, .14, v), z - .095 * v]
   }, () => [0, 0, 0])
   hood.add(new T.Mesh(lining, voidMat))
-  if (!leader) return
-  const curve = v => new T.CatmullRomCurve3(Array.from({ length: 96 }, (_, i) => new T.Vector3(...surface(i / 96, v))), true)
-  for (const v of [0, .037, .065]) hood.add(new T.Mesh(new T.TubeGeometry(curve(v), 144, v ? .0021 : .0037, 8, true), goldMat))
-  const trim = curve(.019)
-  for (let i = 0; i < 80; i++) {
-    const at = trim.getPointAt(i / 80)
-    round(hood, i % 4 ? 0x855322 : 0xffdb83, ...at, .0045, .0045, .0056)
-  }
-  // Brass cabochon at the peak.
-  const [x, y, z] = surface(0, .043)
-  slab(hood, goldMat, x, y, z, .023, .023, .007, .002).rotation.z = PI / 4
-  oval(hood, 0x064536, x, y, z + .006, .006, .009, .004)
 }
 
-function vestments(root, leader, cloth, hem) {
+function vestments(root, cloth, hem) {
   const fall = (u, v) => {
     const a = u * TAU
     const r = .127 + .205 * Math.sin(v * 1.52) + (.006 + .009 * v) * cos(13 * a + v * 3)
     return [sin(a) * r, 1.52 - .243 * v - .082 * cos(a) ** 4 * v, cos(a) * (.124 + .09 * v + .009 * cos(11 * a))]
   }
-  const cape = buildSheet(leader ? 114 : 60, 25, fall, (_u, v) => v > .94 ? hem : cloth)
+  const cape = buildSheet(60, 25, fall, (_u, v) => v > .94 ? hem : cloth)
   root.add(new T.Mesh(cape, clothMat))
-  if (!leader) return
-  for (const side of [-1, 1]) {
-    const path = [[.21 * side, 1.443, .05], [.18 * side, 1.385, .157], [.096 * side, 1.327, .22], [0, 1.267, .237]]
-    tube(root, goldMat, .003, ...path)
-    const line = new T.CatmullRomCurve3(path.map(q => new T.Vector3(...q)))
-    for (let i = 0; i < 19; i++) round(root, i % 3 ? 0xad7731 : 0xffde90, ...line.getPointAt(i / 19), .013)
-  }
-  drum(root, goldMat, 0, 1.265, .237, .049, .016, 'z')
-  drum(root, 0x09261e, 0, 1.265, .246, .041, .005, 'z')
-  hoop(root, goldMat, 0, 1.265, .249, .033, .0023)
-  oval(root, goldMat, 0, 1.258, .25, .014, .016, .006)
-  tube(root, goldMat, .006, [0, 1.28, .25], [-.005, 1.266, .25], [0, 1.259, .25])
-}
-
-function nozzle(root) {
-  const g = group(root, .36, 0, .3)
-  const enamel = finish(0xab251a, .34, .3)
-  const nickel = finish(0xd6dadc, .28, .7)
-  drum(g, 0x553321, 0, .871, 0, .018, 1.74)
-  for (const y of [.04, .09, 1.02, 1.28, 1.59, 1.66]) drum(g, goldMat, 0, y, 0, .025, .027)
-  for (let i = 0; i < 14; i++) drum(g, 0x222326, 0, 1.32 + .018 * i, 0, .022, .016)
-  slab(g, enamel, 0, 1.736, .04, .071, .095, .176, .026).rotation.x = -.3
-  tube(g, nickel, .014, [0, 1.753, .12], [0, 1.79, .19], [0, 1.778, .223], [0, 1.732, .327])
-  const opening = group(g, 0, 1.732, .327)
-  opening.rotation.x = .415
-  drum(opening, nickel, 0, 0, 0, .016, .014, 'z')
-  drum(opening, voidMat, 0, 0, .0075, .011, .001, 'z')
-  tube(g, nickel, .009, [0, 1.71, .105], [0, 1.627, .132], [0, 1.602, .108], [0, 1.626, 0])
-  tube(g, 0x161924, .009, [0, 1.704, .073], [0, 1.673, .074], [0, 1.64, .034])
-  drum(g, goldMat, 0, 1.734, .057, .018, .078, 'x')
 }
 
 // Returns a THREE.Group (feet at y=0, looking along +z, 1.85 m tall) with .userData.hood for head turns.
-export function robeMesh({ leader = false, reaching = false, empty = false } = {}) {
+export function robeMesh({ reaching = false, empty = false } = {}) {
   const root = new T.Group()
-  const cloth = leader ? [21, 65, 50] : [30, 32, 36]
-  const hem = leader ? [204, 158, 68] : [30, 88, 56]
-  vestments(root, leader, cloth, hem)
+  const cloth = [30, 32, 36]
+  const hem = [30, 88, 56]
+  vestments(root, cloth, hem)
 
   // Body robe with vertical folds
   const bodyGeo = buildSheet(
-    leader ? 108 : 56,
+    56,
     40,
     (u, v) => {
       const y = v * 1.52
@@ -213,7 +171,7 @@ export function robeMesh({ leader = false, reaching = false, empty = false } = {
   // Hood in its own pivot group at neck height (y = 1.50) so hoods can turn eerily toward the camera
   const hoodGroup = new T.Group()
   hoodGroup.position.set(0, 1.5, 0)
-  cowl(hoodGroup, leader, cloth, hem)
+  cowl(hoodGroup, cloth, hem)
   root.add(hoodGroup)
 
   // Wide drooping bell sleeves
@@ -266,8 +224,6 @@ export function robeMesh({ leader = false, reaching = false, empty = false } = {
     sleevesGroup.add(new T.Mesh(sleeveGeo, clothMat))
   }
   root.add(sleevesGroup)
-
-  if (leader) nozzle(root)
 
   root.userData.hood = hoodGroup
   root.userData.sleeves = sleevesGroup

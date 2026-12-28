@@ -12,8 +12,11 @@ import { drawMark } from './papers.js'
 
 // the mark they gather under (papers.js), before the great drop outside (abyssworld.js)
 function mark() {
-  const c = document.createElement('canvas'), n = c.width = c.height = 512, g = c.getContext('2d')
-  g.translate(n / 2, n / 2); drawMark(g, '#d2a64c')
+  const c = document.createElement('canvas'), n = c.width = c.height = 1024, g = c.getContext('2d')
+  g.scale(n / 512, n / 512); g.translate(256, 256); drawMark(g, '#d2a64c')
+  // (its rays: what of it hangs before the glass is gold wire, seen through)
+  g.lineCap = 'round'; for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, r = i % 6 ? i % 2 ? 152 : 140 : 118; g.lineWidth = i % 6 ? 2.4 : 5; g.beginPath(); g.moveTo(Math.cos(a) * 168, Math.sin(a) * 168); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); g.stroke() }
+  for (let i = 0; i < 60; i++) { const a = (i + .5) / 60 * Math.PI * 2; g.beginPath(); g.arc(Math.cos(a) * 246, Math.sin(a) * 246, 2.6, 0, 7); g.fill() }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
   return t
 }
@@ -64,6 +67,8 @@ export function buildCult({ scene, air, site, reduce }, cult) {
   return {
     // what is seen down there: nothing else in the scene is (nasteworld.js below)
     group, abyss: abyss.group,
+    // the people's meshes, and what they are drawn with (the film dresses its own in it: cinematics/under-the-refinery/location.js)
+    people, cloth,
     update(dt, clock, eyes, camera, under) {
       group.visible = under || cult.open && Math.abs(eyes.x - CONTROL.x) < 40 && Math.abs(eyes.z - CONTROL.z) < 40
       // (from the passage on: up the stairs one sees none of it)

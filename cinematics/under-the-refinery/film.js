@@ -5,6 +5,6 @@ import { duration, cuts, fade } from './plan.js'
 
 export default {
   ...sequence('under-the-refinery', 'Music/John Carpenter - Lost Themes/07. John Carpenter - Wraith.flac', duration, cuts),
-  models: ['robe', 'leader', 'book'],
+  models: ['robe', 'book'],
   fade,
 }

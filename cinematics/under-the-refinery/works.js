@@ -12,7 +12,7 @@ const { sin, cos, PI } = Math
 
 // Use the same lamps for lens glints and baked pools of light. No per-frame
 // lights on the hundreds of landings, or new materials for the different bulbs.
-function equipment(parent, lamps, build) {
+export function equipment(parent, lamps, build) {
   const pools = []
   const frames = fabricate(group(parent), s => {
     build(s)
@@ -63,7 +63,7 @@ function pipeBridge(s) {
 }
 
 // Bands, inspection hatches and paired pressure lines like Nightfall's vessels.
-function fractionator(s, h, r) {
+export function fractionator(s, h, r) {
   const rings = []
   for (let y = 6.55; y < h; y += 6.4) rings.push(y)
   column(s, { h, r, r1: r * .8, rings })
