@@ -77,9 +77,11 @@ export function grove(parent, shape, locations, deciduous) {
     const still = !deciduous && locations.every(o => o.start < 0 && !(o.fall < 900))
     if (still && settled) return
     settled = still
-    locations.forEach(({ x, y = 0, z, h, start, yaw, width, fall = 999 }, i) => {
+    locations.forEach(({ x, y = 0, z, h, start, yaw, width, fall = 999, bend = 0 }, i) => {
       const growth = start < 0 ? 1 : ease((age - start) / .56), down = (t - fall) / .55
-      const height = down > 1.5 ? .001 : h * growth * (1 - ease(down - .5)) + .001, tip = 1.5 * ease(down) ** 1.5
+      const height = down > 1.5 ? .001 : h * growth * (1 - ease(down - .5)) + .001, tip = bend
+        ? bend * (ease((t + .09) / .31) + .25 * Math.sin(12 * Math.max(0, t)) * Math.exp(-3 * Math.max(0, t)))
+        : 1.5 * ease(down) ** 1.5
       const r = width * height * leaf
       pose.position.set(x, y, z)
       pose.rotation.set(0, yaw, tip)
@@ -124,6 +126,12 @@ export function forest(g, tanks) {
     plant(x, z, h, rnd() * .6)
   }
   for (let i = 0; i < 190; i++) plant(-65 + rnd() * 153, -62 + rnd() * 3, 5 + rnd() * 11, rnd() * .48)
+  // The near-side pipes flatten saplings as they shear off. Taller trees farther out stay clear.
+  for (const tree of [...firs, ...birches]) {
+    if (tree.x < -49 || tree.x > -4 || tree.z < 13 || tree.z > 15.5) continue
+    tree.bend = .86 * ease((15.5 - tree.z) / 2.5)
+    tree.yaw = Math.PI / 2 + .28 * Math.sin(tree.x)
+  }
   const evergreen = grove(g, spruceCrown(rnd), firs, false)
   const leaves = grove(g, birchCrown(rnd), birches, true)
   const undergrowth = group(g)
@@ -166,7 +174,7 @@ export function forest(g, tanks) {
   // The downed column accumulates moss and a row of seedlings along the upper seam.
   const colonists = group(g)
   for (let i = 0; i < 155; i++) {
-    const x = -50.9 + rnd() * 41.7, dz = Math.sin(i * 1.7) * .96
+    const x = -49 + rnd() * 41.7, dz = Math.sin(i * 1.7) * .96
     const y = 1.75 + Math.sqrt(2.3 ** 2 - dz ** 2)
     piece(colonists, tuft, i % 4 ? 0x3e5a29 : 0x789036, x, y, 9 + dz, .36 + rnd() * .72, .24, .69)
     if (i % 5 === 0) piece(colonists, blade, 0x567c2d, x, y + .24, 9 + dz, .42, .79, .37)
@@ -174,8 +182,8 @@ export function forest(g, tanks) {
   return (age, winter, autumn, after) => {
     colonists.visible = after > 0
     colonists.scale.y = .001 + ease(after / 5.3)
-    evergreen(age, winter, autumn)
-    leaves(age, winter, autumn)
+    evergreen(age, winter, autumn, after)
+    leaves(age, winter, autumn, after)
     flowers.scale.y = .001 + ease((age - .2) / .4) * (1 - winter * .95)
     undergrowth.visible = flowers.visible = age > .03
     undergrowth.scale.y = .001 + ease((age - .02) / .47) * (1 - winter * .85)

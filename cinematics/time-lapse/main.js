@@ -41,19 +41,25 @@ function build(stage) {
     const at = key => mix(shot.from[key], shot.to[key], k)
     // Days go over the site: the sun swings from east to west, lower in winter
     const sweep = Math.sin(t * .62 + .6), last = name === 'idag' ? ease(p / .75) : 0
-    const storm = ease((t - plan.impact + 2.6) / 1.4) * (1 - ease((t - plan.impact - .7) / 1.9))
+    const dt = t - plan.impact
+    const storm = ease((dt + 4.2) / 2.6) * (1 - ease((dt - .7) / 1.9))
     const light = (.9 + .1 * Math.cos(t * 1.24)) * (1 - storm * .82) * (1 - .52 * last)
     const dusk = Math.max(.85 * last, storm * .5)
     ground(t, { age: old, winter, fall })
     works.update(t, { dusk, light })
     lifting(t)
     const sun = [-.7 * sweep - .25, .62 - .1 * winter - .34 * last, .62]
-    view(all, at('eye'), at('to'), shot.fov ?? shot.from.fov, {
+    // A small jolt through the tripod, followed by a damped shudder. The date stays still.
+    const target = at('to'), shake = dt > 0 && dt < 1 ? Math.exp(-6 * dt) : 0
+    target[1] += shake * (.82 * Math.sin(37 * dt) + .27 * Math.sin(72 * dt))
+    target[0] += shake * .33 * Math.sin(46 * dt)
+    view(all, at('eye'), target, shot.fov ?? shot.from.fov, {
+      roll: shake * .004 * Math.sin(25 * dt),
       sunDir: name === 'idag' ? [-.86, .55 - .33 * last, .3] : sun,
       shadowCenter: shot.at, shadowRange: shot.wide, sunDistance: Math.max(75, shot.wide * 1.7),
       warmth: .35 * (1 - winter) * (1 - storm), light, gold: (.16 + .1 * sweep) * (1 - storm) * (1 - last) + .78 * last,
       sleet: storm > .46, haze: (name === 'idag' ? .0007 : .0011) + storm * .004,
-      exposure: 1 + 1.62 * Math.exp(-Math.abs(t - plan.impact + .4) * 16),
+      exposure: 1 + 1.62 * Math.exp(-Math.abs(dt + .4) * 16),
     })
   }
 }
