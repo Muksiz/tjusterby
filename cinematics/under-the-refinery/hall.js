@@ -2,6 +2,8 @@
 // Hall architecture adapted locally from src/world/oil/oilcult.js and src/story/cultworld.js;
 // red book proportions adapted from src/assets/home/redbook.js.
 import * as T from 'three'
+import { box, cyl, round, group } from '../arkivet-lib/model.js'
+import { hoop, surfaceMat } from '../trailer/art/workshop.js'
 import { random } from '../arkivet-lib/print.js'
 
 const { sin, cos, PI, min, max } = Math
@@ -25,7 +27,9 @@ function canvasTex(w, h, draw) {
 
 // Hanging gold medallion texture (adapted from src/story/cultworld.js)
 function medallionTexture() {
-  return canvasTex(512, 512, (g, n) => {
+  return canvasTex(1536, 1536, (g, n) => {
+    g.scale(3, 3)
+    n /= 3
     g.translate(n / 2, n / 2)
     g.strokeStyle = g.fillStyle = '#dcb256'
     for (const [r, w] of [
@@ -76,6 +80,50 @@ function agendaTexture() {
   }).tex
 }
 
+// The same path drives the pen and the ink. Samples are equally spaced along
+// each stroke, including the two separate touches for the dots over ä.
+function signature() {
+  const script = [
+    // affä
+    'M39 44 C23 22 1 61 10 69 Q20 79 41 36 Q22 86 55 65 ' +
+    'C99 33 83 -18 66 15 C55 36 42 100 59 98 Q77 93 57 57 Q69 62 91 48 ' +
+    'C118 25 122 -13 104 9 C88 31 79 99 92 97 Q111 91 92 57 Q105 66 125 46 ' +
+    'C106 75 132 87 154 37 C151 26 133 32 125 46 Q136 30 154 37 Q137 93 173 59',
+    'M134 20 l1 -2', 'M154 18 l1 -2',
+    // rsman
+    'M173 59 Q187 37 179 32 Q161 40 199 41 Q177 85 213 63 ' +
+    'L238 33 C225 48 259 65 230 72 Q218 73 219 65 Q235 78 264 51 ' +
+    'L271 35 L260 71 Q303 0 288 66 C321 10 320 44 311 61 Q306 82 336 61 ' +
+    'C362 30 367 38 369 42 C354 18 323 64 335 71 Q347 78 370 36 Q349 91 392 54 ' +
+    'L401 36 L389 71 C416 26 435 24 419 55 C406 88 448 64 477 51',
+  ]
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  const points = []
+  for (const d of script) {
+    path.setAttribute('d', d)
+    const n = Math.ceil(path.getTotalLength())
+    for (let i = 0; i <= n; i++) {
+      const { x, y } = path.getPointAtLength(i)
+      points.push({ x: x + 136, y: y + 517, start: i === 0 })
+    }
+  }
+  return (g, progress) => {
+    const end = Math.round(progress * (points.length - 1))
+    g.lineCap = 'round'
+    g.strokeStyle = '#81171e'
+    for (let i = 1; i <= end; i++) {
+      const a = points[i - 1], b = points[i]
+      if (b.start) continue
+      g.lineWidth = 5.6 + 2.4 * (b.y - a.y)
+      g.beginPath()
+      g.moveTo(a.x, a.y)
+      g.lineTo(b.x, b.y)
+      g.stroke()
+    }
+    return points[end]
+  }
+}
+
 // Animated Red Book: hinged red cloth covers, pale label, gold ribbon, turning pages, progressive writing.
 export function redBook() {
   const root = new T.Group()
@@ -83,7 +131,7 @@ export function redBook() {
     H = 0.32, // book height (z)
     THICK = 0.026 // closed thickness
 
-  const clothMat = new T.MeshStandardMaterial({ color: 0x8f1d1c, roughness: 0.78, metalness: 0.06 })
+  const clothMat = surfaceMat(0x9b1920, 'linen', 1, .7, .001)
   const spineMat = new T.MeshStandardMaterial({ color: 0x741415, roughness: 0.82, metalness: 0.05 })
   const pageEdgeMat = new T.MeshStandardMaterial({ color: 0xefe6cf, roughness: 0.88, metalness: 0.02 })
   const labelMat = new T.MeshStandardMaterial({ color: 0xe9dcb8, roughness: 0.86 })
@@ -163,6 +211,21 @@ export function redBook() {
     for (let j = 0; j < 13; j++) g.fillRect(58, 134 + j * 58, w - 116, 2)
     g.fillStyle = '#b56c54'
     g.fillRect(112, 32, 2.5, h - 64)
+    g.fillRect(104, 32, 1, h - 64)
+    g.strokeStyle = '#79582894'
+    g.lineWidth = 2.5
+    g.strokeRect(26, 22, w - 52, h - 44)
+    g.beginPath()
+    g.arc(664, 74, 34, 0, TAU)
+    g.stroke()
+    g.fillStyle = '#8b452a'
+    g.beginPath()
+    g.moveTo(664, 49)
+    g.bezierCurveTo(616, 110, 712, 110, 664, 49)
+    g.fill()
+    const rand = random(804)
+    g.fillStyle = '#7742111a'
+    for (let i = 0; i < 14500; i++) g.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 1)
   }
 
   // Left page (N Ä S T E)
@@ -171,9 +234,10 @@ export function redBook() {
   }).tex
 
   // Right page dynamic canvas (re-painted only when page or writeProgress changes)
-  const rightCanvas = canvasTex(768, 960, (g, w, h) => paintRuledBase(g, w, h, 'P  R  O  T  O  K  O  L  L'))
+  const rightCanvas = canvasTex(1536, 1920, (g, w, h) => paintRuledBase(g, w, h, 'P  R  O  T  O  K  O  L  L'))
+  rightCanvas.ctx.scale(2, 2)
   const leftPageMesh = new T.Mesh(
-    new T.PlaneGeometry(W - 0.012, H - 0.018),
+    new T.PlaneGeometry(W - 0.012, H - 0.018, 48, 1),
     new T.MeshStandardMaterial({ map: leftPageTex, roughness: 0.88 }),
   )
   leftPageMesh.rotation.x = -PI / 2
@@ -181,12 +245,31 @@ export function redBook() {
   root.add(leftPageMesh)
 
   const rightPageMesh = new T.Mesh(
-    new T.PlaneGeometry(W - 0.012, H - 0.018),
+    new T.PlaneGeometry(W - 0.012, H - 0.018, 48, 1),
     new T.MeshStandardMaterial({ map: rightCanvas.tex, roughness: 0.88 }),
   )
   rightPageMesh.rotation.x = -PI / 2
   rightPageMesh.position.set(W / 2 + 0.004, THICK * 0.55 + 0.0068, 0)
   root.add(rightPageMesh)
+
+  // Gilt thumb tabs following the red cover. The page has a shallow curl at the gutter.
+  for (let j = 0; j < 5; j++) {
+    const z = -.116 + j * .058
+    box(rightSide, 0x921b19, W, .009, z, .023, .002, .037)
+    for (let i = 0; i <= j; i++) box(rightSide, 0xc28b46, W + .006, .0105, z + .004 * (i - j / 2), .006, .0006, .0016)
+  }
+  for (let i = 0; i < 13; i++) {
+    const z = -.137 + i * .023
+    cyl(root, 0xb48c43, .004, .022, z, .00084, .012).rotation.x = PI / 2
+  }
+  for (const [page, side] of [[leftPageMesh, -1], [rightPageMesh, 1]]) {
+    const pos = page.geometry.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const t = pos.getX(i) * side + W / 2
+      pos.setZ(i, .004 * Math.exp(-t * 58) + .00046 * (1 + Math.cos(t * 15)))
+    }
+    page.geometry.computeVertexNormals()
+  }
 
   // Turning page sheet pivoted at the spine
   const turnPivot = new T.Group()
@@ -201,14 +284,16 @@ export function redBook() {
   turnPivot.visible = false
   root.add(turnPivot)
 
+  const write = signature()
+  const tip = new T.Vector3()
   let lastProgress
   function drawRightPage(writeProgress) {
-    const q = Math.round(writeProgress * 40) / 40
+    const q = writeProgress
     if (q === lastProgress) return
     lastProgress = q
     const { ctx: g, canvas } = rightCanvas
-    const w = canvas.width,
-      h = canvas.height
+    const w = canvas.width / 2,
+      h = canvas.height / 2
     paintRuledBase(g, w, h, 'P  R  O  T  O  K  O  L  L')
     g.textAlign = 'left'
     g.fillStyle = '#202b46'
@@ -218,14 +303,8 @@ export function redBook() {
     g.fillText('Yrke: journalist', 135, 302)
     g.fillText('Tidning: Borgåbladet', 135, 360)
     g.fillText('Framtida roll -', 135, 478)
-    g.fillStyle = '#89191b'
-    g.font = 'bold italic 96px Georgia, serif'
-    g.save()
-    g.beginPath()
-    g.rect(130, 500, q * 500, 124)
-    g.clip()
-    g.fillText('affärsman', 138, 590, 485)
-    g.restore()
+    const { x, y } = write(g, q)
+    tip.set(rightPageMesh.position.x + (x / w - .5) * (W - .012), rightPageMesh.position.y + .0005, (y / h - .5) * (H - .018))
     rightCanvas.tex.needsUpdate = true
   }
 
@@ -249,6 +328,7 @@ export function redBook() {
 
   // Default state for model inspection: open with §8 written
   setState({ open: 1, flip: 0, writeProgress: 1 })
+  root.userData.tip = tip
   root.userData.setState = setState
   return root
 }
@@ -260,7 +340,7 @@ export function buildHall(parent) {
 
   const wallMat = new T.MeshStandardMaterial({ color: 0x5c5a55, roughness: 0.9, metalness: 0.05 })
   const wall2Mat = new T.MeshStandardMaterial({ color: 0x4a4844, roughness: 0.92, metalness: 0.05 })
-  const floorMat = new T.MeshStandardMaterial({ color: 0x3b3a38, roughness: 0.62, metalness: 0.1 })
+  const floorMat = surfaceMat(0x474646, 'stone', 5, .47, .004)
   const stepMat = new T.MeshStandardMaterial({ color: 0x6a6862, roughness: 0.82, metalness: 0.06 })
   const inlayMat = new T.MeshStandardMaterial({ color: 0x15458f, roughness: 0.42, metalness: 0.18 })
   const goldMat = new T.MeshStandardMaterial({ color: 0xc29842, roughness: 0.3, metalness: 0.85 })
@@ -359,6 +439,11 @@ export function buildHall(parent) {
     capP.position.set(px, HALL_EAVES - 0.17, pz)
     g.add(capP)
 
+    for (let j = 0; j < 14; j++) {
+      const t = TAU * j / 14
+      cyl(g, 0x5c5952, px + .291 * sin(t), 3, pz + .291 * cos(t), .037, 5.19)
+    }
+    for (const y of [.42, .62, 1.17, 4.77, 5.39, 5.58]) cyl(g, 0x99713b, px, y, pz, .354, .067)
     // Vault rib curving from pillar top to oculus
     const ribCurve = new T.CatmullRomCurve3([
       new T.Vector3(u * (HALL_R - 0.3), HALL_EAVES, w * (HALL_R - 0.3)),
@@ -525,17 +610,61 @@ export function buildHall(parent) {
   medMesh.rotation.y = PI
   g.add(medMesh)
 
+  // Gilt rays pick out the seal while the leader fills the centre of it.
+  const halo = group(g, 0, 4.3, HALL_R - .74)
+  for (const r of [1.46, 1.53, 2.19, 2.27]) hoop(halo, goldMat, 0, 0, 0, r, .022)
+  for (let i = 0; i < 96; i++) {
+    const a = i * TAU / 96, x = sin(a), y = cos(a)
+    const len = [.58, .24, .38, .24][i % 4]
+    const r = 1.42 - len / 2
+    box(halo, 0xb78435, x * r, y * r, 0, .027, len, .044).rotation.z = -a
+    round(halo, 0xe7be62, x * 2.236, y * 2.236, -.02, .055)
+  }
+  for (const [y, z, w] of [[.155, 5.38, 4.4], [.337, 5.978, 3.4]]) {
+    box(g, 0xb47c32, 0, y, z, w, .027, .048)
+    box(g, 0x33231a, 0, y - .038, z, w, .017, .042)
+  }
+  for (const side of [-1, 1]) {
+    for (const x of [.564, .62]) box(g, 0xd8ad56, x * side, .374, 7.4, .016, .004, 2.68)
+    for (let j = 0; j < 17; j++) {
+      box(g, 0xab8040, side * .59, .377, 6.14 + j * .157, .035, .004, .035).rotation.y = PI / 4
+    }
+    for (let i = 0; i < 7; i++) {
+      const x = side * (.79 + .129 * i), z = 6.86 + .15 * i, y = 1.16 + .31 * sin(i * .83) + .11 * i
+      cyl(g, 0x725229, x, (y + .36) / 2, z, .022, y - .36)
+      for (const [h, r] of [[.4, .092], [y - .26, .039], [y - .064, .052], [y, .095]]) cyl(g, 0xb5853c, x, h, z, r, .042)
+      addCandle(x, y + .02, z, .17 + .065 * cos(4 * i), .037)
+    }
+  }
+  // An amber edge on the green hood and a dim front bounce off the candles.
+  for (const side of [-1, 1]) {
+    const rim = new T.PointLight(side < 0 ? 0xffb659 : 0x70c7aa, 2.1, 3.8, 1.6)
+    rim.position.set(side * .87, 2.3, 6.62)
+    g.add(rim)
+  }
+  const bounce = new T.PointLight(0xffcc88, .78, 3, 1.6)
+  bounce.position.set(.56, 1.7, 5.59)
+  g.add(bounce)
+
   // Parting dark-blue velvet curtains across the +-75 deg window
   const curtainGroup = new T.Group()
   const curtainPanels = []
   const curtainSegs = 12
+  const pleats = new T.PlaneGeometry(1.34, HALL_EAVES - .1, 64, 14)
+  const pos = pleats.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i)
+    pos.setZ(i, .082 * sin(x * 18.76 + .31 * sin(y * 1.1 + x)) + .014 * cos(x * 37.52))
+  }
+  pleats.computeVertexNormals()
   for (const side of [-1, 1]) {
     const panelGroup = new T.Group()
     for (let i = 0; i < curtainSegs; i++) {
+      if (!i && side < 0) continue
       const frac = i / curtainSegs
       const ang = side * (frac * WINDOW_HALF)
       const r = HALL_R - 0.32
-      const fold = new T.Mesh(new T.BoxGeometry(1.32, HALL_EAVES - 0.1, 0.16), clothMat)
+      const fold = new T.Mesh(pleats, clothMat)
       fold.position.set(sin(ang) * r, HALL_EAVES / 2, cos(ang) * r)
       fold.rotation.y = ang
       fold.userData.baseFrac = frac

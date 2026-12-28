@@ -1,7 +1,9 @@
 // Robes adapted from src/assets/people/robe.js and the gloved hand that signs the book in main.js.
 import * as T from 'three'
+import { group, round } from '../arkivet-lib/model.js'
+import { finish, slab, tube, hoop, drum, oval, surfaceMat } from '../trailer/art/workshop.js'
 
-const { sin, cos, PI, hypot, min, max, exp } = Math
+const { sin, cos, PI, hypot, min, max } = Math
 const TAU = PI * 2
 const clamp = (x, a = 0, b = 1) => max(a, min(b, x))
 const smooth = (a, b, x) => {
@@ -12,7 +14,7 @@ const mix = (a, b, k) => a + (b - a) * k
 
 // Build a smooth parametric surface with vertex colours (sRGB -> linear).
 function buildSheet(nu, nv, at, paint) {
-  const pos = [],
+  const uv = [], pos = [],
     nrm = [],
     col = [],
     idx = []
@@ -42,6 +44,7 @@ function buildSheet(nu, nv, at, paint) {
         ny /= l
         nz /= l
       }
+      uv.push(u, v)
       pos.push(p[0], p[1], p[2])
       nrm.push(nx, ny, nz)
       const rgb = paint(u, v)
@@ -54,6 +57,7 @@ function buildSheet(nu, nv, at, paint) {
     }
   }
   const g = new T.BufferGeometry()
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(col, 3))
@@ -83,7 +87,8 @@ function wideAt(y) {
   return 0.12
 }
 
-const clothMat = new T.MeshStandardMaterial({
+const clothMat = surfaceMat(0xffffff, 'linen', 1, .77, .001)
+clothMat.setValues({
   vertexColors: true,
   roughness: 0.86,
   metalness: 0.06,
@@ -92,21 +97,103 @@ const clothMat = new T.MeshStandardMaterial({
 const voidMat = new T.MeshBasicMaterial({ color: 0x010102, side: T.DoubleSide })
 const goldMat = new T.MeshStandardMaterial({ color: 0xd9ae52, roughness: 0.24, metalness: 0.9 })
 
+// Sweep back from the mouth of the cowl, over the brow to the nape.
+// The lining returns into the opening. It stays black even at candle height.
+function cowl(hood, leader, cloth, hem) {
+  function surface(u, v) {
+    const a = u * TAU, x = sin(a), y = cos(a)
+    const th = .52 + v * (PI - .52)
+    const pleat = sin(th) * (.009 * cos(a * 9 + v * 3) + .004 * cos(a * 16 - v * 8))
+    const fold = pleat * smooth(0, .34, v)
+    const point = Math.max(y, 0) ** 9
+    const front = 1 - smooth(0, .42, v)
+    const r = sin(th)
+    return [
+      x * (r * .191 + fold) * (1 - y * .135),
+      .144 + y * (r * .216 + fold) + front * (.049 * point - .014),
+      .022 + .215 * cos(th) + front * (.014 * y - .02 * x * x),
+    ]
+  }
+  const geo = buildSheet(leader ? 128 : 64, leader ? 64 : 32, surface, (u, v) => {
+    if (v < .048) return hem
+    const k = .9 + .16 * cos(u * TAU * 9 + 3 * v)
+    return cloth.map(c => c * k)
+  })
+  hood.add(new T.Mesh(geo, clothMat))
+  const lining = buildSheet(72, 4, (u, v) => {
+    const [x, y, z] = surface(u, 0)
+    return [x * (1 - v), mix(y, .14, v), z - .095 * v]
+  }, () => [0, 0, 0])
+  hood.add(new T.Mesh(lining, voidMat))
+  if (!leader) return
+  const curve = v => new T.CatmullRomCurve3(Array.from({ length: 96 }, (_, i) => new T.Vector3(...surface(i / 96, v))), true)
+  for (const v of [0, .037, .065]) hood.add(new T.Mesh(new T.TubeGeometry(curve(v), 144, v ? .0021 : .0037, 8, true), goldMat))
+  const trim = curve(.019)
+  for (let i = 0; i < 80; i++) {
+    const at = trim.getPointAt(i / 80)
+    round(hood, i % 4 ? 0x855322 : 0xffdb83, ...at, .0045, .0045, .0056)
+  }
+  // Brass cabochon at the peak.
+  const [x, y, z] = surface(0, .043)
+  slab(hood, goldMat, x, y, z, .023, .023, .007, .002).rotation.z = PI / 4
+  oval(hood, 0x064536, x, y, z + .006, .006, .009, .004)
+}
+
+function vestments(root, leader, cloth, hem) {
+  const fall = (u, v) => {
+    const a = u * TAU
+    const r = .127 + .205 * Math.sin(v * 1.52) + (.006 + .009 * v) * cos(13 * a + v * 3)
+    return [sin(a) * r, 1.52 - .243 * v - .082 * cos(a) ** 4 * v, cos(a) * (.124 + .09 * v + .009 * cos(11 * a))]
+  }
+  const cape = buildSheet(leader ? 114 : 60, 25, fall, (_u, v) => v > .94 ? hem : cloth)
+  root.add(new T.Mesh(cape, clothMat))
+  if (!leader) return
+  for (const side of [-1, 1]) {
+    const path = [[.21 * side, 1.443, .05], [.18 * side, 1.385, .157], [.096 * side, 1.327, .22], [0, 1.267, .237]]
+    tube(root, goldMat, .003, ...path)
+    const line = new T.CatmullRomCurve3(path.map(q => new T.Vector3(...q)))
+    for (let i = 0; i < 19; i++) round(root, i % 3 ? 0xad7731 : 0xffde90, ...line.getPointAt(i / 19), .013)
+  }
+  drum(root, goldMat, 0, 1.265, .237, .049, .016, 'z')
+  drum(root, 0x09261e, 0, 1.265, .246, .041, .005, 'z')
+  hoop(root, goldMat, 0, 1.265, .249, .033, .0023)
+  oval(root, goldMat, 0, 1.258, .25, .014, .016, .006)
+  tube(root, goldMat, .006, [0, 1.28, .25], [-.005, 1.266, .25], [0, 1.259, .25])
+}
+
+function nozzle(root) {
+  const g = group(root, .36, 0, .3)
+  const enamel = finish(0xab251a, .34, .3)
+  const nickel = finish(0xd6dadc, .28, .7)
+  drum(g, 0x553321, 0, .871, 0, .018, 1.74)
+  for (const y of [.04, .09, 1.02, 1.28, 1.59, 1.66]) drum(g, goldMat, 0, y, 0, .025, .027)
+  for (let i = 0; i < 14; i++) drum(g, 0x222326, 0, 1.32 + .018 * i, 0, .022, .016)
+  slab(g, enamel, 0, 1.736, .04, .071, .095, .176, .026).rotation.x = -.3
+  tube(g, nickel, .014, [0, 1.753, .12], [0, 1.79, .19], [0, 1.778, .223], [0, 1.732, .327])
+  const opening = group(g, 0, 1.732, .327)
+  opening.rotation.x = .415
+  drum(opening, nickel, 0, 0, 0, .016, .014, 'z')
+  drum(opening, voidMat, 0, 0, .0075, .011, .001, 'z')
+  tube(g, nickel, .009, [0, 1.71, .105], [0, 1.627, .132], [0, 1.602, .108], [0, 1.626, 0])
+  tube(g, 0x161924, .009, [0, 1.704, .073], [0, 1.673, .074], [0, 1.64, .034])
+  drum(g, goldMat, 0, 1.734, .057, .018, .078, 'x')
+}
+
 // Returns a THREE.Group (feet at y=0, looking along +z, 1.85 m tall) with .userData.hood for head turns.
 export function robeMesh({ leader = false, reaching = false, empty = false } = {}) {
   const root = new T.Group()
-  const cloth = leader ? [18, 44, 30] : [30, 32, 36]
+  const cloth = leader ? [21, 65, 50] : [30, 32, 36]
   const hem = leader ? [204, 158, 68] : [30, 88, 56]
-  const void_ = [2, 2, 3]
+  vestments(root, leader, cloth, hem)
 
   // Body robe with vertical folds
   const bodyGeo = buildSheet(
-    48,
-    24,
+    leader ? 108 : 56,
+    40,
     (u, v) => {
       const y = v * 1.52
       const a = u * TAU - PI
-      const fall = 1 - smooth(0.7, 1.4, y)
+      const fall = 1 - .7 * smooth(0.7, 1.4, y)
       const fold = 1 + fall * (0.075 * cos(a * 11 + sin(y * 2.1) * 0.5) + 0.045 * cos(a * 7 + 1.3))
       const r = wideAt(y) * fold
       const deep = mix(0.86, 0.66, smooth(0.9, 1.4, y))
@@ -126,37 +213,7 @@ export function robeMesh({ leader = false, reaching = false, empty = false } = {
   // Hood in its own pivot group at neck height (y = 1.50) so hoods can turn eerily toward the camera
   const hoodGroup = new T.Group()
   hoodGroup.position.set(0, 1.5, 0)
-  const hoodGeo = buildSheet(
-    48,
-    22,
-    (u, v) => {
-      const a = u * TAU - PI
-      const th = v * PI * 0.985
-      const y0 = 0.155
-      const up = cos(PI - th)
-      const R = sin(th)
-      const open = exp(-((a / 0.62) ** 4)) * exp(-(((up + 0.1) / 0.62) ** 4))
-      const rx = 0.168 * R * (1 + 0.24 * max(0, -up))
-      const rz = (cos(a) > 0 ? 0.215 : 0.19) * R
-      const k = 1 - open * 0.62
-      return [
-        sin(a) * rx * mix(1, 0.84, open),
-        y0 + up * (up > 0 ? 0.235 : 0.2) + (up > 0 ? 0.03 * R * max(0, cos(a)) : 0),
-        cos(a) * rz * k + 0.02,
-      ]
-    },
-    (u, v) => {
-      const a = u * TAU - PI
-      const up = cos(PI - v * PI * 0.985)
-      const open = exp(-((a / 0.62) ** 4)) * exp(-(((up + 0.1) / 0.62) ** 4))
-      return open > 0.3 ? void_ : open > 0.1 ? hem : cloth
-    },
-  )
-  hoodGroup.add(new T.Mesh(hoodGeo, clothMat))
-  // Pitch-black recessed inner shadow so the empty hood stays completely faceless under any light
-  const voidDisk = new T.Mesh(new T.CircleGeometry(0.115, 20), voidMat)
-  voidDisk.position.set(0, 0.14, 0.095)
-  hoodGroup.add(voidDisk)
+  cowl(hoodGroup, leader, cloth, hem)
   root.add(hoodGroup)
 
   // Wide drooping bell sleeves
@@ -185,8 +242,8 @@ export function robeMesh({ leader = false, reaching = false, empty = false } = {
       return [0, 1, 2].map(k => mix(path[i][k], path[i + 1][k], mix(f, s, 0.5)))
     }
     const sleeveGeo = buildSheet(
-      16,
-      12,
+      32,
+      22,
       (u, v) => {
         const p = on(v),
           a = on(min(1, v + 0.02)),
@@ -210,28 +267,7 @@ export function robeMesh({ leader = false, reaching = false, empty = false } = {
   }
   root.add(sleevesGroup)
 
-  if (leader) {
-    // Fuel-nozzle sceptre
-    const sceptre = new T.Group()
-    const woodMat = new T.MeshStandardMaterial({ color: 0x604830, roughness: 0.65, metalness: 0.1 })
-    const redNozMat = new T.MeshStandardMaterial({ color: 0xc82820, roughness: 0.35, metalness: 0.45 })
-    const chromeMat = new T.MeshStandardMaterial({ color: 0xd6dadc, roughness: 0.18, metalness: 0.92 })
-    const staff = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 1.7, 10), woodMat)
-    staff.position.set(0.36, 0.87, 0.3)
-    sceptre.add(staff)
-    const body = new T.Mesh(new T.BoxGeometry(0.058, 0.09, 0.18), redNozMat)
-    body.position.set(0.36, 1.74, 0.34)
-    body.rotation.x = -0.3
-    sceptre.add(body)
-    const spout = new T.Mesh(new T.CylinderGeometry(0.013, 0.015, 0.24, 10), chromeMat)
-    spout.position.set(0.36, 1.74, 0.51)
-    spout.rotation.x = PI / 2 + 0.32
-    sceptre.add(spout)
-    const guard = new T.Mesh(new T.BoxGeometry(0.022, 0.05, 0.12), chromeMat)
-    guard.position.set(0.36, 1.65, 0.36)
-    sceptre.add(guard)
-    root.add(sceptre)
-  }
+  if (leader) nozzle(root)
 
   root.userData.hood = hoodGroup
   root.userData.sleeves = sleevesGroup
@@ -259,7 +295,11 @@ export function fountainPen() {
   const nib = new T.Mesh(new T.ConeGeometry(0.0046, 0.026, 8), goldMat)
   nib.rotation.z = PI / 2
   nib.position.x = -0.092
+  nib.scale.set(.4, 1, 1.18)
   pen.add(nib)
+  oval(pen, voidMat, -.087, .0015, 0, .0012)
+  tube(pen, voidMat, .00022, [-.087, .0015, 0], [-.098, .00066, 0], [-.105, 0, 0])
+  for (const x of [-.079, -.056, -.031, .053]) drum(pen, goldMat, x, 0, 0, x < -.07 ? .0051 : .00687, .0019, 'x')
   return pen
 }
 
@@ -334,8 +374,8 @@ export function glovedHand() {
   }
 
   const pen = fountainPen()
-  pen.position.set(0.015, 0.046, 0.022)
-  pen.rotation.set(0.14, 0.12, 0.72)
+  pen.position.set(-.011, .036, .023)
+  pen.rotation.set(0.14, .25, .6)
   g.add(pen)
   g.userData.pen = pen
   return g
