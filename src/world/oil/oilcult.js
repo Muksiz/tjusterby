@@ -26,8 +26,9 @@ export const PLACES = [
   ...[-112, -76, -40, 40, 76, 112].map(d => { const a = d / 180 * PI, x = HALL.x + sin(a) * 4.7, z = HALL.z + cos(a) * 4.7; return { x, z, y: HALL.y, a: Math.atan2(HALL.x - x, HALL.z - z) } }),
   { x: HALL.x - 2.6, z: HALL.z - HALL.r + 1.9, y: HALL.y, a: .15 },
 ]
-// before the leader, where one may kneel
-export const KNEEL = { x: HALL.x, z: PLACES[0].z - 2.5, y: HALL.y }
+// right before the leader, at the foot of the dais, where one may kneel; eye: how high the eyes are then, pitch: looking up at the hood.
+// The film Under raffinaderiet begins in the same view (cinematics/under-the-refinery/location.js)
+export const KNEEL = { x: HALL.x, z: PLACES[0].z - 1.4, y: HALL.y, eye: 1.02, pitch: .52 }
 export const inMeet = (x, z, y) => y < TOP + .6 && hypot(x - HALL.x, z - HALL.z) < HALL.r + 3
 // where a body can stand down there, nearest to (x, z): in the hall, or in the passage
 export function kept(x, z, m = .5, o = {}) {

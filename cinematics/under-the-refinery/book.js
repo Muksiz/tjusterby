@@ -237,10 +237,9 @@ export function redBook() {
     g.textAlign = 'left'
     g.fillStyle = '#202b46'
     g.font = 'bold 50px Georgia, serif'
-    g.fillText('§ 8   Tjusterby', 135, 186)
+    g.fillText('§ 8   Tjusterby', 135, 302)
     g.font = '46px Georgia, serif'
-    g.fillText('Yrke: journalist', 135, 302)
-    g.fillText('Tidning: Borgåbladet', 135, 360)
+    g.fillText('Yrke: journalist', 135, 418)
     g.fillText('Framtida roll -', 135, 478)
     const { x, y } = write(g, q)
     tip.set(rightPageMesh.position.x + (x / w - .5) * (W - .012), rightPageMesh.position.y + .0005, (y / h - .5) * (H - .018))

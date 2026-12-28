@@ -3,11 +3,10 @@
 // smaller than a pixel or so, and a haze in the colour of the gas behind. All of it sways, slowly and more the further off it is, by
 // one and the same function (sway), so that pipes stay joined and lamps stay on their towers. A dozen draw calls.
 import * as THREE from 'three/webgpu'
-import { Fn, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cos, cross, exp, float, fract, max, mix, mod, normalize, positionGeometry, pow, select, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cos, cross, exp, float, fract, max, mix, normalize, positionGeometry, pow, select, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { bufGeometry, many } from '../assets/oil/geometry.js'
 import { HALL, WINDOW } from '../world/oil/oilcult.js'
 import { buildAbyss } from '../world/oil/oilabyss.js'
-import { rng } from '../world/geo.js'
 
 // the great drop of oil far behind it all, from the hall's middle; and how open the eye in it is after t seconds: shut at first,
 // then a slow blink now and again
@@ -33,8 +32,7 @@ export function buildAbyssWorld(air, { low = false, reduce = false } = {}) {
     return vec3(.0065, .0095, .026).mul(exp(up.mul(-2.6))).mul(exp(down.mul(-1.6))).add(vec3(.004, .05, .036).mul(smoothstep(.02, .9, down))).add(vec3(.02, .013, .042).mul(pow(max(d.dot(to), 0), 9))).add(vec3(.0012, .001, .003))
   })
 
-  // ----- space itself: clouds of gas along a slanting river of stars, dark lanes through them, and a planet of oil with a ring -----
-  const PLANET = new THREE.Vector3(.7, .33, .63).normalize(), PX = new THREE.Vector3(0, 1, 0).cross(PLANET).normalize(), PY = PLANET.clone().cross(PX), v3 = v => vec3(v.x, v.y, v.z), SIZE = .15
+  // ----- space itself: clouds of gas along a slanting river of stars, and dark lanes through them -----
   const chance = c => fract(sin(c.dot(vec2(12.9898, 78.233))).mul(43758.5453))
   // (stars in cells n to a radian, one in so many of them; big: how much of its cell one takes)
   const stars = (p, n, few, big) => {
@@ -58,13 +56,6 @@ export function buildAbyssWorld(air, { low = false, reduce = false } = {}) {
     col.addAssign(film(b.x.mul(2.4).add(a.y).add(u.time.mul(.008))).mul(vec3(.8, .8, 1.25)).mul(smoothstep(.56, .74, b.x)).mul(.013))
     col.addAssign(stars(p, 58, .9, .075).mul(river.mul(1.1).add(.55)).mul(dust.mul(.7).oneMinus()).mul(.8))
     if (!low) col.addAssign(stars(p.add(3.7), 21, .93, .05).mul(1.7))
-    // the planet: bands of oil in slow whirls, day on one side of it; its ring passes before it and behind
-    const x = d.dot(v3(PX)).div(SIZE), y = d.dot(v3(PY)).div(SIZE), here = d.dot(v3(PLANET)).greaterThan(0).select(1, 0), r = vec2(x, y).length(), z = r.mul(r).oneMinus().max(0).sqrt(), n = vec3(x, y, z)
-    const lat = y.mul(.93).add(x.mul(.36)), lon = x.mul(.93).sub(y.mul(.36)), swirl = texture(air.noise, vec2(lon.mul(.16).add(z.mul(.1)).add(t.mul(4)), lat.mul(.5))), belt = film(lat.mul(1.7).add(swirl.x.sub(.5).mul(1.9)).add(swirl.y.mul(.6)))
-    const day = smoothstep(-.12, .85, n.dot(v3(new THREE.Vector3(-.62, .5, .4).normalize()))), rim = pow(z.oneMinus(), 3), ball = smoothstep(1, .985, r).mul(here)
-    col.assign(mix(col, mix(vec3(.42, .2, .075), vec3(.035, .16, .2), smoothstep(.25, .8, belt.x)).mul(belt.y.mul(.6).add(.35)).add(belt.mul(belt).mul(.07)).mul(day.mul(1.25).add(.03)).add(vec3(.1, .22, .4).mul(rim).mul(day.add(.12))), ball))
-    const across = lat.mul(4.6), ring = vec2(lon, across).length(), grain = texture(air.noise, vec2(ring.mul(1.9), .37)).z, band = smoothstep(1.28, 1.36, ring).mul(smoothstep(2.25, 2.1, ring)).mul(smoothstep(.035, .06, ring.sub(1.79).abs()).mul(.8).add(.2)).mul(here)
-    col.addAssign(mix(vec3(.26, .19, .12), vec3(.12, .17, .27), smoothstep(1.4, 2.1, ring)).mul(grain.mul(1.3).add(.1)).mul(band).mul(ball.mul(lat.greaterThan(0).select(1, 0)).oneMinus()).mul(.75))
     return vec4(col.mul(power), 1)
   })()
   add(new THREE.SphereGeometry(4000, 32, 20), sky, 1)
@@ -131,16 +122,6 @@ export function buildAbyssWorld(air, { low = false, reduce = false } = {}) {
       return vec4(mix(c.mul(c).mul(.7), c.mul(1.9).add(vec3(.35, .3, .12)), hot).mul(smoothstep(0, .25, v)).mul(smoothstep(0, .05, y)).mul(smoothstep(1, .85, y)).mul(power), 1)
     })()
     add(many(new THREE.PlaneGeometry(1, 1, 1, 6), F.length, { iAt: [Float32Array.from(F.flatMap(f => [f.x, f.y, f.z, f.h])), 4], iUp: [Float32Array.from(F.flatMap((f, i) => [...f.up, i * 1.7])), 4], iCol: [Float32Array.from(F.flatMap(f => f.c)), 3] }), m, 7)
-  }
-  // ----- drops of oil that fall upwards past the windows -----
-  {
-    const r = rng(33), N = low ? 40 : 90, TALL = 120, a = [], m = air.material()
-    for (let i = 0; i < N; i++) { const d = HALL.r + 5 + 75 * r() ** 1.5, b = (r() - .5) * 3.2; a.push(Math.sin(b) * d, r() * TALL, Math.cos(b) * d, .07 + r() * r() * .34) }
-    const at = attribute('iAt', 'vec4'), y = mod(at.y.add(u.time.mul(at.w.mul(3).add(.5)).mul(much)), TALL).sub(TALL * .55), G = positionGeometry, tail = max(G.y.negate(), 0), shape = vec3(G.x.mul(tail.mul(-.72).add(1)), G.y.sub(tail.mul(tail).mul(1.5)), G.z.mul(tail.mul(-.72).add(1))), p = vec3(at.x, y, at.z).add(shape.mul(at.w))
-    m.positionNode = p
-    const n = varying(G), D = varying(p.sub(cameraPosition.sub(O))), s = varying(at.x)
-    m.colorNode = Fn(() => { const N1 = normalize(n), V = normalize(D), e = pow(float(1).sub(max(N1.dot(V).negate(), 0)), 2.2), R = V.reflect(N1); return vec4(film(e.mul(1.2).add(s).add(u.time.mul(.05))).mul(e).mul(.42).add(haze(R).mul(.7)).add(vec3(1.2, .75, .35).mul(pow(max(R.dot(vec3(0, .25, -.968)), 0), 60))).mul(power), 1) })()
-    add(many(new THREE.SphereGeometry(1, 10, 8), N, { iAt: [new Float32Array(a), 4] }), m)
   }
   // ----- the panes: all but nothing, a breath of colour where one looks along them -----
   {

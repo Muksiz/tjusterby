@@ -77,7 +77,7 @@ export async function audio(song) {
   }
   // Furnace draft, then the telephone's two mechanical bells.
   for (let t = 0; t < cuts.eye; t += 3) noiseBurst(t, Math.min(5, cuts.eye - t), 245, .8, .11, 'lowpass')
-  for (const t of [19, 20.6]) for (let i = 0; i < 10; i++)
+  for (const t of [cuts.builder + 1, cuts.builder + 2.6]) for (let i = 0; i < 10; i++)
     tone(t + i * .07, .19, i % 2 ? 1520 : 1180, i % 2 ? 1510 : 1170, .045)
   // The bakelite receiver hits its cradle twice, lighter than the contract stamp.
   const hangUp = cuts.phone + 2.5
@@ -102,7 +102,7 @@ export async function audio(song) {
   // Motor under the tearing paper, ending as the last strip clears the blades.
   tone(cuts.rival + .35, 2.2, 108, 93, .047, 'triangle')
   for (let i = 0; i < 36; i++) noiseBurst(cuts.rival + .4 + i * .055, .15, 1600, 1, .13)
-  for (let i = 0; i < 220; i++) noiseBurst(55 + i * .035 + .03 * Math.sin(i * 43), .095, 900 + (i * 331) % 1700, .8, .115)
+  for (let i = 0; i < 220; i++) noiseBurst(cuts.award + 1 + i * .035 + .03 * Math.sin(i * 43), .095, 900 + (i * 331) % 1700, .8, .115)
   // The pulsing machinery winds up, then stops dead at the cut to the eye.
   for (let i = 0; i < 18; i++) {
     const t = cuts.abyss - 1 + i * .74

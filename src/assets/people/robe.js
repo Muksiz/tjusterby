@@ -1,6 +1,6 @@
 // One of Näste's innermost circle (story/cultworld.js, and the film cinematics/under-the-refinery/): a robe to the floor in deep
-// folds, a short cape over it, its sleeves together before it, and a cowl with nothing to be seen in it. The leader's is blue and
-// gold, with a chain of office and a filling nozzle for a staff. Made for the refinery's kind of material: position, nrm, col and
+// folds, a short cape over it, its sleeves joined over clasped hands, and a cowl with nothing to be seen in it. The leader's is blue and
+// gold, with a filling nozzle for a staff. Made for the refinery's kind of material: position, nrm, col and
 // aux (assets/oil/geometry.js). Their feet are at the origin, they look along +z, and are 1.85 m tall.
 import * as THREE from 'three/webgpu'
 import { smooth } from '../../world/geo.js'
@@ -43,11 +43,6 @@ function regalia(out, brow) {
   for (const [v, r] of [[0, .004], [.037, .0024], [.065, .0024]]) cord(out, Array.from({ length: 72 }, (_, i) => brow(i / 72, v)), r, GOLD, { seg: 5, closed: true })
   for (let i = 0; i < 64; i++) ball(out, ...brow(i / 64, .019), .0052, i % 4 ? BRONZE : PALE_GOLD)
   const [x, y, z] = brow(0, .043); drum(out, x, y, z + .002, .015, .009, GOLD, { axis: 'z', seg: 4 }); ball(out, x, y, z + .008, .008, [70, 150, 255, .95, .25], 1.4)
-  // the chain of office, and on it the drop
-  const lie = [[.21, 1.443, .05], [.18, 1.385, .157], [.096, 1.327, .22], [0, 1.267, .237]], on = t => { const q = min(2.999, t * 3), i = q | 0; return lie[i].map((v, k) => mix(v, lie[i + 1][k], q - i)) }
-  for (const e of [-1, 1]) { cord(out, lie.map(([a, b, c]) => [a * e, b, c]), .0035, GOLD, { seg: 5 }); for (let i = 0; i < 19; i++) { const [a, b, c] = on(i / 19); ball(out, a * e, b, c, .0085, i % 3 ? [180, 124, 52, .8] : PALE_GOLD) } }
-  drum(out, 0, 1.265, .237, .049, .016, GOLD, { axis: 'z', seg: 20 }); drum(out, 0, 1.265, .246, .041, .005, [8, 18, 44, .7], { axis: 'z', seg: 20 })
-  turned(out, 0, 1.255, .25, [[0, 0], [.015, 0], [.013, .006], [0, .009]], [150, 205, 255, .9, .5], { axis: 'z' }); cord(out, [[0, 1.292, .252], [0, 1.268, .252]], .005, [150, 205, 255, .9, .5])
   // the staff: a filling nozzle, on a shaft of dark wood with gold bands
   const X = .36, Z = .3
   turned(out, X, 0, Z, [[.018, 0], [.018, 1.74]], [92, 58, 38, .45], { seg: 10 }); for (const h of [.04, .09, 1.02, 1.28, 1.59, 1.66]) drum(out, X, h, Z, .025, .027, GOLD)
@@ -84,15 +79,17 @@ export function robeGeometry({ leader = false, fine = 1 } = {}) {
   sheet(out, n(50), n(20), cowl, (u, v) => v < .048 ? edge : dyed(.9 + .16 * cos(u * TAU * 9 + 3 * v)))
   // (and in it only dark)
   sheet(out, n(36), 2, (u, v) => { const [x, y, z] = cowl(u, 0); return [x * (1 - v), mix(y, 1.64, v), z - .095 * v] }, () => EMPTY)
-  // the sleeves, wide and hanging, the hands somewhere in them
+  // the sleeves, wide and hanging, one mouth against the other before the chest: the hands are clasped inside them
   for (const e of [-1, 1]) {
-    const path = [[.2, 1.37, 0], [.285, 1.16, .05], [.235, 1.03, .17], [.045, 1.09, .275]], rad = [.075, .092, .105, .118]
+    const path = [[.2, 1.37, 0], [.285, 1.17, .06], [.19, 1.065, .2], [0, 1.075, .262]], rad = [.075, .094, .108, .098]
     const on = t => { const q = min(2.999, max(0, t * 3)), i = q | 0, f = q - i, s = f * f * (3 - 2 * f); return [0, 1, 2].map(k => mix(path[i][k], path[i + 1][k], mix(f, s, .5))) }
-    sheet(out, n(18), n(12), (u, v) => {
-      const p = on(v), a = on(min(1, v + .02)), b = on(max(0, v - .02)); let d = a.map((q, k) => q - b[k]); const l = hypot(...d) || 1; d = d.map(q => q / l)
-      const sx = hypot(d[2], d[0]) || 1, s = [d[2] / sx, 0, -d[0] / sx], w = [d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0]], q = min(2.999, v * 3), r = mix(rad[q | 0], rad[(q | 0) + 1], q % 1) * (1 + .06 * cos(u * TAU * 5 + v * 4)), ang = -u * TAU * e, c = cos(ang) * r, h = sin(ang) * r * (1 + .5 * smooth(.6, 1, v) * (sin(ang) < 0 ? 1 : 0))
+    sheet(out, n(18), n(22), (u, v) => {
+      // (straight across where they meet, so that the two halves are one)
+      const p = on(v), a = on(min(1, v + .02)), b = on(max(0, v - .02)), k = smooth(.7, 1, v); let d = a.map((q, i) => q - b[i]); let l = hypot(...d) || 1; d = d.map((q, i) => mix(q / l, i ? 0 : -1, k)); l = hypot(...d); d = d.map(q => q / l)
+      const sx = hypot(d[2], d[0]) || 1, s = [d[2] / sx, 0, -d[0] / sx], w = [d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0]], q = min(2.999, v * 3), ang = -u * TAU * e
+      const r = mix(rad[q | 0], rad[(q | 0) + 1], q % 1) * (1 + .06 * cos(ang * 5 + v * 4) * (1 - k)) + .012 * smooth(.93, .965, v), c = cos(ang) * r, h = sin(ang) * r * (1 + .45 * smooth(.45, .9, v) * (sin(ang) < 0 ? 1 : 0))
       return [(p[0] + s[0] * c + w[0] * h) * e, p[1] + s[1] * c + w[1] * h, p[2] + s[2] * c + w[2] * h]
-    }, (u, v) => v > .92 ? edge : dyed())
+    }, (u, v) => v > .965 ? edge : dyed())
   }
   if (leader) regalia(out, cowl)
   const g = new THREE.BufferGeometry()

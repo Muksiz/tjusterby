@@ -3,35 +3,21 @@
 // arkivet-lib/reel.js puts the lettering on top.
 import * as T from 'three/webgpu'
 import { createAir } from '../../src/assets/oil/air.js'
-import { bakeModel } from '../../src/assets/oil/geometry.js'
 import { robeGeometry } from '../../src/assets/people/robe.js'
 import { buildCult } from '../../src/story/cultworld.js'
 import { loadTown } from '../../src/story/view.js'
 import { buildBathWorld } from '../../src/world/bath/bathworld.js'
-import { cultSite, HALL, PLACES } from '../../src/world/oil/oilcult.js'
+import { cultSite, HALL, KNEEL, PLACES } from '../../src/world/oil/oilcult.js'
+import { OIL_FOV } from '../../src/world/oil/oilworld.js'
 import { createSite } from '../../src/world/oil/oilkit.js'
 import { lightSteps } from '../../src/world/oil/oillight.js'
 import { daylight } from '../../src/world/sky.js'
 import { seed } from '../lib/readback.js'
 import { lens } from '../nightfall/light.js'
-import { actor } from '../arkivet-lib/actors.js'
 import { batch } from '../arkivet-lib/model.js'
 import { ease, mix } from '../arkivet-lib/reel.js'
-
-// The builder in the geometry the hall's cloth is drawn with. The archive's figures are lists of parts until batched.
-function builder() {
-  const { g } = actor(new T.Group(), 0, 0, 1, 'office')
-  const parts = []
-  g.traverse(o => { if (o.userData.batch) parts.push(o) })
-  for (const o of parts) for (const [geometry, list] of o.userData.batch) for (const [m, color] of list) {
-    const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ color }))
-    mesh.position.copy(m.position)
-    mesh.rotation.copy(m.rotation)
-    mesh.scale.copy(m.scale)
-    o.add(mesh)
-  }
-  return bakeModel(g, { gloss: .15 })
-}
+import { builder } from './builder.js'
+import { black } from './plan.js'
 
 function cultHall(renderer, height) {
   const scene = new T.Scene(), site = createSite()
@@ -46,26 +32,33 @@ function cultHall(renderer, height) {
   // The game's robes, cut finer for the close shots.
   const plain = robeGeometry({ fine: 1.6 })
   cult.people.forEach((m, i) => { m.geometry = i ? plain : robeGeometry({ leader: true, fine: 1.8 }) })
-  const guest = new T.Mesh(builder(), cult.cloth)
-  guest.position.set(HALL.x, HALL.y, HALL.z + 4.7)
-  scene.add(guest)
-  const at = ([x, y, z]) => [HALL.x + x, HALL.y + y, HALL.z + z]
-  return (cam, name, t, p) => {
-    const close = name === 'hood'
-    guest.visible = !close
-    guest.rotation.x = .1 * ease((p - .4) * 4) - .1 * ease((p - .66) * 4)
-    const eye = at(close ? mix([0, 2.35, -7.4], [0, 2.03, 5.75], ease(p * 1.04)) : mix([-3.7, 1.75, -2.6], [-2.1, 1.55, .5], ease(p)))
-    const target = at(close ? mix([0, 3.1, 6.4], [0, 2.08, 6.4], ease(p * 1.3)) : mix([.5, 2.9, 9], [.2, 2.4, 8], ease(p)))
-    cam.fov = close ? 58 - 18 * ease(p) : 60 - 8 * ease(p)
+  // The film fades in over the game (src/story/films.js): its first frame is what the kneeling player sees
+  // (src/story/nasteworld.js 'kna'), with the circle turned towards them.
+  const leader = cult.people[0], mouth = new T.Vector3(), knees = [KNEEL.x, KNEEL.y + KNEEL.eye, KNEEL.z]
+  for (const f of figures) f.a = Math.atan2(KNEEL.x - f.x, KNEEL.z - f.z)
+  return (cam, name, t) => {
+    // Still, and in the game's own colours, while the game fades out, then up from the knees and on into the dark in the hood.
+    const rise = ease((t - .9) / 3.9)
+    // (the leader sways: the dark is wherever their hood is just now. No time passes for the eye in the drop, which
+    // stays shut until it opens in the hollow.)
+    if (!rise) cam.position.set(...knees)
+    cult.update(0, t, cam.position, cam, true)
+    leader.updateMatrixWorld()
+    mouth.set(0, 1.635, .2).applyMatrix4(leader.matrixWorld)
+    // The head comes up before it goes in, and the look finds the hood on the way.
+    const lift = ease(rise * 1.3), eye = [0, 1, 2].map(i => knees[i] + (mouth.getComponent(i) - knees[i]) * (i === 1 ? lift : rise))
+    const ahead = mouth.z + .5 - eye[2], see = ease(rise * 2.2)
+    const pitch = KNEEL.pitch + (Math.atan2(mouth.y - eye[1], ahead) - KNEEL.pitch) * see
+    const target = [eye[0] + (mouth.x - eye[0]) * see, eye[1] + Math.tan(pitch) * ahead, eye[2] + ahead]
+    cam.fov = OIL_FOV - 22 * rise
     cam.position.set(...eye)
     cam.lookAt(...target)
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     air.u.time.value = t
     air.u.px.value = 2 * Math.tan(cam.fov * Math.PI / 360) / height
-    // No time passes for the eye in the drop: it stays shut until it opens in the hollow.
-    cult.update(0, t, cam.position, cam, true)
-    return { scene, shot: { name, eye, target, iris: close ? .7 : .3, daylight: .4, exposure: close ? 1.3 : 1.42 } }
+    return { scene, shot: { name, eye, target, plain: 1 - ease((t - .9) / 1.8),
+      visibility: 1 - ease((t - black + .22) / .12), iris: .7 * rise, daylight: .4, haze: .12, exposure: 1.3 } }
   }
 }
 
@@ -94,7 +87,7 @@ async function simhall(renderer) {
   const world = await buildBathWorld({ el: renderer.domElement, keys: { held: new Set() }, renderer, mission,
     surroundings: land && { ...land, season: 'summer' } })
   // He shows off his building from the edge of the lagoon.
-  const owner = actor(new T.Group(), 0, 0, 1, 'office')
+  const owner = builder(new T.Group())
   owner.g.position.set(-12, 0, -19.6)
   owner.g.rotation.y = -.12
   // (the hall's light is baked into its tiles: he gets his own)
@@ -145,11 +138,11 @@ export async function location({ width, height }, spans) {
   return {
     canvas: renderer.domElement,
     draw(name, t, p, u) {
-      const cult = name === 'hood' || name === 'chosen'
+      const cult = name === 'hood'
       if (!cult && name !== 'hall' && name !== 'rooms') return false
       const cam = lenses[cult ? 0 : 1]
       if (cult) renderer.toneMappingExposure = 1
-      const { scene, shot } = cult ? under(cam, name, t, p) : bath(cam, name, t, p, u, spans[name])
+      const { scene, shot } = cult ? under(cam, name, t) : bath(cam, name, t, p, u, spans[name])
       draw(scene, cam, t, { visibility: 1, ...shot })
       return true
     },

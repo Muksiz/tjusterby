@@ -13,7 +13,7 @@ import { I } from '../world/oil/oilfurniture.js'
 import { SPAWN } from '../world/oil/oilplan.js'
 import { LIFT } from '../world/oil/oilside.js'
 import { CRUDE_STAIRS } from '../world/oil/oilcrude.js'
-import { BACK, createCult } from './cult.js'
+import { BACK, KNEELING, createCult } from './cult.js'
 import { createSideWorld } from './sideworld.js'
 import { hasCamera, hasPhotos } from './bensa.js'
 import { createBensaWorld } from './bensaworld.js'
@@ -24,6 +24,7 @@ import { createCamcorders } from './camcorders.js'
 import { buildCult } from './cultworld.js'
 import { LINES } from './naste.js'
 
+const GAZE = 2.4 // (s before the film)
 const SLAM = .3, SWING = 3, WIDE = 1.75 // (seconds to slam, and to open for the night guard; how far open they stand)
 // what the warehouse's doors take up, shut (from, to: through the doorway), and each leaf standing open, as a barred way
 const SHUT = [-.3, .2]
@@ -135,7 +136,7 @@ export function createNasteWorld(M, hooks) {
     // a spot that isn't to be used now: the way out through the gate, and the ship at the jetty, which is shut
     off: s => s.id === 'exit' || s.id === 'ship' || s.id === 'kna' && !cult.may || s.id === 'loggbok' && M.done || s.id === 'film' && (cult.kneeling || cams.off(s.film)) || tip.off(s) || bensa.off(s) || keys.off(s) || side.off(s),
     use(s) {
-      if (s.id === 'kna' && cult.kneel()) return { sit: [KNEEL.x, KNEEL.y + 1.02, KNEEL.z], yaw: Math.PI, pitch: .16, kneel: true }
+      if (s.id === 'kna' && cult.kneel()) return { sit: [KNEEL.x, KNEEL.y + KNEEL.eye, KNEEL.z], yaw: Math.PI, pitch: KNEEL.pitch, kneel: true }
       if (s.id === 'loggbok') { ctx.sound('page'); hooks.paper(logbook()); cult.read(); return true }
       if (s.id === 'film') return cams.watch(s.film)
       return tip.use(s) || bensa.use(s) || keys.use(s) || side.use(s)
@@ -205,6 +206,8 @@ export function createNasteWorld(M, hooks) {
       // (the film under the control building has the same player)
       cams.step(dt, me, !circle.busy && !cult.kneeling && !this.under)
       cult.update(dt, feet, !!hooks.taken?.())
+      // (the film begins in the kneeling one's own view: the eyes are drawn back to the leader before it)
+      if (cult.kneeling && cult.knelt > KNEELING.film - GAZE && cult.knelt <= KNEELING.film) { const k = Math.min(1, dt * 4); me.yaw += Math.atan2(Math.sin(Math.PI - me.yaw), Math.cos(Math.PI - me.yaw)) * k; me.pitch += (KNEEL.pitch - me.pitch) * k }
       if (moved) { Object.assign(me, moved, { pitch: 0 }); moved = null }
       if (floor.visible === cult.open) openFloor()
       for (let i = pending.length; i--;) if ((pending[i][0] -= dt) <= 0) pending.splice(i, 1)[0][1]()

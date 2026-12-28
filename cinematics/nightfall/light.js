@@ -99,7 +99,7 @@ export function lens(renderer, width, height) {
     return vec4(select(c.abs().dot(vec3(1)).lessThan(192), c, vec3(0)), 1)
   })()
   const clean = new T.QuadMesh(resolve)
-  const exposure = uniform(1), visibility = uniform(1), focus = uniform(1), iris = uniform(0), mist = uniform(0), clock = uniform(0)
+  const exposure = uniform(1), visibility = uniform(1), focus = uniform(1), iris = uniform(0), mist = uniform(0), haze = uniform(1), plain = uniform(0), clock = uniform(0)
   const material = new T.NodeMaterial()
   material.fragmentNode = Fn(() => {
     const st = uv(), offset = st.sub(.5)
@@ -124,12 +124,13 @@ export function lens(renderer, width, height) {
     }
     const fog = vec3(.095, .18, .32).add(vec3(.39, .15, .046).mul(mist))
     const glow = light.min(4).mul(.12).add(light.sub(.35).clamp(0, 3).mul(.22))
-    const rgb = detail.add(glow).add(beam.mul(vec3(.7, .88, 1.25))).add(fog.mul(smoothstep(30, 610, distance)).mul(.18))
+    const rgb = detail.add(glow).add(beam.mul(vec3(.7, .88, 1.25))).add(fog.mul(smoothstep(30, 610, distance)).mul(haze.mul(.18)))
     const y = rgb.dot(vec3(.21, .71, .08))
     const tint = mix(vec3(.72, .96, 1.27), vec3(1.12, .95, .82), smoothstep(.02, .44, y))
     const grain = fract(sin(st.dot(vec2(1653.2, 369.71)).add(clock)).mul(43758.5)).sub(.5)
     const c = rgb.mul(tint).mul(offset.dot(offset).mul(-1.22).add(1)).mul(grain.mul(.036).add(.94))
-    return vec4(c.mul(visibility).mul(exposure), 1)
+    // (plain: as the game itself draws it, without the lens; 1.41: the refinery's exposure at night, oilworld.js)
+    return vec4(mix(c.mul(exposure), picture.rgb.mul(1.41), plain).mul(visibility), 1)
   })()
   const quad = new T.QuadMesh(material)
   return (scene, cam, t, shot) => {
@@ -139,6 +140,8 @@ export function lens(renderer, width, height) {
     iris.value = shot.iris ?? ({ fox: 2, sleep: 1, bensa: 3, sample: 3, cad: 2, director: 3, smoke: 3, van: 13, bikes: 6, gauges: 2, cargo: .55, car: 9, return: 9, model: 1.3 })[shot.name] ?? 0
     mist.value = shot.daylight ?? daylight(t)
     exposure.value = shot.exposure ?? ({ flare: .51, aerial: .72, drums: .68, bensa: 1.24, control: .76, cargo: .73, fox: .95, sleep: .95, cad: .72, meeting: .78, director: .85, sample: .75 })[shot.name] ?? 1
+    haze.value = shot.haze ?? 1
+    plain.value = shot.plain ?? 0
     clock.value = t * 57
     visibility.value = shot.visibility ?? fadeAt(t) ** 2
     renderer.setRenderTarget(sceneTarget)

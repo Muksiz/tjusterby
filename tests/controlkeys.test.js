@@ -129,7 +129,10 @@ describe('in the refinery', () => {
     // up to the book, and down again; the floor is there till one turns from it
     const up = find(walk, { x: UNLOCKS.x, y: .15, z: UNLOCKS.z }, next()); expect(up.there).toBe(true); Object.assign(me, up.points.at(-1), { yaw: PI / 2 }); go(.1); use('loggbok'); go(1); expect([papers.length, kept.cult]).toEqual([1, 'boken'])
     me.yaw = -PI / 2; go(1); expect(kept.cult).toBe('boken'); reading = false; go(.1); expect(kept.cult).toBe('tomt')
-    const down = find(walk, me, next()); expect(down.there).toBe(true); Object.assign(me, down.points.at(-1)); go(.2); use('kna'); go(KNEELING.up + 1); expect(kept.end).toBe('kna')
+    const down = find(walk, me, next()); expect(down.there).toBe(true); Object.assign(me, down.points.at(-1)); go(.2); expect(w.use(spot('kna'))).toMatchObject({ kneel: true, pitch: KNEEL.pitch })
+    // (one may look about on one's knees, but the film begins looking up at the leader)
+    Object.assign(me, { yaw: 1, pitch: -.4 }); go(KNEELING.film - 3); expect([me.yaw, me.pitch]).toEqual([1, -.4]); go(2.9); expect(Math.cos(me.yaw - PI)).toBeGreaterThan(.999); expect(me.pitch).toBeCloseTo(KNEEL.pitch, 1)
+    go(KNEELING.up - KNEELING.film + 1.2); expect(kept.end).toBe('kna')
     expect(find(walk, me, next()).there).toBe(true); w.dispose(); site.spots.length = spots
   }, 120000)
   test('the door is the only way in: shut, nothing outside leads to a floor in there, not even the roof', () => {

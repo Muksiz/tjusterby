@@ -4,12 +4,14 @@ import * as T from 'three'
 import { steam } from '../trailer2/art/fire.js'
 import { fit, slab, turn, walnut, finish } from '../trailer/art/workshop.js'
 import { group, box, cyl, round, bar, lanterns, white } from '../arkivet-lib/model.js'
-import { actor, cup } from '../arkivet-lib/actors.js'
+import { cup } from '../arkivet-lib/actors.js'
 import { sign, panel } from '../arkivet-lib/fabrication.js'
 import { ease, mix } from '../arkivet-lib/reel.js'
 import { officeFurniture, rotary, paperwork, award } from './municipal.js'
+import { builder } from './builder.js'
 import { building } from './building.js'
 import { robeMesh } from './cult.js'
+import { cuts } from './plan.js'
 
 const brass = 0xe7a542, wood = 0x62382a, ink = 0x161921
 // The receiver pivots about the grip. The sleeve folds between the shoulder and
@@ -130,7 +132,7 @@ function ceremony(stage) {
   for (let i = -30; i <= 30; i++) cyl(hall, i % 2 ? 0x7d1924 : 0x641323, i * .31, 2, -2, .21, 8)
   sign(hall, 'ÅRETS FÖRETAGARE', 0, 3.4, -1.7, 6, .84, 0, '#241723', '#ffdf95')
   sign(hall, 'Alla har samma möjligheter.', 0, 2.65, -1.7, 6, .66, 0, '#241723', '#fff1df')
-  const winner = actor(hall, 0, 0, 1, 'office')
+  const winner = builder(hall)
   box(hall, wood, 0, .54, .58, .96, 1.08, .49)
   box(hall, brass, 0, 1.07, .58, 1.05, .07, .53)
   bar(hall, ink, [-.31, 1, .61], [-.12, 1.44, .34], .016)
@@ -148,7 +150,7 @@ function ceremony(stage) {
   lanterns(hall, Array.from({ length: 19 }, (_, i) => [(i - 9) * .56, 4.12, -1.6]), .12)
   return ({ view, name, t, p }) => {
     const wide = name === 'applause'
-    arm.rotation.z = .76 + ease((t - 54) / 2) * 1.44
+    arm.rotation.z = .76 + ease((t - cuts.award) / 2) * 1.44
     trophy.rotation.z = -arm.rotation.z
     audience.forEach((r, i) => {
       r.visible = wide

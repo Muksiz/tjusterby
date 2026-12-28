@@ -1,4 +1,4 @@
-// Space under the refinery: nebulae and a planet of oil, upward-falling oil drops, small plants on rocks, a spiralling pipe,
+// Space under the refinery: nebulae, small plants on rocks, a spiralling pipe,
 // and the intact upside-down 1966 NYA DELEN refinery outside the hall's great window.
 // Adapted locally from src/world/oil/oilabyss.js, src/story/abyssworld.js, and arkivet-lib/oldworks.js.
 import * as T from 'three'
@@ -228,7 +228,6 @@ export function buildAbyss(parent, height = 720) {
         vec3 tint=mix(vec3(1.,.67,.42),vec3(.55,.76,1.3),hash(c+51.));
         return tint*exp(-r*r)*(.25+2.6*b*b*b)*(.82+.18*sin(uTime*(1.+2.*b)+k*400.));
       }
-      const vec3 HOME=vec3(-.496,.283,.821);
       void main(){
         vec3 d=normalize(vDir);
         // Gas folded into itself twice, along a slanting river through the sky.
@@ -257,28 +256,6 @@ export function buildAbyss(parent, height = 720) {
         if(dot(d,G)>0.&&gr<2.){
           float arm=.5+.5*cos(2.*atan(g.y,g.x)-7.*log(gr+.12)+uTime*.02);
           col+=(vec3(1.4,.95,.6)*exp(-gr*gr*26.)+vec3(.3,.42,.9)*arm*arm*exp(-gr*2.7)*(.5+fine))*.8*smoothstep(2.,1.,gr);
-        }
-        // The planet of oil. Its bands creep, and its ring goes behind it and comes round in front.
-        vec3 X=normalize(cross(vec3(0.,1.,0.),HOME)),Y=cross(HOME,X);
-        vec2 s=vec2(dot(d,X),dot(d,Y))/.17;
-        if(dot(d,HOME)>0.){
-          float r=length(s),lat=s.y*.92+s.x*.39,lon=s.x*.92-s.y*.39;
-          float z=sqrt(max(0.,1.-r*r));vec3 n=vec3(s,z);
-          vec3 q=vec3(lon*1.2+uTime*.011,lat*3.4,z*1.2);
-          float curl=fbm(q+2.2*fbm(q*1.7));
-          float belt=lat*2.3+curl*1.5;
-          vec3 skin=mix(vec3(.025,.09,.12),vec3(.62,.27,.075),.5+.5*sin(belt*7.));
-          skin=mix(skin,film(belt*1.1),.2)*(.45+curl);
-          float day=smoothstep(-.1,.9,dot(n,normalize(vec3(.66,.5,.42))));
-          vec3 ball=skin*(.012+1.05*day)+vec3(.18,.36,.75)*pow(1.-z,3.5)*(.08+day);
-          float over=smoothstep(1.,.985,r);
-          col=mix(col,ball,over);
-          col+=vec3(.1,.2,.45)*exp(-max(0.,r-1.)*9.)*.3*(1.-over);
-          vec2 e=vec2(lon,lat*4.3);float k=length(e);
-          float band=smoothstep(1.3,1.38,k)*smoothstep(2.3,2.16,k)*(.25+.75*smoothstep(.02,.05,abs(k-1.83)));
-          band*=.35+.9*noise(vec3(k*34.,2.,1.));
-          float front=1.-over*step(0.,lat);
-          col=mix(col,mix(vec3(.5,.34,.18),vec3(.2,.3,.5),smoothstep(1.4,2.2,k)),band*.62*front);
         }
         gl_FragColor=vec4(col*(.35+.65*uBreath),1.);
       }
@@ -344,80 +321,6 @@ export function buildAbyss(parent, height = 720) {
     rock.rotation.set(rnd() * PI, rnd() * TAU, rnd() * PI)
     g.add(rock)
   }
-
-  // Upward-falling glossy teardrop oil drops (tail down, bulb rising upward)
-  const DROP_N = 380
-  const TALL = 58
-  const dropGeo = new T.SphereGeometry(1, 12, 10)
-  // Deform sphere into a teardrop with round bulb on top (+y) and tapered tail pointing down (-y)
-  const dp = dropGeo.attributes.position
-  for (let i = 0; i < dp.count; i++) {
-    const x = dp.getX(i),
-      y = dp.getY(i),
-      z = dp.getZ(i)
-    const tail = Math.max(-y, 0)
-    const pinch = 1 - tail * 0.72
-    dp.setXYZ(i, x * pinch, y - tail * tail * 1.45, z * pinch)
-  }
-  dropGeo.computeVertexNormals()
-
-  const dropOffsets = new Float32Array(DROP_N * 4)
-  for (let i = 0; i < DROP_N; i++) {
-    const d = 16 + 102 * rnd() ** 1.25
-    const ang = (rnd() - 0.5) * 2.35
-    const x = sin(ang) * d
-    dropOffsets[i * 4] = Math.abs(x) < 6 && d < 43 ? x + 13 : x
-    dropOffsets[i * 4 + 1] = rnd() * TALL
-    dropOffsets[i * 4 + 2] = cos(ang) * d
-    dropOffsets[i * 4 + 3] = 0.043 + rnd() * rnd() * 0.29
-  }
-  const dropInstGeo = new T.InstancedBufferGeometry()
-  dropInstGeo.index = dropGeo.index
-  dropInstGeo.attributes.position = dropGeo.attributes.position
-  dropInstGeo.attributes.normal = dropGeo.attributes.normal
-  dropInstGeo.setAttribute('iAt', new T.InstancedBufferAttribute(dropOffsets, 4))
-  dropInstGeo.instanceCount = DROP_N
-
-  const dropMat = new T.ShaderMaterial({
-    uniforms,
-    vertexShader: `
-      attribute vec4 iAt;
-      uniform float uTime;
-      varying vec3 vN, vV;
-      varying float vSeed;
-      void main() {
-        float speed = iAt.w * 2.4 + 0.65;
-        float y = mod(iAt.y + uTime * speed, ${TALL.toFixed(1)}) - ${(TALL * 0.48).toFixed(1)};
-        vec3 wp = vec3(iAt.x, y, iAt.z) + position * iAt.w;
-        vN = normalize(normal);
-        vV = normalize(cameraPosition - wp);
-        vSeed = iAt.x * 0.37;
-        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform float uTime, uBreath;
-      varying vec3 vN, vV;
-      varying float vSeed;
-      vec3 film(float x) {
-        return 0.5 + 0.5 * cos(6.28318 * (x + vec3(0.0, 0.33, 0.67)));
-      }
-      void main() {
-        vec3 N = normalize(vN), V = normalize(vV);
-        float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.1);
-        vec3 R = reflect(-V, N);
-        vec3 sheen = film(fres * 1.4 + vSeed + uTime * 0.08) * fres * 0.62;
-        // Warm golden reflection from the hall windows & inverted refinery lamps
-        float goldSpec = pow(max(dot(R, normalize(vec3(0.0, 0.2, -1.0))), 0.0), 32.0);
-        float tealSpec = pow(max(dot(R, normalize(vec3(0.2, -0.8, 0.4))), 0.0), 18.0);
-        vec3 col = vec3(0.015, 0.018, 0.025) + sheen + vec3(1.3, 0.82, 0.36) * goldSpec * 1.1 + vec3(0.18, 0.65, 0.72) * tealSpec * 0.45;
-        gl_FragColor = vec4(col * (0.28 + 0.72 * uBreath), 1.0);
-      }
-    `,
-  })
-  const oilDrops = new T.Mesh(dropInstGeo, dropMat)
-  oilDrops.frustumCulled = false
-  g.add(oilDrops)
 
   // All abyssal lamps as additive glowing points linked to uBreath
   // Transform inverted refinery local lamp positions into abyss world coordinates

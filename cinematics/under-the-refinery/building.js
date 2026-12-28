@@ -3,10 +3,10 @@
 import * as T from 'three'
 import { group, box, cyl, bar, round, steel, white, red, dark, lanterns } from '../arkivet-lib/model.js'
 import { spruce } from '../arkivet-lib/oldworks.js'
-import { panel, sign, rng } from '../arkivet-lib/fabrication.js'
+import { panel, rng } from '../arkivet-lib/fabrication.js'
 import { actor } from '../arkivet-lib/actors.js'
-import { face } from '../arkivet-lib/crew.js'
 import { ease, mix } from '../arkivet-lib/reel.js'
+import { builder } from './builder.js'
 import { slab, finish, surfaceMat } from '../trailer/art/workshop.js'
 
 const { sin, PI } = Math
@@ -62,18 +62,15 @@ function billboard(g) {
     c.fillText('BORGÅ SIMHALL', 512, 176)
     // The architect's drawing: the roof in one sweep, its windows, and the water below.
     c.fillStyle = '#d9e8ec'
-    c.fillRect(40, 232, 944, 260)
+    c.fillRect(40, 240, 944, 270)
     c.fillStyle = '#b97a3c'
     c.beginPath(); c.moveTo(150, 430); c.quadraticCurveTo(512, 190, 874, 430); c.lineTo(842, 430); c.quadraticCurveTo(512, 226, 182, 430); c.fill()
     c.fillStyle = '#7fb4c9'
     for (let i = 0; i < 11; i++) { const x = 206 + i * 56, top = 268 + ((i - 5) / 5) ** 2 * 120; c.fillRect(x, top, 48, 430 - top) }
     c.fillStyle = '#22a0bf'
-    c.fillRect(40, 430, 944, 62)
+    c.fillRect(40, 430, 944, 170)
     c.fillStyle = '#ffffff88'
-    for (let i = 0; i < 26; i++) c.fillRect(60 + i * 37, 444 + i * 17 % 36, 24, 4)
-    c.fillStyle = '#1d2733'
-    c.font = '600 50px Rubik'
-    c.fillText('Borgå Bad & Bygg Ab', 512, 580)
+    for (let i = 0; i < 26; i++) c.fillRect(60 + i * 37, 452 + i * 53 % 130, 24, 4)
   })
 }
 
@@ -168,14 +165,11 @@ export function building(stage) {
   for (const x of [-13, 13]) { cyl(frame, steel, x, 4, 6.4, .08, 8); box(frame, white, x, 8, 6.6, 1.2, .5, .25); lanterns(frame, [[x, 8, 6.8]], .7) }
   const hut = group(frame, -18, 0, 2)
   slab(hut, finish(0xd8d4c5, .7), 0, 1.4, 0, 6, 2.7, 2.6, .05)
-  sign(hut, 'BORGÅ BAD & BYGG', 0, 2.3, 1.33, 4.2, .5, 0, '#17668a')
   for (const x of [-1.9, 1.9]) box(hut, 0x293d51, x, 1.35, 1.32, 1.3, .9, .04)
 
   const crew = [[-4.6, 7.4, .5], [-2.8, 8.1, -1.2], [5.6, 6.2, 2.8], [2.4, .8, 1]].map(([x, z, a], i) => actor(frame, x, z, i, 'plant', a))
   // The builder: a suit, a white hard hat, and the drawings under his arm.
-  const man = actor(lot, -3.35, 4.3, 1, 'office', -.42)
-  man.head.clear()
-  man.head.add(face(1, white))
+  const man = builder(lot, -3.35, 4.3, -.42, white)
   const roll = group(man.arms[0], -.02, -.52, .1)
   cyl(roll, 0xf1ead6, 0, 0, 0, .05, .78).rotation.x = PI / 2 - .2
   cyl(roll, 0x8f3324, 0, 0, 0, .052, .05).rotation.x = PI / 2 - .2

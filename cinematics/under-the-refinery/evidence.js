@@ -10,8 +10,8 @@ import { ease } from '../arkivet-lib/reel.js'
 export async function photographs() {
   const loader = new T.TextureLoader()
   const photos = {}
-  await Promise.all(['garden', 'future', 'simhall', 'supra-e18', 'raffinaderi-topp'].map(async name => {
-    const local = ['garden', 'future', 'simhall'].includes(name)
+  await Promise.all(['garden', 'future', 'supra-e18', 'raffinaderi-topp'].map(async name => {
+    const local = ['garden', 'future'].includes(name)
     const map = await loader.loadAsync((local ? '/cinematics/under-the-refinery/' : '/entry/') + name + '.webp')
     map.colorSpace = T.SRGBColorSpace
     photos[name] = map
@@ -128,14 +128,14 @@ export function evidence(stage, photos) {
   }
   const network = group(board, 0, 0, .1)
   const gold = new T.MeshBasicMaterial({ color: new T.Color(3, 1.4, .18) })
-  // Borgå torg on the 16 × 9 city print, just east of the river.
-  const market = new T.Vector3(.54, -.20, 0)
+  // Borgå simhall on the 16 × 9 city print: the blue roof east of the river.
+  const hall = new T.Vector3(1.85, -.95, 0)
   const brass = finish(0xd29942, .24, .65)
   const dots = new T.SphereGeometry(.062, 14, 8)
-  for (const r of [.166, .28, .42]) hoop(network, brass, market.x, market.y, -.03, r, .024)
+  for (const r of [.166, .28, .42]) hoop(network, brass, hall.x, hall.y, -.03, r, .024)
   for (let i = 0; i < 22; i++) {
     const x = Math.sin(i * 42) * 6.4, y = Math.cos(i * 15) * 3.4
-    const path = new T.QuadraticBezierCurve3(new T.Vector3(x, y, 0), new T.Vector3(x * .4, y + 1, 1.6), market)
+    const path = new T.QuadraticBezierCurve3(new T.Vector3(x, y, 0), new T.Vector3(x * .4, y + 1, 1.6), hall)
     const tube = new T.Mesh(new T.TubeGeometry(path, 40, .019, 6), gold)
     network.add(tube)
     lanterns(network, [[x, y, 0]], .26)
@@ -145,7 +145,7 @@ export function evidence(stage, photos) {
     network.add(pulse)
     paths.push({ tube, pulse, path })
   }
-  lanterns(network, [market.toArray()], 1.2)
+  lanterns(network, [hall.toArray()], 1.2)
 
   const fence = stage()
   perimeter(fence)
@@ -169,7 +169,7 @@ export function evidence(stage, photos) {
         shadowRange: 12, focus: 1 / (3.8 + z), iris: 6, exposure: 1.16 })
     }
     const key = file ? u < 2.6 ? 'garden' : 'supra-e18'
-      : name === 'future' ? u < 1.6 ? 'simhall' : u < 3.4 ? 'future' : 'raffinaderi-topp'
+      : name === 'future' ? u < 1.8 ? 'future' : 'raffinaderi-topp'
       : name === 'network' ? 'future' : 'garden'
     for (const [id, print] of Object.entries(prints)) print.visible = key === id
     network.visible = name === 'network'
@@ -180,7 +180,7 @@ export function evidence(stage, photos) {
         pulse.visible = q > 0 && q < 1
         path.getPointAt(q, pulse.position)
       })
-      return view(board, [-4.6 + p * 6.1, 3.2 - p * 3, 14.5 - p * 5.1], [.54 * p, -.2 * p, .22], 40, { sky: false, roll: -.06 + .09 * p })
+      return view(board, [-4.6 + p * 7.2, 3.2 - p * 3.9, 14.5 - p * 6.1], [1.85 * p, -.95 * p, .22], 40, { sky: false, roll: -.06 + .09 * p })
     }
     const z = file ? 15 - (u % 2.6) * .75 : 13.6 - p * 2.9
     view(board, [.45 * (p - .5), -.38, z], [0, 0, 0], 40, { sky: false, roll: file ? key === 'garden' ? .062 : -.074 : 0 })
