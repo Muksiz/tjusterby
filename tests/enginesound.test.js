@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createEngineSound } from '../src/audio/enginesound.js'
 import { createCar, KMH } from '../src/world/walk.js'
 import layout from '../src/audio/m5bank.json'
-import { boxStep } from '../src/world/m5drive.js'
+import { boxStep, drivetrain, rpmAt } from '../src/world/m5drive.js'
 
 const layers = [layout.idle, ...layout.power, ...layout.coast]
 const popStart = layers.reduce((sum, layer) => sum + layer[1], 0)
@@ -35,7 +35,7 @@ test('both local M5 banks fit the loop and pop boundaries without silent or clip
   }
 })
 
-function fixture() {
+function fixture(kind = 'm5') {
   const sources = [], requests = []
   const param = () => ({ value: 0, setTargetAtTime(v) { this.value = v } })
   function node() {
@@ -51,7 +51,7 @@ function fixture() {
     requests.push(cabin)
     return cabin ? 'cabin' : 'exterior'
   }, () => .5)
-  return { sources, requests, sound, car: createCar(0, 0, 0, 0) }
+  return { ctx, sources, requests, sound, car: createCar(0, 0, 0, 0, kind) }
 }
 
 test('lazy loading, late decode, camera change, exit and reuse', async () => {
@@ -82,7 +82,7 @@ test('lazy loading, late decode, camera change, exit and reuse', async () => {
 })
 
 test('a loaded shift thumps once, coasting replaces power and adjacent pops vary', async () => {
-  const { sound, car, sources } = fixture()
+  const { ctx, sound, car, sources } = fixture()
   sound.update(car)
   await Promise.resolve()
   sound.update(car)
@@ -91,9 +91,10 @@ test('a loaded shift thumps once, coasting replaces power and adjacent pops vary
   expect(playing()[0].to.gain.value).toBeGreaterThan(.2)
   car.box.rnd = () => .1
   for (let i = 0; i < 80; i++) {
+    ctx.currentTime += .02
     boxStep(car.box, 60, 1, .02)
     sound.update(car)
-    expect(playing().length).toBeLessThanOrEqual(4)
+    expect(playing().filter(s => s.to.gain.value > 0).length).toBeLessThanOrEqual(4)
   }
   expect(playing().some(s => s.to.gain.value > .8)).toBe(true)
   boxStep(car.box, 63, 1, .02)
@@ -103,6 +104,7 @@ test('a loaded shift thumps once, coasting replaces power and adjacent pops vary
   expect(pops()[0].args[1]).toBeGreaterThanOrEqual(popStart)
   expect(sources.some(s => s.playbackRate.value === .68)).toBe(true)
   for (let i = 0; i < 50; i++) {
+    ctx.currentTime += .02
     boxStep(car.box, 63, 0, .02)
     sound.update(car)
   }
@@ -111,6 +113,25 @@ test('a loaded shift thumps once, coasting replaces power and adjacent pops vary
   expect(playing().every(s => s.loopStart >= coastStart)).toBe(true)
   expect(pops().length).toBeGreaterThan(2)
   expect(pops()[0].args[1]).not.toBe(pops()[1].args[1])
+})
+
+test('the rev limiter keeps the same loops running instead of starting them again at every bounce', async () => {
+  for (const kind of ['m5', 'supra']) {
+    const { ctx, sound, car, sources } = fixture(kind), S = drivetrain(kind)
+    sound.update(car)
+    await Promise.resolve()
+    Object.assign(car.box, { manual: true, gear: 3 })
+    const kmh = 100 * S.redline / rpmAt(100, 3, S)
+    const run = n => { for (let i = 0; i < n; i++) { ctx.currentTime += 1 / 60; boxStep(car.box, kmh, 1, 1 / 60); sound.update(car) } }
+    run(60)
+    const loops = () => sources.filter(s => s.loop && s.buffer === 'exterior').length, before = loops()
+    let low = Infinity, high = 0
+    for (let i = 0; i < 120; i++) { run(1); low = Math.min(low, car.box.rpm); high = Math.max(high, car.box.rpm) }
+    expect(high - low, kind).toBeGreaterThan(80)
+    expect(loops(), kind).toBe(before)
+    sound.update(null)
+    expect(sources.every(s => s.end), kind).toBe(true)
+  }
 })
 
 test('tyre squeal tracks a skid, softens on snow and stops at rest', async () => {
