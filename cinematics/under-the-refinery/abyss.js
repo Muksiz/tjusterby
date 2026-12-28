@@ -3,7 +3,10 @@
 // Adapted locally from src/world/oil/oilabyss.js, src/story/abyssworld.js, and arkivet-lib/oldworks.js.
 import * as T from 'three'
 import { random } from '../arkivet-lib/print.js'
-import { group, box, cyl, bar, steel, dark, white, red, yellow } from '../arkivet-lib/model.js'
+import { group, box, cyl, bar, steel, dark, white, yellow } from '../arkivet-lib/model.js'
+import { cavern } from './cavern.js'
+import { chambers } from './chambers.js'
+import { upperWorks, lowerWorks, pumpHouse } from './works.js'
 import { sign } from '../arkivet-lib/fabrication.js'
 
 const { sin, cos, PI } = Math
@@ -24,42 +27,30 @@ function cragMesh(r, h, seed, mat) {
   return new T.Mesh(geo, mat)
 }
 
-function buildHangingChamber(parent, x, y, z) {
-  const g = new T.Group()
-  g.position.set(x, y, z)
-  const stoneMat = new T.MeshStandardMaterial({ color: 0x4b5560, roughness: 0.9 })
-  const glowMat = new T.MeshBasicMaterial({ color: 0xffb14a })
-  const chainMat = new T.MeshStandardMaterial({ color: 0x22262c, roughness: 0.6, metalness: 0.7 })
-
-  const crag = cragMesh(10.5, 16, Math.round(Math.abs(x * 7 + z)), stoneMat)
-  crag.position.y = -8
-  g.add(crag)
-  const body = new T.Mesh(new T.CylinderGeometry(8.8, 8.8, 5.2, 20), stoneMat)
-  body.position.y = 2.6
-  g.add(body)
-  // Glowing amber window band facing the hall
-  const win = new T.Mesh(new T.CylinderGeometry(9.05, 9.05, 3.6, 16, 1, true, PI - 1.1, 2.2), glowMat)
-  win.position.y = 2.6
-  g.add(win)
-  const dome = new T.Mesh(new T.SphereGeometry(8.9, 18, 10, 0, TAU, 0, PI / 2), stoneMat)
-  dome.scale.y = 0.45
-  dome.position.y = 5.2
-  g.add(dome)
-  // Chains disappearing upward into the dark
-  for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * TAU
-    const c = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, 46, 6), chainMat)
-    c.position.set(sin(a) * 5.2, 28, cos(a) * 5.2)
-    c.rotation.z = -sin(a) * 0.1
-    c.rotation.x = cos(a) * 0.1
-    g.add(c)
+// Bolt collars and the two narrow service lines follow the trunk's tangent.
+function trunk(g, lights) {
+  const pts = [new T.Vector3(0, -53, 76)]
+  for (let k = 0; k <= 144; k++) {
+    const t = k / 144
+    const a = -PI / 2 + t * TAU * 1.98
+    const r = 43 + 30 * sin(t * PI)
+    pts.push(new T.Vector3(cos(a) * r, -46 + t * 64, 119 + sin(a) * r))
   }
-  const stem = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 180, 6), chainMat)
-  stem.position.y = 140
-  g.add(stem)
-  g.rotation.y = Math.atan2(x, z)
-  parent.add(g)
-  return g
+  pts.push(new T.Vector3(0, 25, 76))
+  const pipe = new T.MeshStandardMaterial({ color: 0x82929c, roughness: .36, metalness: .59 })
+  const curve = new T.CatmullRomCurve3(pts)
+  g.add(new T.Mesh(new T.TubeGeometry(curve, 430, 1.06, 18), pipe))
+  for (const h of [1.32, -1.32]) {
+    const rail = new T.CatmullRomCurve3(pts.map(p => p.clone().add(new T.Vector3(0, h, 0))))
+    g.add(new T.Mesh(new T.TubeGeometry(rail, 370, .14, 8), pipe))
+  }
+  for (let j = 0; j < 108; j++) {
+    const t = (j + .5) / 108, p = curve.getPointAt(t), dir = curve.getTangentAt(t)
+    const end = p.clone().addScaledVector(dir, .53)
+    bar(g, dark, p.toArray(), end.toArray(), 1.23)
+    bar(g, steel, p.toArray(), p.clone().addScaledVector(dir, .18).toArray(), 1.5)
+    if (j % 2) lights.push({ pos: p.clone().add(new T.Vector3(0, 1.61, 0)), col: [.36, 1, .48], size: 2.8, run: t * 5 })
+  }
 }
 
 // Intact 1966 old refinery ("NYA DELEN"): brick Pumphus 3 with roof on & lantern lit,
@@ -72,9 +63,7 @@ function buildInvertedRefinery(parent, lampPoints, breathLights) {
   inv.rotation.y = PI // Pumphus 3 front facade + NYA DELEN sign faces back toward the hall (-z)!
   parent.add(inv)
 
-  const rnd = random(1966)
   const padMat = new T.MeshStandardMaterial({ color: 0x525754, roughness: 0.9 })
-  const rockMat = new T.MeshStandardMaterial({ color: 0x383e46, roughness: 0.95 })
   const brickMat = new T.MeshStandardMaterial({ color: 0x8e3c2b, roughness: 0.84 })
   const poolMat = new T.MeshStandardMaterial({
     color: 0x22c8f5,
@@ -86,9 +75,6 @@ function buildInvertedRefinery(parent, lampPoints, breathLights) {
   const poolWallMat = new T.MeshStandardMaterial({ color: 0x868c8e, roughness: 0.78 })
 
   // Floating island rock base & concrete yard pad
-  const island = cragMesh(48, 38, 1948, rockMat)
-  island.position.y = -19.2
-  inv.add(island)
   const yard = new T.Mesh(new T.BoxGeometry(68, 0.5, 44), padMat)
   yard.position.y = -0.25
   inv.add(yard)
@@ -106,7 +92,7 @@ function buildInvertedRefinery(parent, lampPoints, breathLights) {
   box(ph, 0x38504b, -3.75, 1.4, 5.05, 2.48, 2.8, 0.14)
   box(ph, yellow, -2.75, 1.34, 5.18, 0.26, 0.06, 0.07)
   // Crisp enamel signs: PUMPHUS 3 and bright blue NYA DELEN
-  sign(ph, 'PUMPHUS 3', -3.75, 3.35, 5.12, 3.85, 0.66, 0, '#274039', '#fff8e4')
+  sign(ph, 'PUMPHUS 3', -3.75, 3.35, 5.22, 3.4, 0.66, 0, '#274039', '#fff8e4')
   sign(ph, 'NYA DELEN', 1.4, 2.25, 5.12, 4.4, 0.92, 0, '#15458f', '#fff8e4')
   // Glowing warm door lantern hood + real light
   box(ph, white, -3.75, 3.96, 5.34, 1.0, 0.14, 0.44)
@@ -117,10 +103,10 @@ function buildInvertedRefinery(parent, lampPoints, breathLights) {
   doorBulb.position.set(-3.75, 3.84, 5.5)
   ph.add(doorBulb)
   lampPoints.push({ pos: new T.Vector3(-7.75, 3.84, 9.5), col: [1, 0.72, 0.3], size: 2.8, parent: inv })
-  const phLight = new T.PointLight(0xffb454, 34, 28, 1.35)
+  const phLight = new T.PointLight(0xffb454, 18, 28, 1.35)
   phLight.position.set(-1.5, 3.6, 12.2)
   inv.add(phLight)
-  breathLights.push({ light: phLight, base: 34 })
+  breathLights.push({ light: phLight, base: 18 })
 
   // Gleaming steel rails + 3 intact tank wagons along the front apron (z = 13.5)
   const railZ = 13.5
@@ -175,46 +161,10 @@ function buildInvertedRefinery(parent, lampPoints, breathLights) {
   const poolLight = new T.PointLight(0x28ccff, 38, 28, 1.3)
   poolLight.position.set(16, 4.2, 4)
   inv.add(poolLight)
-  breathLights.push({ light: poolLight, base: 38 })
+  breathLights.push({ light: poolLight, base: 21 })
 
-  // Standing 42 m distillation column (x = -18, z = -7) + secondary tower + flare
-  const colX = -18,
-    colZ = -7
-  const colMat = new T.MeshStandardMaterial({ color: 0x9aa6b0, roughness: 0.42, metalness: 0.6 })
-  const colMain = new T.Mesh(new T.CylinderGeometry(1.75, 2.25, 42, 16), colMat)
-  colMain.position.set(colX, 21, colZ)
-  inv.add(colMain)
-  for (let k = 1; k <= 5; k++) {
-    const cy = k * 7.5
-    const gal = new T.Mesh(new T.CylinderGeometry(3.1, 3.1, 0.3, 14), new T.MeshStandardMaterial({ color: 0x39444e }))
-    gal.position.set(colX, cy, colZ)
-    inv.add(gal)
-    lampPoints.push({
-      pos: new T.Vector3(colX + 3.1, cy + 0.8, colZ),
-      col: k % 2 ? [1, 0.62, 0.22] : [0.35, 1, 0.52],
-      size: 2.6,
-      parent: inv,
-    })
-    lampPoints.push({
-      pos: new T.Vector3(colX - 3.1, cy + 0.8, colZ),
-      col: [1, 0.62, 0.22],
-      size: 2.2,
-      parent: inv,
-    })
-  }
-  lampPoints.push({ pos: new T.Vector3(colX, 43.2, colZ), col: [1, 0.14, 0.08], size: 3.2, parent: inv })
+  const fumes = upperWorks(inv, lampPoints)
 
-  // Secondary process rack & storage tanks in the back of the inverted yard
-  for (let i = 0; i < 4; i++) {
-    const tx = -2 + i * 7.2,
-      tz = -12
-    cyl(inv, i % 2 ? white : 0x2c5c9c, tx, 3.8, tz, 2.8, 7.6)
-    lampPoints.push({ pos: new T.Vector3(tx, 8.2, tz + 2.8), col: [1, 0.64, 0.24], size: 2.2, parent: inv })
-  }
-  // Pipe rack running across yard
-  for (let k = 0; k < 4; k++) {
-    bar(inv, k % 2 ? steel : 0x2c5c9c, [-28, 5.2 + (k % 2) * 0.7, -3 + k * 0.65], [26, 5.2 + (k % 2) * 0.7, -3 + k * 0.65], 0.28)
-  }
   // Yard light masts (positioned clear of Pumphus 3 & NYA DELEN sightline)
   for (const [mx, mz] of [
     [-26, 17],
@@ -224,33 +174,29 @@ function buildInvertedRefinery(parent, lampPoints, breathLights) {
     [16, -16],
   ]) {
     cyl(inv, steel, mx, 6, mz, 0.14, 12)
-    lampPoints.push({ pos: new T.Vector3(mx, 12.2, mz), col: [1, 0.68, 0.28], size: 3.4, parent: inv })
+    lampPoints.push({ pos: new T.Vector3(mx, 12.2, mz), col: [1, 0.68, 0.28], size: 2.1, parent: inv })
   }
   // Subtle industrial key light across inverted yard
   const yardLight = new T.PointLight(0xffad52, 42, 65, 1.25)
   yardLight.position.set(0, 14, 16)
   inv.add(yardLight)
-  breathLights.push({ light: yardLight, base: 42 })
+  breathLights.push({ light: yardLight, base: 23 })
 
-  // Extra decorative pipes on Pumphus 3
-  for (const px of [-10.5, 2.5]) {
-    bar(inv, steel, [px, 0, 9.4], [px, 4.2, 9.4], 0.11)
-    if (rnd() > 0) cyl(inv, red, px, 2.1, 9.4, 0.16, 0.18)
-  }
-
-  return { inv, poolMat }
+  const fans = pumpHouse(ph, lampPoints)
+  return { inv, poolMat, fumes, fans }
 }
 
-export function buildAbyss(parent) {
+export function buildAbyss(parent, height = 720) {
   const g = new T.Group()
   parent.add(g)
 
   const uniforms = {
     uTime: { value: 0 },
+    uScale: { value: height / 720 },
     uBreath: { value: 1 },
   }
 
-  // 1. Endless iridescent hollow sky dome
+  // Endless iridescent hollow sky dome
   const skyMat = new T.ShaderMaterial({
     uniforms,
     side: T.BackSide,
@@ -263,6 +209,16 @@ export function buildAbyss(parent) {
     fragmentShader: `
       uniform float uTime, uBreath;
       varying vec3 vDir;
+      float hash(vec2 p){
+        vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));
+        v+=dot(v,v.yzx+33.33);
+        return fract((v.x+v.y)*v.z);
+      }
+      float mist(vec2 p) {
+        vec2 i=floor(p),u=fract(p);u*=u*(3.-2.*u);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),
+          mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);
+      }
       vec3 film(float x) {
         return 0.5 + 0.5 * cos(6.28318 * (x + vec3(0.0, 0.33, 0.67)));
       }
@@ -279,6 +235,19 @@ export function buildAbyss(parent) {
                    + sin(d.y * 8.0 - d.x * 4.0 - uTime * 0.06) * 0.5;
         float band = smoothstep(0.25, 0.85, wave * 0.5 + 0.5) * exp(-abs(d.y) * 2.2);
         vec3 col = base + film(wave * 1.4 + uTime * 0.04) * band * 0.055;
+        // Oil-coloured vapour behind the chimney lights, with thin vertical
+        // shafts where the blue of the hollow leaks between the rock strata.
+        vec2 p=vec2(atan(d.x,d.z)*2.5,d.y*5.)+vec2(uTime*.009,0.);
+        float cloud=0.,gain=.5;
+        for(int i=0;i<5;i++){
+          cloud+=gain*mist(p);
+          p=mat2(1.71,1.08,-1.08,1.71)*p+13.;
+          gain*=.52;
+        }
+        float shaft=mist(vec2(d.x*29.+d.y*2.,d.y*.75))*.6+mist(d.xy*vec2(67.,1.))*.4;
+        float veil=smoothstep(.15,.83,cloud+.21*shaft);
+        col*=.51+.65*veil;
+        col+=vec3(.013,.083,.105)*veil*veil*exp(-abs(d.y)*2.)+vec3(.043,.061,.14)*shaft*shaft*up;
         gl_FragColor = vec4(col * (0.35 + 0.65 * uBreath), 1.0);
       }
     `,
@@ -290,61 +259,62 @@ export function buildAbyss(parent) {
   const lampPoints = []
   const breathLights = []
 
-  // 2. Inverted intact 1966 NYA DELEN refinery
-  const { inv, poolMat } = buildInvertedRefinery(g, lampPoints, breathLights)
+  // Inverted intact 1966 NYA DELEN refinery
+  const { inv, poolMat, fumes, fans } = buildInvertedRefinery(g, lampPoints, breathLights)
 
-  // 3. Giant spiralling pipe (HELIX) with chasing emerald lamps
-  const helixPts = []
-  for (let k = 0; k <= 90; k++) {
-    const t = k / 90
-    const a = -PI / 2 + t * TAU * 2.1
-    const r = 64 + 14 * sin(t * PI)
-    const pt = new T.Vector3(cos(a) * r, -42 + t * 116, 122 + sin(a) * r)
-    helixPts.push(pt)
-    if (k % 3 === 0) {
-      lampPoints.push({ pos: pt.clone().add(new T.Vector3(0, 2.2, 0)), col: [0.36, 1.0, 0.48], size: 2.8, run: k / 22 })
-    }
-  }
-  const helixPipe = new T.Mesh(
-    new T.TubeGeometry(new T.CatmullRomCurve3(helixPts), 96, 1.75, 8, false),
-    new T.MeshStandardMaterial({ color: 0x8b96a0, roughness: 0.48, metalness: 0.55 }),
-  )
-  g.add(helixPipe)
+  const lower = lowerWorks(g, lampPoints), distant = cavern(g, uniforms, lampPoints)
 
+  trunk(g, lampPoints)
+  const suspend = chambers(g, lampPoints)
+
+  // Narrow travelling highlights carry the pulse from the map along the pipes.
+  const current = new T.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    vertexShader: `varying float u;
+      void main(){u=uv.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `uniform float uTime; varying float u;
+      void main(){
+        float q=fract(u*2.-uTime*.48);
+        float beam=pow(q,18.)*(1.-smoothstep(.97,1.,q));
+        gl_FragColor=vec4(vec3(1.,.51,.07)*beam,1.);
+      }`,
+  })
   // Branches of the same golden pipeline pass each meeting room.
   const pipe = new T.MeshStandardMaterial({ color: 0xa86818, metalness: .7, roughness: .24, emissive: 0x502500 })
   for (let i = 0; i < 36; i++) {
-    const x = (i % 2 ? 1 : -1) * (58 + 28 * (Math.floor(i / 2) % 3))
-    const y = 10 + 31 * (Math.floor(i / 6) % 3 - 1)
+    const x = (i % 2 ? 1 : -1) * (58 + 28 * (Math.floor(i / 2) % 3) + 13 * sin((i - 6) * 5))
+    const y = 10 + 34 * (Math.floor(i / 6) % 3 - 1) + 4 * sin((i - 6) * 2.8)
     const z = 96 + 48 * Math.floor(i / 18) + 10 * (i % 3)
-    const chamber = buildHangingChamber(g, x, y, z)
-    for (let j = -4; j <= 4; j++) {
-      const a = j * .23
-      cyl(chamber, dark, 9.18 * sin(a), 2.6, -9.18 * cos(a), .14, 3.8)
-    }
+    suspend(x, y, z, i)
     const route = new T.CatmullRomCurve3([
       new T.Vector3(x, y, z), new T.Vector3(x * .82, y - 6, z - 10),
-      new T.Vector3(x * .48, y - 5, z - 15), new T.Vector3(0, 27, 74),
+      new T.Vector3(x * .48, y - 5, z - 15), new T.Vector3(0, 25, 74),
     ])
-    g.add(new T.Mesh(new T.TubeGeometry(route, 36, .51, 8), pipe))
-    for (let j = 0; j < 20; j++) lampPoints.push({ pos: route.getPoint(j / 20), col: [1, .52, .12], size: 1.1, run: j / 20 })
+    const conduit = new T.TubeGeometry(route, 72, .4, 12)
+    g.add(new T.Mesh(conduit, pipe), new T.Mesh(conduit, current))
+    for (let j = 1; j < 16; j++) {
+      const a = j / 16, p = route.getPointAt(a)
+      bar(g, 0xad7731, p.toArray(), p.clone().addScaledVector(route.getTangentAt(a), .27).toArray(), .52)
+      lampPoints.push({ pos: p.add(new T.Vector3(0, .6, 0)), col: [1, .52, .12], size: 1.6, run: a })
+    }
   }
 
-  // 5. Floating crags drifting in the void
+  // Floating crags drifting in the void
   const rnd = random(75)
   const cragMat = new T.MeshStandardMaterial({ color: 0x3b444e, roughness: 0.92 })
   for (let i = 0; i < 42; i++) {
     const d = 24 + 110 * rnd() ** 1.3
     const a = (rnd() - 0.5) * 2.4
     const y = (rnd() - 0.5) * 75
-    const rock = cragMesh(0.7 + rnd() * 2.8, 1.2 + rnd() * 4.5, 100 + i * 13, cragMat)
+    if (Math.abs(sin(a) * d) < 14 || d < 56) continue
+    const rock = cragMesh(0.37 + rnd() * 1.5, 1.2 + rnd() * 4.5, 100 + i * 13, cragMat)
     rock.position.set(sin(a) * d, y, cos(a) * d)
     rock.rotation.set(rnd() * PI, rnd() * TAU, rnd() * PI)
     g.add(rock)
   }
 
-  // 6. 90 upward-falling glossy teardrop oil drops (tail down, bulb rising upward)
-  const DROP_N = 90
+  // Upward-falling glossy teardrop oil drops (tail down, bulb rising upward)
+  const DROP_N = 380
   const TALL = 58
   const dropGeo = new T.SphereGeometry(1, 12, 10)
   // Deform sphere into a teardrop with round bulb on top (+y) and tapered tail pointing down (-y)
@@ -361,12 +331,13 @@ export function buildAbyss(parent) {
 
   const dropOffsets = new Float32Array(DROP_N * 4)
   for (let i = 0; i < DROP_N; i++) {
-    const d = 13.5 + 48 * rnd() ** 1.25
+    const d = 16 + 102 * rnd() ** 1.25
     const ang = (rnd() - 0.5) * 2.35
-    dropOffsets[i * 4] = sin(ang) * d
+    const x = sin(ang) * d
+    dropOffsets[i * 4] = Math.abs(x) < 6 && d < 43 ? x + 13 : x
     dropOffsets[i * 4 + 1] = rnd() * TALL
     dropOffsets[i * 4 + 2] = cos(ang) * d
-    dropOffsets[i * 4 + 3] = 0.14 + rnd() * rnd() * 0.42
+    dropOffsets[i * 4 + 3] = 0.043 + rnd() * rnd() * 0.29
   }
   const dropInstGeo = new T.InstancedBufferGeometry()
   dropInstGeo.index = dropGeo.index
@@ -401,7 +372,7 @@ export function buildAbyss(parent) {
       }
       void main() {
         vec3 N = normalize(vN), V = normalize(vV);
-        float fres = pow(1.0 - max(dot(N, V), 0.0), 2.1);
+        float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.1);
         vec3 R = reflect(-V, N);
         vec3 sheen = film(fres * 1.4 + vSeed + uTime * 0.08) * fres * 0.62;
         // Warm golden reflection from the hall windows & inverted refinery lamps
@@ -416,9 +387,9 @@ export function buildAbyss(parent) {
   oilDrops.frustumCulled = false
   g.add(oilDrops)
 
-  // 7. All abyssal lamps as additive glowing points linked to uBreath
+  // All abyssal lamps as additive glowing points linked to uBreath
   // Transform inverted refinery local lamp positions into abyss world coordinates
-  inv.updateMatrixWorld(true)
+  g.updateMatrixWorld(true)
   const lPos = [],
     lCol = [],
     lMeta = []
@@ -439,6 +410,7 @@ export function buildAbyss(parent) {
     depthWrite: false,
     blending: T.AdditiveBlending,
     vertexShader: `
+      uniform float uScale;
       attribute vec3 aCol;
       attribute vec2 aMeta;
       uniform float uTime, uBreath;
@@ -448,15 +420,15 @@ export function buildAbyss(parent) {
         gl_Position = projectionMatrix * mv;
         float chase = aMeta.y < 0.0 ? 1.0 : (0.35 + 1.85 * pow(fract(aMeta.y - uTime * 0.22), 4.0));
         vCol = aCol * chase * uBreath;
-        gl_PointSize = clamp(aMeta.x * 920.0 / max(2.0, -mv.z), 4.0, 96.0);
+        gl_PointSize = clamp(aMeta.x * 690.0 * uScale / max(2.0, -mv.z), 2.0, 56.0);
       }
     `,
     fragmentShader: `
       varying vec3 vCol;
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
-        float core = smoothstep(0.32, 0.05, r) * 1.5;
-        float halo = exp(-4.0 * r * r) * 0.65;
+        float core = (1.0 - smoothstep(0.04, 0.22, r)) * 2.4;
+        float halo = exp(-5.0 * r * r) * 0.42;
         gl_FragColor = vec4(vCol * (core + halo), 1.0);
       }
     `,
@@ -466,47 +438,98 @@ export function buildAbyss(parent) {
   g.add(lamps)
 
   function update({ t = 0, breath = 1 } = {}) {
+    distant(t)
+    lower(t)
+    fumes(t)
+    fans(t)
     uniforms.uTime.value = t
     uniforms.uBreath.value = breath
-    poolMat.emissiveIntensity = 1.45 * breath
+    poolMat.emissiveIntensity = .74 * breath
     for (const bl of breathLights) bl.light.intensity = bl.base * breath
   }
 
   return { group: g, inv, update }
 }
 
-// Close-up of the drop from abyssworld.js, with an amber slit that turns to the camera.
+// The eyelids and the refinery's reflection share the rounded skin of the drop.
+// Keep the amber slit in local metres so the camera can push right up to it.
 export function greatDrop(parent) {
-  const uniforms = { lid: { value: 0 }, gaze: { value: 0 } }
-  const drop = new T.Mesh(new T.PlaneGeometry(16, 16), new T.ShaderMaterial({
-    transparent: true, uniforms,
-    vertexShader: `varying vec2 v;
-      void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 v;
-      uniform float lid,gaze;
+  const uniforms = { lid: { value: 0 }, gaze: { value: 0 }, time: { value: 0 } }
+  const profile = Array.from({ length: 129 }, (_, i) => {
+    const h = (1 - cos(PI * i / 128)) * .5
+    return new T.Vector2(12.96 * Math.sqrt(h) * (1 - h) ** 1.15, 14.08 * h - 6.88)
+  })
+  const drop = new T.Mesh(new T.LatheGeometry(profile, 144), new T.ShaderMaterial({
+    uniforms,
+    vertexShader: `varying vec3 p,n,eye;
       void main(){
-        float h=clamp((v.y+.86)/1.76,0.,1.);
-        float edge=abs(v.x)/max(.001,1.62*sqrt(h)*pow(1.-h,1.15));
-        if(edge>1.||h<=0.||h>=1.) discard;
-        vec3 c=vec3(.006,.004,.01)+pow(edge,7.)*(.25+.23*cos(24.*edge+v.y*5.+vec3(0.,2.,4.)));
-        vec2 e=v+vec2(0.,.3);
-        float gap=max(0.,1.-e.x*e.x/.2116)*.21*lid;
-        vec2 g=e-vec2(gaze,0.);
-        float r=length(g), a=atan(g.y,g.x);
-        float ray=.8+.23*sin(a*82.+r*7.)+.18*sin(117.*a-r*9.);
-        vec3 iris=mix(vec3(2.,.52,.012),vec3(.13,.21,.03),smoothstep(.04,.21,r))*ray;
-        iris*=smoothstep(.013,.026,abs(g.x)+g.y*g.y*.85);
-        c=mix(c,mix(iris,vec3(.08,.063,.04),smoothstep(.18,.21,r)),smoothstep(0.,.012,gap-abs(e.y)));
-        c+=vec3(.8,.41,.13)*exp(-110.*abs(gap-abs(e.y)))*smoothstep(.001,.036,gap);
-        gl_FragColor=vec4(c,1.);
+        p=position/8.;
+        n=mat3(modelMatrix)*normal;
+        vec4 world=modelMatrix*vec4(position,1.);
+        eye=cameraPosition-world.xyz;
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }`,
+    fragmentShader: `varying vec3 p,n,eye;
+      uniform float lid,gaze,time;
+      float hash(float x){return fract(sin(x*13.127)*4245.17);}
+      float noise(float x){float u=fract(x);return mix(hash(floor(x)),hash(floor(x)+1.),u*u*(3.-2.*u));}
+      float bell(float x){return exp(-x*x);}
+      vec3 oil(vec3 N,vec3 V){
+        vec3 r=reflect(-V,N);
+        float f=1.-clamp(dot(N,V),0.,1.);
+        float wave=.085*sin(17.*r.y+time*.64+3.*r.x)+.05*sin(17.*r.x+4.*r.y);
+        vec3 band=.5+.5*cos(vec3(.3,2.4,4.5)+15.*(f+wave)+r.y*3.);
+        vec3 c=vec3(.003,.006,.014)+band*pow(f,1.9)*.54;
+        c+=vec3(.23,.48,.67)*pow(f,6.);
+        // A broken necklace of amber windows, distorted by the moving oil.
+        float a=atan(r.x,-r.z)*19.;
+        float sill=r.y+.22+wave*.23;
+        float window=bell((fract(a)-.5)*3.)*noise(floor(a)*23.);
+        c+=vec3(1.,.51,.14)*(bell(sill*48.)*window*.78+bell(sill*9.)*.044);
+        c+=vec3(.26,.65,1.)*bell((r.x+.66)*12.)*bell((r.y-.45)*5.)*1.6;
+        c+=vec3(1.,.64,.24)*bell((r.x-.71)*21.)*bell((r.y-.54)*7.);
+        return c;
+      }
+      vec3 amber(vec2 uv) {
+        float a=atan(uv.y,uv.x+1e-6), r=length(uv);
+        float bend=a+.033*sin(15.*r+sin(a*18.))+.065*sin(a*8.)*(1.-r);
+        float streak=noise(bend*93.)*.57+noise(bend*34.+r*3.)*.28+noise(bend*181.-r*2.)*.15;
+        float rim=.55+.05*sin(17.*a)+.15*noise(a*37.);
+        float ridges=bell((r-rim)*44.)+.5*bell((r-rim+.085)*61.);
+        vec3 c=mix(vec3(2.4,.51,.044),vec3(.89,.38,.04),smoothstep(.2,.72,r));
+        c=mix(c,vec3(.18,.29,.12),smoothstep(.65,.97,r));
+        c*=.14+1.52*streak*streak+.26*ridges+.14*sin(112.*a+streak*6.);
+        float slit=abs(uv.x)+.17*uv.y*uv.y;
+        c+=vec3(2.,.57,.06)*bell((slit-.148)*32.);
+        c=mix(vec3(.002,.001,.004),c,smoothstep(.103,.13,slit));
+        c*=1.-.84*smoothstep(.87,1.,r);
+        return mix(c,vec3(.048,.025,.02)*(.6+streak),smoothstep(.99,1.05,r));
+      }
+      void main(){
+        vec2 e=p.xy+vec2(0.,.3);
+        float width=max(0.,1.-pow(abs(e.x)/.44,2.));
+        float gap=width*.207*lid;
+        float edge=gap-abs(e.y);
+        vec2 uv=(e-vec2(gaze,0.))/.194;
+        vec3 c=oil(normalize(n),normalize(eye));
+        if(edge>0.){
+          vec3 iris=amber(uv);
+          iris*=.4+.6*smoothstep(0.,.068,edge);
+          iris+=vec3(2.8,2.7,2.3)*bell(length(uv-vec2(-.32,.42))*15.);
+          iris+=vec3(1.,.72,.35)*bell(length(uv-vec2(-.46,.38))*28.);
+          c=mix(c,iris,smoothstep(0.,.006,edge));
+        }
+        c+=vec3(1.7,.73,.15)*(.72*bell(edge*330.)+.15*bell(edge*72.))*smoothstep(0.,.04,gap);
+        gl_FragColor=vec4(clamp(c,0.,6.),1.);
       }`,
   }))
-  drop.rotation.y = Math.PI
-  drop.position.set(0, 20, 42)
+  drop.rotation.y = PI
+  drop.position.set(0, 20, 32)
   parent.add(drop)
-  return (visible, lid, gaze) => {
+  return (visible, lid, gaze, t) => {
     drop.visible = visible
     uniforms.lid.value = lid
     uniforms.gaze.value = gaze
+    uniforms.time.value = t
   }
 }
