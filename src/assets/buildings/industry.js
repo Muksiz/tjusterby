@@ -345,7 +345,7 @@ function burgare({ w, d, sign: name, col }) {
   return g
 }
 // the swimming hall's car park, in front of its doors: a row of bays along either side, the way in between them at the end; the
-// row nearest the hall (+x) leaves room for a crossing and a paved bit to the doors (WALK, along z)
+// row nearest the hall (+x) leaves a gap (WALK, along z) before the paved bit to the doors
 const WALK = [-8.1, -2.9]
 function parkering({ w, d }) {
   const solid = [], R = rng(88), cars = [], b = (c, x, y, z, W, H, D) => solid.push(part(box(W, H, D), c, { x, y, z })), n = Math.floor((d - 1) / 2.1), z0 = -n * 2.1 / 2
@@ -355,7 +355,6 @@ function parkering({ w, d }) {
     if (!walk(z)) b(LINE, x, .27, z, BAY, .02, .1)
     if (i < n && !walk(z) && !walk(z + 2.1) && R() < .6) cars.push({ x, y: .25, z: z + 1.05, ry: R() < .5 ? 0 : Math.PI, color: paint[(i + (side > 0 ? 3 : 0)) % 6] })
   }
-  for (let x = w / 2 - .7; x > -1.8; x -= 1.1) b(LINE, x, .27, (WALK[0] + WALK[1]) / 2, .55, .02, 3)
   b(CONCRETE, w / 2 + 1.6, -.5, (WALK[0] + WALK[1]) / 2, 3.4, .74, 3.4)
   const px = w / 2 - .5, pz = d / 2 - .5
   b(0x5b666c, px, .2, pz, .12, 2.8, .12); b(0x1d5fa8, px, 2.5, pz, 1.1, 1.1, .1); for (const s of [-1, 1]) { b(0xffffff, px - .16 * s, 2.68, pz + s * .06, .13, .74, .02); b(0xffffff, px + .08 * s, 3.28, pz + s * .06, .4, .13, .02); b(0xffffff, px + .08 * s, 3, pz + s * .06, .4, .13, .02); b(0xffffff, px + .24 * s, 3.05, pz + s * .06, .13, .3, .02) }
