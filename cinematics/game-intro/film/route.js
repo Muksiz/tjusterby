@@ -381,7 +381,7 @@ export function halfBumps(h, ds, span = 1.5) {
   return out
 }
 
-// The intro as it is now: the shot at Tjusterby's sign alone, fading to black, then BLACK seconds of it with the engine
-// going away, and the game. (filmShots has the whole drive; the trailer still uses it.)
+// The winter plate fades to black. Keep BLACK seconds of the receding engine for mix.js.
+// The trailer still uses the whole drive from filmShots.
 export const BLACK = 1.4
 export const introShots = (R, D) => filmShots(R, D).filter(s => s.name === 'turn1')

@@ -1,8 +1,6 @@
-// The intro film's picture (cinematics/game-intro/ renders it to the video the game starts with, src/story/intro.js): on a strip of
-// the real map (world.js: a winter night, no traffic, no lights in the houses), an old maroon Volvo 745 driving from Hindhår along Kungsvägen, right onto Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive
-// (world/homestead.js), where its engine seizes and smoke rises from under the bonnet. For now only the turn past
-// Tjusterby's sign is shown, the tail out on the snow, then a fade to black (route.js introShots). The drive, its gears and its
-// shots are worked out in route.js; the sound is soundtrack.js.
+// Opening shot for game-intro/opening.js. The 745 slides around the corner at Tjusterby's sign on a snowy night.
+// The trailer uses the full route from Hindhår to the farm at Storkärr. Here introShots takes just the turn,
+// and the camera passes through the sign in optics.js. See route.js for the gears and soundtrack.js for the diesel.
 import { raggCar } from '../../../src/assets/vehicles/raggare.js'
 import { standardMat } from '../../../src/world/material.js'
 import { MAT } from '../../../src/world/kit.js'
