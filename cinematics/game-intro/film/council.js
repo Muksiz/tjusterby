@@ -1,5 +1,6 @@
 // The starting gift buys exactly four tractors. Later a lobster and an envelope
 // find their way onto the same desk. The seal is the town's, from the summer film.
+import { family } from './family.js'
 import { IMPACT, fleetStart } from './edit.js'
 import { T, PI, sin, cos, node, range, lit, form, slab, finish, bitmap, shot, walnut, brass, drum } from '../../trailer/art/workshop.js'
 import { candle, throne, supper, cutlery, glassware, stamp, seal } from '../../trailer/art/table.js'
@@ -71,6 +72,7 @@ export function townHall(p, { key, rim, sky }) {
   spectacles(p, .4, .005, .25, .75)
   const paper = node(p, 0, .003, 0)
   printed(paper, .56, .26, receipt)
+  const handoff = family(p, paper)
   const gift = node(p), dinner = node(p)
   const fleet = range(4, i => {
     const m = tractor(gift)
@@ -120,10 +122,10 @@ export function townHall(p, { key, rim, sky }) {
   })
   flap.position.y = .014
   return (cam, id, u, t) => {
-    const before = id === 'gift' || id === 'fleet'
-    gift.visible = before
+    const before = ['offer', 'gift', 'fleet', 'council'].includes(id)
+    gift.visible = id === 'fleet'
     dinner.visible = !before
-    paper.visible = before
+    paper.visible = before && id !== 'council'
     under.visible = id === 'envelope'
     vote.visible = id !== 'dinner'
     under.position.x = -.35 + .84 * u
@@ -134,13 +136,12 @@ export function townHall(p, { key, rim, sky }) {
     mark.visible = t >= IMPACT
     pen.position.set(.13, .004 + Math.min(.38, 4 * (t - IMPACT) ** 2), .015)
     pen.visible = id === 'approved'
-    if (id === 'gift') {
-      shot(cam, [-.23 + u * .34, .63 - u * .18, .39 - u * .27], [0, 0, 0], 38, .12 * (1 - u))
-    } else if (id === 'fleet') {
+    handoff(cam, id, u)
+    if (id === 'fleet') {
       shot(cam, [.31 - .58 * u, .17 + .14 * u, .59 + .16 * u], [0, .07, 0], 37, -.045)
     } else if (id === 'dinner') {
       shot(cam, [.3 - .5 * u, .41 - .22 * u, .42 + .08 * u], [0, .045, 0], 37)
-    } else {
+    } else if (!before) {
       const x = id === 'approved' ? .015 : 0
       shot(cam, [x + .02, .45 - .055 * u, .13 - u * .08], [x, 0, .016], 39, -.14)
     }

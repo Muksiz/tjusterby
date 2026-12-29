@@ -1,6 +1,6 @@
 // Keep the winter diesel and mix the local recording or the bundled instrumental.
 import { wav } from './soundtrack.js'
-import { END, MUSIC, FIRST, SPLICE, CHORUS, IMPACT } from './edit.js'
+import { END, MUSIC, FIRST } from './edit.js'
 
 export async function mix(drive, song) {
   const ctx = new OfflineAudioContext(2, END * 48000, 48000)
@@ -19,10 +19,11 @@ export async function mix(drive, song) {
   }
   play(engine, 0, engine.duration, 1)
   if (song) {
-    play(music, MUSIC, SPLICE - FIRST + .035, .66, FIRST - .035, .035)
-    play(music, IMPACT, END - IMPACT, .66, CHORUS - .035, 1.8)
+    play(music, MUSIC, END - MUSIC, .66, FIRST - .035, 1.8)
   } else {
-    play(music, MUSIC, END - MUSIC, .87, 0, 1.65, music.duration / (END - MUSIC))
+    // Fit two passes of the bundled score to the extended edit.
+    const half = (END - MUSIC) / 2
+    for (const at of [MUSIC, MUSIC + half]) play(music, at, half, .87, 0, .35, music.duration / half)
   }
   return wav(await ctx.startRendering())
 }

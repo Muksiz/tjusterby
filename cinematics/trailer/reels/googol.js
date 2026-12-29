@@ -158,11 +158,6 @@ function driveBy(env) {
   env.key.color.setHex(0xffe2bc)
   env.key.intensity = 2.85
   env.noDOF = true
-  return playerDrive(p)
-}
-
-// The startup film supplies its own daylight and camera clock.
-export function playerDrive(p) {
   highway(p)
   const fans = dataCentre(p)
   const rand = rng(31)

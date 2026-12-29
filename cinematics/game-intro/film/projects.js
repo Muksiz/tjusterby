@@ -80,12 +80,37 @@ function trains(p) {
   return train
 }
 
+// A steel launch ramp on the approach to the blockade. The airborne
+// parabola leaves the lip with the same slope as the last section of deck.
+const lip = -11, run = 8, rise = 2.4, speed = 14
+const deck = x => rise * Math.max(0, 1 + (x - lip) / run) ** 2
+function launchRamp(road) {
+  const ramp = node(road, 0, 0, 1.7)
+  const beam = (a, b, y, z, width, colour) => {
+    const dy = deck(b) - deck(a)
+    slab(ramp, colour, (a + b) / 2, (deck(a) + deck(b)) / 2 + y, z, Math.hypot(b - a, dy) + .018, .13, width).rotation.z = Math.atan2(dy, b - a)
+  }
+  for (let i = 0; i < 16; i++) {
+    const b = lip - i * .5, a = b - .5
+    beam(a, b, -.065, 0, 3.8, 0x4a4b55)
+    for (const z of [-1.84, 1.84]) {
+      beam(a, b, .008, z, .15, i % 2 ? 0x181a24 : 0xffac20)
+      if (i % 2 === 0) {
+        slab(ramp, 0x373643, b, deck(b) / 2, z, .13, deck(b), .12)
+        rod(ramp, 0x5d5660, .058, [b, deck(b), z], [b - 1, 0, z])
+      }
+    }
+  }
+  return ramp
+}
+
 export function crossings(p, { random, key, rim }) {
   sunset(p, random, false)
   key.color.setHex(0xffe6c1)
   rim.color.setHex(0xffb363)
   const verge = runway(p, random)
   const road = node(p), rail = node(p)
+  const ramp = launchRamp(road)
   const fleet = range(3, () => {
     const drive = naste(road)
     const footprint = contact(road, 0, .023, 1.5, 24, 4.3)
@@ -103,6 +128,7 @@ export function crossings(p, { random, key, rim }) {
   const train = trains(rail), car = oldCar(road, 'volvo', 0x962138, true)
   const shadow = contact(road, 0, .03, 0, 7.6, 3.3)
   return (cam, id, u, t) => {
+    ramp.visible = id === 'jump'
     taxi.visible = id === 'ville'
     if (taxi.visible) {
       const x = -54 + 104 * u
@@ -126,14 +152,15 @@ export function crossings(p, { random, key, rim }) {
     if (id === 'edvin') shot(cam, [10 + 26 * u, 1.6 + u, 15], [12 + 29 * u, 1.9, 1.5], 41, .05 - .08 * u)
     if (id === 'blockade') shot(cam, [-11 - 5 * u, .83 + 6.4 * u, -1.6 + u * 7], [-2, 1.74, 0], 48, .09 * (1 - u))
     if (id === 'jump') {
-      // The jump is in slow motion. Both axles clear the stationary line.
-      const dt = (u - .5) * 1.65, v = 13
-      const x = -1.4 + v * dt
-      car.position.set(x, 5.18 - 4.905 * dt ** 2, 1.7)
-      car.rotation.z = Math.atan2(-9.81 * dt, v)
+      const x = -20 + u * 29, dt = (x - lip) / speed
+      const vy = speed * 2 * rise / run
+      const y = dt < 0 ? deck(x) : rise + vy * dt - 4.905 * dt ** 2
+      car.position.set(x, y + .05, 1.7)
+      car.rotation.z = Math.atan(dt < 0 ? 2 * rise * Math.max(0, run + x - lip) / run ** 2 : (vy - 9.81 * dt) / speed)
       car.userData.roll(x)
       shadow.position.set(x, .023, 1.7)
-      shot(cam, [x + 6 - 10 * u, 2.25 + 3.9 * u, 11], [x, car.position.y + .05, 1.7], 46, -.09)
+      shadow.visible = x < lip - run || dt > .12
+      shot(cam, [x + 6 - 10 * u, 1.65 + 4.4 * u, 12], [x + 1.3 * (1 - u), y + .8, 1.7], 45, -.065)
     }
     if (id === 'express') {
       train.position.x = x

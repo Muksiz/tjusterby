@@ -16,12 +16,14 @@ export async function init({ width, height, plan }) {
   const canvas = Object.assign(document.createElement('canvas'), { width, height })
   const g = canvas.getContext('2d', { willReadFrequently: true })
   const reel = createReel(width, height)
+  // A second, slower exposure for lights only. Sample at 15 Hz even on a seek.
+  const glow = Object.assign(document.createElement('canvas'), { width: width / 3, height: height / 3 }).getContext('2d')
   const winter = g.createImageData(width, height)
   const stride = 4 * width
   function flip(src, dst) {
     for (let i = 0; i < src.length; i += stride) dst.set(src.subarray(i, i + stride), src.length - i - stride)
   }
-  let raw
+  let raw, localScore = true
   function readPixels(_x, _y, _w, _h, _format, _type, out) {
     if (raw) out.set(raw)
     else flip(g.getImageData(0, 0, width, height).data, out)
@@ -52,8 +54,24 @@ export async function init({ width, height, plan }) {
         g.globalAlpha = 1 / (i + 1)
         g.drawImage(reel.draw(s.scene, u + dt / (s.end - s.start), t + dt), -640, -360, 1280, 720)
       }
+      g.globalCompositeOperation = 'screen'
+      const tick = Math.floor(t * 15) / 15
+      for (let i = 0; i < 3; i++) {
+        const at = Math.max(s.start, tick - i / 15)
+        const plate = reel.draw(s.scene, (at - s.start) / (s.end - s.start), at)
+        glow.filter = 'brightness(72%) contrast(340%)'
+        glow.drawImage(plate, 0, 0, glow.canvas.width, glow.canvas.height)
+        g.globalAlpha = [.46, .24, .12][i]
+        g.filter = 'blur(' + (3 + 3 * i) * width / 1280 + 'px)'
+        g.drawImage(glow.canvas, -640, -360, 1280, 720)
+      }
+      g.filter = 'none'
+      g.globalCompositeOperation = 'source-over'
       g.globalAlpha = 1
-    } else compose(g, s.name, u, t, s.name === 'credit' ? null : reel.draw(s.scene, u, t))
+    } else {
+      const card = s.name === 'record' && !localScore ? 'instrumental' : s.name
+      compose(g, card, u, t, s.name === 'credit' ? null : reel.draw(s.scene, u, t))
+    }
     const fade = film.fade(t)
     if (fade < 1) {
       g.fillStyle = 'rgba(0,0,0,' + (1 - fade) + ')'
@@ -61,5 +79,9 @@ export async function init({ width, height, plan }) {
     }
     g.restore()
   }
-  return { renderer, frame, audio: async song => mix(await (await road()).audio(), song) }
+  async function audio(song) {
+    localScore = Boolean(song)
+    return mix(await (await road()).audio(), song)
+  }
+  return { renderer, frame, audio }
 }

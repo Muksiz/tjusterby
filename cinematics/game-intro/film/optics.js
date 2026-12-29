@@ -109,7 +109,71 @@ function store(g) {
   }
 }
 
+function vinyl(g, t) {
+  circle(g, 400, 250, 246, '#fff')
+  return () => {
+    g.save()
+    g.translate(400, 250)
+    g.rotate(t * 3.49)
+    for (let r = 93; r < 245; r += 6) {
+      g.strokeStyle = r % 4 === 1 ? '#17152675' : '#fff3ce47'
+      g.lineWidth = 2
+      g.beginPath()
+      g.arc(0, 0, r, 0, Math.PI * 2)
+      g.stroke()
+    }
+    circle(g, 0, 0, 86, '#ef856f')
+    circle(g, 0, 0, 12, ink)
+    lettering(g, '33', 0, -42, 24, ink)
+    lettering(g, 'A', 0, 47, 28, ink)
+    g.restore()
+    path(g, 'M671 72 L697 83 601 328 581 322Z', '#d2cacb')
+    path(g, 'M575 300 L614 316 593 377 548 361Z', ink)
+    circle(g, 683, 78, 35, '#f2b378')
+    circle(g, 683, 78, 23, ink)
+  }
+}
+
+function atlas(g, t) {
+  path(g, 'M32 113 L257 45 515 114 758 48 V381 L515 451 257 386 32 457Z', '#fff')
+  return () => {
+    path(g, 'M257 45 L515 114 V451 L257 386Z', '#25254d4a')
+    g.lineWidth = 5
+    g.strokeStyle = '#fff4bd'
+    const route = new Path2D('M97 340 Q234 195 333 272 T592 219 L685 164')
+    g.setLineDash([12, 8])
+    g.lineDashOffset = -t * 54
+    g.stroke(route)
+    g.setLineDash([])
+    for (const [x, y] of [[97, 340], [685, 164]]) {
+      circle(g, x, y, 18, ink)
+      circle(g, x, y, 10, '#ffc386')
+    }
+  }
+}
+
+function cat(g, t) {
+  path(g, 'M184 180 Q171 86 205 12 Q262 29 326 90 Q395 73 476 90 Q525 38 598 12 Q625 90 611 183 Q682 314 553 411 Q393 537 243 409 Q117 319 184 180Z', '#fff')
+  return () => {
+    path(g, 'M198 148 L211 51 292 104Z M508 104 L586 51 601 148Z M377 337 Q399 329 423 337 L400 356Z', '#f7a887')
+    g.lineWidth = 4
+    g.strokeStyle = '#ffddb9'
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        g.beginPath()
+        g.moveTo(400 + side * 160, 320 + i * 18)
+        g.quadraticCurveTo(400 + side * 257, 296 + i * 36, 400 + side * 370, 310 + i * 48 + Math.sin(t * 4) * 7)
+        g.stroke()
+      }
+    }
+  }
+}
+
 const portraits = {
+  instrumental: [vinyl, 'Musik', 'Sound', -1, '#a74597', '#ffc089'],
+  record: [vinyl, 'Musik', 'Journey', -1, '#a74597', '#ffc089'],
+  atlas: [atlas, 'Kartdata', '© OpenStreetMap', 1, '#31768f', '#ffec9e'],
+  paws: [cat, 'Larmansvarig', 'Bensa', -1, '#a4527d', '#ffcf83'],
   edvin: [van, 'Näste', 'Edvin', 1, '#7869c6', '#ffb887'],
   jerry: [hill, 'Gupiberget', 'Jerry', -1, '#429597', '#ffdc94'],
   jani: [store, 'Lager 5', 'Jani', 1, '#c45383', '#ffcc84'],
@@ -156,8 +220,21 @@ function portrait(g, frame, u, t, [mask, label, name, side, mid, light]) {
   const x = -side * (431 - 10 * u)
   g.globalAlpha = ease(u * 7) * ease((1 - u) * 7)
   lettering(g, label, x, 11, 48, light, true)
-  lettering(g, name, x, 88, 98, '#fff8ee')
+  lettering(g, name, x, 88, mask === atlas ? 41 : 92, '#fff8ee')
+  if (mask === atlas) lettering(g, 'bidragsgivare', x, 138, 35, '#fff8ee')
+  if (mask === vinyl && name === 'Journey') {
+    lettering(g, 'Separate Ways', x, 161, 36, '#fff8ee')
+    lettering(g, '(Worlds Apart)', x, 196, 30, '#fff8ee')
+  }
   g.globalAlpha = 1
+}
+
+const cast = {
+  claude: ['Ett spel av', 'Claude'],
+  gpt: ['Ett spel av', 'GPT'],
+  gemini: ['Ett spel av', 'Gemini'],
+  bensa: ['Säkerhetschef', 'Bensa'],
+  ville: ['Ansvarig för trafiksäkerhet', 'Ville'],
 }
 
 export function compose(g, name, u, t, frame) {
@@ -167,17 +244,25 @@ export function compose(g, name, u, t, frame) {
     g.fillStyle = '#000'
     g.fillRect(-640, -360, 1280, 720)
     g.globalAlpha = ease(u * 5) * ease((1 - u) * 5)
-    lettering(g, TITLE_CARDS[0], 0, 8, 63 + u * 6, '#fff9ee')
-  } else if (name === 'makers') {
-    const grad = g.createLinearGradient(-640, 0, 300, 0)
+    g.font = '500 26.64px Inter'
+    g.letterSpacing = '11.88px'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillStyle = '#f1efea'
+    g.fillText(TITLE_CARDS[0].toUpperCase(), 5.94, 0)
+  } else if (cast[name]) {
+    const [job, who] = cast[name]
+    const right = name === 'gemini'
+    const direction = right ? -1 : 1
+    const grad = g.createLinearGradient(-640 * direction, 0, 200 * direction, 0)
     grad.addColorStop(0, '#111124')
     grad.addColorStop(1, '#11112400')
     g.fillStyle = grad
     g.fillRect(-640, -360, 1280, 720)
-    for (const [i, text] of ['Ett spel av', 'Claude', 'GPT', 'Gemini'].entries()) {
-      g.globalAlpha = ease((u - .06 * i) * 8) * ease((1 - u) * 8)
-      lettering(g, text, -420 + u * 32, -130 + i * 81, i ? 74 : 46, i ? '#fff7ed' : '#ff9792', !i)
-    }
+    const x = (-407 + 20 * u) * direction, y = name === 'ville' ? -193 : 10
+    g.globalAlpha = ease(u * 7) * ease((1 - u) * 7)
+    lettering(g, job, x, y - 51, name === 'ville' ? 34 : 46, '#ff9792', true)
+    lettering(g, who, x, y + 31, 90, '#fff7ed')
   } else if (name === 'titles') {
     g.fillStyle = 'rgba(11,10,30,.63)'
     g.fillRect(-640, -360, 1280, 720)
