@@ -7,7 +7,7 @@ import vanLayout from '../../../src/audio/vanbank.json'
 import m5Layout from '../../../src/audio/m5bank.json'
 import { parseBank } from '../../../src/audio/enginebank.js'
 import { cuts, jumpClock } from './edit.js'
-import { LETTERS, FIRST_LETTER, LETTER_STEP, SCRIPT_AT } from './finale.js'
+import { LETTERS, FIRST_LETTER, LETTER_STEP, RAISE, SCRIPT_AT } from './finale.js'
 
 const BANKS = {
   supra: parseBank(supraLayout),
@@ -313,22 +313,14 @@ export async function addVehicleAudio(ctx, destination) {
     if (s) playTrain(ctx, shelf, noise, s.start, s.end, name === 'express' ? .12 : .085)
   }
 
-  // The end: the Supra pulls away under the sign, whose tubes catch one after another and then hum.
+  // The end: morning air, a thud as each letter comes to stand on the ridge, and a shimmer as the red word lights up.
   const titles = byName('titles')
   if (titles) {
-    playBank(ctx, shelf, supraBuf, BANKS.supra, titles.start, titles.start + 3, {
-      rpm: u => 4700 + 1900 * u,
-      load: () => .95,
-      gain: u => .16 * (1 - u) ** 1.6,
-      cutoff: 3400,
-      pan: u => -.25 * (1 - u),
-      doppler: u => 1 - .06 * u,
-    })
     playBand(ctx, shelf, noise, titles.start, titles.end, { f0: 700, f1: 320, q: .8, gain: .03 })
     for (let i = 0; i < LETTERS; i++) {
-      const at = titles.start + FIRST_LETTER + i * LETTER_STEP, pan = -.4 + .8 * i / (LETTERS - 1)
-      playBand(ctx, shelf, noise, at, at + .09, { f0: 3400, f1: 5200, q: 3, gain: .07, pan0: pan })
-      playBand(ctx, shelf, noise, at + .11, at + .24, { f0: 4600, f1: 2400, q: 3, gain: .05, pan0: pan })
+      const at = titles.start + FIRST_LETTER + i * LETTER_STEP + RAISE, pan = -.4 + .8 * i / (LETTERS - 1)
+      playBand(ctx, shelf, noise, at, at + .2, { f0: 260, f1: 90, q: 1.6, gain: .16, pan0: pan })
+      playBand(ctx, shelf, noise, at, at + .07, { f0: 2400, f1: 1500, q: 3, gain: .04, pan0: pan })
     }
     playBand(ctx, shelf, noise, titles.start + SCRIPT_AT, titles.start + SCRIPT_AT + .4, { f0: 2600, f1: 5600, q: 2.4, gain: .07, pan0: .1, pan1: .4 })
   }

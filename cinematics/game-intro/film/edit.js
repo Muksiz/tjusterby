@@ -44,8 +44,8 @@ const cut = [
   [89.48, 'ville', 'Ville overtakes'],
   [91.33, 'jump', 'Over the tractors'],
   [94.61, 'airliner', 'First flight to Tel Aviv'],
-  [96.47, 'homeDawn', 'Morning at home'],
-  [98.34, 'gemini', 'Gemini · Kod', 'stugan'],
+  [96.47, 'gemini', 'Gemini · Kod', 'stugan'],
+  [99.72, 'homeDawn', 'Morning at home'],
   [101.57, 'titles', 'Tjusterby Tycoon'],
 ]
 export const cuts = cut.map(([cue, name, label, scene = name, part = 1], i) => ({

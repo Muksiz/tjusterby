@@ -1,6 +1,7 @@
 // One set at a time for the camera beyond the sign. Poses are absolute, so a
 // storyboard, a single shot and a render of the whole roll use the same cameras.
 import { e18 } from './e18.js'
+import { summerSign } from './finale.js'
 import { sequence } from '../../trailer/reels/index.js'
 import { bensa, winner, abyss, congregation } from './cast.js'
 import { T, rng } from '../../trailer/art/workshop.js'
@@ -29,7 +30,7 @@ register(cockpitHarbour, 'cockpitHarbour')
 register(kervoPrison, 'kervoPrison')
 register(townHall, 'council offer dinner')
 register(crossings, 'depot edvin jump express ville')
-register(e18, 'running rush titles')
+register(e18, 'running rush')
 register(bensa, 'console')
 register(winner, 'winner')
 register(abyss, 'abyss')
@@ -42,6 +43,8 @@ const locations = new Set([
   'player', 'traffic', 'googol', 'diorama', 'eagle', 'styrelse', 'carpark', 'skerries',
   'reef', 'homestead', 'snowbound',
   'drift', 'station', 'simhall', 'spiral', 'feast',
+  // (the closing title's own, built from the same village: finale.js)
+  'titles',
 ])
 
 // Reuse Trailer 2's detailed interior/night sets with self-bounced environment light.
@@ -111,7 +114,7 @@ export function createReel(width, height) {
       if (current !== 'tr:' + id) {
         drop()
         current = 'tr:' + id
-        location = sequence({ id })
+        location = id === 'titles' ? summerSign() : sequence({ id })
         scene = location.scene
         camera.far = location.far ?? 460
         renderer.shadowMap.enabled = true

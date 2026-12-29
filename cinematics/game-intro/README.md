@@ -12,16 +12,18 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
 - The montage runs in six parts: the drive in (Supra, Claude, Googol), Tjusterby by road and rail (the village,
   the snowplough, Borgå, Snigel, the convoy, Hax), out to sea (up to Eagle S), the night (Nightfall, Bensa's alarm), the
   family's business (from the 103 € note through the award and the jetty on Emsalö to Kervo prison) and the escape (Ville's
-  jump, the flight, the morning, the title). From the village on, every cut falls on a beat of the recording, which
+  jump, the flight, Gemini's evening at the typewriter, the morning at home and, out in that same morning, the title). From the village on, every cut falls on a beat of the recording, which
   drifts by a few hundredths around .455 s a beat: measure it, don't count bars.
   Erik's, Edvin's, Jerry's and Jani's credits start 29 beats (13 s) apart.
 - `film/e18.js` stages the Supra on a snowy Finnish right-hand-traffic stretch of the E18, with two lanes per
   carriageway separated by a wide snowy median, oncoming traffic further away on the left, and a roadside `E18` sign
   on the right verge facing approaching drivers. `main.js` blends six exposures over half a frame for its shots and
   adds a fading 15 Hz exposure for the highlights.
-- `film/finale.js` makes the closing title a sign in that same E18 set: *Tjusterby Tycoon* in 3D letters traced from the
-  film's fonts, on a gantry under northern lights. The Supra pulls away beneath it while the tubes catch letter by
-  letter and light the snow and the road. `vehiclesound.js` takes the strikes' times from the same file.
+- `film/finale.js` makes the closing title a place: *Tjusterby Tycoon* in giant letters on scaffolds, on a ridge over the
+  trailer's village on a summer morning, as the small town sign of the opening grown out of all proportion. The letters are
+  traced from the film's fonts. The camera rises from the road over the roofs and the lake while they are raised one by one,
+  and the red *Tycoon* lights its bulbs on the third beat. Bensa sleeps on the *y*. `film/vehiclesound.js` takes the
+  letters' times from the same file.
 - `film/claude.js` puts the Claude Code mascot inside a closed saloon climbing a steepening exponential hill before
   `optics.js` dissolves the hill and car into a drawn dot rocketing up an exponential curve. The road is the graph's
   own exponential (`curveX`, `curveY`) in metres, so its centre line lies under the drawn curve. The heights under the two axles set the pitch and height of the car.

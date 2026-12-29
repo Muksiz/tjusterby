@@ -86,7 +86,7 @@ export async function init({ width, height, plan }) {
     g.save()
     g.translate(width / 2, height / 2)
     g.scale(width / 1280, height / 720)
-    if (['running', 'rush', 'titles'].includes(s.name)) {
+    if (['running', 'rush'].includes(s.name)) {
       // A half-frame shutter. Each sample has its own moving camera, wheels,
       // reflections and traffic. Keep the two tracking angles separate.
       for (let i = 0; i < 6; i++) {
