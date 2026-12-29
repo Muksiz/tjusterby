@@ -1,6 +1,5 @@
-// The convoy and tractor jump on the E18, flooded Hammars, the Radio Gupi mast and the refinery for reel.js.
+// The convoy and tractor jump on the E18, flooded Hammars and the Radio Gupi mast for reel.js.
 import { ville } from '../../../src/assets/vehicles/ville.js'
-import { skoldvik } from '../../trailer/art/skoldvik.js'
 import { T, PI, node, range, lit, form, slab, finish, bitmap, shot, type, sin, cos, instances, mist, drum, rod } from '../../trailer/art/workshop.js'
 import { naste } from '../../trailer/art/convoy.js'
 import { oldCar } from '../../trailer/art/oldcars.js'
@@ -10,7 +9,7 @@ import { gupiMast } from '../../../src/assets/buildings/gupiMast.js'
 import { forFilm } from '../../trailer/art/gameModel.js'
 import { perch } from '../../trailer/art/shore.js'
 import { contact } from './shadow.js'
-import { jumpClock } from './edit.js'
+import { cuts, jumpClock } from './edit.js'
 
 function tractor(p) {
   const q = node(p)
@@ -119,6 +118,7 @@ function launchRamp(road) {
   return ramp
 }
 
+const DEPOT = cuts.find(c => c.name === 'depot')
 export function crossings(p, { random, key, rim }) {
   sunset(p, random, false)
   key.color.setHex(0xffe6c1)
@@ -177,10 +177,16 @@ export function crossings(p, { random, key, rim }) {
       lamp.parent.visible = id !== 'depot' && id !== 'edvin'
       lamp.material.opacity = (.5 + .5 * cos(i * 3 + clock * 9)) ** 4
     })
-    const x = -24 + u * 38
-    fleet.forEach((drive, i) => drive((id === 'depot' ? x : id === 'edvin' ? 14 + u * 56 : -31) - 23 * i))
-    if (id === 'depot') shot(cam, [x + 14 - 10 * u, 1.25 + 4 * u, 9.5 + u * 7], [x - 3, 1.7, 1.5], 40, -.07)
-    if (id === 'edvin') shot(cam, [10 + 26 * u, 1.6 + u, 15], [12 + 29 * u, 1.9, 1.5], 41, .05 - .08 * u)
+    // Edvin's credit is the same shot of the convoy going on, so the wipe changes nothing in the picture behind it.
+    // The camera's drift out from the trucks dies away there.
+    const convoy = id === 'depot' || id === 'edvin'
+    const k = convoy ? (t - DEPOT.start) / (DEPOT.end - DEPOT.start) : u
+    const x = -24 + k * 38
+    fleet.forEach((drive, i) => drive((convoy ? x : -31) - 23 * i))
+    if (convoy) {
+      const out = k < 1 ? k : 1 + .3 * (1 - Math.exp((1 - k) / .3))
+      shot(cam, [x + 14 - 10 * out, 1.25 + 4 * out, 9.5 + out * 7], [x - 3, 1.7, 1.5], 40, -.07)
+    }
     if (id === 'jump') {
       const k = clock / 2.4
       const x = -20 + k * 29, dt = (x - lip) / speed
@@ -279,19 +285,5 @@ export function archipelago(p, { random, key }) {
     } else {
       shot(cam, [-11 + u * 24, 11 + 42 * u, 23 + 4 * u], [0, 13 + 26 * u, 0], 38, .11 * u)
     }
-  }
-}
-
-// A travelling shot of the game's refinery through the walls of Lager 5.
-export function refinery(p, { random }) {
-  sunset(p, random, true)
-  p.fog.density = .003
-  const site = node(p)
-  site.scale.setScalar(.36)
-  const burn = skoldvik(site)
-  slab(p, 0x564350, 0, -.2, 0, 400, .35, 400)
-  return (cam, id, u, t) => {
-    burn(t)
-    shot(cam, [-54 + 88 * u, 7 + 21 * u, 86 - u * 22], [0, 6, 0], 31)
   }
 }

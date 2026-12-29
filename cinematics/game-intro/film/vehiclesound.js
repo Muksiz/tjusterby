@@ -281,31 +281,20 @@ export async function addVehicleAudio(ctx, destination) {
     })
   }
 
-  // Näste tanker convoy (`depot` and `edvin` cutout): heavy pitched-down Volvo D24 truck diesel.
-  for (const [name, vol] of [['depot', .15], ['edvin', .11]]) {
-    const s = byName(name)
-    if (!s) continue
-    playBank(ctx, shelf, vanBuf, BANKS.van, s.start, s.end, {
-      rpm: u => 1700 + 520 * u,
+  // Näste tanker convoy: heavy pitched-down Volvo D24 truck diesel, one pass through `depot` and on under Edvin's credit.
+  const depot = byName('depot'), edvin = byName('edvin')
+  if (depot && edvin) {
+    playBank(ctx, shelf, vanBuf, BANKS.van, depot.start, edvin.end, {
+      rpm: u => 1700 + 620 * u,
       load: () => .82,
-      gain: vol,
+      gain: u => .15 - .07 * u,
       pitch: .54,
       cutoff: 1700,
       pan: u => -.25 + .5 * u,
     })
   }
 
-  // Seasons Volvo 745 (`spring`..`autumn`) + snowplough (`snowplough`): D24 cruise then heavy winter plough!
-  const sp = byName('spring'), au = byName('autumn')
-  if (sp && au) {
-    playBank(ctx, shelf, vanBuf, BANKS.van, sp.start, au.end, {
-      rpm: u => 2100 + 420 * Math.sin(u * Math.PI),
-      load: () => .6,
-      gain: .105,
-      pitch: 1.0,
-      cutoff: 1900,
-    })
-  }
+  // The snowplough's heavy winter diesel.
   const plough = byName('snowplough')
   if (plough) {
     playBank(ctx, shelf, vanBuf, BANKS.van, plough.start, plough.end, {
@@ -430,18 +419,18 @@ export async function addVehicleAudio(ctx, destination) {
   }
 
   // Nightfall over Sköldvik: subtle low industrial plant rumble.
-  const plant = byName('plant')
-  if (plant) {
+  const plant = byName('plant'), jani = byName('jani')
+  if (plant && jani) {
     const hum = ctx.createOscillator(), hg = ctx.createGain()
     hum.type = 'triangle'
     hum.frequency.value = 74
     hg.gain.setValueAtTime(0, plant.start)
     hg.gain.linearRampToValueAtTime(.06, plant.start + .2)
-    hg.gain.setValueAtTime(.06, plant.end - .2)
-    hg.gain.linearRampToValueAtTime(0, plant.end)
+    hg.gain.setValueAtTime(.06, jani.end - .2)
+    hg.gain.linearRampToValueAtTime(0, jani.end)
     hum.connect(hg).connect(shelf)
     hum.start(plant.start)
-    hum.stop(plant.end + .05)
+    hum.stop(jani.end + .05)
   }
 
   // Cockpit flyby over Sköldvik harbour cranes: warm twin-prop hum + air rush.

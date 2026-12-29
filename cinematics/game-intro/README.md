@@ -9,6 +9,12 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   before changing it. The scene fades out by 8.76 seconds. Its diesel trails under the first card.
 - `film/edit.js` maps cue times in the recording to film time. `film.js` supplies the shot ranges and storyboard.
   The music runs continuously from the studio card past the first chorus through the closing title.
+- The montage runs in six parts: the drive in (Supra, Claude, Googol), Tjusterby by road and rail (the village,
+  the snowplough, Borgå, Snigel, the convoy, Hax), out to sea (up to Eagle S), the night (Nightfall, Bensa's alarm), the
+  family's business (from the 103 € note through the award and the briefcase to Kervo prison) and the escape (Ville's
+  jump, the flight, the morning, the title). From the village on, every cut falls on a beat of the recording, which
+  drifts by a few hundredths around .455 s a beat: measure it, don't count bars.
+  Erik's, Edvin's, Jerry's and Jani's credits start 33 beats (15 s) apart.
 - `film/e18.js` stages the Supra on a snowy Finnish right-hand-traffic stretch of the E18, with two lanes per
   carriageway separated by a wide snowy median, oncoming traffic further away on the left, and a roadside `E18` sign
   on the right verge facing approaching drivers. `main.js` blends six exposures over half a frame for its shots and
@@ -27,11 +33,14 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   Each role (*Fordon*) fades in about 0.7 s before its name (*Edvin*); Gemini's quick *Googol* comes between the two.
   Claude and Gemini appear over live scenes. The other credits open with a diagonal neon wipe into a moving
   silhouette. Edvin appears above a frame-wide Pendolino over the Näste convoy, Jerry beside a traffic signal
-  over highway traffic and GPT beside a movie camera over the abyss. After Nightfall, Jani appears beside
-  Lager 5 over the refinery and Erik beside a folded map over the Tjusterby diorama.
+  over highway traffic and GPT beside a movie camera over the abyss. Erik appears beside a folded map
+  over the Tjusterby diorama and, after Nightfall, Jani beside Lager 5 over the refinery.
   `optics.js` also composites the `phoneNeon` double-exposure transition
   (live phone-lit figure into Kreppelby/Snigel/Radio Gupi neon silhouette). Bensa and Ville appear uncredited.
-- `film/reel.js` switches sets on each cut. The summer trailer supplies the Googol exterior, homestead, seasons,
+- Edvin's and Jani's credits go on with the shot before them, so only the wipe moves: `depot` and `edvin` are one shot of
+  the convoy (`film/projects.js`), `plant` and `jani` one flight over Nightfall's refinery (`nightfall` in `main.js`).
+  Render each pair in one go when splicing.
+- `film/reel.js` switches sets on each cut. The summer trailer supplies the Googol exterior, homestead,
   diorama, station, Eagle S, sailboat, boardroom, feast and traffic. Trailer 2 supplies
   the ring of helmets, auditorium and cabin. Its sets can play a selected time range. Bensa at the console cuts straight to the family’s offer.
 - `film/cast.js` brings back Bensa from *Bensas dag* and the abyss and award ceremony from *Under raffinaderiet*.
@@ -48,7 +57,7 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
 - `film/emsalo.js` films the game's own cabin place on Emsalö (`src/world/cabin/`): the jetty, the moored boat and
   Sköldvik across the strait at sunset. `main.js` builds it for the `boat` shot only.
 - For the refinery aerial, `main.js` loads Nightfall on demand and renders its `plant` camera range directly
-  from `../nightfall/plan.js`. It releases the refinery when the shot ends. The intro uses its own sound mix.
+  from `../nightfall/plan.js`. It releases the refinery after Jani's credit. The intro uses its own sound mix.
 - `film/mix.js` and `film/vehiclesound.js` mix the winter diesel, the local Journey recording (or `film/negative.mp3`),
   and subtle background engine audio reused from `public/audio/` (Supra exterior bank with shift pops, Volvo D24 van/truck
   diesel, BMW M5 V8) plus synthesised hatch, train, twin-prop and jet takeoff cues.

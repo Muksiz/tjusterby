@@ -165,9 +165,9 @@ function cinema(g, t) {
   }
 }
 
-// The ribbed west wall, loading bay and roof bridge of Lager 5.
+// The ribbed west wall and loading bay of Lager 5.
 function store(g) {
-  path(g, 'M62 167 L530 70 742 159 V474 H62Z M320 118 V84 L391 70 V107Z M674 158 H800 V183 H674Z', '#fff')
+  path(g, 'M62 167 L530 70 742 159 V474 H62Z M320 118 V84 L391 70 V107Z', '#fff')
   return () => {
     path(g, 'M530 70 L742 159 V474 H530Z', '#19143755')
     path(g, 'M97 474 V376 L191 371 V474Z M85 363 L203 357 V367 L85 373Z', ink)
@@ -186,25 +186,14 @@ function store(g) {
       g.stroke()
     }
     g.strokeStyle = '#ed988c'
-    g.stroke(new Path2D('M64 167 L530 70 742 159 M530 70 V474 M707 157 V122 H800 M737 122 V158 M774 122 V158 M768 183 V474 M783 183 V474'))
+    g.stroke(new Path2D('M64 167 L530 70 742 159 M530 70 V474'))
   }
 }
 
-function atlas(g, t) {
+function atlas(g) {
   path(g, 'M32 113 L257 45 515 114 758 48 V381 L515 451 257 386 32 457Z', '#fff')
   return () => {
     path(g, 'M257 45 L515 114 V451 L257 386Z', '#25254d4a')
-    g.lineWidth = 5
-    g.strokeStyle = '#fff4bd'
-    const route = new Path2D('M97 340 Q234 195 333 272 T592 219 L685 164')
-    g.setLineDash([12, 8])
-    g.lineDashOffset = -t * 54
-    g.stroke(route)
-    g.setLineDash([])
-    for (const [x, y] of [[97, 340], [685, 164]]) {
-      circle(g, x, y, 18, ink)
-      circle(g, x, y, 10, '#ffc386')
-    }
   }
 }
 

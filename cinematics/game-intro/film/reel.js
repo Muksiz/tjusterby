@@ -12,7 +12,7 @@ import { homeDawn } from './scenes_world.js'
 import { cockpitHarbour, lighthouse } from './scenes_gta.js'
 import { jettyDeal, phoneNeon, kervoPrison } from './scenes_gta2.js'
 import { townHall, frontPage } from './council.js'
-import { crossings, archipelago, refinery } from './projects.js'
+import { crossings, archipelago } from './projects.js'
 import { stugan } from '../../trailer2/sets/stugan.js'
 import { aulan } from '../../trailer2/sets/aulan.js'
 import { ringen } from '../../trailer2/sets/ringen.js'
@@ -39,7 +39,6 @@ register(e18, 'running rush titles')
 register(bensa, 'bensa console')
 register(winner, 'winner')
 register(abyss, 'abyss')
-register(refinery, 'refinery')
 register(archipelago, 'island coast radio')
 
 // Reuse the trailer's complete sets, including the sky, dressing and wildlife.
@@ -47,7 +46,7 @@ register(archipelago, 'island coast radio')
 const trailerAliases = { player: 'googol', traffic: 'rush' }
 const locations = new Set([
   'player', 'traffic', 'googol', 'diorama', 'eagle', 'styrelse', 'carpark', 'skerries',
-  'reef', 'homestead', 'spring', 'summer', 'autumn', 'snowbound',
+  'reef', 'homestead', 'snowbound',
   'drift', 'station', 'simhall', 'spiral', 'feast',
 ])
 

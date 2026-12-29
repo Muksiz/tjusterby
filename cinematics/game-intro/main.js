@@ -1,7 +1,7 @@
 // Offline compositor. The storyboard takes the canvas directly. For the encoder,
 // preserve the bottom-up WebGL convention used by capture.js and opening.js.
 import film from './film.js'
-import { MUSIC, shotAt } from './film/edit.js'
+import { MUSIC, cuts, shotAt } from './film/edit.js'
 import { mix } from './film/mix.js'
 import { createReel } from './film/reel.js'
 import { compose } from './film/optics.js'
@@ -13,14 +13,18 @@ import '@fontsource/rubik/600.css'
 import '@fontsource/alfa-slab-one/400.css'
 
 // Shots drawn by a world of the game's own, with its own renderer. Each is built when its shot begins and released after it.
+// Nightfall's own camera and lighting, independent of any exported MP4. One flight over the refinery runs through
+// `plant` and on inside Jani's credit.
+async function nightfall(size) {
+  const { init } = await import('../nightfall/main.js')
+  const { shots: { plant: [start, end] } } = await import('../nightfall/plan.js')
+  const world = await init(size)
+  const from = cuts.find(c => c.name === 'plant').start, to = cuts.find(c => c.name === 'jani').end
+  return { ...world, frame: (_u, _s, t) => world.frame(start + (t - from) / (to - from) * (end - start)) }
+}
 const guests = {
-  // Nightfall's own camera and lighting, independent of any exported MP4.
-  async plant(size) {
-    const { init } = await import('../nightfall/main.js')
-    const { shots: { plant: [start, end] } } = await import('../nightfall/plan.js')
-    const world = await init(size)
-    return { ...world, frame: u => world.frame(start + u * (end - start)) }
-  },
+  plant: nightfall,
+  jani: nightfall,
   boat: async size => (await import('./film/emsalo.js')).init(size),
 }
 
@@ -59,7 +63,7 @@ export async function init({ width, height, plan }) {
       return
     }
     const s = shotAt(t), u = (t - s.start) / (s.end - s.start)
-    if (guest && guest.name !== s.name) {
+    if (guest && guest.make !== guests[s.name]) {
       guest.dispose()
       guest = null
     }
@@ -67,14 +71,16 @@ export async function init({ width, height, plan }) {
       if (!guest) {
         const random = Math.random
         try {
-          guest = { ...await guests[s.name]({ width, height }), name: s.name }
+          guest = { ...await guests[s.name]({ width, height }), make: guests[s.name] }
         } finally {
           Math.random = random
         }
       }
-      guest.frame(u, t - s.start)
-      g.drawImage(guest.renderer.domElement, 0, 0)
-      return
+      guest.frame(u, t - s.start, t)
+      if (s.name !== 'jani') {
+        g.drawImage(guest.renderer.domElement, 0, 0)
+        return
+      }
     }
     g.save()
     g.translate(width / 2, height / 2)
@@ -102,7 +108,7 @@ export async function init({ width, height, plan }) {
       g.globalCompositeOperation = 'source-over'
       g.globalAlpha = 1
     } else {
-      compose(g, s.name, u, t, s.name === 'credit' ? null : reel.draw(s.scene, u * s.part, t))
+      compose(g, s.name, u, t, s.name === 'credit' ? null : guest ? guest.renderer.domElement : reel.draw(s.scene, u * s.part, t))
     }
     const fade = film.fade(t)
     if (fade < 1) {
