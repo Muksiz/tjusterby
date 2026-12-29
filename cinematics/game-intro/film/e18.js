@@ -1,5 +1,6 @@
-// The Supra on the E18. +X is down the road. Move the road past the car so
-// the two tracking cameras and their shutter samples stay in car coordinates.
+// The Supra on the E18. +X is down the road, +Z is right (Finnish right-hand traffic).
+// Two lanes per carriageway separated by a wide snowy median, with the oncoming
+// carriageway further away on -Z. The E18 Borgå/Lovisa gantry faces -X (oncoming drivers).
 import { T, node, lit, slab, mist, shot, instances, range, type, light, bitmap, form, motes } from '../../trailer/art/workshop.js'
 import { spruceGeometry, conifer } from '../../trailer/art/trees.js'
 import { oldCar } from '../../trailer/art/oldcars.js'
@@ -7,12 +8,14 @@ import { forFilm } from '../../trailer/art/gameModel.js'
 import { supraCar } from '../../../src/assets/vehicles/supra.js'
 import { contact } from './shadow.js'
 
+const OPP_Z = -19.2 // Centre of the oncoming (-X) two-lane carriageway across the median.
+
 export function e18(scene, { random, key, sky, rim }) {
   scene.background.setHex(0x1e2b4a)
-  scene.fog = new T.FogExp2(0x374463, .011)
+  scene.fog = new T.FogExp2(0x374463, .0095)
   key.color.setHex(0xffc7aa)
-  key.intensity = .22
-  sky.intensity = .49
+  key.intensity = .24
+  sky.intensity = .5
   rim.color.setHex(0x5caaff)
   rim.intensity = 1.3
   const road = node(scene)
@@ -25,30 +28,43 @@ export function e18(scene, { random, key, sky, rim }) {
     g.putImageData(tex, 0, 0)
   })
   asphalt.wrapS = asphalt.wrapT = T.RepeatWrapping
-  asphalt.repeat.set(78, 4)
-  form(road, new T.PlaneGeometry(460, 24), new T.MeshStandardMaterial({ map: asphalt, roughness: .69 }), 14, 0, 2).rotation.x = -Math.PI / 2
+  asphalt.repeat.set(92, 2)
+  const asphaltMat = new T.MeshStandardMaterial({ map: asphalt, roughness: .69 })
   const snow = 0xc3d6f1
-  slab(road, snow, 14, -.34, 0, 490, .55, 260)
-  for (const z of [-3.6, 6, 13]) {
-    slab(road, 0x657489, 14, .48, z, 460, .26, .15)
-    slab(road, snow, 14, .63, z, 460, .056, .19)
-    slab(road, snow, 14, .085, z, 460, .17, .85)
-    instances(road, new T.BoxGeometry(.11, .53, .11), 0x586884, 115, (o, i) => o.position.set(i * 4 - 214, .26, z))
-    slab(road, 0xcacdd8, 14, .008, z - Math.sign(z) * .68, 460, .015, .13)
+  slab(road, snow, 60, -.34, -9.5, 620, .55, 290)
+
+  // Two separate 2-lane carriageways: ours (+X) centred at z = 0, oncoming (-X) at z = OPP_Z.
+  for (const cz of [0, OPP_Z]) {
+    form(road, new T.PlaneGeometry(580, 8.6), asphaltMat, 60, 0, cz).rotation.x = -Math.PI / 2
+    for (const s of [-1, 1]) {
+      const gz = cz + s * 4.55
+      slab(road, 0x657489, 60, .48, gz, 580, .26, .15)
+      slab(road, snow, 60, .63, gz, 580, .056, .19)
+      slab(road, snow, 60, .085, gz, 580, .17, .82)
+      instances(road, new T.BoxGeometry(.11, .53, .11), 0x586884, 145, (o, i) => o.position.set(i * 4 - 230, .26, gz))
+      slab(road, 0xcacdd8, 60, .008, cz + s * 3.72, 580, .015, .13)
+    }
+    // Single dashed lane divider: two lanes in each direction.
+    instances(road, new T.BoxGeometry(3, .01, .14), 0xeeeeec, 64, (o, i) => o.position.set(i * 9 - 228, .01, cz))
   }
-  instances(road, new T.BoxGeometry(3, .01, .14), 0xeeeeec, 48, (o, i) => o.position.set(i * 9 - 213, .01, 1.8))
-  instances(road, new T.BoxGeometry(.23, .08, .045), lit(0xffc97e), 110, (o, i) => {
-    o.position.set(Math.floor(i / 2) * 8 - 200, .57, i % 2 ? -3.4 : 5.8)
+  instances(road, new T.BoxGeometry(.23, .08, .045), lit(0xffc97e), 140, (o, i) => {
+    o.position.set(Math.floor(i / 2) * 8 - 220, .57, i % 2 ? -4.35 : 4.35)
   })
-  // Ploughed shoulders give way to snowfields, cut rock and spruce forest.
-  for (const side of [-1, 1]) {
-    const edge = side === 1 ? 14 : 4
-    instances(road, new T.IcosahedronGeometry(1, 1), snow, 150, (o, i) => {
-      o.position.set(i * 3 - 211, -.15, side * (edge + random() * 1.6))
+  // Wide snowy median snowbanks and sparse shrubs between the carriageways.
+  instances(road, new T.IcosahedronGeometry(1, 1), snow, 140, (o, i) => {
+    const edge = i % 2 ? -5.8 : -13.4
+    o.position.set(i * 4 - 220, -.16, edge + (random() - .5) * 1.3)
+    o.scale.set(3.4, .4 + .38 * random(), 1.25)
+  })
+
+  // Ploughed outer shoulders give way to snowfields, cut rock and spruce forest.
+  for (const [side, edge] of [[1, 6.2], [-1, 25.4]]) {
+    instances(road, new T.IcosahedronGeometry(1, 1), snow, 165, (o, i) => {
+      o.position.set(i * 3.4 - 220, -.15, side * (edge + random() * 1.8))
       o.scale.set(3.8, .52 + .52 * random(), 1.58)
     })
-    for (let i = 0; i < 18; i++) {
-      const x = i * 22 - 148, h = 2 + 5 * Math.sin(i * .58) ** 2
+    for (let i = 0; i < 20; i++) {
+      const x = i * 24 - 160, h = 2 + 5 * Math.sin(i * .58) ** 2
       const z = side * (edge + 12 + random() * 13)
       form(road, new T.IcosahedronGeometry(1, 1), 0x485267, x, -.8, z).scale.set(16, h, 10)
       form(road, new T.IcosahedronGeometry(1, 1), snow, x, -.5, z).scale.set(16.2, h, 10)
@@ -59,40 +75,53 @@ export function e18(scene, { random, key, sky, rim }) {
       const b = color.getY(i) * 5
       color.setXYZ(i, b * .7, b * .84, b)
     }
-    instances(road, fir, conifer, 315, o => {
-      o.position.set(random() * 390 - 148, -.4, side * (edge + 9 + random() * 45))
+    instances(road, fir, conifer, 320, o => {
+      o.position.set(random() * 480 - 160, -.4, side * (edge + 9 + random() * 45))
       o.scale.setScalar(6 + random() * 15)
       o.rotation.y = random() * 6
     })
   }
   const flakes = motes(scene, 0xbcd6ff, .043, 1700, (i, t) => [
-    (i * 3.173 + 300 - t * 52) % 46 - 30, (i * .71 + 12 - t) % 8, i * 5.812 % 22 - 11,
+    (i * 3.173 + 300 - t * 52) % 46 - 30, (i * .71 + 12 - t) % 8, i * 5.812 % 26 - 15,
   ])
   const lamps = []
-  for (let i = -7; i <= 7; i++) {
-    const x = 28 * i, z = i % 2 ? 5.9 : -3.55
+  for (let i = -7; i <= 11; i++) {
+    const x = 28 * i, right = i % 2 === 0
+    const z = right ? 4.8 : -4.8, arm = right ? 1.8 : -1.8
     slab(road, 0x838690, x, 4.2, z, .13, 8.4, .13)
-    slab(road, 0x838690, x, 8.4, z * .68, .15, .12, Math.abs(z) * .7)
-    const color = i % 2 ? 0xffae65 : 0x96ceff
-    slab(road, lit(color, 3), x, 8.33, z * .36, 1.2, .14, .46)
-    mist(road, color, x, 8.22, z * .36, 6, 4, .76)
+    slab(road, 0x838690, x, 8.4, (z + arm) / 2, .15, .12, Math.abs(z - arm))
+    const color = right ? 0xffae65 : 0x96ceff
+    slab(road, lit(color, 3), x, 8.33, arm, 1.2, .14, .46)
+    mist(road, color, x, 8.22, arm, 6, 4, .76)
+    // Distant lamp row along the oncoming carriageway so the far highway reads at night.
+    const oz = OPP_Z + 4.8
+    slab(road, 0x737782, x + 14, 4.2, oz, .12, 8.4, .12)
+    slab(road, lit(0xffb46e, 2.5), x + 14, 8.33, OPP_Z + 1.8, 1.1, .14, .44)
+    mist(road, 0xffb46e, x + 14, 8.22, OPP_Z + 1.8, 5.5, 3.6, .62)
     // Only the closest lights of either colour need to illuminate the paint.
-    if (i === 0 || i === 1) lamps.push(light(scene, color, 88, x, 6.2, z * .36))
+    if (i === 0 || i === 1) lamps.push(light(scene, color, 88, x, 6.2, arm))
   }
-  // The single gantry passes between the tracking angles.
+  // Roadside green E18 sign on the right verge (+Z), facing -X toward approaching +X traffic.
   {
-    const x = 81
-    for (const z of [-3.6, 6]) slab(road, 0x9197a2, x, 3, z, .24, 6, .24)
-    slab(road, 0x878d98, x, 6, 1.2, .3, .32, 10)
-    const sign = node(road, x, 5.9, 1)
-    sign.rotation.y = Math.PI / 2
-    for (const [label, dx, w] of [['E18', -3.4, 1.6], ['BORGÅ  /  LOVISA', .95, 6.85]]) {
-      const board = type(sign, label, w, 1.65, dx, 0, .23, '#fff', '#00694d')
-      board.material.emissiveMap = board.material.map
-      board.material.emissive.setHex(0xabffef)
-    }
+    const x = 186, sz = 6.2
+    for (const dz of [-.95, .95]) slab(road, 0x9197a2, x, 1.9, sz + dz, .14, 3.8, .14)
+    const sign = node(road, x, 3.35, sz)
+    sign.rotation.y = -Math.PI / 2 // Front (+Z local) faces -X (toward approaching +X traffic).
+    const board = type(sign, 'E18', 2.8, 1.65, 0, 0, .1, '#fff', '#00694d')
+    board.material.emissiveMap = board.material.map
+    board.material.emissive.setHex(0xabffef)
   }
-  const traffic = range(6, i => oldCar(scene, i % 2 ? 'golf' : 'volvo', i % 3 ? 0x526074 : 0xb92314, true))
+  const traffic = range(8, i => {
+    const c = oldCar(scene, i % 2 ? 'golf' : 'volvo', i % 3 ? 0x526074 : 0xb92314, true)
+    if (i % 2) {
+      // Extra headlight glow so oncoming traffic reads clearly across the wide median.
+      for (const s of [-1, 1]) {
+        const g = mist(c, 0xffe4b8, 2.35, .62, s * .65, 1.5, .95, .7)
+        g.material.blending = T.AdditiveBlending
+      }
+    }
+    return c
+  })
   const car = supraCar()
   const { exterior, wheels, flare, damageMeshes, wheelRadius } = car.userData
   for (const sprite of flare) sprite.removeFromParent()
@@ -106,6 +135,9 @@ export function e18(scene, { random, key, sky, rim }) {
     const halo = mist(exterior, 0x69daff, 2.16, .6, s * .68, 1.04, .56, .42)
     halo.material.blending = T.AdditiveBlending
     light(exterior, 0x84daff, 1.65, 4.6, .76, s * .68)
+    // Warm tail-lamp glow so the Supra's rear reads vividly as it blasts under the gantry.
+    const tail = mist(exterior, 0xff2b20, -2.18, .72, s * .64, .92, .48, .55)
+    tail.material.blending = T.AdditiveBlending
   }
   return (cam, id, u) => {
     const side = id === 'running'
@@ -115,17 +147,28 @@ export function e18(scene, { random, key, sky, rim }) {
     flakes(t)
     lamps.forEach((lamp, i) => { lamp.position.x = i * 28 - d + 56 * Math.round((d - i * 28) / 56) })
     for (const wheel of wheels) wheel.userData.spin.rotation.z = -d / wheelRadius
-    exterior.position.set(0, .009 + .004 * Math.sin(d * .48), .24 * Math.sin(t * 2))
-    exterior.rotation.y = -.012 * Math.cos(t * 2)
+    // Supra overtakes in the left (+X passing) lane at z = -1.85.
+    const sz = -1.85 + .18 * Math.sin(t * 2)
+    exterior.position.set(0, .009 + .004 * Math.sin(d * .48), sz)
+    exterior.rotation.y = -.01 * Math.cos(t * 2)
     traffic.forEach((other, i) => {
       const opposite = i % 2
-      const x = opposite ? 260 - d - 30 * t - i * 49 : 68 - d + 24 * t - i * 22
-      other.position.set(x, .012, opposite ? 8.6 : 3.65)
+      const x = opposite
+        ? 115 - d - 34 * t + Math.floor(i / 2) * 74
+        : 62 - d + 24 * t + Math.floor(i / 2) * 48
+      // Right-hand traffic: same-direction slower cars in right lane (+1.85), oncoming across median (-17.35 / -21.05).
+      const z = opposite ? (i % 4 === 1 ? OPP_Z + 1.85 : OPP_Z - 1.85) : 1.85
+      other.position.set(x, .012, z)
       other.rotation.y = opposite ? Math.PI : 0
       other.userData.roll?.(25 * t)
     })
-    const bump = .016 * Math.sin(17 * t) + .008 * Math.cos(37 * t)
-    if (side) shot(cam, [8 - 3.8 * u, .59 + bump, -3 + .24 * u], [.12, .68, 0], 38, -.038 + .05 * u)
-    else shot(cam, [16 - 12 * u, 1.65 - .9 * u + bump, 1.1 - 1.6 * u], [0, .91 - .22 * u, -.45], 30 + 7 * u, .023 * Math.sin(5 * u))
+    const bump = .014 * Math.sin(17 * t) + .007 * Math.cos(37 * t)
+    if (side) {
+      // Front-right tracking angle looking across the Supra toward the snowy median & oncoming carriageway on -Z.
+      shot(cam, [7.9 - 3.6 * u, .68 + bump, 1.85 - .35 * u], [.1, .72, sz], 38, .035 - .045 * u)
+    } else {
+      // Past the tracking car: low chase from right-rear looking forward (+X) as the Supra blasts under the E18 gantry.
+      shot(cam, [-2.4 - 7.4 * u, .95 + .48 * u + bump, 1.4 - .9 * u], [18 - 4 * u, 2.35 + 1.25 * u, -1.65], 36 + 4 * u, -.018 * Math.sin(4 * u))
+    }
   }
 }

@@ -1,7 +1,6 @@
-// Moving double exposures for the opening credits. Each stencil is drawn in a
-// 800 × 500 field. Its camera moves independently of the three.js footage.
+// Moving double exposures and credits for the opening sequence. Each stencil is
+// drawn in an 800 × 500 field; its camera moves independently of the three.js footage.
 import { TITLE_CARDS } from './titles.js'
-import { VAN } from '../../../src/assets/oil/van.js'
 
 const ink = '#191927'
 const ease = x => Math.min(1, Math.max(0, x)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, x)))
@@ -15,7 +14,7 @@ function circle(g, x, y, r, colour) {
   g.fillStyle = colour
   g.fill()
 }
-function lettering(g, text, x, y, size, colour, script = false) {
+function lettering(g, text, x, y, size, colour, script = false, glow = null) {
   g.save()
   g.translate(x, y)
   g.textAlign = 'center'
@@ -24,63 +23,160 @@ function lettering(g, text, x, y, size, colour, script = false) {
   if (script) {
     g.rotate(-.07)
     g.font = '700 ' + size + 'px Caveat'
+    g.shadowColor = glow ?? colour
+    g.shadowBlur = 16
   } else {
     g.scale(.75, 1)
     g.font = '400 ' + size + 'px "Alfa Slab One"'
+    if (glow) {
+      g.shadowColor = glow
+      g.shadowBlur = 14
+    }
   }
   g.fillText(text, 0, 0)
   g.restore()
 }
 
-// Side elevation of the mission van, nose right. The beacon and the wheels
-// move against the picture printed across the body.
-function van(g, t) {
-  path(g, 'M12 367 L24 97 Q26 78 46 77 Q330 67 475 77 L556 99 L680 229 L764 261 Q788 272 790 355 L782 380 L23 380 Z M434 77 V57 Q435 45 448 45 H461 Q474 45 474 57 V77Z', '#fff')
-  for (const x of [VAN.back, VAN.front]) circle(g, 400 + x * 146, 367, 146 * VAN.r, '#fff')
+// Side elevation of a coupled two-car TR Sm3 Pendolino high-speed train
+// (trailing pantograph car `vagnp` + bellows gangway + aerodynamic `lok` driving nose),
+// running on a ballasted sleeper track beneath an overhead catenary wire.
+function trSm3(g, t) {
+  // Trailing passenger carriage (left, x = -20..268) + sleek leading Pendolino nose (right, x = 294..788).
+  path(g, 'M-20 342 V210 H260 Q268 210 268 220 V342 Z', '#fff')
+  path(g, 'M294 342 V220 Q294 210 306 210 H584 Q634 210 682 246 L776 304 Q792 316 786 334 Q782 344 762 344 H294 Z', '#fff')
+  // Slight recessed articulated gangway bellows coupling the two cars.
+  path(g, 'M264 224 H298 V336 H264 Z', '#fff')
   return () => {
-    path(g, 'M498 109 L546 120 L641 226 L498 226 Z M433 226 V105 L482 107 V226 Z M622 204 h40 v38 h-40Z', ink)
-    path(g, 'M12 334 H187 L177 342 H12Z M305 334 H582 L577 342 H305Z M714 334 H791 V343 H717Z M435 243 h29 v7 h-29Z', ink)
-    path(g, 'M742 267 l34 10 8 19 -33 -5Z', '#fff5cb')
-    path(g, 'M17 221 h14 v54 h-18Z', '#ff5964')
-    lettering(g, 'NÄSTE', 207, 165, 55, '#fff6db')
-    circle(g, 454, 60, 10 + 5 * Math.sin(t * 11), '#ffcd6e')
-    for (const axle of [VAN.back, VAN.front]) {
-      const x = 400 + axle * 146
-      circle(g, x, 367, 58, ink)
-      circle(g, x, 367, 37, '#9180bc')
-      circle(g, x, 367, 26, ink)
-      for (let k = 0; k < 5; k++) {
-        const a = k * Math.PI * .4 + t * 5
-        circle(g, x + Math.cos(a) * 17, 367 + Math.sin(a) * 17, 4, '#ffc4a0')
+    // Overhead catenary contact wire, messenger wire & vertical droppers spanning the frame.
+    g.strokeStyle = 'rgba(255,222,190,.65)'
+    g.lineWidth = 2.6
+    g.beginPath()
+    g.moveTo(-40, 118); g.lineTo(840, 118)
+    g.moveTo(-40, 88); g.quadraticCurveTo(400, 110, 840, 88)
+    for (let x = 20; x <= 780; x += 95) {
+      const sag = 88 + 16 * (1 - ((x - 400) / 420) ** 2)
+      g.moveTo(x, sag); g.lineTo(x, 118)
+    }
+    g.stroke()
+    // Raised single-arm Z-pantograph mounted on the trailing `vagnp` roof (authentic to src/assets/vehicles/train.js).
+    g.strokeStyle = '#ffddb8'
+    g.lineWidth = 4.6
+    g.lineJoin = 'round'
+    g.lineCap = 'round'
+    g.stroke(new Path2D('M102 208 H172 M146 208 L92 162 L176 122 M144 120 H212'))
+    // Roof equipment pods / HVAC fairing.
+    path(g, 'M22 198 H76 V210 H22 Z M354 198 H468 V210 H354 Z', '#6b6496')
+    // Dark corrugated accordion bellows joint between the two coupled cars!
+    path(g, 'M268 214 H294 V342 H268 Z', ink)
+    g.strokeStyle = '#6c6892'
+    g.lineWidth = 2
+    for (let x = 273; x <= 289; x += 5) {
+      g.beginPath(); g.moveTo(x, 220); g.lineTo(x, 336); g.stroke()
+    }
+    // Signature TR green lower livery stripe running continuously across both cars and sweeping up into the nose.
+    path(g, 'M-20 298 H268 V316 H-20 Z', '#3aa856')
+    path(g, 'M294 298 H644 L692 268 L710 280 L656 316 H294 Z', '#3aa856')
+    // Continuous dark horizontal passenger window ribbon with crisp thin mullions (not boxy car windows!).
+    path(g, 'M-16 234 H254 V274 H-16 Z', ink)
+    path(g, 'M308 234 H612 V274 H308 Z', ink)
+    g.fillStyle = '#9b8cc2'
+    for (const mx of [48, 114, 180, 366, 424, 482, 540]) g.fillRect(mx, 234, 4.5, 40)
+    // Flush raked aerodynamic cab windscreen & side cab door window.
+    path(g, 'M628 234 L718 282 L658 282 L620 242 Z', ink)
+    // Passenger entry door seams.
+    g.strokeStyle = 'rgba(25,25,39,.65)'
+    g.lineWidth = 3
+    g.strokeRect(216, 224, 34, 110)
+    g.strokeRect(312, 224, 34, 110)
+    // Nose buffer skirt, LED headlamp & red marker lamp.
+    path(g, 'M748 310 L780 318 L774 331 L744 324 Z', '#fff5cb')
+    path(g, 'M724 328 H768 L760 342 H720 Z', ink)
+    // Recessed dark railway bogie frames + compact steel flanged wheelsets on steel rail!
+    for (const cx of [118, 412, 622]) {
+      // Flat bogie side beam sitting under the carriage skirt.
+      path(g, `M${cx - 56} 338 H${cx + 56} V356 H${cx - 56} Z`, ink)
+      g.fillStyle = '#5a5582'
+      g.fillRect(cx - 46, 343, 92, 6)
+      for (const wx of [cx - 32, cx + 32]) {
+        circle(g, wx, 358, 14, ink)
+        circle(g, wx, 358, 9, '#9f94c4')
+        circle(g, wx, 358, 4.5, ink)
+        const a = t * 14
+        circle(g, wx + Math.cos(a) * 5.5, 358 + Math.sin(a) * 5.5, 1.8, '#ffddb8')
       }
+    }
+    // Continuous steel railhead & repeating railway sleepers scrolling rapidly beneath the wheels!
+    path(g, 'M-40 370 H840 V376 H-40 Z', '#b4aed4')
+    path(g, 'M-40 376 H840 V384 H-40 Z', '#383458')
+    const shift = (t * 210) % 28
+    g.fillStyle = '#736c9c'
+    for (let sx = -40 - shift; sx < 840; sx += 28) {
+      g.fillRect(sx, 376, 13, 8)
     }
   }
 }
 
-function hill(g, t) {
-  path(g, 'M0 500 L18 452 97 430 214 332 356 278 438 272 625 354 760 451 800 500Z', '#fff')
-  for (let i = 0; i < 44; i++) {
-    const x = 28 + i * 17, h = 32 + 58 * Math.sin(i * 42) ** 2
-    const y = 257 + .61 * Math.abs(x - 400)
-    if (Math.abs(x - 400) < 70) continue
-    path(g, 'M' + x + ' ' + (y - h) + ' l22 ' + h + ' h-44Z', '#fff')
+// Finnish 3-aspect traffic signal silhouette for Jerry: Trafik, with cycling lamps.
+function signal(g, t) {
+  path(g, 'M304 26 Q304 6 326 6 H474 Q496 6 496 26 V374 Q496 394 474 394 H424 V494 H376 V394 H326 Q304 394 304 374 Z', '#fff')
+  // Side lamp visors giving an unmistakable traffic-light contour.
+  for (const y of [82, 200, 318]) {
+    path(g, `M246 ${y - 34} Q276 ${y - 46} 308 ${y - 38} V${y + 24} Q276 ${y + 8} 252 ${y - 6} Z`, '#fff')
+    path(g, `M554 ${y - 34} Q524 ${y - 46} 492 ${y - 38} V${y + 24} Q524 ${y + 8} 548 ${y - 6} Z`, '#fff')
   }
   return () => {
-    g.strokeStyle = '#b7e7dc'
-    g.lineWidth = 5
-    g.stroke(new Path2D('M360 281 L393 45 H407 L440 281 M400 45 V5 M365 245 L422 153 H378 L412 82 H388 L428 209 H374 L437 275 M366 245 H435 M367 153 H433 M381 83 H419'))
-    for (let i = 0; i < 3; i++) {
-      const k = (t * .45 + i / 3) % 1
-      g.globalAlpha = 1 - k
-      for (const a of [0, Math.PI]) {
-        g.beginPath()
-        g.arc(400, 18, 30 + k * 182, a - .56, a + .56)
-        g.stroke()
+    const phase = (t * .85) % 3
+    const lamps = [
+      [82, '#ff5c5c', phase < 1.1 ? 1 : .28],
+      [200, '#ffcb52', phase >= .85 && phase < 1.9 ? 1 : .28],
+      [318, '#4be89c', phase >= 1.75 ? 1 : .28],
+    ]
+    g.strokeStyle = '#ffecba'
+    g.lineWidth = 4
+    g.strokeRect(316, 18, 168, 364)
+    for (const [y, col, bright] of lamps) {
+      circle(g, 400, y, 48, ink)
+      g.globalAlpha = bright
+      circle(g, 400, y, 38, col)
+      if (bright > .5) {
+        g.globalAlpha = .32
+        circle(g, 400, y, 54, col)
       }
+      g.globalAlpha = 1
     }
-    g.globalAlpha = 1
-    circle(g, 400, 6, 6 + 5 * Math.sin(t * 6) ** 4, '#ff756b')
-    lettering(g, '104,2', 401, 244, 30, '#fff6cb')
+  }
+}
+
+// Vintage twin-reel 35 mm movie camera silhouette for GPT: Film.
+function cinema(g, t) {
+  circle(g, 250, 126, 108, '#fff')
+  circle(g, 476, 126, 108, '#fff')
+  path(g, 'M158 214 H568 Q588 214 588 234 V412 Q588 432 568 432 H158 Q138 432 138 412 V234 Q138 214 158 214 Z M584 268 L742 214 V414 L584 360 Z M280 432 H446 L496 492 H230 Z', '#fff')
+  return () => {
+    for (const cx of [250, 476]) {
+      circle(g, cx, 126, 92, 'rgba(25,25,39,.45)')
+      g.save()
+      g.translate(cx, 126)
+      g.rotate(t * 2.6)
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2
+        circle(g, Math.cos(a) * 48, Math.sin(a) * 48, 22, ink)
+      }
+      circle(g, 0, 0, 22, '#ffcf98')
+      circle(g, 0, 0, 9, ink)
+      g.restore()
+    }
+    // Film gate frame, REC indicator and matte-box lens ribs.
+    g.strokeStyle = '#ffcf98'
+    g.lineWidth = 4
+    g.strokeRect(184, 248, 356, 148)
+    circle(g, 212, 274, 10 + 3 * Math.sin(t * 8), '#ff5959')
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle = ink
+      g.fillRect(198 + i * 58, 226, 26, 12)
+      g.fillRect(198 + i * 58, 408, 26, 12)
+    }
+    path(g, 'M692 232 L738 218 V410 L692 396 Z', 'rgba(255,220,165,.22)')
   }
 }
 
@@ -152,36 +248,19 @@ function atlas(g, t) {
   }
 }
 
-function cat(g, t) {
-  path(g, 'M184 180 Q171 86 205 12 Q262 29 326 90 Q395 73 476 90 Q525 38 598 12 Q625 90 611 183 Q682 314 553 411 Q393 537 243 409 Q117 319 184 180Z', '#fff')
-  return () => {
-    path(g, 'M198 148 L211 51 292 104Z M508 104 L586 51 601 148Z M377 337 Q399 329 423 337 L400 356Z', '#f7a887')
-    g.lineWidth = 4
-    g.strokeStyle = '#ffddb9'
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        g.beginPath()
-        g.moveTo(400 + side * 160, 320 + i * 18)
-        g.quadraticCurveTo(400 + side * 257, 296 + i * 36, 400 + side * 370, 310 + i * 48 + Math.sin(t * 4) * 7)
-        g.stroke()
-      }
-    }
-  }
-}
-
 const portraits = {
   instrumental: [vinyl, 'Musik', 'Sound', -1, '#a74597', '#ffc089'],
   record: [vinyl, 'Musik', 'Journey', -1, '#a74597', '#ffc089'],
-  atlas: [atlas, 'Kartdata', '© OpenStreetMap', 1, '#31768f', '#ffec9e'],
-  paws: [cat, 'Larmansvarig', 'Bensa', -1, '#a4527d', '#ffcf83'],
-  edvin: [van, 'Näste', 'Edvin', 1, '#7869c6', '#ffb887'],
-  jerry: [hill, 'Gupiberget', 'Jerry', -1, '#429597', '#ffdc94'],
-  jani: [store, 'Lager 5', 'Jani', 1, '#c45383', '#ffcc84'],
+  erik: [atlas, 'Karta', 'Erik', 1, '#31768f', '#ffec9e'],
+  edvin: [trSm3, 'Fordon', 'Edvin', 1, '#7869c6', '#ffb887'],
+  gpt: [cinema, 'Film', 'GPT', -1, '#684ea8', '#ffcf98'],
+  jerry: [signal, 'Trafik', 'Jerry', -1, '#429597', '#ffdc94'],
+  jani: [store, 'Berättelse', 'Jani', 1, '#c45383', '#ffcc84'],
 }
 
 // Grade the moving plate before compositing it through the holes in the backdrop.
-let plate
-function tinted(frame, mid, light) {
+let plate, stencil, titleBuf
+function tinted(frame, mid, light, t) {
   plate ??= document.createElement('canvas').getContext('2d')
   if (plate.canvas.width !== frame.width || plate.canvas.height !== frame.height) {
     plate.canvas.width = frame.width
@@ -196,45 +275,418 @@ function tinted(frame, mid, light) {
   plate.globalAlpha = .47
   plate.fillStyle = mid
   plate.fillRect(0, 0, frame.width, frame.height)
+  // Subtle scrolling Art-Deco / Nordic diamond lattice clipped cleanly inside the cutout!
+  plate.globalAlpha = .11
+  plate.strokeStyle = light
+  plate.lineWidth = Math.max(1.5, frame.width / 640)
+  const step = Math.max(24, Math.round(frame.width / 26))
+  const shift = ((t * 24) % step)
+  const r = step * .34
+  plate.beginPath()
+  for (let x = -step + shift; x < frame.width + step; x += step) {
+    for (let y = -step; y < frame.height + step; y += step) {
+      plate.moveTo(x, y - r)
+      plate.lineTo(x + r, y)
+      plate.lineTo(x, y + r)
+      plate.lineTo(x - r, y)
+      plate.closePath()
+    }
+  }
+  plate.stroke()
   plate.restore()
   return plate.canvas
 }
 
 function portrait(g, frame, u, t, [mask, label, name, side, mid, light]) {
-  g.fillStyle = ink
-  g.fillRect(-640, -360, 1280, 720)
-  g.save()
+  stencil ??= Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }).getContext('2d')
+  const sg = stencil
+  sg.save()
+  sg.globalCompositeOperation = 'source-over'
+  sg.setTransform(1, 0, 0, 1, 0, 0)
+  sg.clearRect(0, 0, 1280, 720)
+  sg.translate(640, 360)
+  sg.fillStyle = ink
+  sg.fillRect(-640, -360, 1280, 720)
+  sg.save()
   const scale = .97 + .10 * u
-  g.translate(side * (206 - 39 * u), mask === hill ? 35 : 17)
-  g.rotate(side * (.036 - .083 * u))
-  g.scale(scale, scale)
-  g.translate(-400, -250)
+  sg.translate(side * (206 - 39 * u), 17)
+  sg.rotate(side * (.036 - .083 * u))
+  sg.scale(scale, scale)
+  sg.translate(-400, -250)
   // Punch the outline out of the backdrop and expose the footage behind it.
-  g.globalCompositeOperation = 'destination-out'
-  const detail = mask(g, t)
-  g.globalCompositeOperation = 'destination-over'
-  g.drawImage(tinted(frame, mid, light), -82 + u * 56, -10, 952, 536)
-  g.globalCompositeOperation = 'source-over'
+  sg.globalCompositeOperation = 'destination-out'
+  const detail = mask(sg, t)
+  sg.globalCompositeOperation = 'destination-over'
+  sg.drawImage(tinted(frame, mid, light, t), -82 + u * 56, -10, 952, 536)
+  sg.globalCompositeOperation = 'source-over'
   detail()
-  g.restore()
+  sg.restore()
   const x = -side * (431 - 10 * u)
-  g.globalAlpha = ease(u * 7) * ease((1 - u) * 7)
-  lettering(g, label, x, 11, 48, light, true)
-  lettering(g, name, x, 88, mask === atlas ? 41 : 92, '#fff8ee')
-  if (mask === atlas) lettering(g, 'bidragsgivare', x, 138, 35, '#fff8ee')
+  sg.globalAlpha = ease(u * 7) * ease((1 - u) * 7)
+  lettering(sg, label, x, 11, 48, light, true, light)
+  lettering(sg, name, x, 88, 92, '#fff8ee')
   if (mask === vinyl && name === 'Journey') {
-    lettering(g, 'Separate Ways', x, 161, 36, '#fff8ee')
-    lettering(g, '(Worlds Apart)', x, 196, 30, '#fff8ee')
+    lettering(sg, 'Separate Ways', x, 161, 36, '#fff8ee')
+    lettering(sg, '(Worlds Apart)', x, 196, 30, '#fff8ee')
+  }
+  sg.globalAlpha = 1
+  sg.restore()
+
+  // Live-shot-to-silhouette diagonal neon wipe during the opening 15% of each credit card!
+  if (u < .15 && frame) {
+    const p = ease(u / .15)
+    const edge = -760 + p * 1580
+    g.drawImage(frame, -640, -360, 1280, 720)
+    g.save()
+    g.beginPath()
+    g.moveTo(-640, -360)
+    g.lineTo(edge + 95, -360)
+    g.lineTo(edge - 95, 360)
+    g.lineTo(-640, 360)
+    g.closePath()
+    g.clip()
+    g.drawImage(sg.canvas, -640, -360, 1280, 720)
+    g.restore()
+    g.save()
+    g.strokeStyle = light
+    g.shadowColor = mid
+    g.shadowBlur = 22
+    g.lineWidth = 5
+    g.beginPath()
+    g.moveTo(edge + 95, -360)
+    g.lineTo(edge - 95, 360)
+    g.stroke()
+    g.restore()
+  } else {
+    g.drawImage(sg.canvas, -640, -360, 1280, 720)
+  }
+}
+
+// Claude credit: 3D car climbing the exponential hill dissolves seamlessly into
+// a crisp drawn dot rocketing up an exponential curve.
+function claudeOverlay(g, u, t) {
+  const graphAlpha = ease((u - .46) / .22)
+  if (graphAlpha > 0) {
+    g.save()
+    g.globalAlpha = graphAlpha
+    g.fillStyle = '#111424'
+    g.fillRect(-640, -360, 1280, 720)
+    // Subtle blueprint grid.
+    g.strokeStyle = 'rgba(130,155,215,.11)'
+    g.lineWidth = 1.2
+    for (let gx = -560; gx <= 560; gx += 64) {
+      g.beginPath(); g.moveTo(gx, -300); g.lineTo(gx, 260); g.stroke()
+    }
+    for (let gy = -260; gy <= 260; gy += 64) {
+      g.beginPath(); g.moveTo(-560, gy); g.lineTo(560, gy); g.stroke()
+    }
+    // Axes with clean arrowheads.
+    g.strokeStyle = 'rgba(235,238,250,.48)'
+    g.lineWidth = 2.6
+    g.beginPath()
+    g.moveTo(-530, 238); g.lineTo(556, 238)
+    g.moveTo(-530, 238); g.lineTo(-530, -296)
+    g.stroke()
+    path(g, 'M556 238 L542 230 V246 Z M-530 -296 L-538 -282 H-522 Z', 'rgba(235,238,250,.65)')
+    g.restore()
+  }
+  // Exponential curve y(s) drawn progressively as the dot shoots upward.
+  const drawAlpha = ease((u - .38) / .18)
+  if (drawAlpha > 0) {
+    const curveX = s => -510 + s * 1015
+    const curveY = s => 228 - 515 * ((Math.exp(4.8 * s) - 1) / (Math.exp(4.8) - 1))
+    const dotS = Math.min(.985, .36 + .625 * ease((u - .42) / .56))
+    g.save()
+    g.globalAlpha = drawAlpha
+    // Faint full reference curve ahead of the dot once the graph is up.
+    if (graphAlpha > .05) {
+      g.strokeStyle = 'rgba(217,119,87,.22)'
+      g.lineWidth = 3
+      g.setLineDash([8, 8])
+      g.beginPath()
+      for (let i = 0; i <= 80; i++) {
+        const s = i / 80
+        if (i === 0) g.moveTo(curveX(s), curveY(s))
+        else g.lineTo(curveX(s), curveY(s))
+      }
+      g.stroke()
+      g.setLineDash([])
+    }
+    // Glowing drawn terracotta curve up to the dot.
+    g.strokeStyle = '#d97757'
+    g.shadowColor = '#ff926b'
+    g.shadowBlur = 18
+    g.lineWidth = 6.5
+    g.lineCap = 'round'
+    g.beginPath()
+    const steps = 90
+    for (let i = 0; i <= steps; i++) {
+      const s = (i / steps) * dotS
+      if (i === 0) g.moveTo(curveX(s), curveY(s))
+      else g.lineTo(curveX(s), curveY(s))
+    }
+    g.stroke()
+    g.shadowBlur = 0
+    // The drawn dot itself, pulsing as the slope rockets skyward.
+    const dx = curveX(dotS), dy = curveY(dotS)
+    const pulse = 1 + .18 * Math.sin(t * 16)
+    g.globalAlpha = drawAlpha * .32
+    circle(g, dx, dy, 28 * pulse, '#ff9a73')
+    g.globalAlpha = drawAlpha
+    circle(g, dx, dy, 13, '#d97757')
+    circle(g, dx, dy, 6.5, '#fff5ec')
+    g.restore()
+  }
+  // Left scrim during the 3D first half, then crisp credit lockup in the open upper-left.
+  if (graphAlpha < 1) {
+    const grad = g.createLinearGradient(-640, 0, 140, 0)
+    grad.addColorStop(0, `rgba(17,17,36,${(.88 * (1 - graphAlpha)).toFixed(3)})`)
+    grad.addColorStop(1, 'rgba(17,17,36,0)')
+    g.fillStyle = grad
+    g.fillRect(-640, -360, 1280, 720)
+  }
+  const x = -390 + 22 * u, y = -98
+  g.globalAlpha = ease(u * 7) * ease((1 - u) * 7)
+  lettering(g, 'Ett spel av', x, y - 54, 46, '#ffb391', true)
+  lettering(g, 'Claude', x, y + 28, 92, '#fff7ed')
+  g.globalAlpha = 1
+}
+
+// Parody Googol wordmark in its exact six-letter palette (from trailer/reels/googol.js).
+const GOOGOL = [
+  ['G', '#4b89f0'], ['o', '#e35542'], ['o', '#f2bd33'],
+  ['g', '#4b89f0'], ['o', '#48b05e'], ['l', '#e35542'],
+]
+function googolMark(g, x, y, size) {
+  g.save()
+  g.translate(x, y)
+  g.scale(.78, 1)
+  g.font = '400 ' + size + 'px "Alfa Slab One"'
+  g.textBaseline = 'middle'
+  g.textAlign = 'left'
+  const widths = GOOGOL.map(([ch]) => g.measureText(ch).width)
+  let cx = -widths.reduce((a, b) => a + b, 0) / 2
+  for (let i = 0; i < GOOGOL.length; i++) {
+    g.fillStyle = GOOGOL[i][1]
+    g.fillText(GOOGOL[i][0], cx, 0)
+    cx += widths[i]
+  }
+  g.restore()
+}
+
+function geminiOverlay(g, u) {
+  const grad = g.createLinearGradient(640, 0, -220, 0)
+  grad.addColorStop(0, '#111124')
+  grad.addColorStop(1, '#11112400')
+  g.fillStyle = grad
+  g.fillRect(-640, -360, 1280, 720)
+  const x = 404 - 18 * u, y = 14
+  // Quick "Googol" fade right before / above Gemini locks in.
+  const googolAlpha = ease((u - .04) / .1) * ease((.44 - u) / .16)
+  if (googolAlpha > 0) {
+    g.globalAlpha = googolAlpha
+    googolMark(g, x, y + 31, 86)
+  }
+  const labelAlpha = ease(u * 7) * ease((1 - u) * 7)
+  g.globalAlpha = labelAlpha
+  lettering(g, 'Kod', x, y - 51, 46, '#ff9792', true)
+  const geminiAlpha = ease((u - .26) / .14) * ease((1 - u) * 7)
+  if (geminiAlpha > 0) {
+    g.globalAlpha = geminiAlpha
+    lettering(g, 'Gemini', x, y + 31, 90, '#fff7ed')
   }
   g.globalAlpha = 1
 }
 
-const cast = {
-  claude: ['Ett spel av', 'Claude'],
-  gpt: ['Ett spel av', 'GPT'],
-  gemini: ['Ett spel av', 'Gemini'],
-  bensa: ['Säkerhetschef', 'Bensa'],
-  ville: ['Ansvarig för trafiksäkerhet', 'Ville'],
+// Double-exposure phone-to-neon-silhouette transition (inspired by gtavi.webm 04:54):
+// Live 3D phone-lit figure smoothly transforms into a crisp silhouette filled with
+// animated glowing Kreppelby / Snigel / Radio Gupi neon signage!
+function phoneNeonOverlay(g, u, t) {
+  const k = ease((u - .42) / .24)
+  if (k <= .005) return
+  // Render the vibrant Kreppelby/Snigel/Radio Gupi neon night collage onto `plate` first,
+  // then reveal it strictly inside the punched-out silhouette via destination-over!
+  plate ??= document.createElement('canvas').getContext('2d')
+  if (plate.canvas.width !== 1280 || plate.canvas.height !== 720) {
+    plate.canvas.width = 1280
+    plate.canvas.height = 720
+  }
+  const pg2 = plate
+  pg2.save()
+  pg2.globalCompositeOperation = 'source-over'
+  pg2.setTransform(1, 0, 0, 1, 0, 0)
+  pg2.translate(640, 360)
+  const sky = pg2.createLinearGradient(0, -280, 0, 360)
+  sky.addColorStop(0, '#190f36')
+  sky.addColorStop(.45, '#591c6e')
+  sky.addColorStop(.78, '#d43f7e')
+  sky.addColorStop(1, '#ff9852')
+  pg2.fillStyle = sky
+  pg2.fillRect(-640, -360, 1280, 720)
+  // Animated neon speed streaks & warm streetlamp bokeh orbs sweeping across inside the figure!
+  const scroll = (t * 95) % 180
+  for (let i = -3; i <= 4; i++) {
+    const y = -220 + i * 74 + (scroll * .4)
+    pg2.fillStyle = i % 2 === 0 ? 'rgba(92,240,255,.32)' : 'rgba(255,105,190,.34)'
+    pg2.fillRect(-340, y, 680, 14)
+  }
+  for (const [bx, by, br, col] of [
+    [-110, -40, 44, 'rgba(110,242,255,.55)'],
+    [55, 70, 58, 'rgba(255,195,90,.48)'],
+    [-40, 185, 52, 'rgba(255,95,180,.55)'],
+    [95, -95, 34, 'rgba(155,130,255,.5)'],
+  ]) {
+    circle(pg2, bx + Math.sin(t * 2.2 + by) * 18, by, br, col)
+  }
+  // Glowing neon signage floating inside the double exposure!
+  pg2.save()
+  pg2.shadowColor = '#66f2ff'; pg2.shadowBlur = 18
+  pg2.fillStyle = '#d4fdff'; pg2.font = '800 36px Inter'; pg2.textAlign = 'center'
+  pg2.fillText('KREPPELBY', 20 - (t * 18 % 40), 42)
+  pg2.shadowColor = '#ff5aa8'; pg2.shadowBlur = 18
+  pg2.fillStyle = '#ffe2f2'; pg2.font = '400 42px "Alfa Slab One"'
+  pg2.fillText('SNIGEL', -15 + (t * 14 % 36), 152)
+  pg2.shadowColor = '#ffd062'; pg2.shadowBlur = 16
+  pg2.fillStyle = '#fff5cc'; pg2.font = '700 34px Caveat'
+  pg2.fillText('Radio Gupi 104,2', -14, -36)
+  pg2.restore()
+  pg2.restore()
+
+  stencil ??= Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }).getContext('2d')
+  const sg = stencil
+  sg.save()
+  sg.globalCompositeOperation = 'source-over'
+  sg.setTransform(1, 0, 0, 1, 0, 0)
+  sg.clearRect(0, 0, 1280, 720)
+  sg.translate(640, 360)
+
+  // Deep midnight matte backdrop.
+  sg.fillStyle = '#121222'
+  sg.fillRect(-640, -360, 1280, 720)
+
+  // Punch out a crisp profile silhouette of the phone-scrolling figure!
+  sg.globalCompositeOperation = 'destination-out'
+  sg.fillStyle = '#fff'
+  sg.beginPath()
+  sg.arc(-10, -118, 92, 0, Math.PI * 2)
+  sg.fill()
+  path(sg, 'M-92 -90 Q-145 -45 -182 32 L-225 148 Q-238 190 -185 212 L-110 226 L-145 360 H218 L184 95 Q162 -15 86 -54 L46 -72 Z', '#fff')
+  sg.save()
+  sg.translate(-165, 22)
+  sg.rotate(-.38)
+  sg.fillRect(-24, -52, 48, 104)
+  sg.restore()
+
+  // Expose the neon night plate cleanly inside the silhouette!
+  sg.globalCompositeOperation = 'destination-over'
+  sg.drawImage(plate.canvas, -640, -360, 1280, 720)
+
+  // Crisp glowing pink/cyan rim around the phone glow!
+  sg.globalCompositeOperation = 'source-over'
+  sg.save()
+  sg.globalAlpha = .45
+  const pg = sg.createRadialGradient(-165, 22, 8, -165, 22, 175)
+  pg.addColorStop(0, 'rgba(130,245,255,.95)')
+  pg.addColorStop(.5, 'rgba(255,90,190,.35)')
+  pg.addColorStop(1, 'rgba(18,18,34,0)')
+  sg.fillStyle = pg
+  sg.fillRect(-400, -220, 460, 460)
+  sg.restore()
+  sg.restore()
+
+  g.save()
+  g.globalAlpha = k
+  g.drawImage(sg.canvas, -640, -360, 1280, 720)
+  g.restore()
+}
+
+// Neon-rimmed title reveal: outlines trace in electric sunset magenta/cyan, then
+// fill with a northern-lights & spruce-treeline gradient inside "TJUSTERBY".
+function drawTitleCard(g, u) {
+  g.fillStyle = 'rgba(11,10,30,.66)'
+  g.fillRect(-640, -360, 1280, 720)
+  const [town, game] = TITLE_CARDS[1].split(' ')
+  const size = 176 + u * 15
+  const fillAlpha = ease((u - .22) / .34)
+  const rimAlpha = ease(u / .18)
+
+  // Render the filled TJUSTERBY wordmark into an offscreen buffer so the spruce treeline
+  // and Nordic sunset/aurora gradient clip cleanly inside the letters.
+  titleBuf ??= Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }).getContext('2d')
+  const tg = titleBuf
+  tg.save()
+  tg.globalCompositeOperation = 'source-over'
+  tg.setTransform(1, 0, 0, 1, 0, 0)
+  tg.clearRect(0, 0, 1280, 720)
+  tg.translate(640, 360)
+  tg.rotate(-.075)
+  tg.save()
+  tg.translate(0, -32)
+  tg.scale(.75, 1)
+  tg.textAlign = 'center'
+  tg.textBaseline = 'middle'
+  tg.font = '400 ' + size + 'px "Alfa Slab One"'
+  tg.fillStyle = '#fff'
+  tg.fillText(town, 0, 0)
+  tg.globalCompositeOperation = 'source-in'
+  // Nordic aurora + golden sunset gradient inside the letters!
+  const grad = tg.createLinearGradient(0, -105, 0, 95)
+  grad.addColorStop(0, '#5ef2c8')
+  grad.addColorStop(.28, '#ffe69e')
+  grad.addColorStop(.62, '#ff8e72')
+  grad.addColorStop(1, '#582552')
+  tg.fillStyle = grad
+  tg.fillRect(-720, -140, 1440, 280)
+  // Switch to source-atop so the spruce silhouettes paint inside the letters without erasing them!
+  tg.globalCompositeOperation = 'source-atop'
+  tg.fillStyle = '#1b1430'
+  for (let x = -640; x <= 640; x += 34) {
+    const h = 22 + ((Math.abs(x * 17) % 27))
+    tg.beginPath()
+    tg.moveTo(x - 16, 86)
+    tg.lineTo(x, 86 - h)
+    tg.lineTo(x + 16, 86)
+    tg.closePath()
+    tg.fill()
+  }
+  tg.restore()
+  tg.globalCompositeOperation = 'source-over'
+  tg.restore()
+
+  // Composite filled wordmark once phase 2 kicks in.
+  if (fillAlpha > .01) {
+    g.save()
+    g.globalAlpha = fillAlpha
+    g.drawImage(tg.canvas, -640, -360, 1280, 720)
+    g.restore()
+  }
+
+  // Electric neon rim outline around TJUSTERBY + glowing coral script "Tycoon".
+  g.save()
+  g.rotate(-.075)
+  if (rimAlpha > .01) {
+    g.save()
+    g.translate(0, -32)
+    g.scale(.75, 1)
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.font = '400 ' + size + 'px "Alfa Slab One"'
+    const rimGrad = g.createLinearGradient(-560, 0, 560, 0)
+    rimGrad.addColorStop(0, '#72f6ff')
+    rimGrad.addColorStop(.5, '#ff8ad6')
+    rimGrad.addColorStop(1, '#ffc874')
+    g.strokeStyle = rimGrad
+    g.shadowColor = '#ff60b8'
+    g.shadowBlur = 24 * (1 - .35 * fillAlpha)
+    g.lineWidth = 4.6
+    g.globalAlpha = rimAlpha
+    g.strokeText(town, 0, 0)
+    g.restore()
+  }
+  g.globalAlpha = ease((u - .16) / .24)
+  lettering(g, game, 108, 88, 161 + u * 15, '#ff9086', true, '#ff487c')
+  g.restore()
+  g.globalAlpha = 1
 }
 
 export function compose(g, name, u, t, frame) {
@@ -249,28 +701,16 @@ export function compose(g, name, u, t, frame) {
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.fillStyle = '#f1efea'
-    g.fillText(TITLE_CARDS[0].toUpperCase(), 5.94, 0)
-  } else if (cast[name]) {
-    const [job, who] = cast[name]
-    const right = name === 'gemini'
-    const direction = right ? -1 : 1
-    const grad = g.createLinearGradient(-640 * direction, 0, 200 * direction, 0)
-    grad.addColorStop(0, '#111124')
-    grad.addColorStop(1, '#11112400')
-    g.fillStyle = grad
-    g.fillRect(-640, -360, 1280, 720)
-    const x = (-407 + 20 * u) * direction, y = name === 'ville' ? -193 : 10
-    g.globalAlpha = ease(u * 7) * ease((1 - u) * 7)
-    lettering(g, job, x, y - 51, name === 'ville' ? 34 : 46, '#ff9792', true)
-    lettering(g, who, x, y + 31, 90, '#fff7ed')
+    g.fillText('GUPI GAMES PRESENTERAR', 5.94, 0)
+    g.letterSpacing = '0px'
+    g.globalAlpha = 1
+  } else if (name === 'claude') {
+    claudeOverlay(g, u, t)
+  } else if (name === 'gemini') {
+    geminiOverlay(g, u)
+  } else if (name === 'phoneNeon') {
+    phoneNeonOverlay(g, u, t)
   } else if (name === 'titles') {
-    g.fillStyle = 'rgba(11,10,30,.63)'
-    g.fillRect(-640, -360, 1280, 720)
-    const [town, game] = TITLE_CARDS[1].split(' ')
-    g.save()
-    g.rotate(-.075)
-    lettering(g, town, 0, -32, 176 + u * 15, '#fff6e1')
-    lettering(g, game, 108, 88, 161 + u * 15, '#ff837c', true)
-    g.restore()
+    drawTitleCard(g, u)
   }
 }

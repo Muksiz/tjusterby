@@ -90,7 +90,9 @@ export function motorway(p, { key, rim, sky, random }) {
     })
     for (const [i, other] of parade.entries()) {
       other.visible = red
-      other.position.set((i - 1) * 7 + ((t > 53 ? t - 55 : t - 49) * (id === 'escape' ? -4 : 2)), 0, -2.25)
+      const oncoming = id === 'escape'
+      other.rotation.y = oncoming ? PI : 0
+      other.position.set((i - 1) * 9 + ((t > 53 ? t - 55 : t - 49) * (oncoming ? -10 : 2)), 0, -2.25)
     }
     car.userData.roll(d, id === 'negative' ? 8 * u : 0)
     car.position.set(0, .01 + .01 * sin(29 * t), red ? .98 : -.36 * sin(t * 3))

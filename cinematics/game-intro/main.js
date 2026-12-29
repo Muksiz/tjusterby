@@ -5,6 +5,7 @@ import { MUSIC, shotAt } from './film/edit.js'
 import { mix } from './film/mix.js'
 import { createReel } from './film/reel.js'
 import { compose } from './film/optics.js'
+import { loadPictures } from '../trailer2/sets/stugan.js'
 import '@fontsource/caveat/700.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/800.css'
@@ -12,7 +13,10 @@ import '@fontsource/rubik/600.css'
 import '@fontsource/alfa-slab-one/400.css'
 
 export async function init({ width, height, plan }) {
-  await Promise.all(['700 52px Caveat', '500 42px Inter', '800 90px Inter', '600 98px Rubik', '400 120px "Alfa Slab One"'].map(f => document.fonts.load(f)))
+  await Promise.all([
+    loadPictures(),
+    ...['700 52px Caveat', '500 42px Inter', '800 90px Inter', '600 98px Rubik', '400 120px "Alfa Slab One"'].map(f => document.fonts.load(f)),
+  ])
   const canvas = Object.assign(document.createElement('canvas'), { width, height })
   const g = canvas.getContext('2d', { willReadFrequently: true })
   const reel = createReel(width, height)

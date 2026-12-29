@@ -25,9 +25,9 @@ function sunset(p, random, water) {
   const glow = mist(p, 0xffc15b, sun.position.x, 15, -120, 74, 74, .55)
   glow.material.fog = false
   const pines = range(410, () => {
-    const a = random() * 2 * PI, r = (water ? 67 : 23) + 52 * random()
+    const a = random() * 2 * PI, r = (water ? 67 : 28) + 54 * random()
     return [cos(a) * r, sin(a) * r, 4 + random() ** 2 * 15]
-  }).filter(([, z]) => Math.abs(z) > 15)
+  }).filter(([, z]) => z > 10 || z < -28)
   instances(p, new T.ConeGeometry(1, 1, 6), finish(0x16333d), pines.length * 3, (o, i) => {
     const [x, z, h] = pines[Math.floor(i / 3)], k = i % 3
     o.position.set(x, h * (.22 + k * .22), z)
@@ -35,32 +35,37 @@ function sunset(p, random, water) {
     o.scale.y = h * .62
   })
 }
+// Finnish divided motorway: +X is forward, +Z is right. Two lanes per carriageway
+// separated by a wide grassy median, with oncoming (-X) traffic further away at z = -19.2.
+const OPP_Z = -19.2
 function runway(p, random) {
-  slab(p, 0xb18742, 0, -.26, 0, 340, .3, 250)
+  slab(p, 0xb18742, 0, -.26, -10, 360, .3, 270)
   const verge = node(p)
   instances(p, new T.BoxGeometry(.046, .54, .046), 0xe9bf65, 6600, (o, i) => {
-    o.position.set(random() * 110 - 55, .08, (i % 2 ? 1 : -1) * (7.5 + random() * 19))
+    const band = i % 3
+    const z = band === 0 ? 5.2 + random() * 19 : band === 1 ? -5.2 - random() * 9 : -24.2 - random() * 19
+    o.position.set(random() * 120 - 60, .08, z)
     o.rotation.z = (random() - .5) * .85
   })
-  slab(verge, 0x484255, 0, -.1, 0, 320, .2, 14)
-  for (const s of [-1, 1]) {
-    slab(verge, 0xf1dfd2, 0, .002, s * 6.14, 320, .01, .17)
-    slab(verge, 0x827d78, 0, .66, s * 6.8, 320, .25, .085)
-    instances(verge, new T.BoxGeometry(.1, .71, .1), 0x69636a, 100, (o, i) => o.position.set(i * 3 - 150, .3, s * 6.8))
-    instances(verge, new T.BoxGeometry(3.2, .01, .14), 0xfff9ec, 50, (o, i) => o.position.set(i * 6 - 150, .004, s * 3.12))
+  for (const cz of [0, OPP_Z]) {
+    slab(verge, 0x484255, 0, -.1, cz, 340, .2, 8.6)
+    for (const s of [-1, 1]) {
+      slab(verge, 0xf1dfd2, 0, .002, cz + s * 3.72, 340, .01, .17)
+      slab(verge, 0x827d78, 0, .66, cz + s * 4.5, 340, .25, .085)
+      instances(verge, new T.BoxGeometry(.1, .71, .1), 0x69636a, 110, (o, i) => o.position.set(i * 3 - 165, .3, cz + s * 4.5))
+    }
+    // Single dashed lane divider: two lanes per direction.
+    instances(verge, new T.BoxGeometry(3.2, .01, .14), 0xfff9ec, 55, (o, i) => o.position.set(i * 6 - 162, .004, cz))
   }
-  for (let i = 0; i < 54; i++) {
-    const bale = drum(p, i % 5 ? 0xeee7d6 : 0xe7a342, 70 * sin(i * 3), 1.01, -8 - 13 * Math.abs(cos(i * 9)), 1.12, 1.9, 'z')
+  for (let i = 0; i < 42; i++) {
+    const bale = drum(p, i % 5 ? 0xeee7d6 : 0xe7a342, 70 * sin(i * 3), 1.01, -27 - 14 * Math.abs(cos(i * 9)), 1.12, 1.9, 'z')
     bale.rotation.y = sin(i * 7) * .32
   }
-  for (const s of [-1, 1]) slab(verge, 0x535f7e, 13, 4.1, s * 7.3, .25, 8.2, .25)
-  slab(verge, 0x424255, 13, 8, 0, .34, .32, 15)
-  for (const s of [-1, 1]) {
-    const g = node(verge, 13, 7.25, 0)
-    g.rotation.y = s * PI / 2
-    type(g, 'E18', 3.6, 2.45, -3.2, 0, .23, '#fff', '#10804b')
-    type(g, 'BORGÅ   ↑', 6.1, 2.45, 1.78, 0, .23, '#fff', '#10804b')
-  }
+  // Roadside green E18 sign on the right verge (+Z), facing -X toward approaching +X traffic.
+  for (const dz of [-.9, .9]) slab(verge, 0x535f7e, 13, 2.0, 6.2 + dz, .15, 4.0, .15)
+  const g = node(verge, 13, 3.55, 6.2)
+  g.rotation.y = -PI / 2
+  type(g, 'E18', 2.8, 1.75, 0, 0, .1, '#fff', '#10804b')
   return verge
 }
 function trains(p) {
@@ -118,9 +123,16 @@ export function crossings(p, { random, key, rim }) {
   })
   const line = range(4, i => {
     const q = tractor(road)
-    q.position.set(-2 + (i % 2) * 1.1, .013, (i - 1.5) * 3.17)
+    q.position.set(-2 + (i % 2) * 1.1, .013, (i - 1.5) * 2.1)
     q.rotation.y = PI + .17 * sin(i * 6.7)
     return mist(q, 0xff8616, 0, 3.6, 0, 1.4, 1.4, 1)
+  })
+  // Oncoming traffic across the wide median on the -X carriageway.
+  const oncoming = range(4, i => {
+    const m = oldCar(road, ['volvo', 'golf', 'lada', 'yank'][i], [0x3d5570, 0x8e2b20, 0xc9b892, 0x2e5b4e][i], false)
+    m.rotation.y = PI
+    contact(m, 0, .018, 0, 5.4, 2.6)
+    return m
   })
   const taxi = forFilm(ville())
   road.add(taxi)
@@ -128,16 +140,21 @@ export function crossings(p, { random, key, rim }) {
   const train = trains(rail), car = oldCar(road, 'volvo', 0x962138, true)
   const shadow = contact(road, 0, .03, 0, 7.6, 3.3)
   return (cam, id, u, t) => {
+    oncoming.forEach((m, i) => {
+      const ox = 85 - 165 * u - i * 36
+      m.position.set(ox, .012, OPP_Z + (i % 2 ? 1.85 : -1.85))
+      m.userData.roll?.(165 * u)
+    })
     ramp.visible = id === 'jump'
     taxi.visible = id === 'ville'
     if (taxi.visible) {
       const x = -54 + 104 * u
-      taxi.position.set(x, .01, -1.6)
+      taxi.position.set(x, .01, -1.8)
       fleet.forEach((drive, i) => drive(-28 + 66 * u - i * 23))
       for (const lamp of line) lamp.parent.visible = false
       car.visible = shadow.visible = rail.visible = false
       road.visible = verge.visible = true
-      return shot(cam, [x + 5.6 - 8 * u, .8 + 1.2 * u, -6.1], [x, .88, -.8], 44, -.09 + .16 * u)
+      return shot(cam, [x + 5.6 - 8 * u, 1.55 + .85 * u, -6.5], [x, .95, -.4], 44, -.06 + .12 * u)
     }
     rail.visible = id === 'express'
     road.visible = verge.visible = !rail.visible
