@@ -39,9 +39,9 @@ register(archipelago, 'island coast radio')
 
 // Reuse the trailer's complete sets, including the sky, dressing and wildlife.
 // Note: keep `rush` for e18.js above; trailer's `rush` traffic scene is addressed as `traffic`.
-const trailerAliases = { player: 'googol', traffic: 'rush' }
+const trailerAliases = { player: 'googol', traffic: 'rush', eagle: 'eagleSkoldvik' }
 const locations = new Set([
-  'player', 'traffic', 'googol', 'diorama', 'styrelse', 'carpark',
+  'player', 'traffic', 'eagle', 'googol', 'diorama', 'styrelse', 'carpark',
   'reef', 'homestead', 'snowbound',
   'drift', 'station', 'simhall', 'spiral', 'feast',
   // (the closing title's own, built from the same village: finale.js)

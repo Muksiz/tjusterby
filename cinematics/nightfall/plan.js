@@ -8,7 +8,7 @@ export const clamp = x => Math.min(1, Math.max(0, x))
 export const ease = x => { x = clamp(x); return x * x * (3 - 2 * x) }
 export const fadeAt = t => ease(Math.min(t / 1.15, (FILM - t - .22) / 2.4))
 const mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u)
-export const ship = (x, y, z) => {
+const ship = (x, y, z) => {
   const [a, b] = fromHarbour(SHIP_AT.x - x, SHIP_AT.z - z)
   return [a, SEA + y, b]
 }

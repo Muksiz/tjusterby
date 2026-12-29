@@ -26,7 +26,7 @@ const cut = [
   [40.52, 'radio', 'Radio Gupi on the air'],
   [43.24, 'jerry', 'Jerry · Trafik', 'traffic'],
   [46.90, 'cockpitHarbour', 'Sköldvik harbour cranes'],
-  [49.63, 'eagle', 'Eagle S at Sköldvik'],
+  [49.63, 'eagle', 'Eagle S at Sköldvik', 'eagle', .65],
   [52.35, 'plant', 'Nightfall over Sköldvik'],
   [56.44, 'jani', 'Jani · Berättelse', 'refinery'],
   [60.16, 'paws', 'The alarm console', 'console'],

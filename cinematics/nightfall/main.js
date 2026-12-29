@@ -38,8 +38,8 @@ export async function init({ width, height, quayView = false }) {
   return {
     renderer, cam, audio: song => renderSound(song, world.hear),
     dispose() { world.dispose(); renderer.dispose() },
-    frame(t, view = filmAt(t)) {
-      shot = view
+    frame(t) {
+      shot = filmAt(t)
       cam.fov = shot.fov
       pose(t, shot)
       // Advance the trucks on the film clock, also for stills and partial renders.
