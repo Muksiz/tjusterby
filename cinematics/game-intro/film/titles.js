@@ -1,5 +1,5 @@
-// The intro film's two title cards, as the trailer has them (cinematics/trailer/film.js): 94 BPM, cut on its bars at 24
-// frames a second, 0.65 s smoothstep fades, gamma 2.2. No DOM, no three.js (tests/film.test.js)
+// Shared credits. The game intro draws the names in optics.js on the timeline in edit.js.
+// The trailer still uses the original timing below at 94 BPM and 24 fps (trailer/bake/night745.js).
 const BEAT = 60 / 94, FPS = 24
 const bar = n => Math.round((1.06 + n * 4 * BEAT) * FPS) / FPS
 export const TITLE_CARDS = ['Gupi Games Presents', 'Tjusterby Tycoon']

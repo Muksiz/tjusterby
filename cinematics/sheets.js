@@ -59,7 +59,7 @@ export async function sheets(app, plan, config) {
     for (const [i, f] of page.entries()) {
       if (model) model.view(f.label)
       else {
-        app.frame(f.t, f)
+        await app.frame(f.t, f)
         if (app.cam) f.camera = { position: app.cam.position.toArray(), quaternion: app.cam.quaternion.toArray(), fov: app.cam.fov }
       }
       const x = gap + (i % cols) * (width + gap), y = gap + Math.floor(i / cols) * row

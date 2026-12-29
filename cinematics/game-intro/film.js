@@ -1,16 +1,15 @@
-// The game's intro film (cinematics/game-intro/film/) for the renderer: README.md here. Its length follows
-// cinematics/game-intro/film/route.js introShots and BLACK (tests/film.test.js checks they still match).
-import { TITLE_TOTAL, titleFrame } from './film/titles.js'
-
-// (the drive, its last BLACK seconds black; then the title cards)
-export const DRIVE = 10.16
+// Startup reel. The drive retains its original sound tail under the first transition.
+import { cuts, END, MUSIC } from './film/edit.js'
+import { BLACK } from './film/route.js'
+export const DRIVE = MUSIC + BLACK
 export default {
-  duration: DRIVE + TITLE_TOTAL,
+  duration: END,
+  localSong: 'Music/Journey - Frontiers/01. Journey - Separate Ways (Worlds Apart).flac',
   fps: 30,
   size: [1920, 1080],
-  // (the video the game plays)
   ship: 'public/films/game-intro.mp4',
-  shots: { turn1: [0, 8.76], titles: [DRIVE, DRIVE + TITLE_TOTAL] },
-  beats: [[0, 'Fade up'], [2.5, 'Past the camera'], [4, 'The slide'], [6.7, 'The sign alone'], [7.6, 'Fade down'], [8.8, 'Black'], [DRIVE + 1.8, 'Gupi Games Presents'], [DRIVE + 6, 'Tjusterby Tycoon']],
-  fade: t => t > DRIVE ? titleFrame(t - DRIVE).opacity : Math.max(0, Math.min(1, t, (8.76 - t) / 1.2)),
+  shots: { turn1: [0, MUSIC], ...Object.fromEntries(cuts.map(s => [s.name, [s.start, s.end]])) },
+  beats: [[0, 'Fade up'], [2.5, 'Past the camera'], [4, 'The slide'], [7.4, 'The sign alone'],
+    ...cuts.map(s => [(s.start + s.end) / 2, s.label])],
+  fade: t => Math.max(0, Math.min(1, t, (END - .4 - t) / .7)),
 }

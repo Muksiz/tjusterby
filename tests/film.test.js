@@ -160,13 +160,20 @@ describe('the film', () => {
     expect(mid).toBeGreaterThan(.05)
     expect(tail).toBeLessThan(mid / 2)
   })
-  test("the intro shows the turn at the sign alone, then black; the rendered video's film (cinematics/game-intro/film.js) matches", () => {
+  test("the opening turn and its sound tail still match the map before the extended titles", () => {
     const I = introShots(R, D), len = I[0].time[1] - I[0].time[0]
     expect(I.map(s => s.name)).toEqual(['turn1'])
     expect(Math.abs(video.shots.turn1[1] - len)).toBeLessThan(.02)
     expect(Math.abs(DRIVE - len - BLACK)).toBeLessThan(.02)
-    // (and after it the title cards)
-    expect(video.duration).toBeCloseTo(DRIVE + TITLE_TOTAL, 6)
+    // The title starts on black. The receding engine continues underneath.
+    const { turn1, ...reel } = video.shots
+    let end = turn1[1]
+    for (const [start, stop] of Object.values(reel)) {
+      expect(start).toBe(end)
+      expect(stop).toBeGreaterThan(end)
+      end = stop
+    }
+    expect(end).toBe(video.duration)
     expect(video.fade(video.beats.at(-1)[0])).toBe(1); expect(video.fade(video.duration)).toBe(0)
   })
   test('the northern lights: each curtain an even line, whole and in the sky before the camera all through the film', () => {
