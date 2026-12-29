@@ -34,7 +34,8 @@ The 3D map: terrain, water, sky, houses, sites, weather, frame budget and loadin
   `assets/buildings/industry.js`). A lot lies on its own ground's mean height, no further from its road's than a way in of slope
   `STEEP` allows, the ground filled up under the way in; one that meets a small road's end bends into it (`bendTo`). Cars parked on
   the lots are the road cars: a model lists them (`userData.cars`) and `places.js parkOnLots` draws them all, instanced, a square
-  of the map at a time. Parked vehicles, cranes and ships at buildings are always the game's own models, never boxes. `?stad=0` leaves it out; so do the tests and scripts that build the map
+  of the map at a time. Parked vehicles, cranes and ships at buildings are always the game's own models, never boxes.
+  The swimming hall is drawn at `SITES.swimK` of its size, its car park a lot of its own behind it (`industry.js` NYBY, type `parkering`). `?stad=0` leaves it out; so do the tests and scripts that build the map
   without a browser. Kungsporten's car park and Snigel open straight on to the street there, with no road of their own
   (`lots.js SPURS`): `gateways.js` gives the cars' network a short undrawn road through each one's way in
   (`roadgraph.js addWays`, before anything plans on it; the trucks and buses keep off them), and `land.js kungsAtGate` and

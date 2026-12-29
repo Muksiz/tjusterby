@@ -344,8 +344,18 @@ function burgare({ w, d, sign: name, col }) {
   plate(5.8, bx, Y + 3.95, bz + bd / 2 + .52); plate(4.6, px, y - .9, pz + .26)
   return g
 }
+// a car park by itself: a row of bays along its back, room to turn before them, a sign and a lamp
+function parkering({ w, d }) {
+  const solid = [], R = rng(88), cars = [], b = (c, x, y, z, W, H, D) => solid.push(part(box(W, H, D), c, { x, y, z })), z = -d / 2 + BAY / 2 + .2, n = Math.floor((w - 1.4) / 2.1), x0 = -n * 2.1 / 2
+  for (let i = 0; i <= n; i++) { b(LINE, x0 + i * 2.1, .21, z, .1, .02, BAY); if (i < n && R() < .62) cars.push({ x: x0 + (i + .5) * 2.1, y: .22, z, ry: (R() < .5 ? 1 : -1) * Math.PI / 2, color: [0xa8322a, 0xd8d6cf, 0x3f5c7a, 0x2c3134, 0xc9a23c, 0x5f7a5a][i % 6] }) }
+  const px = w / 2 - .5, pz = d / 2 - .5
+  b(0x5b666c, px, .2, pz, .12, 2.8, .12); b(0x1d5fa8, px, 2.5, pz, 1.1, 1.1, .1); for (const s of [-1, 1]) { b(0xffffff, px - .16 * s, 2.68, pz + s * .06, .13, .74, .02); b(0xffffff, px + .08 * s, 3.28, pz + s * .06, .4, .13, .02); b(0xffffff, px + .08 * s, 3, pz + s * .06, .4, .13, .02); b(0xffffff, px + .24 * s, 3.05, pz + s * .06, .13, .3, .02) }
+  b(0x5b666c, -px, .2, pz, .12, 5, .12); b(0xf4f4f2, -px, 5.2, pz - .3, .35, .14, .9)
+  const g = new THREE.Group(); g.add(mesh(merge(solid)), mesh(merge([part(box(w, 1.7, d), ASPHALT, { y: -1.5 })]), MAT.lot, { shadow: false })); g.userData.cars = cars
+  return g
+}
 if (CITY === 'b') {
   Object.assign(MODELS, { hamn, kiviaines, elstation, forrad })
-  for (const [id, o] of LOTS) if (o.type === 'burgare') MODELS[id] = () => burgare(o)
+  for (const [id, o] of LOTS) if (o.type === 'burgare') MODELS[id] = () => burgare(o); else if (o.type === 'parkering') MODELS[id] = () => parkering(o)
 }
 if (CITY === 'b') Object.assign(MODELS, { norrsken, krossus, krossus2, asfalt, langmalm })

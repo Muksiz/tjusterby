@@ -336,6 +336,7 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 #options .fpsrow{--choice:var(--fps)}
 #options .engine{--choice:var(--engine)}
 #options .camera{--choice:var(--camera)}
+#options .clouds{--choice:var(--camera)}
 #options .dev{--choice:var(--dev)}
 #devtools .debug{--choice:var(--debug)}
 #devtools .stress{--choice:var(--stress)}

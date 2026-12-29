@@ -1,6 +1,7 @@
 // The shadows of fair-weather clouds drifting over the land. They dim the sun itself (its colorNode), so every lit
 // material takes them with no patch of its own: one sample of a small tiling texture, no draw call, no shadow pass.
 // The sky's light (the hemisphere and the environment) stays, so the shade is soft and blue like the real one.
+import { fairClouds } from './cloudswitch.js'
 import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, texture, positionWorld, smoothstep, float } from 'three/tsl'
 import { clamp, smooth, rng } from './geo.js'
@@ -40,7 +41,7 @@ export function cloudField(size = SIZE, seed = 4171) {
 
 // How strong the shadows are, 0..1: none in a clear or an overcast sky, in mist, or with the sun low or down
 export function shadeStrength(weather, sinE) {
-  if (weather.mode === 'clear') return 0
+  if (weather.mode === 'clear' || !fairClouds.on) return 0
   return clamp((1 - weather.cloud) * (1 - weather.mist) * smooth(.12, .4, sinE), 0, 1)
 }
 

@@ -16,6 +16,7 @@ import { ambient, engineAudio, levelAudio, pauseAudio, setVolume, sfx, silenceAm
 import { createVanSound } from '../audio/vansound.js'
 import { RES_STEPS, createBudget, stepsFor } from '../world/budget.js'
 import { PREFS, prefsOf } from '../prefs.js'
+import { fairClouds } from '../world/cloudswitch.js'
 import { createPlaceSwitch } from '../world/fpplaces.js'
 import { PAINTINGS, PRINTS, homeArt, togglePrint } from '../world/home/homeart.js'
 import { createKeys, keyTyping, menuKey } from '../world/keys.js'
@@ -72,6 +73,7 @@ function putBack(p) {
 }
 // (the graphics, the sound and what hangs on the walls at home are shared with Tjusterby Tycoon)
 const prefs = prefsOf(read(PREFS))
+fairClouds.on = prefs.clouds
 const initialQuality = prefs.quality
 const initialRenderer = params.has('webgl') ? 'webgl' : prefs.renderer
 // (noGpu: neither the browser nor the computer can do WebGPU: it runs on WebGL 2 whatever is chosen, and the choice is kept)
@@ -629,13 +631,15 @@ const pc = createComputer($('#pc'), { story: () => S, open: () => DEV ? REGIONS.
 const menu = createPause(pause, {
   showMap, journal: () => journalOf(S, atlas ? switcher.id : null, atlas?.where(switcher.place.state())?.id), followed: followNow, follow: followThis, resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
-  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, dynamicRes: prefs.dynamicRes ? 'on' : 'off', storyFps: prefs.storyFps, autoFollow: prefs.autoFollow ? 'on' : 'off', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol.master, restart: quality !== initialQuality || engine !== initialRenderer }),
+  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, dynamicRes: prefs.dynamicRes ? 'on' : 'off', storyFps: prefs.storyFps, autoFollow: prefs.autoFollow ? 'on' : 'off', clouds: prefs.clouds ? 'on' : 'off', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol.master, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {
     if (name === 'dev') { switchDev(value === 'on'); return true }
     const next = read(PREFS) ?? {}
     if (name === 'master') prefs.vol = next.vol = { master: value }
     // (whether Tycoon's camera goes to what happens: the frame hears of it from the storage)
     else if (name === 'autoFollow') prefs.autoFollow = next.autoFollow = value === 'on'
+    // (the map in its frame hears of it from the storage too)
+    else if (name === 'clouds') fairClouds.on = prefs.clouds = next.clouds = value === 'on'
     else if (name === 'dynamicRes') {
       prefs.dynamicRes = next.dynamicRes = value === 'on'
       if (!switcher.place.frame) { freshBudget(switcher.place); resizePending = true }
