@@ -5,6 +5,7 @@ import TAKEN from '../world/taken.json'
 import { mapCheck } from '../devtools/mapcheck.js'
 import { PINNED, RUNNING, readClock } from '../climate.js'
 import { PREFS, prefsOf } from '../prefs.js'
+import { fairClouds } from '../world/cloudswitch.js'
 import { keyTyping, menuKey } from '../world/keys.js'
 import { createTouch } from '../touch.js'
 import '../touch.css'
@@ -89,6 +90,7 @@ const delays = storyTimers()
 let paused = false
 const later = (fn, delay) => delays.after(inGame(fn), delay)
 const prefs = prefsOf((() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })())
+fairClouds.on = prefs.clouds
 prefs.folded = prefs.folded && typeof prefs.folded === 'object' ? prefs.folded : {}
 // (the camera in the cars: world/firstperson.js, C)
 const carView = { get outside() { return prefs.carView === 'outside' }, set outside(on) { prefs.carView = on ? 'outside' : 'inside'; savePrefs() } }
@@ -1539,6 +1541,7 @@ if (OUT) {
     if (prefs.quality !== q) world?.setQuality(prefs.quality)
     if (prefs.dynamicRes !== dynamicRes) world?.setDynamicRes(prefs.dynamicRes)
     if (prefs.autoFollow !== autoFollow) world?.setAutoFollow(prefs.autoFollow)
+    fairClouds.on = prefs.clouds
     if (prefs.debug !== debug || prefs.debugStress !== debugStress) setDebug()
     if (!paused) setVols()
   })

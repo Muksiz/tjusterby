@@ -998,7 +998,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   damm.add(protest)
   at(damm, ...SITES.damm, 0, 0); damm.visible = false
   const swimObj = at(swimHall(), ...SITES.swim, SITES.swimA ?? HALL_TURN) // (always there; it steams once the waste heat warms it: S.swim)
-  const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11, z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
+  swimObj.scale.setScalar(SITES.swimK ?? 1)
+  const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11 * (SITES.swimK ?? 1), z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
   // the bus stop in Tjusterby (L.stops): the road wider on either side for a stretch, a bay for each way (asphalt from
   // the road's edge out to the bay's, a kerb along its back) and a shelter behind each; and Borgå busstation (shown with
   // p_buss)
