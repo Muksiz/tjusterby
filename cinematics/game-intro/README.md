@@ -1,7 +1,7 @@
 # Tjusterby Tycoon opening credits
 
 The 745 slides past Tjusterby's sign on a winter night. The picture fades to black before the first note
-of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 127 seconds at 30 fps.
+of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 114 seconds at 30 fps.
 
 ## Edit
 
@@ -14,7 +14,7 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   family's business (from the 103 € note through the award and the jetty on Emsalö to Kervo prison) and the escape (Ville's
   jump, the flight, the morning, the title). From the village on, every cut falls on a beat of the recording, which
   drifts by a few hundredths around .455 s a beat: measure it, don't count bars.
-  Erik's, Edvin's, Jerry's and Jani's credits start 33 beats (15 s) apart.
+  Erik's, Edvin's, Jerry's and Jani's credits start 29 beats (13 s) apart.
 - `film/e18.js` stages the Supra on a snowy Finnish right-hand-traffic stretch of the E18, with two lanes per
   carriageway separated by a wide snowy median, oncoming traffic further away on the left, and a roadside `E18` sign
   on the right verge facing approaching drivers. `main.js` blends six exposures over half a frame for its shots and

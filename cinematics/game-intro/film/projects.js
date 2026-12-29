@@ -70,11 +70,6 @@ function runway(p, random) {
     const bale = drum(p, i % 5 ? 0xeee7d6 : 0xe7a342, 70 * sin(i * 3), 1.01, -27 - 14 * Math.abs(cos(i * 9)), 1.12, 1.9, 'z')
     bale.rotation.y = sin(i * 7) * .32
   }
-  // Roadside green E18 sign on the right verge (+Z), facing -X toward approaching +X traffic.
-  for (const dz of [-.9, .9]) slab(verge, 0x535f7e, 13, 2.0, 6.2 + dz, .15, 4.0, .15)
-  const g = node(verge, 13, 3.55, 6.2)
-  g.rotation.y = -PI / 2
-  type(g, 'E18', 2.8, 1.75, 0, 0, .1, '#fff', '#10804b')
   return verge
 }
 function trains(p) {

@@ -58,52 +58,71 @@ function trSm3(g, t) {
     for (let x = 273; x <= 289; x += 5) {
       g.beginPath(); g.moveTo(x, 220); g.lineTo(x, 336); g.stroke()
     }
-    // Signature TR green lower livery stripe running continuously across both cars and sweeping up into the nose.
-    path(g, 'M-160 298 H268 V316 H-160 Z', '#3aa856')
-    path(g, 'M294 298 H644 L692 268 L710 280 L656 316 H294 Z', '#3aa856')
-    // Continuous dark horizontal passenger window ribbon with crisp thin mullions (not boxy car windows!).
-    path(g, 'M-160 234 H254 V274 H-160 Z', ink)
-    path(g, 'M308 234 H612 V274 H308 Z', ink)
-    g.fillStyle = '#9b8cc2'
-    for (const mx of [-84, -18, 48, 114, 180, 366, 424, 482, 540]) g.fillRect(mx, 234, 4.5, 40)
-    // Flush raked aerodynamic cab windscreen & side cab door window.
-    path(g, 'M628 234 L718 282 L658 282 L620 242 Z', ink)
-    // Passenger entry door seams.
+    // The green band runs low along both cars and round the nose, with the headlamp just above it.
+    path(g, 'M-160 304 H268 V324 H-160 Z M294 304 H776 Q788 312 787.5 324 H294 Z', '#3aa856')
+    path(g, 'M733 283 L764 301 H744 Q733 296 733 283 Z', '#fff5cb')
+    // Separate windows with rounded corners, as on the real train.
+    g.fillStyle = ink
+    g.beginPath()
+    for (const x of [-142, -76, -10, 56, 122, 364, 430, 496, 562]) g.roundRect(x, 236, 50, 36, 8)
+    g.fill()
+    // Raked windscreen in profile and the driver's side window behind it.
+    path(g, 'M640 230 Q664 240 682 252 L722 277 H690 Q664 264 640 230 Z', ink)
+    // Entry doors at the ends, with a window each.
     g.strokeStyle = 'rgba(25,25,39,.65)'
     g.lineWidth = 3
-    g.strokeRect(216, 224, 34, 110)
-    g.strokeRect(312, 224, 34, 110)
-    // Nose buffer skirt, LED headlamp & red marker lamp.
-    path(g, 'M748 310 L780 318 L774 331 L744 324 Z', '#fff5cb')
-    path(g, 'M724 328 H768 L760 342 H720 Z', ink)
-    // Recessed dark railway bogie frames + compact steel flanged wheelsets on steel rail!
-    for (const cx of [118, 412, 622]) {
-      // Flat bogie side beam sitting under the carriage skirt.
-      path(g, `M${cx - 56} 338 H${cx + 56} V356 H${cx - 56} Z`, ink)
-      g.fillStyle = '#5a5582'
-      g.fillRect(cx - 46, 343, 92, 6)
-      for (const wx of [cx - 32, cx + 32]) {
-        circle(g, wx, 358, 14, ink)
-        circle(g, wx, 358, 9, '#9f94c4')
-        circle(g, wx, 358, 4.5, ink)
-        const a = t * 14
-        circle(g, wx + Math.cos(a) * 5.5, 358 + Math.sin(a) * 5.5, 1.8, '#ffddb8')
-      }
+    for (const x of [206, 308]) {
+      g.beginPath()
+      g.roundRect(x, 226, 40, 112, 6)
+      g.stroke()
+      g.beginPath()
+      g.roundRect(x + 11, 238, 18, 40, 6)
+      g.fill()
     }
-    // Continuous steel railhead & repeating railway sleepers scrolling rapidly beneath the wheels!
-    path(g, 'M-160 370 H960 V376 H-160 Z', '#b4aed4')
-    path(g, 'M-160 376 H960 V384 H-160 Z', '#383458')
+    running(g)
+    // Rail, sleepers and ballast.
+    path(g, 'M-160 380 H960 V398 H-160 Z', '#2a2745')
     const shift = (t * 210) % 28
-    g.fillStyle = '#736c9c'
-    for (let sx = -160 - shift; sx < 960; sx += 28) {
-      g.fillRect(sx, 376, 13, 8)
+    g.fillStyle = '#5d5786'
+    for (let sx = -160 - shift; sx < 960; sx += 28) g.fillRect(sx, 377, 15, 8)
+    path(g, 'M-160 372 H960 V377 H-160 Z', '#b4aed4')
+  }
+}
+
+// What a Pendolino has below its body, from the side: a skirt of equipment boxes close to the rail, open only for the bogies,
+// whose wheels go up behind the body's edge. The wheelbase and wheels are to the body's scale (2.7 m and .89 m).
+const BOGIES = [118, 408, 640]
+function running(g) {
+  const under = '#3b3760', frame = '#666092'
+  // (skirts between the bogies, and the plough under the nose)
+  path(g, 'M-160 342 H36 L28 362 H-160 Z M200 342 H268 V360 H208 Z M294 342 H326 L318 360 H294 Z M490 342 H558 L550 362 H498 Z', under)
+  path(g, 'M722 342 H771 Q766 364 744 366 H732 Z', under)
+  g.strokeStyle = ink
+  g.lineWidth = 2
+  g.stroke(new Path2D('M-102 344 V362 M-46 344 V362 M4 344 V362 M236 344 V360 M524 344 V362'))
+  g.save()
+  g.beginPath()
+  g.rect(-160, 342, 1120, 40)
+  g.clip()
+  for (const cx of BOGIES) {
+    for (const x of [cx - 54, cx + 54]) {
+      circle(g, x, 353, 19, '#9f94c4')
+      circle(g, x, 353, 14.5, '#77709f')
+    }
+    // Frame over the axles, axle boxes and the air spring in the middle.
+    path(g, `M${cx - 74} 346 H${cx + 74} V352 H${cx + 34} L${cx + 24} 360 H${cx - 24} L${cx - 34} 352 H${cx - 74} Z`, frame)
+    path(g, `M${cx - 13} 342 H${cx + 13} V350 H${cx - 13} Z`, '#8a83b4')
+    for (const x of [cx - 54, cx + 54]) {
+      circle(g, x, 353, 6.5, ink)
+      circle(g, x, 353, 3.5, '#b4aed4')
     }
   }
+  g.restore()
 }
 
 // Finnish 3-aspect traffic signal silhouette for Jerry: Trafik, with cycling lamps.
 function signal(g, t) {
-  path(g, 'M304 26 Q304 6 326 6 H474 Q496 6 496 26 V374 Q496 394 474 394 H424 V494 H376 V394 H326 Q304 394 304 374 Z', '#fff')
+  path(g, 'M304 26 Q304 6 326 6 H474 Q496 6 496 26 V374 Q496 394 474 394 H424 V640 H376 V394 H326 Q304 394 304 374 Z', '#fff')
   // Side lamp visors giving an unmistakable traffic-light contour.
   for (const y of [82, 200, 318]) {
     path(g, `M246 ${y - 34} Q276 ${y - 46} 308 ${y - 38} V${y + 24} Q276 ${y + 8} 252 ${y - 6} Z`, '#fff')
@@ -202,7 +221,7 @@ const portraits = {
   // The train is as wide as the frame, with the lettering above its roof.
   edvin: [trSm3, 'Fordon', 'Edvin', 1, '#7869c6', '#ffb887', { zoom: 1.42, x: -186, y: 47, text: -200 }],
   gpt: [cinema, 'Film', 'GPT', -1, '#684ea8', '#ffcf98'],
-  jerry: [signal, 'Trafik', 'Jerry', -1, '#429597', '#ffdc94'],
+  jerry: [signal, 'Trafik', 'Jerry', -1, '#429597', '#ffdc94', { zoom: 1.34, x: 24, y: 58 }],
   jani: [store, 'Berättelse', 'Jani', 1, '#c45383', '#ffcc84'],
 }
 

@@ -1,7 +1,7 @@
 // Road and vehicle scenes for the opening montage.
 // - `snowplough`: IFK winter plough & salter blasting snow off the E18 in a blizzard
 // - `hax`: Dump truck bouncing past the HAX sign until a wheel snaps off and rolls past camera
-// - `snigel`: Midnight refuel at Snigel gas station with absurdly ticking fuel prices & 745 coal
+// - `snigel`: Midnight refuel at Snigel gas station with the 745 rolling coal
 import { T, PI, node, form, slab, drum, finish, lit, mist, motes, instances, light, shot, type, bitmap, range, mix, sin, cos } from '../../trailer/art/workshop.js'
 import { filmGeometry } from '../../trailer/art/convoy.js'
 import { oldCar } from '../../trailer/art/oldcars.js'
@@ -214,7 +214,7 @@ export function snigel(scene, { random, key, sky, rim }) {
     slab(st, lit(0xd6ffea, 1.4), x, 1.38, .35, .62, .42, .04)
   }
 
-  // Iconic giant glowing Snigel snail pylon + dynamic ticking LED fuel price totem!
+  // Iconic giant glowing Snigel snail pylon with the fuel prices.
   const pylon = node(scene, 11.4, 0, 3.2)
   slab(pylon, finish(0x232934, .6), 0, 4.5, 0, 3.4, 9.0, .55)
   const snailTex = bitmap(512, 512, c => {
@@ -235,10 +235,19 @@ export function snigel(scene, { random, key, sky, rim }) {
   const snailMat = new T.MeshStandardMaterial({ map: snailTex, emissiveMap: snailTex, emissive: 0xffd95c, emissiveIntensity: .9, roughness: .35 })
   form(pylon, new T.PlaneGeometry(3.1, 3.1), snailMat, 0, 7.2, .31)
 
-  // Dynamic ticking price board canvas!
+  // The price board.
   const priceCanvas = document.createElement('canvas')
   priceCanvas.width = 256; priceCanvas.height = 320
   const pg = priceCanvas.getContext('2d')
+  pg.fillStyle = '#0d1018'; pg.fillRect(0, 0, 256, 320)
+  pg.strokeStyle = '#e1251b'; pg.lineWidth = 8; pg.strokeRect(8, 8, 240, 304)
+  for (const [idx, label, col, price] of [[0, '95 E10', '#4cff88', '1.99'], [1, 'DIESEL', '#ffcf4a', '1.79']]) {
+    const y = 96 + idx * 136
+    pg.fillStyle = '#9aa8bc'; pg.font = '800 26px Inter'; pg.textAlign = 'left'
+    pg.fillText(label, 24, y - 34)
+    pg.fillStyle = col; pg.font = '800 72px Inter'; pg.textAlign = 'center'
+    pg.fillText(price, 128, y + 32)
+  }
   const priceTex = new T.CanvasTexture(priceCanvas)
   priceTex.colorSpace = T.SRGBColorSpace
   form(pylon, new T.PlaneGeometry(2.9, 3.6), new T.MeshBasicMaterial({ map: priceTex }), 0, 3.5, .31)
@@ -259,23 +268,8 @@ export function snigel(scene, { random, key, sky, rim }) {
     o.rotation.y = random() * 6
   })
 
-  function drawPrices(u) {
-    const prices = u < .25 ? ['1.99', '1.89'] : u < .52 ? ['2.49', '2.39'] : u < .76 ? ['4.99', '4.79'] : ['9.99', '9.89']
-    pg.fillStyle = '#0d1018'; pg.fillRect(0, 0, 256, 320)
-    pg.strokeStyle = '#e1251b'; pg.lineWidth = 8; pg.strokeRect(8, 8, 240, 304)
-    for (const [idx, label, col] of [[0, '95 E10', '#4cff88'], [1, 'DIESEL', '#ffcf4a']]) {
-      const y = 96 + idx * 136
-      pg.fillStyle = '#9aa8bc'; pg.font = '800 26px Inter'; pg.textAlign = 'left'
-      pg.fillText(label, 24, y - 34)
-      pg.fillStyle = col; pg.font = '800 72px Inter'; pg.textAlign = 'center'
-      pg.fillText(prices[idx], 128, y + 32)
-    }
-    priceTex.needsUpdate = true
-  }
-
   return (cam, _id, u, t) => {
     rain(t)
-    drawPrices(u)
     const cx = mix(-5.5, 4.8, ease(u))
     car.position.set(cx, .015 + .01 * sin(t * 28), 2.3)
     car.userData.roll?.(cx)
