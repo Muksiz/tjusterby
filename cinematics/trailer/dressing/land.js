@@ -499,7 +499,7 @@ function homestead(p, env) {
   for (const s of [-0.3, 0.3]) rod(p, steel, 0.012, [24 + s, 2.5, -4], [24 + s, 0.65, -4])
   slab(p, oak, 24, 0.63, -4, 0.75, 0.05, 0.24)
   env.tick.push(flock(p, [-2, 13, -24], 9, { radius: 13, size: 0.4 }))
-  env.tick.push(ducks(p, [1, 0, -43], 7))
+  if (!env.dry) env.tick.push(ducks(p, [1, 0, -43], 7))
 }
 
 // The model town is built at a fiftieth, so the gulls over it are too.

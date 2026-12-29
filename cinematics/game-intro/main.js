@@ -5,7 +5,6 @@ import { MUSIC, cuts, shotAt } from './film/edit.js'
 import { mix } from './film/mix.js'
 import { createReel } from './film/reel.js'
 import { compose } from './film/optics.js'
-import { loadPictures } from '../trailer2/sets/stugan.js'
 import '@fontsource/caveat/700.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/800.css'
@@ -26,14 +25,12 @@ const guests = {
   plant: nightfall,
   jani: nightfall,
   boat: async size => (await import('./film/emsalo.js')).init(size),
+  gemini: async size => (await import('./film/memory.js')).init(size),
   homeDawn: async size => (await import('./film/home.js')).init(size),
 }
 
 export async function init({ width, height, plan }) {
-  await Promise.all([
-    loadPictures(),
-    ...['700 52px Caveat', '500 42px Inter', '800 90px Inter', '600 98px Rubik', '400 120px "Alfa Slab One"'].map(f => document.fonts.load(f)),
-  ])
+  await Promise.all(['700 52px Caveat', '500 42px Inter', '800 90px Inter', '600 98px Rubik', '400 120px "Alfa Slab One"'].map(f => document.fonts.load(f)))
   const canvas = Object.assign(document.createElement('canvas'), { width, height })
   const g = canvas.getContext('2d', { willReadFrequently: true })
   const reel = createReel(width, height)
@@ -78,7 +75,7 @@ export async function init({ width, height, plan }) {
         }
       }
       guest.frame(u, t - s.start, t)
-      if (s.name !== 'jani') {
+      if (!['jani', 'gemini'].includes(s.name)) {
         g.drawImage(guest.renderer.domElement, 0, 0)
         return
       }

@@ -1,6 +1,7 @@
 // Moving double exposures and credits for the opening sequence. Each stencil is
 // drawn in an 800 × 500 field; its camera moves independently of the three.js footage.
 import { curveX, curveY } from './claude.js'
+import { GEM_AT, GEMINI_AT, GEMINI_SECONDS } from './edit.js'
 
 const ink = '#191927'
 const ease = x => Math.min(1, Math.max(0, x)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, x)))
@@ -444,20 +445,17 @@ function geminiOverlay(g, u) {
   grad.addColorStop(1, '#11112400')
   g.fillStyle = grad
   g.fillRect(-640, -360, 1280, 720)
-  const x = 404 - 18 * u, y = 14
-  // After the role, a quick "Googol" stands in the name's place before Gemini locks in.
-  const googolAlpha = ease((u - .20) / .08) * ease((.50 - u) / .14)
-  if (googolAlpha > 0) {
-    g.globalAlpha = googolAlpha
-    googolMark(g, x, y + 31, 86)
-  }
+  // Googol stays over the name, where GEM-1, its strange AI in the game, quickly turns into Gemini.
+  const x = 404 - 18 * u, y = 14, s = u * GEMINI_SECONDS
   g.globalAlpha = roleAlpha(u)
-  lettering(g, 'Kod', x, y - 51, 46, '#ff9792', true)
-  const geminiAlpha = ease((u - .36) / .12) * leave(u)
-  if (geminiAlpha > 0) {
-    g.globalAlpha = geminiAlpha
-    lettering(g, 'Gemini', x, y + 31, 90, '#fff7ed')
-  }
+  lettering(g, 'Kod', x, y - 108, 46, '#ff9792', true)
+  g.globalAlpha = ease((s - .45) / .25) * leave(u)
+  googolMark(g, x, y - 45, 54)
+  const turned = ease((s - GEMINI_AT + .12) / .24)
+  g.globalAlpha = ease((s - GEM_AT + .05) / .15) * (1 - turned)
+  if (g.globalAlpha > 0) lettering(g, 'GEM-1', x, y + 38, 90, '#8fe9ff')
+  g.globalAlpha = turned * leave(u)
+  if (g.globalAlpha > 0) lettering(g, 'Gemini', x, y + 38, 90, '#fff7ed')
   g.globalAlpha = 1
 }
 

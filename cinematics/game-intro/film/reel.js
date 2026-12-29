@@ -13,7 +13,6 @@ import { cockpitHarbour } from './scenes_gta.js'
 import { kervoPrison } from './scenes_gta2.js'
 import { townHall } from './council.js'
 import { crossings, archipelago } from './projects.js'
-import { stugan } from '../../trailer2/sets/stugan.js'
 import { aulan } from '../../trailer2/sets/aulan.js'
 import { ringen } from '../../trailer2/sets/ringen.js'
 
@@ -49,7 +48,6 @@ const locations = new Set([
 
 // Reuse Trailer 2's detailed interior/night sets with self-bounced environment light.
 const trailer2Sets = {
-  stugan: [stugan, 9.5],
   ringen: [ringen, 9],
   // Down the aisle only: cut before the camera swings round to face the crowd.
   aulan: [() => aulan(congregation), 6.75, 0, 3.3],

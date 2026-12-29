@@ -1,8 +1,8 @@
 // The closing title as a place: "Tjusterby Tycoon" in letters as tall as a block of flats on a ridge over the village, on a
 // summer morning. The opening's small town sign, grown out of all proportion. The camera rises from a garden over the roofs
-// and the lake while the letters are raised one by one, then the red word lights its bulbs. For reel.js, built from the
+// and a hay meadow while the letters are raised one by one, then the red word lights its bulbs. For reel.js, built from the
 // trailer's village (trailer/art/hamlet.js). The letters are traced from the film's own fonts, which main.js loads first.
-import { T, PI, node, put, form, rod, drum, finish, oak, instances, bitmap, range, rng, mist, motes, shot, surface, sin, cos } from '../../trailer/art/workshop.js'
+import { T, PI, node, put, form, rod, drum, finish, oak, instances, bitmap, range, rng, mist, shot, surface, sin } from '../../trailer/art/workshop.js'
 import { sceneFor, vapor, birch, pine } from '../../trailer/art/weather.js'
 import { mood } from '../../trailer/art/dream.js'
 import { hamlet } from '../../trailer/art/hamlet.js'
@@ -100,8 +100,8 @@ function height(x, z) {
 // The clearing the sign stands in, felled for it, with a ragged edge.
 const clearing = (x, z) => z > -149 && Math.abs(x) < 50 + 34 * ease((-91 - z) / 15) + 9 * noise2(z * .11, 3, 2) + 5 * sin(x + z)
 
-// The gravel track's middle, in a long bend up from the shore.
-const trackAt = z => -34 + 17 * sin((z + 88) * .062)
+// The gravel track's middle, in a long bend from the village over the meadow and up.
+const trackAt = z => -34 + 17 * sin((z + 88) * (z < -88 ? .062 : .045)) * (z < -88 ? 1 : 1.38)
 
 function hill(p) {
   const land = ground(0x4d6129, 0x74843d, 0x9a8a50)
@@ -112,7 +112,7 @@ function hill(p) {
   const rand = rng(27), spots = []
   while (spots.length < 2700) {
     const x = rand() * 560 - 280, z = -91 - rand() * 125
-    // (thinner at the foot, where the lake's meadow runs into the forest)
+    // (thinner at the foot, where the meadow runs into the forest)
     if (clearing(x, z) || z > -97 && rand() < .7) continue
     spots.push([x, z, (7 + 8 * rand() ** 1.4) * (z > -112 && Math.abs(x) < 95 ? .7 : 1)])
   }
@@ -188,9 +188,9 @@ function hill(p) {
     return new T.Color().setHSL(.87 + .04 * rand(), .55, .42 + .16 * rand())
   }).castShadow = false
   // the track the letters came up by
-  form(p, surface(6, 90, (u, v) => {
-    const z = mix(-146, -87, v), x = trackAt(z) + 3.4 * (u - .5)
-    return [x, height(x, z) + .1, z]
+  form(p, surface(6, 160, (u, v) => {
+    const z = mix(-146, -26, v), x = trackAt(z) + 3.4 * (u - .5)
+    return [x, Math.max(0, height(x, z)) + .1, z]
   }), ground(0x8a785f, 0xa39074, 0x74704a, 2.2))
   const pile = node(p, 44, height(44, -96), -96)
   pile.rotation.y = .3
@@ -198,6 +198,43 @@ function hill(p) {
     drum(pile, oak, 0, .45 + .72 * row, (i + row / 2 - 4) * .84, .42, 9, 'x')
     for (const e of [-1, 1]) drum(pile, 0xe2bd85, 4.51 * e, .45 + .72 * row, (i + row / 2 - 4) * .84, .38, .02, 'x')
   }
+}
+
+// The hay meadow between the village and the ridge: mown in swathes, with bales, a hay barn, tall grass and flowers at its edges.
+function meadow(p) {
+  const rand = rng(61), wide = 62, near = -33, far = -88
+  const mown = ground(0x7f8a3e, 0xa3a452, 0xb5a45c)
+  range(11, i => {
+    const z = mix(near - 3, far + 4, i / 10), swathe = surface(90, 2, (u, v) => {
+      const x = mix(-wide, wide, u) * (1 - .12 * sin(i * 1.7) ** 2)
+      return [x, .03 + .004 * (i % 2), z + 2.1 * (.5 - v) + 1.6 * sin(x * .045 + .4)]
+    })
+    form(p, swathe, mown).castShadow = false
+  })
+  const free = (n, keep) => {
+    const out = []
+    while (out.length < n) {
+      const x = (rand() - .5) * 2.3 * wide, z = mix(near + 4, far - 2, rand())
+      if (Math.abs(x - trackAt(z)) > 2.2 && keep(x, z)) out.push([x, z])
+    }
+    return out
+  }
+  const patchy = (x, z) => noise2(x * .07 + 9, z * .1, 4) > .08
+  const grass = free(26000, (x, z) => rand() < .3 || patchy(x, z))
+  instances(p, new T.ConeGeometry(.09, 1, 3).translate(0, .5, 0), finish(0xffffff, 1), grass.length, (o, i) => {
+    o.position.set(grass[i][0], -.02, grass[i][1])
+    o.scale.setScalar(.25 + .6 * rand())
+    o.rotation.set(.7 * (rand() - .5), 6 * rand(), .7 * (rand() - .5))
+    return new T.Color().setHSL(.17 + .08 * rand(), .45, .16 + .15 * rand())
+  }).castShadow = false
+  const flowers = free(4200, patchy), tints = [0xf4efe2, 0xe9bd35, 0xf4efe2, 0x7d74c4]
+  instances(p, new T.IcosahedronGeometry(.11, 0), finish(0xffffff, 1), flowers.length, (o, i) => {
+    o.position.set(flowers[i][0], .35 + .3 * rand(), flowers[i][1])
+    return new T.Color(tints[Math.floor(4 * rand())])
+  }).castShadow = false
+  for (const [x, z] of [[-6, -47], [9, -58], [27, -50], [-1, -72], [21, -77], [42, -66], [-40, -52], [-47, -76], [51, -80], [12, -41]]) hayBale(p, x, z, 6 * rand()).scale.setScalar(1.6)
+  const barn = cottage(p, 46, -52, false, true)
+  barn.rotation.y = -.5
 }
 
 // ---------- the letters ----------
@@ -276,6 +313,7 @@ function word(p, text, font, { size, squeeze = 1, middle, z, lift, depth, paint,
 export function summerSign() {
   const env = sceneFor('titles'), p = env.set('clear', 'field', 120, 470)
   env.far = 1100
+  env.dry = true
   mood(env, 'golden', .0021)
   // Early sun low over the left shoulder: it lights the letters' faces and draws long shadows over the slope.
   const sun = new T.Vector3(-.8, .46, .56).normalize(), U = env.sky.uniforms
@@ -307,7 +345,8 @@ export function summerSign() {
   hill(p)
   for (const [x, z, h] of [[-58, -94, 11], [-49, -97, 9], [47, -95, 12], [66, -96, 10], [-74, -92, 12], [32, -92, 8]]) birch(p, x, z, h, { color: [.09, .24, .06], vary: .03 }).position.y = height(x, z)
   for (const [x, z, h] of [[-66, -108, 15], [69, -118, 16], [-70, -124, 14]]) pine(p, x, z, h).position.y = height(x, z)
-  // cows and bales on the meadow under the sign
+  meadow(p)
+  // cows and bales on the slope under the sign
   for (const [x, z, a, i] of [[-12, -98, .7, 1], [-5, -101, 2.1, 2], [-16, -104, -.6, 3], [2, -97, 1.4, 1], [26, -96, -1.9, 2]]) {
     const animal = node(p, x, height(x, z), z)
     animal.rotation.y = a
@@ -331,7 +370,7 @@ export function summerSign() {
   put(y.letter.parent, bensa.root, (y.box.min.x + .15) * y.size * y.squeeze - y.wide / 2, y.base + y.box.max.y * y.size - .1, .9)
   bensa.root.scale.setScalar(5.5)
 
-  // morning mist on the lake and along the forest's foot, smoke from two chimneys, gulls the letters have put to flight
+  // morning mist on the meadow and along the forest's foot, smoke from two chimneys, gulls the letters have put to flight
   const wisps = range(16, i => mist(p, 0xf6f1ea, -80 + 10.5 * i, .9 + .5 * sin(i * 5), -82 + 13 * sin(i * 2.3), 34 + 9 * sin(i * 3), 3.2 + sin(i * 7), .17 + .05 * sin(i * 4)))
   for (const [x, z, w] of [[-120, -100, 90], [125, -104, 100], [-150, -150, 120], [160, -160, 120], [0, -230, 260]]) mist(p, 0xffe9d2, x, height(x, z) + 7, z, w, 15, .3)
   vapor(env, [-14.4, 9.2, -15.5], 5, 0xf0e6dc, .05)
@@ -341,13 +380,18 @@ export function summerSign() {
   // earth and needles thrown up where a letter comes to stand
   const all = [...letters, ...script], glow = new T.Color(0xffd890), dead = new T.Color(0x6b4a35)
   let now = 0
-  const dust = motes(p, 0xd9c6a4, 5.5, 630, i => {
-    const l = all[i % all.length], a = now - l.at - RAISE * .9 - .02 * (i % 4), r = i * 2.399
-    if (a < 0 || a > 1.1) return [0, -80, 0]
-    const out = (3 + i % 7) * (1 - Math.exp(-3 * a))
-    return [l.x + out * cos(r) + l.wide * .4 * sin(i * 7), l.foot + .4 + (1 + i % 5) * a * 1.5 - 3 * a * a, l.z + 1 + Math.abs(out * sin(r)) * .6]
-  })
-  p.children.at(-1).material.opacity = .3
+  const puffs = all.flatMap(l => range(5, i => ({ l, i, sprite: mist(p, 0x8f7a56, 0, 0, 0, 1, 1, 0) })))
+  const dust = () => {
+    for (const { l, i, sprite } of puffs) {
+      const a = (now - l.at - RAISE * .9 - .03 * i) / 1.3, on = a > 0 && a < 1
+      sprite.visible = on
+      if (!on) continue
+      const open = 1 - (1 - a) ** 3, size = (4 + i % 3) * (.5 + open)
+      sprite.position.set(l.x + (i / 4 - .5) * l.wide * (.8 + .7 * open), l.foot + 1 + (1.5 + i % 2) * open, l.z + 3 + open)
+      sprite.scale.set(size * 1.5, size, 1)
+      sprite.material.opacity = .26 * Math.min(1, a * 10) * (1 - a) ** 1.5
+    }
+  }
   env.animate = (cam, u, t) => {
     const s = now = u * LENGTH
     live(t)

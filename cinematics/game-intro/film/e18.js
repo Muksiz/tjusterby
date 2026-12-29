@@ -208,11 +208,6 @@ export function e18(scene, { random, key, sky, rim, renderer, onDrop }) {
   beam.position.set(2.3, .7, 0)
   beam.target.position.set(18, .9, 3.4)
   exterior.add(beam, beam.target)
-  // Fine winter road spray kicking up behind the Supra's rear tyres!
-  const spray = motes(exterior, 0xd8e8ff, .12, 220, (i, t) => {
-    const f = ((i * .037 + t * 4.5) % 1), side = i % 2 ? .72 : -.72
-    return [-1.8 - f * 5.2, .12 + f * (.68 + .25 * sin(i * 5)), side + (sin(i * 11) * .32 * f)]
-  })
   // Two quick flashes while closing on the red Volvo, before drawing level with it at t = 2.47.
   const flash = t => Math.max(...[1.95, 2.24].map(at => Math.min(1, Math.max(0, (.065 - Math.abs(t - at)) / .025))))
   return (cam, id, u) => {
@@ -229,7 +224,6 @@ export function e18(scene, { random, key, sky, rim, renderer, onDrop }) {
     pool.visible = high > 0
     beam.intensity = 520 * high
     for (const wheel of wheels) wheel.userData.spin.rotation.z = -d / wheelRadius
-    spray(t)
     // Supra overtakes in the left (+X passing) lane at z = -1.85.
     const sz = -1.85 + .18 * Math.sin(t * 2)
     exterior.position.set(0, .009 + .004 * Math.sin(d * .48), sz)

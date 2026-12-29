@@ -25,6 +25,7 @@ export function lake(env, p, x, z, w, d) {
   return water
 }
 
+// `env.dry` leaves out the lake, with its jetty and boat.
 export function hamlet(env, p) {
   lane(
     p,
@@ -63,11 +64,12 @@ export function hamlet(env, p) {
     const h = house(p, x, z, i, k === 2)
     h.rotation.y = a
   })
-  lake(env, p, 2, -58, 52, 25)
+  if (!env.dry) {
+    lake(env, p, 2, -58, 52, 25)
+    jetty(p, -5, -39, 18).rotation.y = 0.15
+    skiff(p, -8, -38.6, 0x6b7a7c).rotation.y = 1.3
+  }
   logSauna(p, -9, -30).rotation.y = 2.8
-  jetty(p, -5, -39, 18).rotation.y = 0.15
-  const boat = skiff(p, -8, -38.6, 0x6b7a7c)
-  boat.rotation.y = 1.3
   granite(p, -22, -31, 6, 1.6, 3)
   granite(p, 9, -31, 4.6, 1.1, 5)
   granite(p, 12.5, -5.5 + 5, 2.6, 0.7, 7)

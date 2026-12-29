@@ -44,13 +44,17 @@ const cut = [
   [89.48, 'ville', 'Ville overtakes'],
   [91.33, 'jump', 'Over the tractors'],
   [94.61, 'airliner', 'First flight to Tel Aviv'],
-  [96.47, 'gemini', 'Gemini · Kod', 'stugan'],
+  [96.47, 'gemini', 'Gemini · Kod'],
   [99.72, 'homeDawn', 'Morning at home'],
   [101.57, 'titles', 'Tjusterby Tycoon'],
 ]
 export const cuts = cut.map(([cue, name, label, scene = name, part = 1], i) => ({
   start: time(cue), end: cut[i + 1] ? time(cut[i + 1][0]) : END, name, label, scene, part,
 }))
+// In Gemini's credit GEM-1 comes on the second beat and turns into Gemini on the third, in seconds from the cut.
+export const GEM_AT = .93, GEMINI_AT = 1.385
+const GEMINI = cuts.find(c => c.name === 'gemini')
+export const GEMINI_SECONDS = GEMINI.end - GEMINI.start
 // The jump's own clock, in seconds: full speed up the ramp, easing to about a third of it in the air.
 const SLOW_AT = 1, EASE = .5, SLOW = .35
 export const JUMP = cuts.find(c => c.name === 'jump')
