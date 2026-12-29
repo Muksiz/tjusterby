@@ -10,7 +10,7 @@ import { airliner } from './spectacle.js'
 import { snowplough, hax, snigel } from './scenes_road.js'
 import { homeDawn } from './scenes_world.js'
 import { cockpitHarbour } from './scenes_gta.js'
-import { jettyDeal, kervoPrison } from './scenes_gta2.js'
+import { kervoPrison } from './scenes_gta2.js'
 import { townHall, frontPage } from './council.js'
 import { crossings, archipelago } from './projects.js'
 import { stugan } from '../../trailer2/sets/stugan.js'
@@ -28,13 +28,12 @@ register(hax, 'hax')
 register(snigel, 'snigel')
 register(homeDawn, 'homeDawn')
 register(cockpitHarbour, 'cockpitHarbour')
-register(jettyDeal, 'jettyDeal')
 register(kervoPrison, 'kervoPrison')
 register(townHall, 'council offer dinner')
 register(frontPage, 'paper')
 register(crossings, 'depot edvin jump express ville')
 register(e18, 'running rush titles')
-register(bensa, 'bensa console')
+register(bensa, 'console')
 register(winner, 'winner')
 register(abyss, 'abyss')
 register(archipelago, 'island coast radio')

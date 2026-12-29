@@ -11,7 +11,7 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   The music runs continuously from the studio card past the first chorus through the closing title.
 - The montage runs in six parts: the drive in (Supra, Claude, Googol), Tjusterby by road and rail (the village,
   the snowplough, Borgå, Snigel, the convoy, Hax), out to sea (up to Eagle S), the night (Nightfall, Bensa's alarm), the
-  family's business (from the 103 € note through the award and the briefcase to Kervo prison) and the escape (Ville's
+  family's business (from the 103 € note through the award and the jetty on Emsalö to Kervo prison) and the escape (Ville's
   jump, the flight, the morning, the title). From the village on, every cut falls on a beat of the recording, which
   drifts by a few hundredths around .455 s a beat: measure it, don't count bars.
   Erik's, Edvin's, Jerry's and Jani's credits start 33 beats (15 s) apart.
@@ -52,7 +52,7 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   which slows to about a third in the air. The Radio Gupi mast rises over flooded Hammars. `film/scenes_road.js` adds the winter snowplough, the wheel coming off at
   Hax and the midnight refuel at Snigel. `film/scenes_world.js` adds the house at dawn.
   `film/scenes_gta.js` stages the harbour flyby. `film/scenes_gta2.js` stages the
-  jetty deal and Kervo prison yard. `film/spectacle.js` adds the takeoff at Hindhår International.
+  Kervo prison yard. `film/spectacle.js` adds the takeoff at Hindhår International.
 - `film/emsalo.js` films the game's own cabin place on Emsalö (`src/world/cabin/`): the jetty, the moored boat and
   Sköldvik across the strait at sunset. `main.js` builds it for the `boat` shot only.
 - For the refinery aerial, `main.js` loads Nightfall on demand and renders its `plant` camera range directly

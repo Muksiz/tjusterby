@@ -1,7 +1,6 @@
-// The deal and the prison yard for the opening montage.
-// - `jettyDeal`: Sunlit Borgå riverfront jetty handshake in front of Old Porvoo's red storehouses
+// The prison yard for the opening montage.
 // - `kervoPrison`: Deadpan golden-hour Kervo Fängelse yard stinger after the title card
-import { T, PI, node, form, slab, drum, oval, rod, finish, lit, mist, shot, type, mix, sin } from '../../trailer/art/workshop.js'
+import { T, PI, node, form, slab, oval, rod, finish, lit, mist, shot, type, mix, sin } from '../../trailer/art/workshop.js'
 import { birch } from '../../trailer/art/trees.js'
 import { contact } from './shadow.js'
 
@@ -36,65 +35,6 @@ function figure(parent, { shirt = 0x3a526e, pants = 0x262a34, skin = 0xd29c78, h
   slab(armL, sMat, 0, -.21, 0, .1, .44, .1, .03)
   slab(armR, sMat, 0, -.21, 0, .1, .44, .1, .03)
   return { g, head, armL, armR }
-}
-
-// Jetty Handshake / Shady Local Deal at Borgå Riverfront
-export function jettyDeal(scene, { key, sky, rim }) {
-  scene.background = new T.Color(0x6fa8dc)
-  scene.fog = new T.FogExp2(0xb8d4e8, .0055)
-  key.color.setHex(0xfff0d2)
-  key.intensity = 2.5
-  key.position.set(24, 34, 22)
-  rim.color.setHex(0x9ed8ff)
-  rim.intensity = 1.0
-  sky.intensity = 1.2
-
-  // Sparkling Borgå å river + Old Porvoo's iconic red wooden riverside storehouses on the opposite bank!
-  slab(scene, finish(0x1f5a74, .18, .32), 0, -.12, -16, 220, .2, 160)
-  slab(scene, finish(0x4f723c, .92), 0, .5, -44, 220, 1.8, 42)
-  for (let i = -4; i <= 4; i++) {
-    const x = i * 9.5, h = 5.4 + (i % 2) * 1.4
-    slab(scene, finish(0x9c2e26, .82), x, h / 2, -26, 7.8, h, 7.5)
-    form(scene, new T.ConeGeometry(6.2, 3.2, 4).rotateY(PI / 4), finish(0x2a2528, .85), x, h + 1.6, -26)
-    for (const dx of [-2.0, 2.0]) slab(scene, finish(0xf0ece0, .7), x + dx, h * .55, -22.2, 1.1, 1.4, .12)
-  }
-  // White Borgå Cathedral grounded on its green hill behind the red storehouses!
-  slab(scene, finish(0x446632, .92), -6, 3.2, -40, 26, 5.2, 18)
-  slab(scene, finish(0xf2efe6, .8), -6, 9.2, -40, 12, 8.2, 10)
-  form(scene, new T.ConeGeometry(9.2, 6.2, 4).rotateY(PI / 4), finish(0x26242a, .8), -6, 16.4, -40)
-
-  // Weathered timber jetty & moored motorboat in foreground.
-  const jetty = node(scene, 0, .35, 1.2)
-  slab(jetty, finish(0x886c52, .9), 0, 0, 0, 7.6, .22, 3.4)
-  for (const x of [-3.4, 0, 3.4]) for (const z of [-1.4, 1.4]) drum(jetty, finish(0x4a3d32, .9), x, -.8, z, .16, 1.6)
-  // Docked blue-and-white boat moored alongside the jetty.
-  const boat = node(scene, 2.4, .12, -2.5)
-  slab(boat, finish(0xf2f4f5, .35), 0, .4, 0, 6.2, .9, 2.2, .22)
-  slab(boat, finish(0x1f6aa6, .35), 0, .62, 0, 6.25, .28, 2.24)
-  slab(boat, finish(0x203442, .2), -.6, 1.25, 0, 2.2, .9, 1.7)
-
-  // Two local characters shaking hands on the jetty (hi-vis contractor + shady cap buddy with brown briefcase)!
-  const left = figure(jetty, { shirt: 0x2c4258, pants: 0x252830, vest: true, cap: 0xf0b822 })
-  left.g.position.set(-.52, .12, .15)
-  left.g.rotation.y = PI / 2 - .15
-  const right = figure(jetty, { shirt: 0x3b2c32, pants: 0x1e2228, cap: 0x8e242a })
-  right.g.position.set(.52, .12, .15)
-  right.g.rotation.y = -PI / 2 + .15
-  // Crisp brown briefcase held by the shady buddy!
-  slab(right.g, finish(0x7c4a26, .6), -.26, .76, .08, .09, .34, .46, .02)
-  slab(right.g, finish(0xd8b262, .4, .5), -.26, .95, .08, .04, .06, .14)
-
-  return (cam, _id, u, t) => {
-    boat.position.y = .12 + .06 * sin(t * 2.2)
-    boat.rotation.z = .025 * sin(t * 1.9)
-    // Energetic double-pump handshake right in the middle of the frame!
-    const pump = .18 * sin(t * 11)
-    left.armR.rotation.x = -1.1 + pump
-    right.armL.rotation.x = -1.1 - pump
-    left.head.rotation.x = .08 * sin(t * 5.5)
-    right.head.rotation.x = -.08 * sin(t * 5.5)
-    shot(cam, [mix(-1.1, .9, u), mix(1.65, 1.85, u), mix(4.2, 3.6, u)], [0, 1.48, -.4], 40)
-  }
 }
 
 // Kervo Fängelse Golden-Hour Stinger
