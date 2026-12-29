@@ -392,14 +392,15 @@ function googol(p, env) {
   drum(priority, steel, 0, 1, -.065, .045, 2)
   const plate = node(priority, 0, 2.15, 0)
   plate.rotation.z = PI / 4
-  slab(plate, steel, 0, 0, 0, .9, .9, .03)
+  slab(plate, steel, 0, 0, 0, .88, .88, .03)
   const map = bitmap(256, 256, g => {
     for (const [inset, colour] of [[0, '#101417'], [8, '#fff'], [31, '#101417'], [35, '#ffcf00']]) {
       g.fillStyle = colour
       g.fillRect(inset, inset, 256 - 2 * inset, 256 - 2 * inset)
     }
   })
-  form(plate, new T.PlaneGeometry(.9, .9), finish(0xffffff, .7, 0, { map }), 0, 0, .018)
+  // (well clear of the plate: at a distance the depth buffer cannot tell millimetres apart)
+  form(plate, new T.PlaneGeometry(.9, .9), finish(0xffffff, .7, 0, { map, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), 0, 0, .055)
   for (let i = 0; i < 18; i++) {
     const x = -50 + i * 3 + (i > 8 ? 30 : 0)
     const { car } = auto(p, i, i % 4 === 3 ? 'golf' : 'saloon')

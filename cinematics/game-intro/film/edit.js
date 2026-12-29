@@ -26,9 +26,8 @@ const cut = [
   [49.95, 'skerries', 'Out to sea'],
   [54.20, 'jerry', 'Jerry · Trafik', 'traffic'],
   [57.30, 'snigel', 'Snigel midnight refuel'],
-  [59.00, 'phoneNeon', 'Neon night'],
-  [61.65, 'cruise', 'Kreppelby'],
-  [64.45, 'gpt', 'GPT · Film', 'abyss'],
+  [59.84, 'phoneNeon', 'Neon night'],
+  [63.53, 'gpt', 'GPT · Film', 'abyss'],
   [67.40, 'ringen', 'The night shift'],
   [68.65, 'styrelse', 'The boardroom'],
   [69.85, 'council', 'The family reconvenes'],
@@ -51,7 +50,7 @@ const cut = [
   [107.68, 'lighthouse', 'Finnish skerries lighthouse'],
   [109.63, 'homeDawn', 'Morning at home'],
   [111.38, 'gemini', 'Gemini · Kod', 'stugan'],
-  [114.53, 'titles', 'Tjusterby Tycoon', 'cruise'],
+  [114.53, 'titles', 'Tjusterby Tycoon'],
 ]
 export const cuts = cut.map(([cue, name, label, scene = name, part = 1], i) => ({
   start: time(cue), end: cut[i + 1] ? time(cut[i + 1][0]) : END, name, label, scene, part,

@@ -7,8 +7,11 @@ import { oldCar } from '../../trailer/art/oldcars.js'
 import { forFilm } from '../../trailer/art/gameModel.js'
 import { supraCar } from '../../../src/assets/vehicles/supra.js'
 import { contact } from './shadow.js'
+import { cameraRun, titleSign, SUPRA_SPEED } from './finale.js'
+import { cuts } from './edit.js'
 
 const OPP_Z = -19.2 // Centre of the oncoming (-X) two-lane carriageway across the median.
+const TITLES = cuts.find(c => c.name === 'titles').start
 
 export function e18(scene, { random, key, sky, rim }) {
   scene.background.setHex(0x1e2b4a)
@@ -81,32 +84,33 @@ export function e18(scene, { random, key, sky, rim }) {
       o.rotation.y = random() * 6
     })
   }
-  const flakes = motes(scene, 0xbcd6ff, .043, 1700, (i, t) => [
+  const away = [0, -60, 0]
+  const flakes = motes(scene, 0xbcd6ff, .043, 1700, (i, t) => t === null ? away : [
     (i * 3.173 + 300 - t * 52) % 46 - 30, (i * .71 + 12 - t) % 8, i * 5.812 % 26 - 15,
   ])
   // Warm lamps every 56 m on the right verge.
-  const color = 0xffae65, z = 4.8, arm = 1.8
+  const color = 0xffae65, z = 4.8, arm = 1.8, row = node(road), roadside = node(road)
   for (let i = -7; i <= 11; i++) {
     const x = 28 * i
     if (i % 2 === 0) {
-      slab(road, 0x838690, x, 4.2, z, .13, 8.4, .13)
-      slab(road, 0x838690, x, 8.4, (z + arm) / 2, .15, .12, z - arm)
-      slab(road, lit(color, 3), x, 8.33, arm, 1.2, .14, .46)
-      mist(road, color, x, 8.22, arm, 6, 4, .76)
+      slab(row, 0x838690, x, 4.2, z, .13, 8.4, .13)
+      slab(row, 0x838690, x, 8.4, (z + arm) / 2, .15, .12, z - arm)
+      slab(row, lit(color, 3), x, 8.33, arm, 1.2, .14, .46)
+      mist(row, color, x, 8.22, arm, 6, 4, .76)
     }
     // Distant lamp row along the oncoming carriageway so the far highway reads at night.
     const oz = OPP_Z + 4.8
-    slab(road, 0x737782, x + 14, 4.2, oz, .12, 8.4, .12)
-    slab(road, lit(0xffb46e, 2.5), x + 14, 8.33, OPP_Z + 1.8, 1.1, .14, .44)
-    mist(road, 0xffb46e, x + 14, 8.22, OPP_Z + 1.8, 5.5, 3.6, .62)
+    slab(row, 0x737782, x + 14, 4.2, oz, .12, 8.4, .12)
+    slab(row, lit(0xffb46e, 2.5), x + 14, 8.33, OPP_Z + 1.8, 1.1, .14, .44)
+    mist(row, 0xffb46e, x + 14, 8.22, OPP_Z + 1.8, 5.5, 3.6, .62)
   }
   // Only the closest lamp needs to illuminate the paint.
   const lamp = light(scene, color, 88, 0, 6.2, arm)
   // Roadside green E18 sign on the right verge (+Z), facing -X toward approaching +X traffic.
   {
     const x = 186, sz = 6.2
-    for (const dz of [-.95, .95]) slab(road, 0x9197a2, x, 1.9, sz + dz, .14, 3.8, .14)
-    const sign = node(road, x, 3.35, sz)
+    for (const dz of [-.95, .95]) slab(roadside, 0x9197a2, x, 1.9, sz + dz, .14, 3.8, .14)
+    const sign = node(roadside, x, 3.35, sz)
     sign.rotation.y = -Math.PI / 2 // Front (+Z local) faces -X (toward approaching +X traffic).
     const board = type(sign, 'E18', 2.8, 1.65, 0, 0, .1, '#fff', '#00694d')
     board.material.emissiveMap = board.material.map
@@ -165,7 +169,46 @@ export function e18(scene, { random, key, sky, rim }) {
   exterior.add(beam, beam.target)
   // Two quick flashes while closing on the red Volvo, before drawing level with it at t = 2.47.
   const flash = t => Math.max(...[1.95, 2.24].map(at => Math.min(1, Math.max(0, (.065 - Math.abs(t - at)) / .025))))
-  return (cam, id, u) => {
+  // The end: the Supra pulls away towards the dark sign, drives beneath it as it lights up, and the camera falls back.
+  const FROM = 16, SIGN = FROM + 92 // (where the snowbanks are low)
+  let title
+  const lerp = T.MathUtils.lerp, smooth = k => T.MathUtils.smoothstep(k, 0, 1)
+  const storm = motes(scene, 0xcfe0ff, .1, 2600, (i, [s, run] = []) => s === undefined ? away : [
+    ((i * 7.133 - run) % 74 + 74) % 74 - 8, ((i * 1.317 - s * 1.7) % 19 + 19) % 19, (i * 3.77 + 1.2 * Math.sin(s + i)) % 56 - 28,
+  ])
+  storm()
+  function finale(cam, s) {
+    title ??= titleSign(scene, road, SIGN)
+    const run = cameraRun(s), d = FROM + run, sign = SIGN - d
+    scene.background.setHex(0x0a1029)
+    scene.fog.color.setHex(0x111a38)
+    scene.fog.density = .0105
+    key.intensity = .1
+    rim.intensity = .55
+    sky.intensity = .34
+    lamp.intensity = 0
+    row.visible = roadside.visible = false
+    road.position.x = -d
+    flakes(null)
+    storm([s, run])
+    beam.intensity = 0
+    pool.visible = false
+    title.update(s)
+    const x = SUPRA_SPEED * s - run
+    for (const wheel of wheels) wheel.userData.spin.rotation.z = -SUPRA_SPEED * s / wheelRadius
+    exterior.position.set(x, .012, -1.85 + .16 * Math.sin(s * 2.4))
+    exterior.rotation.y = -.01 * Math.cos(s * 2.4)
+    traffic.forEach((other, i) => {
+      const n = Math.floor(i / 2), opposite = i % 2
+      other.position.set(opposite ? 90 + 62 * n - 30 * s - run : 58 + 40 * n + 25 * s - run, .012, opposite ? (i % 4 === 1 ? OPP_Z + 1.85 : OPP_Z - 1.85) : 1.85)
+      other.rotation.y = opposite ? Math.PI : 0
+      other.userData.roll?.(25 * s)
+    })
+    const back = smooth(s / 2.3), shake = (1 - back) * (.012 * Math.sin(17 * s) + .006 * Math.cos(37 * s))
+    shot(cam, [-7.4, lerp(1.25, 3.1, back) + shake, lerp(.5, -1.1, back)], [sign, lerp(3.2, 7.4, back), lerp(-1.4, -1.6, back)], lerp(46, 42, back), .02 * (1 - back))
+  }
+  return (cam, id, u, now) => {
+    if (id === 'titles') return finale(cam, now - TITLES)
     const side = id === 'running'
     const t = (side ? 0 : 1.84) + 1.82 * u
     const d = 43 * t + 2.5 * t * t

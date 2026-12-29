@@ -5,7 +5,6 @@ import { sequence } from '../../trailer/reels/index.js'
 import { bensa, winner, abyss, congregation } from './cast.js'
 import { T, rng } from '../../trailer/art/workshop.js'
 import { release } from '../../lib/picture.js'
-import { motorway } from './motorway.js'
 import { claudeHill } from './claude.js'
 import { airliner } from './spectacle.js'
 import { snowplough, hax, snigel } from './scenes_road.js'
@@ -22,7 +21,6 @@ const sets = new Map()
 function register(make, names) {
   for (const id of names.split(' ')) sets.set(id, make)
 }
-register(motorway, 'tailLights sprockets negative cruise home')
 register(claudeHill, 'claudeHill')
 register(airliner, 'airliner')
 register(snowplough, 'snowplough')
@@ -37,7 +35,7 @@ register(kervoPrison, 'kervoPrison')
 register(townHall, 'council offer dinner')
 register(frontPage, 'paper')
 register(crossings, 'depot edvin jump express ville')
-register(e18, 'running rush')
+register(e18, 'running rush titles')
 register(bensa, 'bensa console')
 register(winner, 'winner')
 register(abyss, 'abyss')

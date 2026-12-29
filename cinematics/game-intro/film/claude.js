@@ -11,12 +11,19 @@ const ease = x => {
   return c * c * (3 - 2 * c)
 }
 
-// Round the join over eight metres. The ramp has zero slope on the flat
-// and unit slope where it meets the original exponential at x = 4.
-const K = .106, A = .24
-const ramp = x => x >= 4 ? x : Math.max(0, x + 4) ** 2 / 16
-export const hillY = x => A * Math.expm1(K * ramp(x))
-export const hillSlope = x => A * K * Math.exp(K * ramp(x)) * T.MathUtils.clamp((x + 4) / 8, 0, 1)
+// The graph optics.js draws, in centred 1280 × 720 coordinates. Constant horizontal
+// speed lets the increasing slope accelerate the dot right up to the cut.
+const LEFT = -510, WIDE = 1015, BASE = 228, TALL = 515, RATE = 4.8
+export const curveX = s => LEFT + s * WIDE
+export const curveY = s => BASE - TALL * Math.expm1(RATE * s) / Math.expm1(RATE)
+
+// The road is that same exponential in metres, at the scale the side-on camera sees it, so its centre line
+// lies under the drawn curve all the way through the dissolve.
+const DISTANCE = 48, FOV = 32, START = -4
+const METRES_PER_PIXEL = DISTANCE * Math.tan(FOV / 2 * Math.PI / 180) / 360
+const SPAN = WIDE * METRES_PER_PIXEL, K = RATE / SPAN, A = TALL * METRES_PER_PIXEL / Math.expm1(RATE)
+export const hillY = x => A * Math.expm1(K * (x - START))
+export const hillSlope = x => A * K * Math.exp(K * (x - START))
 
 // The Claude Code CLI pixel mascot ("Clawd") built in crisp terracotta voxels,
 // seated cleanly inside the closed cabin (no arms on the wheel) so you catch a
@@ -65,9 +72,9 @@ function encloseCar(car) {
   rear.rotation.z = -.52
 }
 
-// Extruded ribbon along the exponential curve (x from -16 to 44) for both road surface and hill flank.
+// Extruded ribbon along the exponential curve (x from -26 to 64) for both road surface and hill flank.
 function buildHill(scene, random) {
-  const segs = 120, x0 = -16, x1 = 44
+  const segs = 180, x0 = -26, x1 = 64
   const roadPos = [], roadIdx = []
   const hillPos = [], hillIdx = []
   const rw = 4.6, hw = 42
@@ -102,15 +109,15 @@ function buildHill(scene, random) {
   const railMat = lit(0xd97757, 2.2)
   for (const s of [-1, 1]) {
     const pts = []
-    for (let i = 0; i <= 90; i++) {
-      const x = x0 + (x1 - x0) * (i / 90)
+    for (let i = 0; i <= 140; i++) {
+      const x = x0 + (x1 - x0) * (i / 140)
       pts.push(new T.Vector3(x, hillY(x) + .09, s * 4.2))
     }
     const curve = new T.CatmullRomCurve3(pts)
-    form(scene, new T.TubeGeometry(curve, 110, .09, 6), railMat)
+    form(scene, new T.TubeGeometry(curve, 280, .09, 6), railMat)
   }
-  instances(scene, new T.BoxGeometry(1.9, .03, .16), lit(0xffcfb3, 1.5), 32, (o, i) => {
-    const x = -12 + i * 1.75
+  instances(scene, new T.BoxGeometry(1.9, .03, .16), lit(0xffcfb3, 1.5), 42, (o, i) => {
+    const x = -22 + i * 1.75
     o.position.set(x, hillY(x) + .05, 0)
     o.rotation.z = Math.atan(hillSlope(x))
   })
@@ -164,8 +171,8 @@ export function claudeHill(scene, { random, key, sky, rim }) {
 
   return (cam, _id, u, t) => {
     sparks(t)
-    // Car accelerates from x = -4 up the steepening exponential hill to x = 39.
-    const x = mix(-4, 39, u ** 1.08)
+    // The car keeps the dot's place on the curve.
+    const x = START + SPAN * u
     // The front axle starts climbing before the rear. Project the wheelbase
     // onto the road's horizontal axis and ride the chord between the tyres.
     const dx = halfBase / Math.hypot(1, hillSlope(x))
@@ -181,26 +188,18 @@ export function claudeHill(scene, { random, key, sky, rim }) {
 
     // First half: close 3/4 tracking shot showing the Claude Code mascot driving up the hill.
     // Second half: pull wide & side-on into an exponential-curve profile as the 2D graph takes over.
-    // Finish side-on before the dissolve. Frame the centre of the car at
+    // Finish side-on before the dissolve. Hold the road under the car at
     // the dot's exact screen coordinates throughout the overlap.
     const pull = ease((u - .26) / .26)
-    const distance = 48
-    const metresPerPixel = distance * Math.tan(16 * Math.PI / 180) / 360
-    const wideX = x - curveX(u) * metresPerPixel
-    const wideY = y + .72 + curveY(u) * metresPerPixel
+    const wideX = x - curveX(u) * METRES_PER_PIXEL
+    const wideY = hillY(x) + curveY(u) * METRES_PER_PIXEL
     // Interpolate distance logarithmically and move the aim with the dolly.
-    const farZ = distance + car.position.z
-    const camZ = 5.1 * (farZ / 5.1) ** pull
-    const dolly = (camZ - 5.1) / (farZ - 5.1)
+    const camZ = 5.1 * (DISTANCE / 5.1) ** pull
+    const dolly = (camZ - 5.1) / (DISTANCE - 5.1)
     const camX = mix(x + 1.65, wideX, dolly)
     const camY = mix(y + 1.55, wideY, dolly)
     const lookX = mix(x + .5, wideX, dolly)
     const lookY = mix(y + 1.14, wideY, dolly)
-    shot(cam, [camX, camY, camZ], [lookX, lookY, 0], mix(41, 32, pull), mix(-.03, 0, pull))
+    shot(cam, [camX, camY, camZ], [lookX, lookY, 0], mix(41, FOV, pull), mix(-.03, 0, pull))
   }
 }
-
-// The graph uses centred 1280 × 720 coordinates. Constant horizontal
-// speed lets the increasing slope accelerate the dot right up to the cut.
-export const curveX = s => -510 + s * 1015
-export const curveY = s => 228 - 515 * Math.expm1(4.8 * s) / Math.expm1(4.8)

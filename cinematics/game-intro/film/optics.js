@@ -1,7 +1,6 @@
 // Moving double exposures and credits for the opening sequence. Each stencil is
 // drawn in an 800 × 500 field; its camera moves independently of the three.js footage.
 import { curveX, curveY } from './claude.js'
-import { TITLE_CARDS } from './titles.js'
 
 const ink = '#191927'
 const ease = x => Math.min(1, Math.max(0, x)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, x)))
@@ -219,7 +218,7 @@ const portraits = {
 }
 
 // Grade the moving plate before compositing it through the holes in the backdrop.
-let plate, stencil, titleBuf
+let plate, stencil
 function tinted(frame, mid, light, t) {
   plate ??= document.createElement('canvas').getContext('2d')
   if (plate.canvas.width !== frame.width || plate.canvas.height !== frame.height) {
@@ -556,95 +555,6 @@ function phoneNeonOverlay(g, u, t) {
   g.restore()
 }
 
-// Neon-rimmed title reveal: outlines trace in electric sunset magenta/cyan, then
-// fill with a northern-lights & spruce-treeline gradient inside "TJUSTERBY".
-function drawTitleCard(g, u) {
-  g.fillStyle = 'rgba(11,10,30,.66)'
-  g.fillRect(-640, -360, 1280, 720)
-  const [town, game] = TITLE_CARDS[1].split(' ')
-  const size = 176 + u * 15
-  const fillAlpha = ease((u - .22) / .34)
-  const rimAlpha = ease(u / .18)
-
-  // Render the filled TJUSTERBY wordmark into an offscreen buffer so the spruce treeline
-  // and Nordic sunset/aurora gradient clip cleanly inside the letters.
-  titleBuf ??= Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }).getContext('2d')
-  const tg = titleBuf
-  tg.save()
-  tg.globalCompositeOperation = 'source-over'
-  tg.setTransform(1, 0, 0, 1, 0, 0)
-  tg.clearRect(0, 0, 1280, 720)
-  tg.translate(640, 360)
-  tg.rotate(-.075)
-  tg.save()
-  tg.translate(0, -32)
-  tg.scale(.75, 1)
-  tg.textAlign = 'center'
-  tg.textBaseline = 'middle'
-  tg.font = '400 ' + size + 'px "Alfa Slab One"'
-  tg.fillStyle = '#fff'
-  tg.fillText(town, 0, 0)
-  tg.globalCompositeOperation = 'source-in'
-  // Nordic aurora + golden sunset gradient inside the letters!
-  const grad = tg.createLinearGradient(0, -105, 0, 95)
-  grad.addColorStop(0, '#5ef2c8')
-  grad.addColorStop(.28, '#ffe69e')
-  grad.addColorStop(.62, '#ff8e72')
-  grad.addColorStop(1, '#582552')
-  tg.fillStyle = grad
-  tg.fillRect(-720, -140, 1440, 280)
-  // Switch to source-atop so the spruce silhouettes paint inside the letters without erasing them!
-  tg.globalCompositeOperation = 'source-atop'
-  tg.fillStyle = '#1b1430'
-  for (let x = -640; x <= 640; x += 34) {
-    const h = 22 + ((Math.abs(x * 17) % 27))
-    tg.beginPath()
-    tg.moveTo(x - 16, 86)
-    tg.lineTo(x, 86 - h)
-    tg.lineTo(x + 16, 86)
-    tg.closePath()
-    tg.fill()
-  }
-  tg.restore()
-  tg.globalCompositeOperation = 'source-over'
-  tg.restore()
-
-  // Composite filled wordmark once phase 2 kicks in.
-  if (fillAlpha > .01) {
-    g.save()
-    g.globalAlpha = fillAlpha
-    g.drawImage(tg.canvas, -640, -360, 1280, 720)
-    g.restore()
-  }
-
-  // Electric neon rim outline around TJUSTERBY + glowing coral script "Tycoon".
-  g.save()
-  g.rotate(-.075)
-  if (rimAlpha > .01) {
-    g.save()
-    g.translate(0, -32)
-    g.scale(.75, 1)
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    g.font = '400 ' + size + 'px "Alfa Slab One"'
-    const rimGrad = g.createLinearGradient(-560, 0, 560, 0)
-    rimGrad.addColorStop(0, '#72f6ff')
-    rimGrad.addColorStop(.5, '#ff8ad6')
-    rimGrad.addColorStop(1, '#ffc874')
-    g.strokeStyle = rimGrad
-    g.shadowColor = '#ff60b8'
-    g.shadowBlur = 24 * (1 - .35 * fillAlpha)
-    g.lineWidth = 4.6
-    g.globalAlpha = rimAlpha
-    g.strokeText(town, 0, 0)
-    g.restore()
-  }
-  g.globalAlpha = ease((u - .16) / .24)
-  lettering(g, game, 108, 88, 161 + u * 15, '#ff9086', true, '#ff487c')
-  g.restore()
-  g.globalAlpha = 1
-}
-
 export function compose(g, name, u, t, frame) {
   if (portraits[name]) return portrait(g, frame, u, t, portraits[name])
   if (frame) g.drawImage(frame, -640, -360, 1280, 720)
@@ -666,7 +576,5 @@ export function compose(g, name, u, t, frame) {
     geminiOverlay(g, u)
   } else if (name === 'phoneNeon') {
     phoneNeonOverlay(g, u, t)
-  } else if (name === 'titles') {
-    drawTitleCard(g, u)
   }
 }

@@ -11,11 +11,14 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   The music runs continuously from the studio card past the first chorus through the closing title.
 - `film/e18.js` stages the Supra on a snowy Finnish right-hand-traffic stretch of the E18, with two lanes per
   carriageway separated by a wide snowy median, oncoming traffic further away on the left, and a roadside `E18` sign
-  on the right verge facing approaching drivers. `main.js` blends six exposures over half a frame for both angles and
+  on the right verge facing approaching drivers. `main.js` blends six exposures over half a frame for its shots and
   adds a fading 15 Hz exposure for the highlights.
+- `film/finale.js` makes the closing title a sign in that same E18 set: *Tjusterby Tycoon* in 3D letters traced from the
+  film's fonts, on a gantry under northern lights. The Supra pulls away beneath it while the tubes catch letter by
+  letter and light the snow and the road. `vehiclesound.js` takes the strikes' times from the same file.
 - `film/claude.js` puts the Claude Code mascot inside a closed saloon climbing a steepening exponential hill before
-  `optics.js` dissolves the hill and car into a drawn dot rocketing up an exponential curve. The flat approach blends
-  into the exponential over eight metres. The heights under the two axles set the pitch and height of the car.
+  `optics.js` dissolves the hill and car into a drawn dot rocketing up an exponential curve. The road is the graph's
+  own exponential (`curveX`, `curveY`) in metres, so its centre line lies under the drawn curve. The heights under the two axles set the pitch and height of the car.
   The side-on camera and the dot share the same screen coordinates during the dissolve. Horizontal speed stays
   constant as the curve steepens until the cut to Googol.
 - Cars facing +X have the driver and wheel on the left (−Z). The Googol approach has a yellow diamond priority road sign
@@ -27,8 +30,7 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   over highway traffic and GPT beside a movie camera over the abyss. After Nightfall, Jani appears beside
   Lager 5 over the refinery and Erik beside a folded map over the Tjusterby diorama.
   `optics.js` also composites the `phoneNeon` double-exposure transition
-  (live phone-lit figure into Kreppelby/Snigel/Radio Gupi neon silhouette) and the closing neon-rimmed `Tjusterby Tycoon`
-  title reveal filling with a northern-lights and spruce-treeline gradient. Bensa and Ville appear uncredited.
+  (live phone-lit figure into Kreppelby/Snigel/Radio Gupi neon silhouette). Bensa and Ville appear uncredited.
 - `film/reel.js` switches sets on each cut. The summer trailer supplies the Googol exterior, homestead, seasons,
   diorama, station, Eagle S, sailboat, boardroom, feast and traffic. Trailer 2 supplies
   the ring of helmets, auditorium and cabin. Its sets can play a selected time range. Bensa at the console cuts straight to the family’s offer.
