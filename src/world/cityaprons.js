@@ -95,7 +95,9 @@ export function planAprons(L, N, lotY, places, lanes = []) {
     // (its own ground: the land's mean under it; brought no nearer its road's height than the way in needs)
     let base = 0; for (let i = -2; i <= 2; i++) for (let j = 0; j < 5; j++) base += h0(...at(i / 4 * s.w, -s.d * (j + .5) / 5)) / 25
     const road = gates.length ? gates[0].y - TOP * (s.k ?? 1) : 0, slack = gates.length ? STEEP * Math.min(...gates.map(g => g.t)) : 0
-    const y = !s.level ? null : !gates.length ? base : s.flat || FLAT.test(s.id) ? road + (s.up ?? 0) : Math.max(road - slack, Math.min(road + slack, base))
+    // (or as high as the place it belongs to (by), and the small road's end with it)
+    if (s.by) { base = h0(...SITES[s.by]); for (const g of gates) if (g.lane) g.y = base + TOP }
+    const y = !s.level ? null : s.by || !gates.length ? base : s.flat || FLAT.test(s.id) ? road + (s.up ?? 0) : Math.max(road - slack, Math.min(road + slack, base))
     let drop = 0; if (y != null) for (const [u, t] of [[-1, 0], [0, 0], [1, 0], [-1, -.5], [1, -.5], [-1, -1], [0, -1], [1, -1]]) drop = Math.max(drop, Math.abs(y - h0(...at(u * (s.w / 2 + 3), t < 0 ? t * s.d - 3 : 3))))
     const lot = { s, f, r, F, at, gates, ease: Math.min(12, Math.max(EASE0, drop * RUN)), base: y, top: y == null ? h0(s.x, s.z) + .5 : y + TOP * (s.k ?? 1) }
     // (a yard's way in from a gravel road: gravel too, and no edge line to break)

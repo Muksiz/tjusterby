@@ -7,7 +7,7 @@ import { PLACES } from '../src/story/places.js'
 const css = readFileSync(join(import.meta.dir, '../src/placethemes.css'), 'utf8')
 const vars = body => Object.fromEntries([...body.matchAll(/--([\w]+):(#[0-9a-f]+)/g)].map(m => [m[1], m[2]]))
 // a row of buttons each: in the settings, then in developer mode's tools
-const ROWS = ['quality', 'dynamic', 'fps', 'engine', 'camera', 'dev', 'debug', 'stress'], VOLUME = ['vol0', 'vol1', 'vol2', 'vol3', 'vol4']
+const ROWS = ['quality', 'dynamic', 'clouds', 'fps', 'engine', 'camera', 'dev', 'debug', 'stress'], VOLUME = ['vol0', 'vol1', 'vol2', 'vol3', 'vol4']
 const themes = { home: vars(/#pause,\.hud,\.placehud,\.artcat,\.askbox\{(--text:[^}]*)\}/.exec(css)[1]) }
 const own = {}
 for (const [, id, body] of css.matchAll(/:is\(#pause,\.hud,\.placehud\)\[data-theme=(\w+)\]\{([^}]*)\}/g)) { own[id] = vars(body); themes[id] = { ...themes.home, ...own[id] } }

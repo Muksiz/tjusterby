@@ -333,6 +333,7 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 .settings fieldset+fieldset{margin-top:14px}
 /* (a colour of its own for each thing to set) */
 #options .dynamic{--choice:var(--dynamic)}
+#options .clouds{--choice:var(--clouds)}
 #options .fpsrow{--choice:var(--fps)}
 #options .engine{--choice:var(--engine)}
 #options .camera{--choice:var(--camera)}

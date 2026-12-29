@@ -3,6 +3,7 @@ import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { cloudField, createCloudShade, shadeStrength, COVER, SIZE } from '../src/world/cloudshade.js'
+import { fairClouds } from '../src/world/cloudswitch.js'
 import { createSnowTracks, trackDepth, SEGMENTS, STEP, SHOWER } from '../src/world/snowtracks.js'
 import { createWipers, stepWipers, sinceWipe, wiperAt, SWEEP } from '../src/world/wipers.js'
 import { createWindscreen } from '../src/assets/vehicles/windscreen.js'
@@ -46,6 +47,8 @@ describe('cloud shadows', () => {
     expect(shadeStrength(fair, .7)).toBe(1)
     for (const w of [{ ...fair, mode: 'clear' }, { ...fair, cloud: 1 }, { ...fair, mist: 1 }]) expect(shadeStrength(w, .7)).toBe(0)
     expect(shadeStrength(fair, .05)).toBe(0)
+    fairClouds.on = false // (the player's setting)
+    try { expect(shadeStrength(fair, .7)).toBe(0) } finally { fairClouds.on = true }
   })
   test("the sky's colour reaches the sun, the wind moves the clouds, and both backends compile it", () => {
     const sun = new THREE.DirectionalLight(0xffffff, 3), shade = createCloudShade(sun)
