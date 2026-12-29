@@ -381,7 +381,7 @@ export function halfBumps(h, ds, span = 1.5) {
   return out
 }
 
-// The winter plate fades out under the sign. Keep BLACK seconds of the receding engine for mix.js.
+// The winter plate fades to black. Keep BLACK seconds of the receding engine for mix.js.
 // The trailer still uses the whole drive from filmShots.
 export const BLACK = 1.4
 export const introShots = (R, D) => filmShots(R, D).filter(s => s.name === 'turn1')

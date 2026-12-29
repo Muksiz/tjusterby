@@ -124,7 +124,7 @@ function office(stage) {
   }
 }
 
-function ceremony(stage) {
+export function ceremony(stage) {
   const hall = stage()
   slab(hall, walnut, 0, -.14, 3, 22, .28, 24)
   for (let i = -30; i <= 30; i++) cyl(hall, i % 2 ? 0x7d1924 : 0x641323, i * .31, 2, -2, .21, 8)

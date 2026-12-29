@@ -1,146 +1,191 @@
-// The sign's reflective border becomes a film gate, then closes around the title.
-// The journalist's four exposures are new for this film, paired on two sheets.
+// Moving double exposures for the opening credits. Each stencil is drawn in a
+// 800 × 500 field. Its camera moves independently of the three.js footage.
 import { TITLE_CARDS } from './titles.js'
-import { rng } from '../../../src/world/geo.js'
+import { VAN } from '../../../src/assets/oil/van.js'
 
-const clamp = x => Math.max(0, Math.min(1, x))
-const ease = x => clamp(x) ** 2 * (3 - 2 * clamp(x))
-const random = rng(119)
-const flakes = Array.from({ length: 580 }, () => [random(), random(), random()])
-function snow(g, t, speed) {
-  g.fillStyle = '#e5faff'
-  for (const [a, b, d] of flakes) {
-    const z = .35 + 1.8 * d ** 4
-    const x = (a * 1500 + t * 9 * z) % 1500 - 750 + 14 * Math.sin(t + b * 23)
-    const y = (b * 790 + t * 30 * z) % 790 - 395
-    g.globalAlpha = (.2 + .34 * b) * speed
-    g.beginPath()
-    g.ellipse(x, y, z, z * 1.3, -.3, 0, Math.PI * 2)
-    g.fill()
-  }
-  g.globalAlpha = 1
+const ink = '#191927'
+const ease = x => Math.min(1, Math.max(0, x)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, x)))
+const path = (g, d, colour) => {
+  g.fillStyle = colour
+  g.fill(new Path2D(d))
 }
-function glow(g, x, y, radius, color) {
-  const spot = g.createRadialGradient(x, y, 0, x, y, radius)
-  spot.addColorStop(0, color)
-  spot.addColorStop(1, color.slice(0, 7) + '00')
-  g.fillStyle = spot
-  g.fillRect(x - radius, y - radius, radius * 2, radius * 2)
-}
-function ink(g, text, y, font, color, spacing = 0) {
-  g.fillStyle = color
-  g.textAlign = 'center'
-  g.font = font
-  g.letterSpacing = spacing + 'px'
-  g.fillText(text, spacing / 2, y)
-}
-function border(g, w, h, line, color, r = 9) {
-  g.lineWidth = line
-  g.strokeStyle = color
+function circle(g, x, y, r, colour) {
   g.beginPath()
-  g.roundRect(-w / 2, -h / 2, w, h, r)
-  g.stroke()
-}
-function enamel(g, u) {
-  const k = .94 + .24 * (1 - ease(u * 6)) + .07 * u
-  g.scale(k, k)
-  g.rotate(-.045 + .026 * u)
-  const blue = g.createLinearGradient(-300, -230, 160, 190)
-  for (const [x, c] of [[0, '#126698'], [.35, '#103f7c'], [1, '#061838']]) blue.addColorStop(x, c)
-  g.fillStyle = blue
-  g.beginPath()
-  g.roundRect(-388, -161, 776, 322, 20)
+  g.arc(x, y, r, 0, Math.PI * 2)
+  g.fillStyle = colour
   g.fill()
-  border(g, 776, 322, 10, '#0f253e', 20)
-  border(g, 776, 322, 3, '#92bccc', 19)
-  border(g, 750, 298, 6, '#fff3d3', 12)
-  const [town, game] = TITLE_CARDS[1].split(' ')
-  for (const off of [7, 0]) {
-    ink(g, town, off - 8, '400 116px "Alfa Slab One"', off ? '#03152e' : '#fff3d3', -3)
-    ink(g, game.toUpperCase(), off + 103, '800 90px Inter', off ? '#03152e' : '#ffba44', 21)
-  }
-  for (const x of [-349, 349]) for (const y of [-122, 122]) {
-    for (const [d, c] of [[3, '#030e26'], [0, '#87a8b8'], [-2, '#ecfcff']]) {
-      g.fillStyle = c
-      g.beginPath()
-      g.arc(x, y + d, d === -2 ? 3 : 6, 0, 2 * Math.PI)
-      g.fill()
-    }
-  }
+}
+function lettering(g, text, x, y, size, colour, script = false) {
   g.save()
-  g.clip(new Path2D('M-384 -153H384V153H-384Z'))
-  g.globalCompositeOperation = 'screen'
-  glow(g, 1900 * u - 720, -140, 320, '#9feaff91')
+  g.translate(x, y)
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillStyle = colour
+  if (script) {
+    g.rotate(-.07)
+    g.font = '700 ' + size + 'px Caveat'
+  } else {
+    g.scale(.75, 1)
+    g.font = '400 ' + size + 'px "Alfa Slab One"'
+  }
+  g.fillText(text, 0, 0)
   g.restore()
 }
-export function titles(g, name, u, t) {
-  if (!['sign', 'credit', 'titles'].includes(name)) return false
-  if (name === 'sign') {
-    const w = 177 * Math.exp(2.4 * u ** 2), h = w * .5
-    g.globalAlpha = ease(4 * u)
-    g.fillStyle = '#040e22'
-    g.fillRect(-w / 2, -h / 2, w, h)
-    border(g, w, h, 5 + 6 * u, '#dfffee')
-    g.globalAlpha *= 1 - ease((u - .25) * 2.4)
-    ink(g, 'Tjusterby', -w * .052, '800 ' + w * .166 + 'px Inter', '#fff8de')
-    ink(g, 'Tyysteri', w * .16, '800 ' + w * .166 + 'px Inter', '#fff8de')
-    g.globalAlpha = 1
-    glow(g, -w / 2 + w * ease(u * 2), -h / 2, 200, '#aaffef9a')
-    return true
-  }
-  g.fillStyle = '#040e22'
-  g.fillRect(-640, -360, 1280, 720)
-  glow(g, 120, -180, 680, '#0d756b7d')
-  glow(g, -380, 330, 510, '#1b488a8a')
-  if (name === 'credit') {
-    const gap = 7 + 4 * u
-    g.globalAlpha = ease(u * 6) * ease((1 - u) * 6)
-    ink(g, TITLE_CARDS[0].toUpperCase(), 14, '500 37px Inter', '#fff4da', gap)
-    g.globalAlpha = 1
-  } else enamel(g, u)
-  snow(g, t, name === 'credit' ? .4 : 1)
-  return true
-}
 
-export async function photographs() {
-  const sheets = await Promise.all(['warehouse', 'quay'].map(async name => {
-    const img = new Image()
-    img.src = new URL('../prints/' + name + '.webp', import.meta.url).href
-    await img.decode()
-    return img
-  }))
-  const ids = ['fence', 'warehouse', 'quay', 'thief']
-  function expose(g, i, w) {
-    const img = sheets[i >> 1], h = img.height / 2
-    g.drawImage(img, 4, (i % 2) * h + 5, img.width - 8, h - 10, -w / 2, -w * 9 / 32, w, w * 9 / 16)
-  }
-  return (g, name, u, t) => {
-    const i = ids.indexOf(name)
-    if (i < 0 && name !== 'driver' && name !== 'contacts') return false
-    g.fillStyle = '#090908'
-    g.fillRect(-640, -360, 1280, 720)
-    if (name === 'contacts') {
-      g.rotate(-.19)
-      g.translate(-1480 * u, 0)
-      for (let k = -2; k <= 6; k++) {
-        g.save()
-        g.translate(k * 720, 0)
-        expose(g, (k + 4) % 4, 695)
-        g.fillStyle = '#e6a558'
-        for (const y of [-236, 214]) for (let n = -4; n < 4; n++) g.fillRect(n * 90 + 22, y, 44, 24)
-        ink(g, 'TJU   745     ◆     ' + (k + 12), 210, '800 13px Inter', '#d78646', 2)
-        g.restore()
-      }
-    } else {
-      const dt = t % .5
-      if (name === 'driver') g.translate(0, 194)
-      expose(g, i < 0 ? 3 : i, i < 0 ? 2330 - 340 * u : 1290 + 62 * u)
-      if (u < .16) {
-        g.globalAlpha = .39 * Math.exp(-dt * 26)
-        g.fillStyle = '#fff4d8'
-        g.fillRect(-1000, -690, 2000, 1380)
+// Side elevation of the mission van, nose right. The beacon and the wheels
+// move against the picture printed across the body.
+function van(g, t) {
+  path(g, 'M12 367 L24 97 Q26 78 46 77 Q330 67 475 77 L556 99 L680 229 L764 261 Q788 272 790 355 L782 380 L23 380 Z M434 77 V57 Q435 45 448 45 H461 Q474 45 474 57 V77Z', '#fff')
+  for (const x of [VAN.back, VAN.front]) circle(g, 400 + x * 146, 367, 146 * VAN.r, '#fff')
+  return () => {
+    path(g, 'M498 109 L546 120 L641 226 L498 226 Z M433 226 V105 L482 107 V226 Z M622 204 h40 v38 h-40Z', ink)
+    path(g, 'M12 334 H187 L177 342 H12Z M305 334 H582 L577 342 H305Z M714 334 H791 V343 H717Z M435 243 h29 v7 h-29Z', ink)
+    path(g, 'M742 267 l34 10 8 19 -33 -5Z', '#fff5cb')
+    path(g, 'M17 221 h14 v54 h-18Z', '#ff5964')
+    lettering(g, 'NÄSTE', 207, 165, 55, '#fff6db')
+    circle(g, 454, 60, 10 + 5 * Math.sin(t * 11), '#ffcd6e')
+    for (const axle of [VAN.back, VAN.front]) {
+      const x = 400 + axle * 146
+      circle(g, x, 367, 58, ink)
+      circle(g, x, 367, 37, '#9180bc')
+      circle(g, x, 367, 26, ink)
+      for (let k = 0; k < 5; k++) {
+        const a = k * Math.PI * .4 + t * 5
+        circle(g, x + Math.cos(a) * 17, 367 + Math.sin(a) * 17, 4, '#ffc4a0')
       }
     }
-    return true
+  }
+}
+
+function hill(g, t) {
+  path(g, 'M0 500 L18 452 97 430 214 332 356 278 438 272 625 354 760 451 800 500Z', '#fff')
+  for (let i = 0; i < 44; i++) {
+    const x = 28 + i * 17, h = 32 + 58 * Math.sin(i * 42) ** 2
+    const y = 257 + .61 * Math.abs(x - 400)
+    if (Math.abs(x - 400) < 70) continue
+    path(g, 'M' + x + ' ' + (y - h) + ' l22 ' + h + ' h-44Z', '#fff')
+  }
+  return () => {
+    g.strokeStyle = '#b7e7dc'
+    g.lineWidth = 5
+    g.stroke(new Path2D('M360 281 L393 45 H407 L440 281 M400 45 V5 M365 245 L422 153 H378 L412 82 H388 L428 209 H374 L437 275 M366 245 H435 M367 153 H433 M381 83 H419'))
+    for (let i = 0; i < 3; i++) {
+      const k = (t * .45 + i / 3) % 1
+      g.globalAlpha = 1 - k
+      for (const a of [0, Math.PI]) {
+        g.beginPath()
+        g.arc(400, 18, 30 + k * 182, a - .56, a + .56)
+        g.stroke()
+      }
+    }
+    g.globalAlpha = 1
+    circle(g, 400, 6, 6 + 5 * Math.sin(t * 6) ** 4, '#ff756b')
+    lettering(g, '104,2', 401, 244, 30, '#fff6cb')
+  }
+}
+
+// The ribbed west wall, loading bay and roof bridge of Lager 5.
+function store(g) {
+  path(g, 'M62 167 L530 70 742 159 V474 H62Z M320 118 V84 L391 70 V107Z M674 158 H800 V183 H674Z', '#fff')
+  return () => {
+    path(g, 'M530 70 L742 159 V474 H530Z', '#19143755')
+    path(g, 'M97 474 V376 L191 371 V474Z M85 363 L203 357 V367 L85 373Z', ink)
+    g.save()
+    g.transform(1, -.17, 0, 1, 342, 188)
+    g.fillStyle = ink
+    g.fillRect(-127, -30, 254, 60)
+    lettering(g, 'LAGER 5', 0, 3, 43, '#ffddb1')
+    g.restore()
+    g.strokeStyle = '#17173326'
+    g.lineWidth = 3
+    for (let x = 70; x < 742; x += 14) {
+      g.beginPath()
+      g.moveTo(x, 71 + Math.abs(x - 530) * (x < 530 ? .207 : .42))
+      g.lineTo(x, 474)
+      g.stroke()
+    }
+    g.strokeStyle = '#ed988c'
+    g.stroke(new Path2D('M64 167 L530 70 742 159 M530 70 V474 M707 157 V122 H800 M737 122 V158 M774 122 V158 M768 183 V474 M783 183 V474'))
+  }
+}
+
+const portraits = {
+  edvin: [van, 'Näste', 'Edvin', 1, '#7869c6', '#ffb887'],
+  jerry: [hill, 'Gupiberget', 'Jerry', -1, '#429597', '#ffdc94'],
+  jani: [store, 'Lager 5', 'Jani', 1, '#c45383', '#ffcc84'],
+}
+
+// Grade the moving plate before compositing it through the holes in the backdrop.
+let plate
+function tinted(frame, mid, light) {
+  plate ??= document.createElement('canvas').getContext('2d')
+  if (plate.canvas.width !== frame.width || plate.canvas.height !== frame.height) {
+    plate.canvas.width = frame.width
+    plate.canvas.height = frame.height
+  }
+  plate.save()
+  plate.drawImage(frame, 0, 0)
+  plate.globalCompositeOperation = 'multiply'
+  plate.fillStyle = light
+  plate.fillRect(0, 0, frame.width, frame.height)
+  plate.globalCompositeOperation = 'screen'
+  plate.globalAlpha = .47
+  plate.fillStyle = mid
+  plate.fillRect(0, 0, frame.width, frame.height)
+  plate.restore()
+  return plate.canvas
+}
+
+function portrait(g, frame, u, t, [mask, label, name, side, mid, light]) {
+  g.fillStyle = ink
+  g.fillRect(-640, -360, 1280, 720)
+  g.save()
+  const scale = .97 + .10 * u
+  g.translate(side * (206 - 39 * u), mask === hill ? 35 : 17)
+  g.rotate(side * (.036 - .083 * u))
+  g.scale(scale, scale)
+  g.translate(-400, -250)
+  // Punch the outline out of the backdrop and expose the footage behind it.
+  g.globalCompositeOperation = 'destination-out'
+  const detail = mask(g, t)
+  g.globalCompositeOperation = 'destination-over'
+  g.drawImage(tinted(frame, mid, light), -82 + u * 56, -10, 952, 536)
+  g.globalCompositeOperation = 'source-over'
+  detail()
+  g.restore()
+  const x = -side * (431 - 10 * u)
+  g.globalAlpha = ease(u * 7) * ease((1 - u) * 7)
+  lettering(g, label, x, 11, 48, light, true)
+  lettering(g, name, x, 88, 98, '#fff8ee')
+  g.globalAlpha = 1
+}
+
+export function compose(g, name, u, t, frame) {
+  if (portraits[name]) return portrait(g, frame, u, t, portraits[name])
+  if (frame) g.drawImage(frame, -640, -360, 1280, 720)
+  if (name === 'credit') {
+    g.fillStyle = '#000'
+    g.fillRect(-640, -360, 1280, 720)
+    g.globalAlpha = ease(u * 5) * ease((1 - u) * 5)
+    lettering(g, TITLE_CARDS[0], 0, 8, 63 + u * 6, '#fff9ee')
+  } else if (name === 'makers') {
+    const grad = g.createLinearGradient(-640, 0, 300, 0)
+    grad.addColorStop(0, '#111124')
+    grad.addColorStop(1, '#11112400')
+    g.fillStyle = grad
+    g.fillRect(-640, -360, 1280, 720)
+    for (const [i, text] of ['Ett spel av', 'Claude', 'GPT', 'Gemini'].entries()) {
+      g.globalAlpha = ease((u - .06 * i) * 8) * ease((1 - u) * 8)
+      lettering(g, text, -420 + u * 32, -130 + i * 81, i ? 74 : 46, i ? '#fff7ed' : '#ff9792', !i)
+    }
+  } else if (name === 'titles') {
+    g.fillStyle = 'rgba(11,10,30,.63)'
+    g.fillRect(-640, -360, 1280, 720)
+    const [town, game] = TITLE_CARDS[1].split(' ')
+    g.save()
+    g.rotate(-.075)
+    lettering(g, town, 0, -32, 176 + u * 15, '#fff6e1')
+    lettering(g, game, 108, 88, 161 + u * 15, '#ff837c', true)
+    g.restore()
   }
 }

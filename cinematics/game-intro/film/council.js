@@ -1,6 +1,6 @@
 // The starting gift buys exactly four tractors. Later a lobster and an envelope
 // find their way onto the same desk. The seal is the town's, from the summer film.
-import { IMPACT } from './edit.js'
+import { IMPACT, fleetStart } from './edit.js'
 import { T, PI, sin, cos, node, range, lit, form, slab, finish, bitmap, shot, walnut, brass, drum } from '../../trailer/art/workshop.js'
 import { candle, throne, supper, cutlery, glassware, stamp, seal } from '../../trailer/art/table.js'
 import { folder, cup, pencil, spectacles } from '../../trailer/art/props.js'
@@ -120,7 +120,7 @@ export function townHall(p, { key, rim, sky }) {
   })
   flap.position.y = .014
   return (cam, id, u, t) => {
-    const before = t < 25
+    const before = id === 'gift' || id === 'fleet'
     gift.visible = before
     dinner.visible = !before
     paper.visible = before
@@ -145,14 +145,14 @@ export function townHall(p, { key, rim, sky }) {
       shot(cam, [x + .02, .45 - .055 * u, .13 - u * .08], [x, 0, .016], 39, -.14)
     }
     fleet.forEach((m, i) => {
-      const dt = t - 22 - .5 * i
+      const dt = t - fleetStart - .5 * i
       m.visible = dt >= 0
       m.scale.setScalar(.032 * Math.min(1, Math.max(0, dt * 7)))
       m.position.y = .003 + Math.max(0, .16 - 2.9 * dt ** 2) + (dt > .235 ? .012 * Math.max(0, sin((dt - .235) * 24)) * Math.exp(-7 * (dt - .235)) : 0)
       m.position.z = .04 * Math.max(0, dt - .3)
     })
     coins.forEach((c, i) => {
-      const dt = t - 22 - i * .063
+      const dt = t - fleetStart - i * .063
       c.visible = dt > 0
       c.rotation.x = Math.min(1, Math.max(0, dt * 1.88)) * PI * 6
       c.position.y = .005 + Math.max(0, 2.5 * dt * (.53 - dt))

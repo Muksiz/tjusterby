@@ -1,32 +1,33 @@
-# Through the sign
+# Tjusterby Tycoon opening credits
 
-The game opens with a 62.5-second film at 30 fps. The 745 slides past Tjusterby's sign on a winter night. The camera goes
-through the sign and the car lands on a strip of film. Four snapshots from Sköldvik lead into the Tycoon game, from a
-small donation through the council vote and the E18 blockade to two possible futures. The sign comes back with the title.
+The 745 slides past Tjusterby's sign on a winter night. The picture fades to black before the first note
+of *Separate Ways (Worlds Apart)* and **Gupi Games Presents**. The cut runs 68.6 seconds at 30 fps.
 
 ## Edit
 
-- `film/edit.js` lists each cut in seconds. Its times drive the storyboard, cameras, shutter and other sound cues.
-  `film.js` supplies the renderer with the duration, shot ranges, storyboard beats, fade and delivery path.
-- `opening.js` builds the winter map in `film/world.js` and runs the turn in `film/scene.js`. It waits for the trees
-  and ground around the camera before each exposure. `map/` is the saved slice of the old map used by this drive.
-  See [the route notes](../../docs/architecture/films.md) before changing it.
-- `main.js` composites the sign over the turn from 7.4 s. At 8.5 s the winter world stops drawing. `film/optics.js`
-  draws the credits and sign, cuts two new illustrated sheets in `prints/` into four exposures and winds them past the lens.
-- `film/reel.js` keeps one three.js set at a time for the rest of the film. `motorway.js` runs the car along the negative,
-  `council.js` stages the gift and the vote, and `projects.js` animates the lorries, blockade, flood, radio mast, Östbanan
-  and Googol. They share models with the game and the summer trailer. Each shot takes its pose from the clock.
-- `film/mix.js` mixes the diesel from `film/soundtrack.js`, an original instrumental made with Sound
-  (`film/negative.mp3`) and synthesised effects in an offline 48 kHz stereo mix. No separate song file is needed.
+- `opening.js` runs the turn on the saved winter map. See [the route notes](../../docs/architecture/films.md)
+  before changing it. The scene fades out by 8.76 seconds. Its diesel trails under the first card.
+- `film/edit.js` maps cue times in the recording to film time. `film.js` supplies the shot ranges and storyboard.
+  The vote lands on the cut from the opening instrumental into the chorus.
+- `film/e18.js` stages the game’s Supra on a stylised night stretch of the E18. The first camera runs alongside
+  the car, the second looks back from ahead. `main.js` blends six exposures over half a frame for both angles.
+- `main.js` composites the frames. `film/optics.js` credits Claude, GPT and Gemini over the 745 and exposes moving
+  footage inside the Näste van (Edvin), the Radio Gupi hill (Jerry) and Lager 5 (Jani).
+- `film/reel.js` keeps one three.js set at a time. `film/cast.js` uses the trailer's drive past Googol, Bensa's
+  mission rig and the prize ceremony from *Under raffinaderiet*. Ville passes the tankers in `film/projects.js`.
+- `film/mix.js` mixes the diesel and song offline at 48 kHz. The renderer looks for
+  `~/Music/Journey - Frontiers/01. Journey - Separate Ways (Worlds Apart).flac`. Use `--song` for another
+  path to the same recording. Without it, the bundled instrumental `film/negative.mp3` fills the music cue.
+  The local recording and finished video stay out of git.
 
 ## Review and render
 
-Check the whole edit or a single shot first. For example, to see the transition, the jump and the last sign:
+Check the whole edit or a single shot first.
 
 ```sh
 bun run storyboard --film game-intro
-bun run preview-film jump --film game-intro
-bun cinematics/render.js --film game-intro --still 7.5,8,36,59 --w 640 --h 360
+bun run preview-film edvin --film game-intro
+bun cinematics/render.js --film game-intro --still 8,10,13,15.6,22,32,42,44,52,59,66 --w 640 --h 360
 ```
 
 For a 720p working copy that the game plays at startup, run:

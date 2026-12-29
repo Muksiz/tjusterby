@@ -48,7 +48,7 @@ export async function opening({ width, height }) {
       if (last == null && t > 0 && fps) for (let i = 0; i < Math.round(t * fps); i++) { await step(i / fps, false); if (i % 20 === 0) { gl.finish(); await sleep(0) } }
       await step(t, true)
     },
-    // The engine recedes while the camera passes through the sign.
+    // The engine recedes under the opening credit.
     audio: () => renderSoundtrack(scene, { seconds: scene.end, fps: 30, gain: .275 }),
   }
 }

@@ -165,12 +165,11 @@ describe('the film', () => {
     expect(I.map(s => s.name)).toEqual(['turn1'])
     expect(Math.abs(video.shots.turn1[1] - len)).toBeLessThan(.02)
     expect(Math.abs(DRIVE - len - BLACK)).toBeLessThan(.02)
-    // The sign overlaps the drive, then the rest of the film plays without gaps.
+    // The title starts on black. The receding engine continues underneath.
     const { turn1, ...reel } = video.shots
-    expect(reel.sign[0]).toBeLessThan(turn1[1])
-    let end = reel.sign[0]
+    let end = turn1[1]
     for (const [start, stop] of Object.values(reel)) {
-      expect(start).toBeLessThanOrEqual(end)
+      expect(start).toBe(end)
       expect(stop).toBeGreaterThan(end)
       end = stop
     }

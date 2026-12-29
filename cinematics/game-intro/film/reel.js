@@ -1,10 +1,12 @@
 // One set at a time for the camera beyond the sign. Poses are absolute, so a
 // storyboard, a single shot and a render of the whole roll use the same cameras.
+import { e18 } from './e18.js'
+import { player, bensa, winner } from './cast.js'
 import { T, rng } from '../../trailer/art/workshop.js'
 import { release } from '../../lib/picture.js'
 import { motorway } from './motorway.js'
 import { townHall, frontPage } from './council.js'
-import { crossings, archipelago, servers } from './projects.js'
+import { crossings, archipelago, servers, refinery } from './projects.js'
 
 const sets = new Map()
 function register(make, names) {
@@ -13,9 +15,14 @@ function register(make, names) {
 register(motorway, 'tailLights sprockets negative chase cruise escape home')
 register(townHall, 'gift fleet dinner envelope approved')
 register(frontPage, 'paper')
-register(crossings, 'depot blockade jump express')
+register(crossings, 'depot edvin blockade jump express ville')
+register(e18, 'running rush')
+register(player, 'player')
+register(bensa, 'bensa')
+register(winner, 'winner')
+register(refinery, 'refinery')
 register(servers, 'server')
-register(archipelago, 'island radio')
+register(archipelago, 'island coast radio')
 
 export function createReel(width, height) {
   const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })

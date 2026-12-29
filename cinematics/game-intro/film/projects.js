@@ -1,5 +1,7 @@
 // The Tycoon routes. The E18, TR express and Googol all run down the same axis.
 // A city of racks closes round the 745 on the cut from the train.
+import { ville } from '../../../src/assets/vehicles/ville.js'
+import { skoldvik } from '../../trailer/art/skoldvik.js'
 import { T, PI, node, range, lit, form, slab, finish, bitmap, shot, type, sin, cos, instances, mist, drum, rod } from '../../trailer/art/workshop.js'
 import { naste } from '../../trailer/art/convoy.js'
 import { oldCar } from '../../trailer/art/oldcars.js'
@@ -95,19 +97,33 @@ export function crossings(p, { random, key, rim }) {
     q.rotation.y = PI + .17 * sin(i * 6.7)
     return mist(q, 0xff8616, 0, 3.6, 0, 1.4, 1.4, 1)
   })
+  const taxi = forFilm(ville())
+  road.add(taxi)
+  contact(taxi, 0, .018, 0, 5.2, 2.8)
   const train = trains(rail), car = oldCar(road, 'volvo', 0x962138, true)
   const shadow = contact(road, 0, .03, 0, 7.6, 3.3)
   return (cam, id, u, t) => {
+    taxi.visible = id === 'ville'
+    if (taxi.visible) {
+      const x = -54 + 104 * u
+      taxi.position.set(x, .01, -1.6)
+      fleet.forEach((drive, i) => drive(-28 + 66 * u - i * 23))
+      for (const lamp of line) lamp.parent.visible = false
+      car.visible = shadow.visible = rail.visible = false
+      road.visible = verge.visible = true
+      return shot(cam, [x + 5.6 - 8 * u, .8 + 1.2 * u, -6.1], [x, .88, -.8], 44, -.09 + .16 * u)
+    }
     rail.visible = id === 'express'
     road.visible = verge.visible = !rail.visible
     car.visible = shadow.visible = id === 'jump'
     line.forEach((lamp, i) => {
-      lamp.parent.visible = id !== 'depot'
+      lamp.parent.visible = id !== 'depot' && id !== 'edvin'
       lamp.material.opacity = (.5 + .5 * cos(i * 3 + t * 9)) ** 4
     })
     const x = -24 + u * 38
-    fleet.forEach((drive, i) => drive((id === 'depot' ? x : -31) - 23 * i))
+    fleet.forEach((drive, i) => drive((id === 'depot' ? x : id === 'edvin' ? 14 + u * 56 : -31) - 23 * i))
     if (id === 'depot') shot(cam, [x + 14 - 10 * u, 1.25 + 4 * u, 9.5 + u * 7], [x - 3, 1.7, 1.5], 40, -.07)
+    if (id === 'edvin') shot(cam, [10 + 26 * u, 1.6 + u, 15], [12 + 29 * u, 1.9, 1.5], 41, .05 - .08 * u)
     if (id === 'blockade') shot(cam, [-11 - 5 * u, .83 + 6.4 * u, -1.6 + u * 7], [-2, 1.74, 0], 48, .09 * (1 - u))
     if (id === 'jump') {
       // The jump is in slow motion. Both axles clear the stationary line.
@@ -254,6 +270,7 @@ export function archipelago(p, { random, key }) {
       w.material.opacity = (1 - k) ** 2
     })
     jump.visible = id === 'island'
+    if (id === 'coast') return shot(cam, [-19 + 34 * u, 5 + 6 * u, 48], [0, 7, 0], 38)
     if (jump.visible) {
       const a = (u - .25) * 1.56
       fish.position.set(.89 + 3.15 * a, .93 - 9.81 * a * a, .35)
@@ -263,5 +280,19 @@ export function archipelago(p, { random, key }) {
     } else {
       shot(cam, [-11 + u * 24, 11 + 42 * u, 23 + 4 * u], [0, 13 + 26 * u, 0], 38, .11 * u)
     }
+  }
+}
+
+// A travelling shot of the game's refinery through the walls of Lager 5.
+export function refinery(p, { random }) {
+  sunset(p, random, true)
+  p.fog.density = .003
+  const site = node(p)
+  site.scale.setScalar(.36)
+  const burn = skoldvik(site)
+  slab(p, 0x564350, 0, -.2, 0, 400, .35, 400)
+  return (cam, id, u, t) => {
+    burn(t)
+    shot(cam, [-54 + 88 * u, 7 + 21 * u, 86 - u * 22], [0, 6, 0], 31)
   }
 }
