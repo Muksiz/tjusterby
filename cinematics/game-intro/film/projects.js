@@ -148,15 +148,29 @@ export function servers(p, { random, rim, sky }) {
     }
   })
   const panel = new T.MeshBasicMaterial({ map: face })
-  for (const s of [-1, 1]) for (let i = -12; i <= 12; i++) {
+  for (let i = -12; i <= 12; i++) {
     const x = i * 3
-    slab(p, 0x0d1729, x, 3.93, s * 6.1, 2.97, 8, 2)
-    form(p, new T.PlaneGeometry(2.94, 7.9), panel, x, 3.98, s * 5.08).rotation.y = s === 1 ? PI : 0
+    for (const s of [-1, 1]) {
+      slab(p, 0x0d1729, x, 3.93, s * 6.1, 2.97, 8, 2)
+      form(p, new T.PlaneGeometry(2.94, 7.9), panel, x, 3.98, s * 5.08).rotation.y = s === 1 ? PI : 0
+      slab(p, lit(0x44f2d5), x, .01, s * 4.7, 2.4, .018, .08)
+    }
     slab(p, lit(i % 4 ? 0x44f2d5 : 0xff6935), x, 7.96, 0, .15, .12, 10.4)
-    slab(p, lit(0x44f2d5), x, .01, s * 4.7, 2.4, .018, .08)
   }
-  slab(p, 0x173149, 0, -.12, 0, 90, .22, 10.3)
-  for (const s of [-1, 1]) type(p, 'GOOGOL', 7, 2.3, s * 27, 4, 0, '#eafcff', '#076593').rotation.y = -s * PI / 2
+  for (const y of [-.12, 8.13]) slab(p, 0x173149, 0, y, 0, 90, .22, 10.3)
+  // The door belongs to the car on the ceiling. At the end of the roll its
+  // name reads the right way up, framed between the two cars.
+  const door = node(p, 26, 3.94, 0)
+  door.rotation.y = -PI / 2
+  door.rotation.z = PI
+  slab(door, 0x08142c, 0, 0, -.26, 10.2, 8, .45)
+  const logo = type(door, 'GOOGOL', 8, 2.5, 0, 0, 0, '#eafcff', '#076593')
+  logo.material.emissiveMap = logo.material.map
+  logo.material.emissive.setHex(0x8feaff)
+  for (const s of [-1, 1]) {
+    slab(door, lit(0x30ddff), 0, 1.4 * s, 0, 8, .06, .08)
+    for (let i = 0; i < 10; i++) slab(door, lit(i % 3 ? 0x2ef5e1 : 0xff6935), 4.45 * s, .61 * (i - 4.5), 0, .14, .35, .08)
+  }
   const car = oldCar(p, 'volvo', 0x922030, true)
   contact(car, 0, .01, 0, 7, 3)
   const inverted = node(p)
@@ -205,7 +219,9 @@ export function archipelago(p, { random, key }) {
   const gable = new T.ExtrudeGeometry(triangle, { depth: 7, bevelEnabled: false })
   for (let i = 0; i < 32; i++) {
     const a = i * 2.4, r = 18 + 1.18 * i
-    const h = node(p, r * cos(a), -.7 - random(), r * sin(a))
+    // Leave open water for the fish and the camera as it climbs backwards.
+    const x = r * cos(a), z = r * sin(a)
+    const h = node(p, z > 34 && Math.abs(x) < 5 ? 6 : x, -.7 - random(), z)
     h.rotation.y = .3 * sin(i)
     const walls = finish([0x9c351e, 0xf0b95c, 0xe7d2ab][i % 3])
     slab(h, walls, 0, 0, 0, 6, 5, 7)
@@ -223,7 +239,7 @@ export function archipelago(p, { random, key }) {
     slab(h, 0x603a31, 1.4, 3.67, -1.5, .82, 2.68, .87)
     slab(h, 0x302631, 1.4, 5, -1.5, .96, .18, 1.01)
   }
-  const jump = node(p, -10, 0, 25)
+  const jump = node(p, -10, 0, 27.1)
   jump.scale.setScalar(5)
   const { fish, move } = perch(jump)
   return (cam, id, u, t) => {
@@ -240,9 +256,9 @@ export function archipelago(p, { random, key }) {
     jump.visible = id === 'island'
     if (jump.visible) {
       const a = (u - .25) * 1.56
-      fish.position.set(.89 + 3.15 * a, 1.04 - 9.81 * a * a, .35)
+      fish.position.set(.89 + 3.15 * a, .93 - 9.81 * a * a, .35)
       fish.rotation.z = Math.atan2(-19.62 * a, 3.15)
-      move(t, u + .04)
+      move(t, u + .05)
       shot(cam, [-6 + u * 7, 1.9 + 13 * u ** 3, 34 + 13 * u], [-5 + 6 * u, 2.4 + 8 * u ** 2, 19 - 19 * u], 45, -.08 * (1 - u))
     } else {
       shot(cam, [-11 + u * 24, 11 + 42 * u, 23 + 4 * u], [0, 13 + 26 * u, 0], 38, .11 * u)
