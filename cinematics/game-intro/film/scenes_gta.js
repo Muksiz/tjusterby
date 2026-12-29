@@ -1,12 +1,10 @@
-// Four atmospheric & aerial scenes inspired by gtavi.webm, adapted to Borgå & Sköldvik:
+// Three atmospheric & aerial scenes inspired by gtavi.webm, adapted to Borgå & Sköldvik:
 // - `hidePolice`: Ducking inside the dark 745 cabin as blue Finnish POLIS strobes sweep across the glass
 // - `nightDrone`: High night drone over glowing Borgå å bridges & highway interchange traffic rivers
 // - `cockpitHarbour`: Over-the-shoulder prop-plane cockpit banked low over Valkom's harbour cranes
-// - `lighthouse`: Sunlit archipelago drone past a striped Finnish lighthouse & coastal sailboats
 import { T, PI, node, form, slab, drum, oval, rod, finish, lit, mist, instances, light, shot, range, mix, sin, cos } from '../../trailer/art/workshop.js'
 import { filmGeometry } from '../../trailer/art/convoy.js'
 import { spruceGeometry, conifer } from '../../trailer/art/trees.js'
-import { oldCar } from '../../trailer/art/oldcars.js'
 import * as craneBase from '../../../src/assets/vehicles/hamnkran-base.js'
 import * as craneTop from '../../../src/assets/vehicles/hamnkran-top.js'
 
@@ -254,74 +252,5 @@ export function cockpitHarbour(scene, { random, key, sky, rim }) {
     const eye = new T.Vector3(-.42, .22, .14).applyMatrix4(plane.matrixWorld)
     const look = new T.Vector3(3.4, -1.25, -4.6).applyMatrix4(plane.matrixWorld)
     shot(cam, [eye.x, eye.y, eye.z], [look.x, look.y, look.z], 48, bank * .55)
-  }
-}
-
-// ---------- 5. Archipelago Lighthouse & Pellinki Coast Drone ----------
-export function lighthouse(scene, { random, key, sky, rim }) {
-  scene.background = new T.Color(0x5da4de)
-  scene.fog = new T.FogExp2(0x9bcce8, .0036)
-  key.color.setHex(0xfff1d4)
-  key.intensity = 2.6
-  key.position.set(42, 48, 36)
-  rim.color.setHex(0x88d4ff)
-  rim.intensity = 1.1
-  sky.intensity = 1.25
-
-  // Sparkling Baltic sea with sunlit ripples.
-  const sea = new T.PlaneGeometry(460, 460, 96, 96)
-  sea.rotateX(-PI / 2)
-  form(scene, sea, finish(0x145e82, .18, .28, { flatShading: true }))
-  const pos = sea.attributes.position
-
-  // Rocky Finnish granite skerry & breakwater jetty.
-  const skerry = node(scene, 0, 0, 0)
-  for (const [x, z, rx, ry, rz] of [[0, 0, 14, 3.2, 11], [-12, 3, 10, 2.2, 7], [14, -4, 9, 2.0, 6], [-24, 9, 12, 1.3, 3.8]]) {
-    const r = form(skerry, new T.IcosahedronGeometry(1, 2), finish(0x6e6a64, .92, 0, { flatShading: true }), x, 0, z)
-    r.scale.set(rx, ry, rz)
-  }
-  // Striped red-and-white Nordic archipelago lighthouse!
-  const tower = node(skerry, 2, 2.4, -1)
-  const bands = [[0, 4.5, 0xf2f2ee], [4.5, 4.2, 0xc82b24], [8.7, 4.2, 0xf2f2ee], [12.9, 3.8, 0xc82b24], [16.7, 3.2, 0xf2f2ee]]
-  for (const [y0, h, col] of bands) {
-    const rBot = 2.6 - y0 * .05, rTop = 2.6 - (y0 + h) * .05
-    form(tower, new T.CylinderGeometry(rTop, rBot, h, 24), finish(col, .65), 0, y0 + h / 2, 0)
-  }
-  drum(tower, finish(0x22262e, .6), 0, 20.4, 0, 2.1, .7) // Gallery deck
-  drum(tower, lit(0xfff5cc, 3.2), 0, 21.8, 0, 1.25, 2.1) // Lantern room
-  form(tower, new T.ConeGeometry(1.7, 2.4, 20), finish(0x22262e, .55), 0, 24.0, 0)
-  const beacon = mist(tower, 0xfff3ba, 0, 21.8, 0, 7.5, 4.2, .75)
-  beacon.material.blending = T.AdditiveBlending
-
-  // Pines on the skerry & white sailboats cruising out on the sparkling blue bay!
-  const fir = spruceGeometry(4)
-  instances(skerry, fir, conifer, 26, o => {
-    o.position.set(-14 + random() * 24, 1.4, -4 + random() * 10)
-    o.scale.setScalar(3.5 + random() * 4.5)
-  })
-  const boats = range(5, i => {
-    const b = node(scene, -24 + i * 15, .2, 13 + (i % 3) * 8)
-    b.rotation.y = .25 - i * .12
-    slab(b, finish(0xf5f5f2, .4), 0, .35, 0, 5.2, .75, 1.6, .18)
-    drum(b, finish(0x3a3e44, .5), 0, 3.6, 0, .06, 6.2)
-    const sail = new T.Shape([new T.Vector2(0, 0), new T.Vector2(2.6, .2), new T.Vector2(0, 5.4)])
-    form(b, new T.ShapeGeometry(sail), finish(0xffffff, .7, 0, { side: T.DoubleSide }), .08, 1.1, 0)
-    return b
-  })
-  // Red cottage nestled beside the lighthouse.
-  slab(skerry, finish(0x9e2d24, .82), -6.5, 3.2, 2.2, 5.4, 3.2, 4.2)
-  form(skerry, new T.ConeGeometry(4.2, 2.2, 4).rotateY(PI / 4), finish(0x28262c, .8), -6.5, 5.9, 2.2)
-
-  // Bonus easter egg: tiny red car parked on the breakwater road!
-  const car = oldCar(skerry, 'volvo', 0x962138, false)
-  car.position.set(-22, 1.25, 8.6)
-  car.scale.setScalar(.7)
-
-  return (cam, _id, u, t) => {
-    for (let i = 0; i < pos.count; i++) pos.setY(i, .16 * sin(pos.getX(i) * .18 + t * 2) * cos(pos.getZ(i) * .16 - t * 1.7))
-    pos.needsUpdate = true
-    boats.forEach((b, i) => { b.position.x = -28 + i * 22 + u * 10; b.rotation.z = .05 * sin(t * 2 + i) })
-    beacon.scale.set(6.5 + 3 * sin(t * 5), 4.0, 1)
-    shot(cam, [mix(-42, 34, u), mix(18, 28, u), mix(46, 36, u)], [2, 11, -2], 46, -.02 + .03 * u)
   }
 }

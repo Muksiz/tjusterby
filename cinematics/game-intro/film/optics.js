@@ -442,108 +442,6 @@ function geminiOverlay(g, u) {
   g.globalAlpha = 1
 }
 
-// Double-exposure phone-to-neon-silhouette transition (inspired by gtavi.webm 04:54):
-// Live 3D phone-lit figure smoothly transforms into a crisp silhouette filled with
-// animated glowing Kreppelby / Snigel / Radio Gupi neon signage!
-function phoneNeonOverlay(g, u, t) {
-  const k = ease((u - .42) / .24)
-  if (k <= .005) return
-  // Render the vibrant Kreppelby/Snigel/Radio Gupi neon night collage onto `plate` first,
-  // then reveal it strictly inside the punched-out silhouette via destination-over!
-  plate ??= document.createElement('canvas').getContext('2d')
-  if (plate.canvas.width !== 1280 || plate.canvas.height !== 720) {
-    plate.canvas.width = 1280
-    plate.canvas.height = 720
-  }
-  const pg2 = plate
-  pg2.save()
-  pg2.globalCompositeOperation = 'source-over'
-  pg2.setTransform(1, 0, 0, 1, 0, 0)
-  pg2.translate(640, 360)
-  const sky = pg2.createLinearGradient(0, -280, 0, 360)
-  sky.addColorStop(0, '#190f36')
-  sky.addColorStop(.45, '#591c6e')
-  sky.addColorStop(.78, '#d43f7e')
-  sky.addColorStop(1, '#ff9852')
-  pg2.fillStyle = sky
-  pg2.fillRect(-640, -360, 1280, 720)
-  // Animated neon speed streaks & warm streetlamp bokeh orbs sweeping across inside the figure!
-  const scroll = (t * 95) % 180
-  for (let i = -3; i <= 4; i++) {
-    const y = -220 + i * 74 + (scroll * .4)
-    pg2.fillStyle = i % 2 === 0 ? 'rgba(92,240,255,.32)' : 'rgba(255,105,190,.34)'
-    pg2.fillRect(-340, y, 680, 14)
-  }
-  for (const [bx, by, br, col] of [
-    [-110, -40, 44, 'rgba(110,242,255,.55)'],
-    [55, 70, 58, 'rgba(255,195,90,.48)'],
-    [-40, 185, 52, 'rgba(255,95,180,.55)'],
-    [95, -95, 34, 'rgba(155,130,255,.5)'],
-  ]) {
-    circle(pg2, bx + Math.sin(t * 2.2 + by) * 18, by, br, col)
-  }
-  // Glowing neon signage floating inside the double exposure!
-  pg2.save()
-  pg2.shadowColor = '#66f2ff'; pg2.shadowBlur = 18
-  pg2.fillStyle = '#d4fdff'; pg2.font = '800 36px Inter'; pg2.textAlign = 'center'
-  pg2.fillText('KREPPELBY', 20 - (t * 18 % 40), 42)
-  pg2.shadowColor = '#ff5aa8'; pg2.shadowBlur = 18
-  pg2.fillStyle = '#ffe2f2'; pg2.font = '400 42px "Alfa Slab One"'
-  pg2.fillText('SNIGEL', -15 + (t * 14 % 36), 152)
-  pg2.shadowColor = '#ffd062'; pg2.shadowBlur = 16
-  pg2.fillStyle = '#fff5cc'; pg2.font = '700 34px Caveat'
-  pg2.fillText('Radio Gupi 104,2', -14, -36)
-  pg2.restore()
-  pg2.restore()
-
-  stencil ??= Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }).getContext('2d')
-  const sg = stencil
-  sg.save()
-  sg.globalCompositeOperation = 'source-over'
-  sg.setTransform(1, 0, 0, 1, 0, 0)
-  sg.clearRect(0, 0, 1280, 720)
-  sg.translate(640, 360)
-
-  // Deep midnight matte backdrop.
-  sg.fillStyle = '#121222'
-  sg.fillRect(-640, -360, 1280, 720)
-
-  // Punch out a crisp profile silhouette of the phone-scrolling figure!
-  sg.globalCompositeOperation = 'destination-out'
-  sg.fillStyle = '#fff'
-  sg.beginPath()
-  sg.arc(-10, -118, 92, 0, Math.PI * 2)
-  sg.fill()
-  path(sg, 'M-92 -90 Q-145 -45 -182 32 L-225 148 Q-238 190 -185 212 L-110 226 L-145 360 H218 L184 95 Q162 -15 86 -54 L46 -72 Z', '#fff')
-  sg.save()
-  sg.translate(-165, 22)
-  sg.rotate(-.38)
-  sg.fillRect(-24, -52, 48, 104)
-  sg.restore()
-
-  // Expose the neon night plate cleanly inside the silhouette!
-  sg.globalCompositeOperation = 'destination-over'
-  sg.drawImage(plate.canvas, -640, -360, 1280, 720)
-
-  // Crisp glowing pink/cyan rim around the phone glow!
-  sg.globalCompositeOperation = 'source-over'
-  sg.save()
-  sg.globalAlpha = .45
-  const pg = sg.createRadialGradient(-165, 22, 8, -165, 22, 175)
-  pg.addColorStop(0, 'rgba(130,245,255,.95)')
-  pg.addColorStop(.5, 'rgba(255,90,190,.35)')
-  pg.addColorStop(1, 'rgba(18,18,34,0)')
-  sg.fillStyle = pg
-  sg.fillRect(-400, -220, 460, 460)
-  sg.restore()
-  sg.restore()
-
-  g.save()
-  g.globalAlpha = k
-  g.drawImage(sg.canvas, -640, -360, 1280, 720)
-  g.restore()
-}
-
 export function compose(g, name, u, t, frame) {
   if (portraits[name]) return portrait(g, frame, u, t, portraits[name])
   if (frame) g.drawImage(frame, -640, -360, 1280, 720)
@@ -563,7 +461,5 @@ export function compose(g, name, u, t, frame) {
     claudeOverlay(g, u, t)
   } else if (name === 'gemini') {
     geminiOverlay(g, u)
-  } else if (name === 'phoneNeon') {
-    phoneNeonOverlay(g, u, t)
   }
 }

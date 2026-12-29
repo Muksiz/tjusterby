@@ -35,8 +35,7 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   silhouette. Edvin appears above a frame-wide Pendolino over the Näste convoy, Jerry beside a traffic signal
   over highway traffic and GPT beside a movie camera over the abyss. Erik appears beside a folded map
   over the Tjusterby diorama and, after Nightfall, Jani beside Lager 5 over the refinery.
-  `optics.js` also composites the `phoneNeon` double-exposure transition
-  (live phone-lit figure into Kreppelby/Snigel/Radio Gupi neon silhouette). Bensa and Ville appear uncredited.
+  Bensa and Ville appear uncredited.
 - Edvin's and Jani's credits go on with the shot before them, so only the wipe moves: `depot` and `edvin` are one shot of
   the convoy (`film/projects.js`), `plant` and `jani` one flight over Nightfall's refinery (`nightfall` in `main.js`).
   Render each pair in one go when splicing.
@@ -52,8 +51,8 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   on the divided motorway. The jump, the traffic across the median and the engine follow `jumpClock` in `film/edit.js`,
   which slows to about a third in the air. The Radio Gupi mast rises over flooded Hammars. `film/scenes_road.js` adds the winter snowplough, the wheel coming off at
   Hax and the midnight refuel at Snigel. `film/scenes_world.js` adds the house at dawn.
-  `film/scenes_gta.js` stages the harbour flyby and lighthouse. `film/scenes_gta2.js` stages the
-  jetty deal, phone call and Kervo prison yard. `film/spectacle.js` adds the takeoff at Hindhår International.
+  `film/scenes_gta.js` stages the harbour flyby. `film/scenes_gta2.js` stages the
+  jetty deal and Kervo prison yard. `film/spectacle.js` adds the takeoff at Hindhår International.
 - `film/emsalo.js` films the game's own cabin place on Emsalö (`src/world/cabin/`): the jetty, the moored boat and
   Sköldvik across the strait at sunset. `main.js` builds it for the `boat` shot only.
 - For the refinery aerial, `main.js` loads Nightfall on demand and renders its `plant` camera range directly

@@ -9,8 +9,8 @@ import { claudeHill } from './claude.js'
 import { airliner } from './spectacle.js'
 import { snowplough, hax, snigel } from './scenes_road.js'
 import { homeDawn } from './scenes_world.js'
-import { cockpitHarbour, lighthouse } from './scenes_gta.js'
-import { jettyDeal, phoneNeon, kervoPrison } from './scenes_gta2.js'
+import { cockpitHarbour } from './scenes_gta.js'
+import { jettyDeal, kervoPrison } from './scenes_gta2.js'
 import { townHall, frontPage } from './council.js'
 import { crossings, archipelago } from './projects.js'
 import { stugan } from '../../trailer2/sets/stugan.js'
@@ -28,9 +28,7 @@ register(hax, 'hax')
 register(snigel, 'snigel')
 register(homeDawn, 'homeDawn')
 register(cockpitHarbour, 'cockpitHarbour')
-register(lighthouse, 'lighthouse')
 register(jettyDeal, 'jettyDeal')
-register(phoneNeon, 'phoneNeon')
 register(kervoPrison, 'kervoPrison')
 register(townHall, 'council offer dinner')
 register(frontPage, 'paper')

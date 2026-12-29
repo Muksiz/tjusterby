@@ -1,8 +1,7 @@
-// The deal, the phone call and the prison yard for the opening montage.
+// The deal and the prison yard for the opening montage.
 // - `jettyDeal`: Sunlit Borgå riverfront jetty handshake in front of Old Porvoo's red storehouses
-// - `phoneNeon`: Phone-lit silhouetted figure in a dark room (crossfades to neon double-exposure in optics.js!)
 // - `kervoPrison`: Deadpan golden-hour Kervo Fängelse yard stinger after the title card
-import { T, PI, node, form, slab, drum, oval, rod, finish, lit, mist, light, shot, type, mix, sin } from '../../trailer/art/workshop.js'
+import { T, PI, node, form, slab, drum, oval, rod, finish, lit, mist, shot, type, mix, sin } from '../../trailer/art/workshop.js'
 import { birch } from '../../trailer/art/trees.js'
 import { contact } from './shadow.js'
 
@@ -95,40 +94,6 @@ export function jettyDeal(scene, { key, sky, rim }) {
     left.head.rotation.x = .08 * sin(t * 5.5)
     right.head.rotation.x = -.08 * sin(t * 5.5)
     shot(cam, [mix(-1.1, .9, u), mix(1.65, 1.85, u), mix(4.2, 3.6, u)], [0, 1.48, -.4], 40)
-  }
-}
-
-// Phone-Lit Dark Room (Crossfades Into Neon Silhouette in optics.js!)
-export function phoneNeon(scene, { key, sky, rim }) {
-  scene.background = new T.Color(0x05070e)
-  scene.fog = null
-  key.intensity = .08
-  rim.color.setHex(0xff52a8)
-  rim.intensity = 1.15
-  rim.position.set(-4, 2.5, -3)
-  sky.intensity = .08
-
-  // Pitch-dark room with one standing silhouetted figure checking a glowing smartphone screen!
-  const person = figure(scene, { shirt: 0x161922, pants: 0x11131a, skin: 0xb88668, hair: 0x181518 })
-  person.g.position.set(0, 0, 0)
-  person.g.rotation.y = -.55
-  person.armL.rotation.set(-.95, .28, .22)
-  person.armR.rotation.set(-.95, -.28, -.22)
-  person.head.rotation.x = .32
-
-  // Glowing smartphone held in front of chest, casting crisp cyan-white light onto chin & eyes!
-  const phone = node(person.g, 0, 1.16, .34)
-  phone.rotation.x = -.62
-  slab(phone, finish(0x161820, .3, .6), 0, 0, 0, .09, .17, .014)
-  slab(phone, lit(0x9eeeff, 3.8), 0, 0, -.01, .078, .15, .004)
-  const glow = mist(phone, 0x72d8ff, 0, 0, -.08, .55, .55, .55)
-  glow.material.blending = T.AdditiveBlending
-  const faceLight = light(person.g, 0x88e6ff, 12, 0, 1.32, .38)
-
-  return (cam, _id, u, t) => {
-    faceLight.intensity = 10 + 3 * sin(t * 9)
-    person.head.rotation.x = .3 + .05 * sin(t * 2.5)
-    shot(cam, [mix(.95, .72, u), 1.48, mix(1.55, 1.38, u)], [0, 1.36, 0], 34)
   }
 }
 

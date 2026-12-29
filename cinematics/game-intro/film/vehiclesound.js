@@ -452,7 +452,7 @@ export async function addVehicleAudio(ctx, destination) {
   }
 
   // A gentle breeze by the sea and in the prison yard.
-  for (const name of ['skerries', 'boat', 'lighthouse', 'kervoPrison']) {
+  for (const name of ['skerries', 'boat', 'kervoPrison']) {
     const s = byName(name)
     if (s) playBand(ctx, shelf, noise, s.start, s.end, { f0: 260, f1: 440, q: 1.1, gain: .032 })
   }
