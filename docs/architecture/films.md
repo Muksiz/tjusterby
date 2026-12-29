@@ -103,18 +103,25 @@ The two-file `example/` film demonstrates the shared interface.
 
 ## The refinery's films in `cinematics/`
 
-[Their guide](../../cinematics/ARKIVET.md) says how they are made, and `arkivet-lib/` is what they share. Drawings on a Three.js plane (`arkivet-lib/print.js`) are only in
-[the safety film](../../cinematics/safety-film/SCRIPT.md): `plan.js` is its list of jokes, `work.js`, `people.js` and `tanks.js` draw one each,
-`cast.js` has the people and `sound.js` makes the tune and the noises. [Tidsresan](../../cinematics/time-lapse/SCRIPT.md) (just under a minute) builds the whole site from
+[Their guide](../../cinematics/ARKIVET.md) says how they are made, and `arkivet-lib/` is what they share. [The safety film](../../cinematics/safety-film/SCRIPT.md)
+uses drawings on a Three.js plane (`arkivet-lib/print.js`). Its `plan.js` lists the jokes in order. `work.js`, `people.js` and `tanks.js` draw the scenes,
+sharing the people in `cast.js` and the backdrops, fittings and title borders in `scenery.js`. Its `sound.js` makes the tune and the noises.
+
+[Tidsresan](../../cinematics/time-lapse/SCRIPT.md) (just under a minute) builds the whole site from
 `buildPlan` and keeps the old works as a set of its own. [Bensas dag](../../cinematics/bensas-day/SCRIPT.md) uses the game's story refinery for its exteriors:
 its `refinery.js` starts a private instance of the level with Nightfall's dressing, light and lens, and finds the tank with the winding stairs in `world/oil/oilbensa.js` (`TANK`).
-`reel.js` composites that renderer's canvas under the same lettering as the studio shots. The game itself still plays a single video.
+The film has no lettering. Its private location omits the signs and screens, and `location-detail.js` dresses the tanker, pipe rack and tank stairs.
+For the studio sets, `finishes.js` builds and caches 2048-pixel tiles, `props.js` adds the close-up fixtures and `woodland.js` plants the forest and pond.
+`reel.js` combines both kinds of shot into the single video the game plays.
 
-[Under raffinaderiet](../../cinematics/under-the-refinery/SCRIPT.md) opens in the cult hall (`hall.js`, with robes and the writing hand in `cult.js`).
-In the hollow (`abyss.js`), `chambers.js` hangs the meeting rooms above the distant works and flares in `cavern.js`.
+[Under raffinaderiet](../../cinematics/under-the-refinery/SCRIPT.md) takes two of its places from the game itself. Its `location.js` builds the cult's
+hall (`cultSite` and `buildCult`, with finer robes from `robeGeometry`) and the simhall (`buildBathWorld`, its `mission` holding the camera), and draws them with
+Nightfall's lens. The first picture is what the kneeling player sees (`KNEEL` in `oilcult.js`, drawn with the lens's `plain`), and the game
+fades into it for as long as the film's `fade` in `side.js` says: change them together. The robes of the office and the audience and the writing hand are in `cult.js`, the red book in `book.js`. The latter uses the renderer passed to the set builder by `reel.js` to photograph the builder once for § 7. Both entries share the same handwriting path.
+In space under the hall (`abyss.js`, whose sky shader has the nebulae), `modules.js` puts small refinery plants on rocks along the golden pipes, before the distant works in `cavern.js`.
 The two floating refineries in `works.js` use the archive’s equipment kit. The upper one is built upright in its own coordinates
 and turned over as a whole. Its gallery lamps colour the steel at build time and shine as points in the shot.
-The haulier’s career (`career.js`) moves between the growing fleet in `yard.js` and the office and award stage in `municipal.js`.
-The committee’s evidence board and the cut fence are in `evidence.js`, which loads a view from the first-person home, two map views
+The simhall’s builder is `builder.js`. His career (`career.js`) moves between the building site in `building.js`, the finished simhall in `location.js` and the office and award stage in `municipal.js`.
+The committee’s evidence board and the cut fence are in `evidence.js`, which loads a view from the first-person home, a map view
 and two of the game’s loading pictures before the renderer takes the first frame.
 Its `sound.js` mixes John Carpenter’s *Wraith* from the local library with the effects using the cues in `plan.js`. Without the recording it renders effects alone.

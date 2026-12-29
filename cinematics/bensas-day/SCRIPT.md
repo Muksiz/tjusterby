@@ -17,17 +17,11 @@ The canteen's cat has a good day. A breather before the finale, and a walk throu
 4. **The old part (33–50 s).** A hole under a fence, just big enough, though not quite. The music goes softer. On the other side is the forest, green light, ferns, and what the player has seen being built: **the rails**, a row of paw-sized dents in their moss; **the wagon**, where she sharpens her claws; **the fallen column**, which she walks through, from one end to the other, with her tail straight up; the settling basin with its frogs. A fox comes the other way. They nod. The part nobody remembers has had a visitor every day.
 5. **Pumphus 3 (50–57 s).** She jumps in through the broken window. On the shelf, a cup left by the last shift. She sits down beside it. She looks at it, and at us. She puts out a paw. The cup, after fifty years, falls to the floor.
 6. **The afternoon (57–68 s).** On the side of T-109, a tiny orange speck is climbing the stairs. Follow close behind her, then look back down at her from the last few steps. A ship sounds its horn. Bensa settles on the grated rim where the player stands and yawns into the sunset. Rise over the tank farm as the lamps come on and the flares light up the works.
-7. **The red book (68–75 s).** Night. She trots down a staircase that isn't usually there, into a room with candles, and jumps up on the table as if it were her. A sleeve puts down a piece of pike. She lies down on the open book. When she has gone, there is a paragraph in it: `§7.` and **a paw print**. `Justerat.`
+7. **The red book (68–75 s).** Night. She trots down a staircase that isn't usually there, into a room with candles, and jumps up on the table as if it were her. A sleeve puts down a piece of pike. She lies down on the open book. She leaves a single **paw print** on the cream paper.
 
-## The company's cards
+## Visual continuity
 
-In the voice of an information film ([style](../ARKIVET.md#the-look)). The opening card comes before or over the first beat, the closing one after the red book.
-
-| When | Text |
-| --- | --- |
-| Open | `NÄSTE INFORMERAR` · `Nr 7: En medarbetare berättar` |
-| Beat 4 | `Tjänsteresa.` |
-| Close | `Näste. Vi trivs.` |
+There is no lettering anywhere in the picture. The gate has an unmarked tanker, the instruments have ticks and needles, and the blue-rimmed cup holds a sprout. The red ribbon on a spruce links the forest to the view through the pump-house window. Follow the cup down to the broken pieces and the sprout on the floor. Close on the ink print inside the book's gilt border.
 
 ## True and invented
 

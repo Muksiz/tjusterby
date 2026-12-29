@@ -114,10 +114,11 @@ export function paperwork(c, key, title, detail) {
   c.fillText(title, 512, 122)
   c.fillRect(49, 144, 926, 6)
   c.fillRect(49, 156, 926, 2)
-  c.font = 'bold 51px Georgia, serif'
-  c.fillText(detail, 512, 234, 925)
+  c.font = key === 'rival' ? 'bold 62px Georgia, serif' : 'bold 51px Georgia, serif'
+  const firm = news ? 'Hårt arbete bakom framgången' : key === 'rival' ? 'Östra Nylands Hallbyggen Ab' : ''
+  c.fillText(detail, 512, firm ? 234 : 258, 925)
   c.font = 'italic 43px Georgia, serif'
-  c.fillText(news ? 'Hårt arbete bakom framgången' : key === 'rival' ? 'Borgå Frakt Ab' : 'Sköldviks Transport Ab', 512, 296)
+  c.fillText(firm, 512, 296)
   c.font = '600 19px Rubik'
   c.fillText(news ? 'EKONOMI' : 'BORGÅ', 112, 108)
   c.fillText(news ? 'SIDA  7' : '§  104', 913, 108)

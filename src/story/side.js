@@ -36,8 +36,8 @@ export const REELS = {
   bensa: { title: 'Bensas dag', file: 'films/bensas-day.mp4', leaf: { year: 'Idag', text: ['§7.'], paw: true } },
   // (in the old office. cinematics/time-lapse/)
   tidsresan: { title: 'Gamla delen', file: 'films/time-lapse.mp4', leaf: { year: '1963 till idag', text: ['§5. Gamla delen: stängd tills vidare.'] } },
-  // (on one's knees before the leader, once one is welcome: cult.js. cinematics/under-the-refinery/)
-  under: { title: 'Under raffinaderiet', file: 'films/under-the-refinery.mp4', leaf: { year: '1974 till i dag', text: ['§8. Tjusterby.', 'Yrke: journalist.'] } },
+  // (on one's knees before the leader, once one is welcome: cult.js. It begins in the view one has there, and is faded into: fade, ms. cinematics/under-the-refinery/)
+  under: { title: 'Under raffinaderiet', file: 'films/under-the-refinery.mp4', fade: 1000, leaf: { year: '1974 till i dag', text: ['§8. Tjusterby.', 'Yrke: journalist.'] } },
 }
 // a film by its name, and the book's pages: which film each shows
 export const filmOf = n => REELS[n]

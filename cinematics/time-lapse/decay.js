@@ -1,10 +1,11 @@
 // The old yard in the south-west: new in 1963, worn, given up in 1987 and today a wood with rust in it. Its layout is
 // refineryplan.js's and oilforest.js's, in metres from the centre of Pumphus 3 (land.js YARD); the rest of the site is refinery.js.
-import { group, box, bar, cyl, round, steel, dark } from '../arkivet-lib/model.js'
+import { group, box, bar, cyl, steel, dark } from '../arkivet-lib/model.js'
 import { fabricate, rng } from '../arkivet-lib/fabrication.js'
 import { PAINT as C } from '../arkivet-lib/oilkit.js'
 import { tank, unit } from '../arkivet-lib/oilunits.js'
 import { site } from '../arkivet-lib/site.js'
+import { topple } from './impact.js'
 import { forest } from './forest.js'
 import { bridge } from './pipebridge.js'
 import { pumphus } from './pumphus.js'
@@ -112,34 +113,8 @@ function still(g, coat) {
     s.gallery(0, 0, 2.28, 3.26, -.8, { seg: 32 })
   }, { night: false }))
   const ladder = coat(fabricate(when(group(shell), 5.2, 7.2), s => s.ladder(0, 2.8, 0, -1, 0, 41.2), { night: false }))
-  const rnd = random(348)
-  const dust = Array.from({ length: 56 }, (_, i) => {
-    const cloud = group(g, x + 7 + .62 * i, 0, z)
-    for (let k = 0; k < 5; k++) round(cloud, k % 2 ? 0x746052 : 0x937759,
-      rnd() * 2 - 1, rnd(), rnd() * 2 - 1, 1.3, 1.1, 1.5)
-    return { cloud, side: i % 2 ? -1 : 1, speed: .55 + rnd() }
-  })
-  return t => {
-    const fall = Math.max(0, Math.min(1, (t - impact + 2.45) / 2.45))
-    const after = Math.max(0, t - impact)
-    shell.rotation.z = -(fall ** 2) * Math.PI / 2 + Math.abs(Math.sin(after * 9)) * .042 * Math.exp(-after * 4)
-    shell.position.y = fall * 2.3 - .55 * ease(after / .62)
-    crown.rotation.x = ease(after / .62) * 1.24
-    crown.position.set(1.7 * ease(after / .68), 42 + 2 * ease(after / .69), -2 * ease(after / .9))
-    ladder.position.x = 2.4 * ease(after / .4)
-    inlet.scale.y = 1 - .7 * ease(after / .33)
-    feed.position.x = 1.92 * ease(after / .42)
-    feed.scale.x = 1 - .89 * ease(after / .52)
-    feed.scale.z = 1 - .27 * ease(after / .52)
-    for (const { cloud, side, speed } of dust) {
-      const dt = after * speed
-      cloud.visible = dt > 0 && dt < 1.45
-      if (!cloud.visible) continue
-      cloud.position.y = .4 + 3.8 * dt
-      cloud.position.z = z + side * (1.7 + 4 * dt)
-      cloud.scale.setScalar(1.65 * ease(dt / .27) * (1 - ease((dt - .27) / 1.18)))
-    }
-  }
+  const move = topple(shell, crown, ladder, feed, inlet)
+  return t => move(t - impact)
 }
 
 function siding(g, coat) {

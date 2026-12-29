@@ -1,13 +1,12 @@
-// The hollow outside the cult's windows as it is seen (what stands in it: world/oil/oilabyss.js; the hall: cultworld.js). Far
+// Space outside the cult's windows as it is seen (what stands in it: world/oil/oilabyss.js; the hall: cultworld.js). Far
 // scenery: a handful of models, each drawn many times in one go with its lamps' light already on it, points of light that never get
-// smaller than a pixel or so, and a haze that is the very sky behind. All of it sways, slowly and more the further off it is, by
+// smaller than a pixel or so, and a haze in the colour of the gas behind. All of it sways, slowly and more the further off it is, by
 // one and the same function (sway), so that pipes stay joined and lamps stay on their towers. A dozen draw calls.
 import * as THREE from 'three/webgpu'
-import { Fn, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cos, cross, exp, float, fract, max, mix, mod, normalize, positionGeometry, pow, select, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cos, cross, exp, float, fract, max, mix, normalize, positionGeometry, pow, select, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { bufGeometry, many } from '../assets/oil/geometry.js'
 import { HALL, WINDOW } from '../world/oil/oilcult.js'
 import { buildAbyss } from '../world/oil/oilabyss.js'
-import { rng } from '../world/geo.js'
 
 // the great drop of oil far behind it all, from the hall's middle; and how open the eye in it is after t seconds: shut at first,
 // then a slow blink now and again
@@ -27,18 +26,37 @@ export function buildAbyssWorld(air, { low = false, reduce = false } = {}) {
   // the colours of a film of oil, round and round with x
   const film = x => cos(x.add(vec3(0, .33, .67)).mul(6.2832)).mul(.5).add(.5)
   const TO = new THREE.Vector3(DROP.x, DROP.y, DROP.z).normalize(), to = vec3(TO.x, TO.y, TO.z)
-  // the hollow's own dim light in a direction: the poison's glow far down, violet at eye level, nothing at all above
+  // space's own dim light in a direction: the poison's glow far down, violet at eye level, nothing at all above
   const haze = Fn(([d]) => {
     const up = max(d.y, 0), down = max(d.y.negate(), 0)
     return vec3(.0065, .0095, .026).mul(exp(up.mul(-2.6))).mul(exp(down.mul(-1.6))).add(vec3(.004, .05, .036).mul(smoothstep(.02, .9, down))).add(vec3(.02, .013, .042).mul(pow(max(d.dot(to), 0), 9))).add(vec3(.0012, .001, .003))
   })
 
-  // ----- the hollow itself: slow bands of oil film, folded into each other -----
+  // ----- space itself: clouds of gas along a slanting river of stars, and dark lanes through them -----
+  const chance = c => fract(sin(c.dot(vec2(12.9898, 78.233))).mul(43758.5453))
+  // (stars in cells n to a radian, one in so many of them; big: how much of its cell one takes)
+  const stars = (p, n, few, big) => {
+    const q = p.mul(n), c = q.floor(), k = chance(c), at = vec2(chance(c.add(17.3)), chance(c.add(41.7))).mul(.6).add(.2), r = fract(q).sub(at).length(), hue = chance(c.add(5.1))
+    const on = smoothstep(few, 1, k), beat = reduce ? float(1) : sin(u.time.mul(hue.mul(1.6).add(.5)).add(k.mul(90))).mul(.22).add(.78)
+    return mix(vec3(1, .72, .5), vec3(.6, .78, 1.25), hue).mul(exp(r.mul(r).mul(-1 / (big * big)))).mul(on.mul(on).mul(2.2).add(on.greaterThan(0).select(.12, 0))).mul(beat)
+  }
   const sky = air.material(THREE.BackSide); sky.depthWrite = false
   sky.colorNode = Fn(() => {
-    const d = normalize(varying(positionGeometry)), t = u.time.mul(.006), q = d.xz.div(d.y.abs().add(.75)).mul(.36), a = texture(air.noise, q.add(vec2(t, t.mul(-.6)))), b = texture(air.noise, q.mul(1.7).add(vec2(a.x, a.y).mul(.55)).sub(t.mul(1.3))).x
-    const fold = b.mul(2.6).add(a.y).add(u.time.mul(.012)), bands = smoothstep(.42, .72, b).mul(smoothstep(-.75, .1, d.y)).mul(.03)
-    return vec4(haze(d).mul(a.x.mul(.9).add(.55)).add(film(fold).mul(film(fold)).mul(bands).mul(vec3(.75, .8, 1.25))).mul(power), 1)
+    const d = normalize(varying(positionGeometry)), t = u.time.mul(.0012), p = vec2(d.x.atan(d.z), d.y.mul(1.25)).toVar()
+    const a = texture(air.noise, p.mul(.13).add(vec2(t, .31))), b = texture(air.noise, p.mul(.27).add(a.xy.mul(.42)).sub(vec2(t.mul(1.7), 0))), c = texture(air.noise, p.mul(.83).add(b.xy.mul(.3)))
+    const gas = a.x.mul(.45).add(b.x.mul(.37)).add(c.x.mul(.18)), lane = p.y.sub(p.x.mul(.42)).sub(.2).add(a.y.sub(.5).mul(1.1)), river = exp(lane.mul(lane).mul(-5.5)), dust = smoothstep(.47, .66, b.w.mul(.62).add(c.w.mul(.38)))
+    const thick = smoothstep(.4, .7, gas), hue = smoothstep(.36, .64, b.y.mul(.6).add(a.w.mul(.4)))
+    const col = haze(d).mul(.75).toVar()
+    col.addAssign(mix(vec3(.012, .036, .115), vec3(.105, .014, .085), hue).mul(thick.mul(thick)).mul(river.mul(1.35).add(.2)))
+    col.addAssign(vec3(.004, .1, .1).mul(smoothstep(.52, .72, a.w.mul(.5).add(c.y.mul(.5)))).mul(thick.mul(.8).add(.2)))
+    // (the river's own light, warm where it is thickest)
+    col.addAssign(vec3(.3, .165, .11).mul(river.mul(river)).mul(pow(gas, 3)).mul(1.9))
+    col.mulAssign(dust.mul(river.mul(.55).add(.25)).oneMinus())
+    // (a breath of the oil's colours over all of it)
+    col.addAssign(film(b.x.mul(2.4).add(a.y).add(u.time.mul(.008))).mul(vec3(.8, .8, 1.25)).mul(smoothstep(.56, .74, b.x)).mul(.013))
+    col.addAssign(stars(p, 58, .9, .075).mul(river.mul(1.1).add(.55)).mul(dust.mul(.7).oneMinus()).mul(.8))
+    if (!low) col.addAssign(stars(p.add(3.7), 21, .93, .05).mul(1.7))
+    return vec4(col.mul(power), 1)
   })()
   add(new THREE.SphereGeometry(4000, 32, 20), sky, 1)
 
@@ -104,16 +122,6 @@ export function buildAbyssWorld(air, { low = false, reduce = false } = {}) {
       return vec4(mix(c.mul(c).mul(.7), c.mul(1.9).add(vec3(.35, .3, .12)), hot).mul(smoothstep(0, .25, v)).mul(smoothstep(0, .05, y)).mul(smoothstep(1, .85, y)).mul(power), 1)
     })()
     add(many(new THREE.PlaneGeometry(1, 1, 1, 6), F.length, { iAt: [Float32Array.from(F.flatMap(f => [f.x, f.y, f.z, f.h])), 4], iUp: [Float32Array.from(F.flatMap((f, i) => [...f.up, i * 1.7])), 4], iCol: [Float32Array.from(F.flatMap(f => f.c)), 3] }), m, 7)
-  }
-  // ----- drops of oil that fall upwards past the windows -----
-  {
-    const r = rng(33), N = low ? 40 : 90, TALL = 120, a = [], m = air.material()
-    for (let i = 0; i < N; i++) { const d = HALL.r + 5 + 75 * r() ** 1.5, b = (r() - .5) * 3.2; a.push(Math.sin(b) * d, r() * TALL, Math.cos(b) * d, .07 + r() * r() * .34) }
-    const at = attribute('iAt', 'vec4'), y = mod(at.y.add(u.time.mul(at.w.mul(3).add(.5)).mul(much)), TALL).sub(TALL * .55), G = positionGeometry, tail = max(G.y.negate(), 0), shape = vec3(G.x.mul(tail.mul(-.72).add(1)), G.y.sub(tail.mul(tail).mul(1.5)), G.z.mul(tail.mul(-.72).add(1))), p = vec3(at.x, y, at.z).add(shape.mul(at.w))
-    m.positionNode = p
-    const n = varying(G), D = varying(p.sub(cameraPosition.sub(O))), s = varying(at.x)
-    m.colorNode = Fn(() => { const N1 = normalize(n), V = normalize(D), e = pow(float(1).sub(max(N1.dot(V).negate(), 0)), 2.2), R = V.reflect(N1); return vec4(film(e.mul(1.2).add(s).add(u.time.mul(.05))).mul(e).mul(.42).add(haze(R).mul(.7)).add(vec3(1.2, .75, .35).mul(pow(max(R.dot(vec3(0, .25, -.968)), 0), 60))).mul(power), 1) })()
-    add(many(new THREE.SphereGeometry(1, 10, 8), N, { iAt: [new Float32Array(a), 4] }), m)
   }
   // ----- the panes: all but nothing, a breath of colour where one looks along them -----
   {

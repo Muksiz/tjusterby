@@ -1,6 +1,6 @@
 // What stands outside the great windows of the cult's hall (oilcult.js), in the story's first mission only: no rock and no
-// refinery above, but an endless hollow where the hall hangs in the air, and in it the cult's own refinery on a floating island,
-// another upside down over it, a pipe winding from the one to the other, more halls like this one, and plants without number
+// refinery above, but open space, where the hall hangs among the stars, and in it the cult's own refinery on a floating island,
+// another upside down over it, a pipe winding from the one to the other, smaller ones on rocks of their own, and plants without number
 // further and further off. It is laid out as far scenery: each thing is a model made once, with its lamps' light worked out
 // into its corners, and set down many times (PLACED); every lamp is a point of light. story/abyssworld.js draws it.
 // All in metres from the middle of the hall's floor, y up, the windows towards +z. No DOM, no three.js (tests/abyss.test.js).
@@ -12,7 +12,7 @@ const { cos, sin, hypot, PI, min, max, sqrt, abs } = Math, TAU = PI * 2
 // how far the hollow goes, and how near the hall anything may come: only its own ledge is nearer
 export const DEEP = 1700, CLEAR = HALL.r + 6
 const AMBER = [1, .56, .2], TOXIC = [.36, 1, .45], ICE = [.4, .72, 1], RED = [1, .1, .05]
-const STEEL = paint(0x8b98a2, .5), DARK = paint(0x46525c, .4), PALE = paint(0xb9c2c6, .6), BLUE = paint(0x2f5f9f, .5), STONE = paint(0x55606a, .1), EARTH = paint(0x3a4048, .1), GLOW = paint(0xffa23c, 0, { glow: 1 }), HOOD = paint(0x050607, 0)
+const STEEL = paint(0x8b98a2, .5), DARK = paint(0x46525c, .4), PALE = paint(0xb9c2c6, .6), BLUE = paint(0x2f5f9f, .5), STONE = paint(0x55606a, .1), EARTH = paint(0x3a4048, .1), GLOW = paint(0xffa23c, 0, { glow: 1 })
 
 // ---------- a model: what it is built of, and its lamps ----------
 function model(fn) {
@@ -141,20 +141,19 @@ const FAR = m => {
   for (const [x, z, r, h] of [[-26, 4, 4, 58], [-12, -8, 5, 82], [6, 6, 4, 66], [20, -6, 5, 92], [34, 8, 4, 48], [-40, -6, 5, 40]]) { m.s.cyl(x, 0, z, r, h, STEEL, { seg: 6, r1: r * .7 }); for (const t of [.3, .62, .9]) m.lamp(x + r, h * t, z + r, AMBER, 1.6, { s: 3 }); m.lamp(x, h + 1, z, RED, 1.4, { blink: .3, s: 3.5 }) }
   for (const [x, z, w, h] of [[-4, 22, 30, 16], [26, -26, 24, 22], [-32, -28, 26, 14]]) { m.s.box(x, 0, z, w, h, 14, STONE); m.lamp(x - w / 2, h, z + 7, AMBER, 1.6, { s: 3 }); m.lamp(x + w / 2, h * .5, z + 7, TOXIC, 1.2, { s: 3 }) }
 }
-// a hall like the one it is seen from, with its windows this way (-z), and its own people at them
-const CHAMBER = m => {
-  const { s } = m, r = 11.4, h = 6, N = 36
-  crag(m, 13.4, 19, 57, { seg: 18 })
-  for (let k = 0; k < N; k++) {
-    const a = (k + .5) / N * TAU, u = sin(a), w = -cos(a), half = r * Math.tan(PI / N), wide = min(a, TAU - a) < 75 / 180 * PI, P = q => [u * r + w * half * q, w * r - u * half * q], [x0, z0] = P(-1), [x1, z1] = P(1)
-    s.bar(x0, h / 2, z0, x1, h / 2, z1, .3, wide ? GLOW : STONE, { h }); if (wide && k % 3 === 1) s.box(u * (r + .1), 0, w * (r + .1), .45, h, .45, DARK)
-  }
-  s.lathe(0, h, 0, [[r + .9, 0], [r + .3, .5], [r * .86, 1.9], [r * .64, 3.1], [r * .34, 3.9], [0, 4.2]], STONE, { seg: 24 })
-  // (chains up into the dark, from which it hangs)
-  for (let k = 0; k < 3; k++) { const a = k / 3 * TAU; s.bar(sin(a) * 7, h + 3, cos(a) * 7, 0, 60, 0, .35, DARK) } s.bar(0, 60, 0, 0, 420, 0, .5, DARK)
-  for (const [x, a] of [[-6, .2], [-2.2, 0], [1.4, -.1], [5.4, .1]]) { const z = -sqrt(r * r - x * x) - .35; s.lathe(x + a, .1, z, [[.62, 0], [.42, 1.3], [.36, 1.9], [.3, 2.3], [0, 2.75]], HOOD, { seg: 7 }) }
-  for (const a of [-.8, 0, .8]) m.lamp(sin(a) * (r + 1.5), 3, -cos(a) * (r + 1.5), AMBER, 1.5, { s: 9, soft: true })
-  m.lamp(0, -19, 0, TOXIC, 1, { blink: .2 })
+// a small plant on a rock of its own, near enough for its pipes and galleries to be seen: two columns, a furnace under its
+// chimney, a ball of gas, vessels in a frame, and a flare
+const STILL = m => {
+  const { s, lamp } = m
+  crag(m, 17, 24, 57, { seg: 20 })
+  s.lathe(0, -.1, 0, [[16.4, .5], [0, .5]], DARK, { seg: 24, sharp: true }); s.ring(0, 1.5, 0, 16, .14, STEEL, { seg: 24 }); for (let k = 0; k < 24; k++) { const a = k / 24 * TAU; s.bar(cos(a) * 16, .4, sin(a) * 16, cos(a) * 16, 1.5, sin(a) * 16, .12, STEEL); if (k % 3 === 0) lamp(cos(a) * 16.2, 1.7, sin(a) * 16.2, AMBER, .5, { s: 1 }) }
+  column(m, -7, 1, 1.7, 27, STEEL, 12); column(m, -2.4, 4.6, 1.3, 20, PALE, 12); column(m, -10.5, 5.6, 1, 15, PALE, 10)
+  s.box(8, 1.6, 4, 8, 7, 5.4, STONE); for (const e of [-2.6, 0, 2.6]) { s.box(8 + e, .4, 4, .6, 1.2, 5, DARK); s.box(8 + e, 3, 1.27, 1.1, .9, .1, GLOW); lamp(8 + e, 1.2, .8, [1, .42, .1], .9) } s.lathe(8, 8.6, 4, [[2.7, 0], [1, 3.2], [.9, 14], [.75, 14]], STEEL, { seg: 12 }); lamp(8, 23.4, 4, RED, 1, { blink: .31, s: 1.8 })
+  s.lathe(5, 5.2, -6, Array.from({ length: 11 }, (_, k) => { const a = -PI / 2 + k / 10 * PI; return [cos(a) * 3.6, sin(a) * 3.6] }), PALE, { seg: 18 }); for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; s.bar(5 + cos(a) * 3.4, .4, -6 + sin(a) * 3.4, 5 + cos(a) * 3.4, 5.2, -6 + sin(a) * 3.4, .3, STEEL) } s.ring(5, 5.2, -6, 3.75, .18, BLUE, { seg: 18 }); lamp(5, 9.4, -6); lamp(1.4, 1.8, -8.4)
+  for (const x of [-9, -4.5, 0]) for (const z of [-9, -5]) s.box(x, .4, z, .32, 9, .32, BLUE)
+  for (const h of [3.4, 6.4, 9.4]) { s.box(-4.5, h, -7, 10, .2, 5, DARK); for (const z of [-9.5, -4.5]) s.box(-4.5, h + 1, z, 10, .09, .09, STEEL); lamp(-9.2, h - .6, -9.6, h > 6 ? ICE : AMBER, .9); lamp(.3, h - .6, -9.6, AMBER, .9) } s.vessel(-4.5, 5, -7, 1.1, 7.4, PALE, { seg: 10 }); s.vessel(-4.5, 8, -7, 1.1, 6.4, STEEL, { seg: 10 }); s.vessel(-4.5, 11.1, -7, 1.3, 8, PALE, { seg: 10 })
+  for (let k = 0; k < 4; k++) s.pipe([[-7 + k * .5, 2 + k * .55, 1], [-7 + k * .5, 2 + k * .55, -2.4 + k * .4], [8 - k, 2 + k * .55, -2.4 + k * .4], [8 - k, 2 + k * .55, 2]], .2 + k % 2 * .1, [GLOW, PALE, BLUE, STEEL][(k + 1) % 4], { seg: 6 })
+  flare(m, 12.4, 9, 24, 8, AMBER); lamp(0, -23, 0, TOXIC, 1, { blink: .2 })
 }
 // the ledge outside the panes: the edge of the piece of ground the hall came loose with
 const LEDGE = m => crag(m, HALL.r + 2.1, 17, 91, { y: -.35, seg: 34, inner: .8 })
@@ -183,7 +182,7 @@ const UP = [0, 0, 0, 1], DOWN = about(0, 0, 1, PI)
 export const ISLAND = { x: 0, y: -34, z: 285 }, OVER = { x: 14, y: 196, z: 325 }
 export function placed(low = false) {
   const r = rng(75), far = [], rocks = [], yaw = a => about(0, 1, 0, a)
-  // (a hall's windows are towards its own -z: turned to look at this one)
+  // (what is worth seeing of a small plant is towards its own -z: turned to the hall)
   const facing = (x, z) => yaw(Math.atan2(x, z))
   // further and further out, some upside down, some on their side, denser behind the island than over one's shoulder
   for (let i = 0, n = low ? 18 : 34; far.length < n; i++) {
@@ -198,7 +197,7 @@ export function placed(low = false) {
     { make: COLUMNS, at: [{ x: -128, y: 6, z: 118, k: 1, q: times(yaw(.6), about(0, 0, 1, .16)) }, { x: 172, y: 62, z: 118, k: 1, q: times(yaw(2.2), about(1, 0, 0, 2.7)) }, { x: 196, y: -70, z: 208, k: 1.2, q: times(yaw(4), about(0, 0, 1, -.1)) }, { x: -230, y: 104, z: 250, k: 1.3, q: times(yaw(1), DOWN) }] },
     { make: TANKS, at: [{ x: 118, y: -12, z: 104, k: .9, q: times(yaw(-.5), about(0, 0, 1, -.14)) }, { x: -196, y: -58, z: 196, k: 1.2, q: times(yaw(1.9), about(1, 0, 0, .12)) }, { x: -118, y: 84, z: 158, k: 1, q: times(yaw(.3), about(0, 0, 1, 2.8)) }] },
     { make: FAR, at: far },
-    { make: CHAMBER, at: [[-66, 12, 104], [84, -16, 92], [-104, -30, 52], [46, 60, 172], [150, 30, 78]].map(([x, y, z]) => ({ x, y, z, k: 1, q: facing(x, z) })) },
+    { make: STILL, at: [[-66, 12, 104], [84, -16, 92], [-104, -30, 52], [46, 60, 172], [150, 30, 78]].map(([x, y, z], i) => ({ x, y, z, k: 1, q: times(facing(x, z), about(1, 0, .6, [.1, -.08, .06, PI, -.12][i])) })) },
     { make: LINKS, at: [{ x: 0, y: 0, z: 0, k: 1, q: UP }] },
     { make: LEDGE, at: [{ x: 0, y: 0, z: 0, k: 1, q: UP }] },
     { make: ROCK, at: rocks },

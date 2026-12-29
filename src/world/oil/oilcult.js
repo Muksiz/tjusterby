@@ -26,8 +26,9 @@ export const PLACES = [
   ...[-112, -76, -40, 40, 76, 112].map(d => { const a = d / 180 * PI, x = HALL.x + sin(a) * 4.7, z = HALL.z + cos(a) * 4.7; return { x, z, y: HALL.y, a: Math.atan2(HALL.x - x, HALL.z - z) } }),
   { x: HALL.x - 2.6, z: HALL.z - HALL.r + 1.9, y: HALL.y, a: .15 },
 ]
-// before the leader, where one may kneel
-export const KNEEL = { x: HALL.x, z: PLACES[0].z - 2.5, y: HALL.y }
+// right before the leader, at the foot of the dais, where one may kneel; eye: how high the eyes are then, pitch: looking up at the hood.
+// The film Under raffinaderiet begins in the same view (cinematics/under-the-refinery/location.js)
+export const KNEEL = { x: HALL.x, z: PLACES[0].z - 1.4, y: HALL.y, eye: 1.02, pitch: .52 }
 export const inMeet = (x, z, y) => y < TOP + .6 && hypot(x - HALL.x, z - HALL.z) < HALL.r + 3
 // where a body can stand down there, nearest to (x, z): in the hall, or in the passage
 export function kept(x, z, m = .5, o = {}) {
@@ -45,10 +46,12 @@ export const LIGHTS = [
   { x: HALL.x, y: HALL.y + 1.3, z: HALL.z, k: 7, c: TOXIC, still: true }, { x: HALL.x, y: HALL.y + 2.6, z: HALL.z + 9.3, k: 9 },
   { x: HALL.x - 8.6, y: HALL.y + 2, z: HALL.z + 2.2, k: 6 }, { x: HALL.x + 8.6, y: HALL.y + 2, z: HALL.z + 2.2, k: 6 },
   { x: HALL.x - 5.4, y: HALL.y + 1.7, z: HALL.z - 7.4, k: 3.4 }, { x: HALL.x + 5.4, y: HALL.y + 1.7, z: HALL.z - 7.4, k: 3.4 },
+  // (from the ring of candles over the altar, on the leader's front)
+  { x: HALL.x, y: HALL.y + 5.2, z: HALL.z + 2.6, k: 11 },
   { x: HALL.x, y: HALL.y + 4.5, z: HALL.z + HALL.r + 4, k: 34, c: HOLLOW, still: true },
 ].map(l => ({ c: WAX, ...l }))
 
-const WALL = paint(0x5c5a55, .1), WALL2 = paint(0x4a4844, .1), FLOOR = paint(0x3b3a38, .45), STEP = paint(0x6a6862, .15), INLAY = paint(NASTE_BLUE, .5), GOLD = paint(0xb8923e, .7), WICK = paint(0xe9dfc6, .3), CLOTHS = paint(0x14233f, .05), IRON = paint(0x6b4a34, .3), BLACK = paint(0x0d0e0f, .3), ACID = paint(0x7dff5a, 0, { glow: 1 })
+const WALL = paint(0x5c5a55, .1), WALL2 = paint(0x4a4844, .1), FLOOR = paint(0x3b3a38, .45), STEP = paint(0x6a6862, .15), INLAY = paint(NASTE_BLUE, .5), GOLD = paint(0xb8923e, .7), WICK = paint(0xe9dfc6, .3), CLOTHS = paint(0x14233f, .05), IRON = paint(0x6b4a34, .3), BLACK = paint(0x0d0e0f, .3), COPPER = paint(0xa8643a, .7), JOINT = paint(0x232323, .2), PLUSH = paint(0x1b3f8c, .12), GAUGE = paint(0xe9e2cc, .5), RED = paint(0x9c2a22, .5), ACID = paint(0x7dff5a, 0, { glow: 1 })
 
 // S: the refinery's site: gets the floors, the stairs and the walls; its `under`: { chunks, flames: [[x, y, z, size]...] }
 export function cultSite(S) {
@@ -105,6 +108,62 @@ function vault(s, rows) {
     b.q(v(i, 0), v(i, 1), v(i + 1, 1), v(i + 1, 0))
   }
 }
+// what makes it Näste's: pipes along the wall and down between the pillars, a ring of candles hung over the altar from pipes
+// of its own, gold on whatever has an edge. (In the hall's own frame, as hall() below.) None of it reaches in where one walks
+const ringed = (s, q, h, p, w, seg = 60) => s.ring(0, h, 0, q, w, p, { seg })
+function fittings(s, flames) {
+  const { r, y, eaves, dome } = HALL, G = WINDOW.half + .06
+  // ----- along the wall, from the one side of the windows round to the other, over the way in -----
+  const arc = (q, h, n = 40) => Array.from({ length: n + 1 }, (_, k) => { const a = G + (TAU - 2 * G) * k / n; return [sin(a) * q, h, cos(a) * q] })
+  for (const [q, h, w, p] of [[r - .2, eaves - .42, .1, GOLD], [r - .16, eaves - .68, .055, COPPER], [r - .16, eaves - .84, .055, COPPER]]) s.pipe(arc(q, h), w, p, { seg: 7, bend: .4 })
+  for (let k = 0; k < 12; k++) {
+    const a = (k + .5) / 12 * TAU, u = sin(a), w = cos(a), at = (q, e) => [u * q + w * e, w * q - u * e]
+    // the pillars: flutes, and bands of gold at the foot and the head
+    for (let i = 0; i < 12; i++) { const b = i / 12 * TAU, x = u * (r - .35) + cos(b) * .285, z = w * (r - .35) + sin(b) * .285; s.bar(x, y + .5, z, x, eaves - .55, z, .055, STEP) }
+    for (const [h, q] of [[.44, .33], [.52, .315], [eaves - y - .62, .315], [eaves - y - .5, .33]]) s.lathe(u * (r - .35), y + h, w * (r - .35), [[q - .05, 0], [q, .01], [q, .05], [q - .05, .06]], GOLD, { seg: 14 })
+    // a rib's rivets, up into the dome
+    for (let i = 1; i < 5; i++) { const t = i / 5, q = r * .84 + (r * .62 - r * .84) * t, h = dome - 2.4 + 1.2 * t - .16; s.lathe(u * q, h, w * q, [[0, -.04], [.05, -.02], [.05, .03]], GOLD, { seg: 6 }) }
+    if (glazed(a) || Math.abs(sin(a)) < .3) continue
+    // down beside each pillar that has wall round it: two pipes, a valve and a gauge
+    for (const [e, v, p] of [[.5, .07, GOLD], [.72, .045, COPPER]]) {
+      const [x, z] = at(r - .2, e); s.pipe([[x, eaves - .42, z], [x, y + .35, z], at(r + .1, e).toSpliced(1, 0, y + .35)], v, p, { seg: 7 })
+      for (const h of [1.1, 2.7, 4.4]) s.lathe(x, y + h, z, [[v, 0], [v * 1.6, 0], [v * 1.6, .07], [v, .07]], p, { seg: 8, sharp: true })
+    }
+    const [x, z] = at(r - .2, .5); s.lathe(x - u * .12, y + 1.75, z - w * .12, [[.13, -.015], [.15, 0], [.13, .015], [.11, 0], [.13, -.015]], RED, { seg: 12 }); s.bar(x, y + 1.76, z, x - u * .14, y + 1.76, z - w * .14, .04, IRON)
+    s.bar(x - u * .06, y + 2.3, z - w * .06, x - u * .13, y + 2.3, z - w * .13, .2, GOLD, { cap: true }); s.bar(x - u * .13, y + 2.3, z - w * .13, x - u * .135, y + 2.3, z - w * .135, .15, GAUGE, { cap: true })
+  }
+  // the wall's own stone: a rail with a gold line along it, and a joint between its courses
+  const round_ = (q, h, w, p, o) => { for (let k = 0, N = 36; k < N; k++) { const a = (k + .5) / N * TAU; if (glazed(a) || cos(a) < 0 && Math.abs(sin(a) * r) < 2) continue; const f = q * Math.tan(PI / N) + .02, u = sin(a), v = cos(a); s.bar(u * q + v * f, h, v * q - u * f, u * q - v * f, h, v * q + u * f, w, p, o) } }
+  round_(r - .03, y + .28, .1, STEP, { h: .56 }); round_(r - .06, y + .94, .1, STEP, { h: .1 }); round_(r - .1, y + 1.01, .05, GOLD, { h: .025 }); for (const h of [1.9, 2.8, 3.7, 4.6]) round_(r - .005, y + h, .02, JOINT, { h: .025 })
+  // the dome's own rings between its ribs, and the eye they run up to. (What of them is over the windows is where the stone begins)
+  for (const [q, h, w, p] of [[.5, .62, .12, STEP], [.17, .16, .1, GOLD]]) ringed(s, r * q, dome - h, p, w, 36)
+  s.lathe(0, dome - .32, 0, [[.95, 0], [.95, -.12], [.7, -.2], [.55, -.12]], GOLD, { seg: 24 })
+  // ----- hung over the altar: a ring of pipe with candles on it -----
+  const Q = 2.1, H = y + 6.6
+  s.pipe(Array.from({ length: 37 }, (_, k) => [sin(k / 36 * TAU) * Q, H, cos(k / 36 * TAU) * Q]), .07, GOLD, { seg: 7, bend: .4 }); s.pipe(Array.from({ length: 25 }, (_, k) => [sin(k / 24 * TAU) * .8, H + .5, cos(k / 24 * TAU) * .8]), .05, COPPER, { bend: .4 })
+  s.cyl(0, H + .1, 0, .12, dome - .4 - H, GOLD, { seg: 10 }); s.lathe(0, H + .1, 0, [[0, -.42], [.13, -.24], [.2, -.05], [.12, .06]], GOLD, { seg: 14 })
+  for (let k = 0; k < 6; k++) {
+    const a = k / 6 * TAU, u = sin(a), w = cos(a); s.pipe([[u * Q, H, w * Q], [u * Q * .74, H - .1, w * Q * .74], [u * .8, H + .5, w * .8], [u * .1, H + .9, w * .1]], .035, GOLD); s.bar(u * Q, H, w * Q, u * .3, dome - .45, w * .3, .02, IRON)
+    for (const e of [-1, 0, 1]) { const b = a + (e + .5) * TAU / 18, x = sin(b) * Q, z = cos(b) * Q; s.lathe(x, H + .06, z, [[.02, 0], [.09, .05], [.09, .07], [0, .07]], GOLD, { seg: 8 }); candle(s, flames, x, H + .13, z, .14 + (k + e + 1) % 3 * .04) }
+  }
+  // ----- the floor: laid in rings of slabs, with gold round what is laid in it -----
+  for (const q of [1.9, 4.5, 6.9, 8.6]) s.lathe(0, y, 0, [[q, .0025], [q - .025, .0025]], JOINT, { seg: 60, sharp: true })
+  for (const [q0, q1, n, o] of [[5.75, 6.9, 24, 0], [6.9, 8.6, 24, .5], [8.6, r - .1, 36, 0]]) for (let k = 0; k < n; k++) { const a = (k + o) / n * TAU; if (cos(a) > 0 && Math.abs(sin(a) * q0) < 2.3) continue; s.bar(sin(a) * q0, y + .002, cos(a) * q0, sin(a) * q1, y + .002, cos(a) * q1, .025, JOINT, { h: .003 }) }
+  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU, x = sin(a) * 3.25, z = cos(a) * 3.25; s.lathe(x, y, z, [[.34, .005], [.3, .016], [.27, .011], [0, .011]], GOLD, { seg: 20 }); s.lathe(x, y, z, [[.2, .016], [0, .016]], INLAY, { seg: 16, sharp: true }) }
+  // ----- the altar: gold along its steps, and its drum in the grip of three pipes that come up out of the floor -----
+  for (const [q, h] of [[1.255, .15], [1.005, .33]]) ringed(s, q, y + h, GOLD, .03, 32)
+  for (const h of [.4, .93, 1.2]) s.lathe(0, y + h, 0, [[.3, 0], [.325, .01], [.325, .035], [.3, .045]], GOLD, { seg: 24 })
+  for (let k = 0; k < 3; k++) { const a = (k + .5) / 3 * TAU, u = sin(a), w = cos(a); s.pipe([[u * 1.12, y + .1, w * 1.12], [u * 1.12, y + .74, w * 1.12], [u * .3, y + .74, w * .3]], .045, COPPER, { seg: 8 }); s.lathe(u * 1.12, y + .16, w * 1.12, [[.1, 0], [.1, .04], [.05, .05]], GOLD, { seg: 10 }); s.lathe(u * .72, y + .84, w * .72, [[.085, -.012], [.1, 0], [.085, .012], [.07, 0], [.085, -.012]], RED, { seg: 10 }); s.bar(u * .72, y + .74, w * .72, u * .72, y + .85, w * .72, .022, IRON) }
+  // ----- the dais: gold on its steps, borders on the cloth, and a cushion for the one who kneels -----
+  for (const [x, z, w, d, h] of [[0, 7.4, 4.4, 4, .165], [0, 7.6, 3.4, 3.2, .345]]) { s.box(x, y + h, z - d / 2 - .012, w + .05, .03, .035, GOLD); for (const e of [-1, 1]) s.box(x + e * (w / 2 + .012), y + h, z, .035, .03, d, GOLD) }
+  for (const e of [-1, 1]) { s.box(e * .59, y + .371, 7.4, .045, .002, 2.7, GOLD); s.box(e * .59, y + .0075, 4.1, .045, .002, 2.6, GOLD) }
+  s.rbox(KNEEL.x - HALL.x, y + .01, KNEEL.z - HALL.z, .62, .11, .42, .05, PLUSH, { puff: .02 }); for (const a of [-1, 1]) for (const b of [-1, 1]) s.lathe(a * .3, y + .02, KNEEL.z - HALL.z + b * .2, [[0, .07], [.025, .05], [.02, .02], [.035, 0]], GOLD, { seg: 6 })
+  // tall lights in a row falling away to both sides of it
+  for (const e of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const x = e * (3.05 + i * .42), z = 7.75 + i * .2, h = 1.62 - i * .24
+    s.lathe(x, y, z, [[.15, 0], [.15, .03], [.03, .08], [.022, h * .5], [.045, h * .5 + .03], [.022, h * .5 + .06], [.022, h - .06], [.12, h], [.12, h + .025], [0, h + .025]], GOLD, { seg: 10 }); s.post(x, z, .12, y - .5, y + h); candle(s, flames, x, y + h + .02, z, .26 - i % 2 * .05, .034)
+  }
+}
 function hall(s, flames) {
   const { r, y, eaves, dome } = HALL, N = 36
   s.lathe(0, y - .2, 0, [[r + .4, .2], [0, .2]], FLOOR, { seg: 48, sharp: true }); s.floor(-r - .4, -r - .4, r + .4, r + .4, y, { draw: false })
@@ -140,7 +199,10 @@ function hall(s, flames) {
   // the dais, its cloth and the two tall lights beside it
   s.box(0, y, 7.4, 4.4, .18, 4, STEP); s.box(0, y + .18, 7.6, 3.4, .18, 3.2, STEP); s.box(0, y + .362, 7.4, 1.3, .008, 2.7, INLAY); s.floor(-2.2, 5.4, 2.2, 9.4, y + .18, { draw: false }); s.floor(-1.7, 6, 1.7, 9.2, y + .36, { draw: false }); s.box(0, y + .003, 4.1, 1.3, .004, 2.6, INLAY)
   for (const e of [-1, 1]) { s.lathe(e * 2.5, y, 7.6, [[.3, 0], [.3, .05], [.05, .14], [.04, 1.7], [.2, 1.78], [.2, 1.82], [0, 1.82]], GOLD, { seg: 14 }); s.post(e * 2.5, 7.6, .2, y - .5, y + 1.9); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; candle(s, flames, e * 2.5 + sin(a) * .13, y + 1.82, 7.6 + cos(a) * .13, .16 + i % 2 * .06) } }
-  // cloths hanging down the wall on both sides, clear of the windows
-  for (const a of [-2.09, -1.57, 1.57, 2.09]) { const u = sin(a), w = cos(a), q = r - .42; s.bar(u * q - w * .7, -8.4, w * q + u * .7, u * q + w * .7, -8.4, w * q - u * .7, .05, CLOTHS, { h: 4.6 }); s.bar(u * (q - .05) - w * .82, -6.05, w * (q - .05) + u * .82, u * (q - .05) + w * .82, -6.05, w * (q - .05) - u * .82, .07, GOLD) }
+  fittings(s, flames)
+  // cloths hanging down the wall on both sides, clear of the windows, each with a drop in gold on it
+  for (const a of [-2.09, -1.57, 1.57, 2.09]) { const u = sin(a), w = cos(a), q = r - .42; s.bar(u * q - w * .7, -8.4, w * q + u * .7, u * q + w * .7, -8.4, w * q - u * .7, .05, CLOTHS, { h: 4.6 }); s.bar(u * (q - .05) - w * .82, -6.05, w * (q - .05) + u * .82, u * (q - .05) + w * .82, -6.05, w * (q - .05) - u * .82, .07, GOLD)
+    const on = (e, h) => [u * (q - .035) + w * e, h, w * (q - .035) - u * e], drop = [[0, 1.5], [.1, 1.22], [.27, .93], [.33, .7], [.27, .47], [.1, .36], [-.1, .36], [-.27, .47], [-.33, .7], [-.27, .93], [-.1, 1.22]].map(([e, h]) => on(e, h - 9.2))
+    drop.forEach((c, i) => s.bar(...c, ...drop[(i + 1) % drop.length], .035, GOLD)); for (const e of [-.63, .63]) s.bar(...on(e, -10.7), ...on(e, -6.1), .03, GOLD); for (let i = 0; i < 9; i++) s.bar(...on((i - 4) * .16, -10.7), ...on((i - 4) * .16, -10.86), .03, GOLD) }
   s.spot('kna', KNEEL.x - HALL.x, y, KNEEL.z - HALL.z, 'Knäböj', 1.3, { clue: true })
 }

@@ -41,7 +41,7 @@ export function createFilms({ volume, stop, go, reduce = false, show = showFilm,
         stop()
         doc.activeElement?.blur()
         doc.body.append(box)
-        box.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: reduce ? 1 : FADE, easing: 'ease-in' })
+        box.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: reduce ? 1 : filmOf(n).fade ?? FADE, easing: 'ease-in' })
         film = show(box, filmOf(n).file, volume())
         await film.over
       } finally {

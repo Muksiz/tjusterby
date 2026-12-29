@@ -34,7 +34,11 @@ The years follow what the game says: the pump house is silent since 1987, and co
 - **[land.js](land.js)** is the ground, the sea and the first forest, felled just before something is built on the spot. [cranes.js](cranes.js) has the cranes.
 - **The old yard** is a set of its own, [decay.js](decay.js): [pumphus.js](pumphus.js) (the roof and walls giving way), [forest.js](forest.js) (the trees),
   [patina.js](patina.js) (rust), [pipebridge.js](pipebridge.js) (the leaning trestles). `ageAt` and `season` in it say how old the yard is and which season it is.
-- **[plan.js](plan.js)** has the cut and the years. The shots change on the beat of the same song as before (96.1 a minute), and the column still lands at
-  1:25.55 in it. Move `offset` if a phrase falls badly. [sound.js](sound.js) adds hammering, storm and the fall, and works without the song.
+- **The fall** in [impact.js](impact.js) starts 4.2 seconds before `impact`. The column pivots on the edge of its base, crushes the galleries and sheds its head.
+  Clods and loose iron skip across the ground while finer spray drifts away. The camera shudders briefly on contact.
+- **[plan.js](plan.js)** has the cut, the years and the music cue. Dire Straits’ *Telegraph Road* starts at 0:57 in the local recording.
+  The music recedes as the column falls and returns at 1:51.94 in the recording as the camera rises over the refinery.
+  [sound.js](sound.js) adds hammering, storm and the fall, and works without the song. The steel groan and clatter in `steel.ogg`
+  came from Sound. The first heavy knock at 4.625 seconds lines up with `impact`, the ground thud and the crunch of the fittings.
 
 Check 1.6, 4, 12.8, 20.3, 26, 35, 41, 47, 48.2, 51.5 and 58.5 seconds after a change to the refinery's plan.

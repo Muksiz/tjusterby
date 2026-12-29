@@ -1,14 +1,17 @@
-// The same haulier before and after each favour. The yard, office and award stage go with main.js.
+// The simhall's builder before and after each favour. The building site, office and award stage go with main.js.
+// The finished hall is the game's own, in location.js.
 import * as T from 'three'
 import { steam } from '../trailer2/art/fire.js'
 import { fit, slab, turn, walnut, finish } from '../trailer/art/workshop.js'
 import { group, box, cyl, round, bar, lanterns, white } from '../arkivet-lib/model.js'
-import { actor, cup } from '../arkivet-lib/actors.js'
+import { cup } from '../arkivet-lib/actors.js'
 import { sign, panel } from '../arkivet-lib/fabrication.js'
 import { ease, mix } from '../arkivet-lib/reel.js'
 import { officeFurniture, rotary, paperwork, award } from './municipal.js'
-import { yard } from './yard.js'
+import { builder } from './builder.js'
+import { building } from './building.js'
 import { robeMesh } from './cult.js'
+import { action, cuts } from './plan.js'
 
 const brass = 0xe7a542, wood = 0x62382a, ink = 0x161921
 // The receiver pivots about the grip. The sleeve folds between the shoulder and
@@ -30,12 +33,12 @@ function telephone(room, official) {
   const shoulder = new T.Vector3(-.2, 1.36, 0), wrist = new T.Vector3()
   return (call, u) => {
     sleeve.visible = glove.visible = call
-    const raised = call ? 1 - ease((u - .94) / 1.56) : 0
+    const raised = call ? 1 - ease((u - action.hangUp + 1.4) / 1.4) : 0
     receiver.rotation.z = -raised * 1.32
     receiver.position.set(.29 * raised, .17 + .58 * raised, -.04 - .64 * raised)
     cord()
     if (!call) return
-    const release = ease((u - 2.5) / .86)
+    const release = ease((u - action.hangUp) / .86)
     glove.position.set(.12 * release, .12 * release + .054 * Math.sin(Math.PI * release), -.42 * release)
     wrist.set(0, .037, -.066).applyEuler(receiver.rotation).add(glove.position).add(receiver.position).add(phone.position)
     const elbow = bend.position
@@ -55,7 +58,7 @@ function coffee(room) {
   const wisp = steam(mug, 0, .105, 0, .18, .28, { gain: .32, pace: 1.4 })
   return u => {
     wisp(u)
-    const ripple = .014 + .059 * Math.exp(-Math.abs(u - 2.5) * 4)
+    const ripple = .014 + .059 * Math.exp(-Math.abs(u - action.hangUp) * 4)
     liquid.rotation.set(ripple * Math.sin(u * 18), 0, ripple * Math.cos(u * 15))
   }
 }
@@ -69,10 +72,9 @@ function office(stage) {
   sign(room, 'BORGÅ STAD', 0, .895, 1.4, .59, .2, 0, '#30231d', '#ffdf95')
   const docs = {}
   for (const [key, title, detail] of [
-    ['contract','BORGÅ STAD','Avtal om skolmatstransporter'],
-    ['credit','KREDITBESLUT','Fordonslån utan säkerhet'],
-    ['zoning','DETALJPLAN','Parkmark blir terminalområde'],
-    ['rival','ANBUD NR 2','Samma körningar till halva priset'],
+    ['contract','BORGÅ STAD','Avtal om Borgå simhall'],
+    ['credit','KREDITBESLUT','Byggnadslån utan säkerhet'],
+    ['rival','ANBUD NR 2','Samma simhall till halva priset'],
     ['paper','Borgåbladet','FRÅN INGENTING TILL MILJONÄR'],
   ]) {
     const sheet = docs[key] = group(room, 0, .8, .91)
@@ -106,7 +108,7 @@ function office(stage) {
     hangUp(call, u)
     stir(u)
     for (const [key, sheet] of Object.entries(docs)) sheet.visible = key === name
-    const fed = ease((u - .4) / 2)
+    const fed = ease((u - action.shred) / action.feed)
     const page = docs.rival.userData.paper
     strips.scale.z = Math.max(.001, fed)
     page.scale.y = Math.max(.001, 1 - fed)
@@ -115,9 +117,9 @@ function office(stage) {
     shredder.visible = rival
     stamp.visible = !rival && name !== 'paper' && !call
     // Clear the overhead camera on the return stroke.
-    const lift = ease(Math.abs(u - 1.2) / .5)
+    const lift = ease(Math.abs(u - action.stamp) / .5)
     stamp.position.set(.07 + .42 * lift, .806 + .19 * lift, .995)
-    seal.visible = stamp.visible && u >= 1.2
+    seal.visible = stamp.visible && u >= action.stamp
     if (call) return view(room, [.55 - p * .6, 1.62, 3.28 - p * .36], [-.06, 1.22, .45], 40, { sky: false, sunIntensity: 1.42, warmth: .57, shadowRange: 3.6 })
     if (rival) return view(room, [0, 1.64, .97], [0, .8, .83], 42, { sky: false, roll: -.06 })
     view(room, [p * .05 - .025, 1.42 - .05 * p, 1.01], [0, .8, .91], 39, { sky: false, roll: -.06, gold: .48 })
@@ -130,7 +132,7 @@ export function ceremony(stage) {
   for (let i = -30; i <= 30; i++) cyl(hall, i % 2 ? 0x7d1924 : 0x641323, i * .31, 2, -2, .21, 8)
   sign(hall, 'ÅRETS FÖRETAGARE', 0, 3.4, -1.7, 6, .84, 0, '#241723', '#ffdf95')
   sign(hall, 'Alla har samma möjligheter.', 0, 2.65, -1.7, 6, .66, 0, '#241723', '#fff1df')
-  const winner = actor(hall, 0, 0, 1, 'office')
+  const winner = builder(hall)
   box(hall, wood, 0, .54, .58, .96, 1.08, .49)
   box(hall, brass, 0, 1.07, .58, 1.05, .07, .53)
   bar(hall, ink, [-.31, 1, .61], [-.12, 1.44, .34], .016)
@@ -148,7 +150,7 @@ export function ceremony(stage) {
   lanterns(hall, Array.from({ length: 19 }, (_, i) => [(i - 9) * .56, 4.12, -1.6]), .12)
   return ({ view, name, t, p }) => {
     const wide = name === 'applause'
-    arm.rotation.z = .76 + ease((t - 54) / 2) * 1.44
+    arm.rotation.z = .76 + ease((t - cuts.award) / 2) * 1.44
     trophy.rotation.z = -arm.rotation.z
     audience.forEach((r, i) => {
       r.visible = wide
@@ -163,9 +165,9 @@ export function ceremony(stage) {
 }
 
 export function career(stage) {
-  const trucking = yard(stage), paperwork = office(stage), prize = ceremony(stage)
+  const site = building(stage), paperwork = office(stage), prize = ceremony(stage)
   return shot => {
-    if (['driver', 'alone', 'five', 'fleet'].includes(shot.name)) return trucking(shot)
+    if (['builder', 'site'].includes(shot.name)) return site(shot)
     if (['award', 'applause'].includes(shot.name)) return prize(shot)
     return paperwork(shot)
   }

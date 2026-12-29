@@ -12,6 +12,8 @@ import { flares } from '../nightfall/flare.js'
 import { chain, superstructure } from '../nightfall/eagle.js'
 import { ease, mix } from '../arkivet-lib/reel.js'
 import { boundsPerShot } from './plan.js'
+import { grille, fittings } from './location-detail.js'
+import { contactShadow } from './props.js'
 import { createBensa } from './bensa.js'
 
 const { sin, cos, PI } = Math
@@ -33,6 +35,12 @@ export async function refinery({ width, height }) {
       dress(site)
       superstructure(ship)
       stairs = site.helixes.find(h => Math.hypot(h.x - TANK.x, h.z - TANK.z) < 1)
+      fittings(site, stairs)
+      // These plans belong to the film's private world. Leave the game signs and gauges untouched.
+      for (const plan of [site, ship]) {
+        plan.signs.length = 0
+        plan.screens.length = 0
+      }
     },
     lighting(set) { expose = light(set) },
     control(dt, input, eyes) { eyes.set(...shot.eye); return true },
@@ -44,25 +52,14 @@ export async function refinery({ width, height }) {
   sun.position.set(3, 5, 2)
   const fill = new T.HemisphereLight(0xfff3db, 0x91857c, 1.65)
   const truck = lastbil(0)
+  grille(truck)
   truck.rotation.y = PI
   truck.scale.setScalar(SCALE)
   truck.position.set(-219.8, .075, -8.1)
   world.scene.add(cat.root, sun, fill, truck)
 
   // Soft contact on the asphalt, insulated pipe and open grating.
-  const pad = document.createElement('canvas')
-  pad.width = pad.height = 64
-  const ctx = pad.getContext('2d')
-  const shade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
-  shade.addColorStop(0, 'rgba(20,12,4,.65)')
-  shade.addColorStop(1, 'rgba(20,12,4,0)')
-  ctx.fillStyle = shade
-  ctx.fillRect(0, 0, 64, 64)
-  const contact = new T.Mesh(new T.PlaneGeometry(.96, .48),
-    new T.MeshBasicMaterial({ map: new T.CanvasTexture(pad), transparent: true, depthWrite: false }))
-  contact.rotation.x = -PI / 2
-  contact.position.y = .008
-  cat.root.add(contact)
+  const contact = contactShadow(cat.root, .96, .48, .008)
   const { x, z, y0, y1, r0, r1, a0, turn } = stairs
   const steps = Math.round((y1 - y0) / .2)
   const polar = (a, r, y) => [x + cos(a) * r, y, z + sin(a) * r]

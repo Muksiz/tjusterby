@@ -1,9 +1,9 @@
-// The cut of Tidsresan. Times in seconds; the shots change on the song's beat.
+// The cut of Tidsresan in seconds. Keep the original picture timing independent of the score.
 const beat = 60 / 96.1
 const at = beats => Math.round(beats * beat * 30) / 30
 export const duration = at(96)
-// The column still lands on the song's 85.55 s, as it did in the longer film of the old yard
-export const offset = 20.2 + 28 * beat
+// Telegraph Road quiets for the fall and swells again at 1:51.94 as the camera rises.
+export const offset = 57
 export const impact = 65.35 - 28 * beat
 // skog: the old yard is built. hamn: jetty and tanker. torn: the north line. cisterner: the tank farm. slitage: the old yard
 // wears. lager: warehouse 5 and the skybridge. kontroll: the south line, the control building and the gate.

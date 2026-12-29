@@ -10,7 +10,7 @@ What happens in a film is in its `SCRIPT.md`; the list of them is in [README.md]
 Jani has decided these. Don't change them without asking:
 
 - The cult has one film, *Under raffinaderiet*, and is left out of the others. No names, faces or main characters among the cultists. In the finale the eye in the drop opens above the inverted refinery.
-- Follow each script for sound. *Under raffinaderiet* has effects alone.
+- Follow each script for sound. *Under raffinaderiet* uses the local recording of *Wraith* when available.
 - Text on the screen, in Swedish, and no voices.
 - Thriller and jokes, not horror.
 - No film is longer than a minute, but for the safety film (27 December 2026). The two old ones, *Bensas dag* and *Under raffinaderiet*, are longer still.
@@ -58,7 +58,7 @@ Keep the songs, videos and soundtracks out of Git.
 ### What to copy from
 
 Bensa’s present-day location shots are an exception to the isolation rule below. They use the story refinery directly,
-as Nightfall does, and *Tidsresan* builds the site from the game's own plan. After a change to the level or Nightfall’s set, check the crossing at the gate, the upper green pipe
+as Nightfall does, and *Tidsresan* builds the site from the game's own plan. *Under raffinaderiet* shows the game's cult hall and simhall themselves (`location.js`). After a change to the level or Nightfall’s set, check the crossing at the gate, the upper green pipe
 and the winding steps and rim of T-109.
 
 Write the films' code from scratch, under `cinematics/`. Take ideas, shapes, numbers and whole pieces of code from the game and from

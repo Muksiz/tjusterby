@@ -35,6 +35,11 @@ describe('the films', () => {
       end(r); await over; await tick(); expect([how, r.F.on, r.body.kids.length, r.log.at(-1), r.made[0].src]).toEqual([how, false, 0, last, undefined])
     }
   })
+  test('it is faded in, for longer where it begins in what the player sees', async () => {
+    const long = []
+    for (const n of ['bensa', 'under']) { const r = rig(); El.prototype.animate = (_, o) => { long.push(o.duration) }; try { r.F.state(n); r.says('canplay'); const over = r.F.play(n); await tick(); r.says('ended'); await over } finally { delete El.prototype.animate } }
+    expect(long[1]).toBeGreaterThan(long[0])
+  })
   test('the book asks and is told: there, missing, or not known in time', async () => {
     const r = rig(), a = r.F.known('sakerhet', 1e3); r.says('error'); expect(await a).toBe('saknas')
     const b = r.F.known('bensa', 1e3); r.says('canplay'); expect(await b).toBe('finns'); expect(await r.F.known('under', 1)).toBe('hamtas')

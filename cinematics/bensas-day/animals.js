@@ -53,7 +53,7 @@ function loft(rings, seg = 14) {
     for (let i = 0; i < seg; i++) {
       const j = (i + 1) % seg
       const [a, b, c, d] = [P[k - 1][i], P[k - 1][j], P[k][j], P[k][i]]
-      v.push(...a, ...b, ...c, ...a, ...c, ...d)
+      v.push(...a, ...c, ...b, ...a, ...d, ...c)
     }
   }
   for (const [ring, [x, y], out] of [
@@ -63,7 +63,7 @@ function loft(rings, seg = 14) {
     for (let i = 0; i < seg; i++) {
       const a = ring[i],
         b = ring[(i + 1) % seg]
-      v.push(x, y, 0, ...(out > 0 ? a : b), ...(out > 0 ? b : a))
+      v.push(x, y, 0, ...(out < 0 ? a : b), ...(out < 0 ? b : a))
     }
   }
   const g = new THREE.BufferGeometry()
@@ -96,6 +96,8 @@ function furMaterial() {
     side: THREE.DoubleSide,
   })
   mat.onBeforeCompile = shader => {
+    // Each tuft inherits the skin normal, even on the back of a hair triangle.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);')
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.14;',
@@ -104,7 +106,7 @@ function furMaterial() {
   return mat
 }
 
-function coat(geo, length, rnd, density = 22000) {
+function coat(geo, length, rnd, density = 39000) {
   const { position, color } = geo.attributes
   const p = [],
     c = [],
@@ -130,7 +132,7 @@ function coat(geo, length, rnd, density = 22000) {
       const tint = rnd.range(0.62, 1.2)
       for (const e of [-1, 1, 0]) {
         const h = e ? -0.001 : w,
-          spread = e * 0.0024
+          spread = e * 0.00165
         p.push(root.x + h * (normal.x - 0.37) + spread, root.y + h * (normal.y - 0.22), root.z + h * normal.z - spread)
         n.push(normal.x, normal.y, normal.z)
         const bright = tint * (e ? 0.74 : 1.32)
@@ -457,8 +459,8 @@ export function createPike() {
         z: e * 0.036,
         ry: -e * 0.45,
       }),
-      colorPart(new THREE.SphereGeometry(0.01, 8, 8), 0xe8d048, { x: -0.21, y: 0.016, z: e * 0.024 }),
-      colorPart(new THREE.SphereGeometry(0.0055, 6, 6), 0x0b0b0c, { x: -0.214, y: 0.016, z: e * 0.031 }),
+      colorPart(new THREE.SphereGeometry(0.01, 8, 8), 0xe8d048, { x: -0.21, y: 0.016, z: e * 0.019 }),
+      colorPart(new THREE.SphereGeometry(0.0055, 6, 6), 0x0b0b0c, { x: -0.214, y: 0.016, z: e * 0.026 }),
     ]),
     // Pale spots along both flanks
     ...Array.from({ length: 8 }, (_, k) =>
@@ -466,7 +468,7 @@ export function createPike() {
         colorPart(new THREE.SphereGeometry(0.011, 6, 6), 0xd8d4b0, {
           x: -0.16 + k * 0.052,
           y: 0.012 + (k % 2 ? 0.01 : -0.008),
-          z: e * 0.035,
+          z: e * (0.034 - (k % 2 ? .003 : 0) - .013 * ((k - 3) / 4) ** 2),
           sx: 1.5,
           sy: 0.7,
           sz: 0.4,
