@@ -26,6 +26,7 @@ const guests = {
   plant: nightfall,
   jani: nightfall,
   boat: async size => (await import('./film/emsalo.js')).init(size),
+  homeDawn: async size => (await import('./film/home.js')).init(size),
 }
 
 export async function init({ width, height, plan }) {

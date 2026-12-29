@@ -8,10 +8,9 @@ import { release } from '../../lib/picture.js'
 import { claudeHill } from './claude.js'
 import { airliner } from './spectacle.js'
 import { snowplough, hax, snigel } from './scenes_road.js'
-import { homeDawn } from './scenes_world.js'
 import { cockpitHarbour } from './scenes_gta.js'
 import { kervoPrison } from './scenes_gta2.js'
-import { townHall, frontPage } from './council.js'
+import { townHall } from './council.js'
 import { crossings, archipelago } from './projects.js'
 import { stugan } from '../../trailer2/sets/stugan.js'
 import { aulan } from '../../trailer2/sets/aulan.js'
@@ -26,11 +25,9 @@ register(airliner, 'airliner')
 register(snowplough, 'snowplough')
 register(hax, 'hax')
 register(snigel, 'snigel')
-register(homeDawn, 'homeDawn')
 register(cockpitHarbour, 'cockpitHarbour')
 register(kervoPrison, 'kervoPrison')
 register(townHall, 'council offer dinner')
-register(frontPage, 'paper')
 register(crossings, 'depot edvin jump express ville')
 register(e18, 'running rush titles')
 register(bensa, 'console')
@@ -79,7 +76,9 @@ export function createReel(width, height) {
   renderer.setSize(width, height, false)
   const camera = new T.PerspectiveCamera(39, width / height, .012, 550)
   let current, scene, pose, location, t2, t2Env
+  const cleanups = []
   function drop() {
+    while (cleanups.length) cleanups.pop()()
     if (scene) release(scene)
     t2Env?.dispose()
     t2Env = null
@@ -140,7 +139,10 @@ export function createReel(width, height) {
       rim.position.set(-5, 3, -6)
       const sky = new T.HemisphereLight(0xc3deff, 0x80544f, 1.65)
       scene.add(key, rim, sky)
-      pose = make(scene, { key, rim, sky, random: rng(745) })
+      pose = make(scene, {
+        key, rim, sky, random: rng(745), renderer, camera,
+        onDrop: fn => cleanups.push(fn),
+      })
     }
     pose(camera, name, u, t)
     renderer.render(scene, camera)

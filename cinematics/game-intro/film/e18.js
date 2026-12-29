@@ -1,7 +1,7 @@
 // The Supra on the E18. +X is down the road, +Z is right (Finnish right-hand traffic).
 // Two lanes per carriageway separated by a wide snowy median, with the oncoming
 // carriageway further away on -Z. The E18 Borgå/Lovisa gantry faces -X (oncoming drivers).
-import { T, node, lit, slab, mist, shot, instances, range, type, light, bitmap, form, motes } from '../../trailer/art/workshop.js'
+import { T, PI, node, lit, slab, mist, shot, instances, range, type, light, bitmap, form, motes, finish, surfaceMat, sin, cos } from '../../trailer/art/workshop.js'
 import { spruceGeometry, conifer } from '../../trailer/art/trees.js'
 import { oldCar } from '../../trailer/art/oldcars.js'
 import { forFilm } from '../../trailer/art/gameModel.js'
@@ -9,68 +9,113 @@ import { supraCar } from '../../../src/assets/vehicles/supra.js'
 import { contact } from './shadow.js'
 import { cameraRun, titleSign, SUPRA_SPEED } from './finale.js'
 import { cuts } from './edit.js'
+import { asphaltMat, concreteMat } from './setkit.js'
 
 const OPP_Z = -19.2 // Centre of the oncoming (-X) two-lane carriageway across the median.
 const TITLES = cuts.find(c => c.name === 'titles').start
 
-export function e18(scene, { random, key, sky, rim }) {
-  scene.background.setHex(0x1e2b4a)
-  scene.fog = new T.FogExp2(0x374463, .0095)
+export function e18(scene, { random, key, sky, rim, renderer, onDrop }) {
+  // Enable ACESFilmic tone mapping & a lightweight night-sky PMREM env map for crisp car paint & wet asphalt reflections.
+  if (renderer) {
+    renderer.toneMapping = T.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.12
+    const pmrem = new T.PMREMGenerator(renderer)
+    const envScene = new T.Scene()
+    envScene.background = new T.Color(0x16223d)
+    const glowBand = new T.Mesh(new T.SphereGeometry(40, 16, 12), new T.MeshBasicMaterial({ color: 0x3b588c, side: T.BackSide }))
+    envScene.add(glowBand)
+    const rt = pmrem.fromScene(envScene, .04)
+    glowBand.geometry.dispose(); glowBand.material.dispose(); pmrem.dispose()
+    scene.environment = rt.texture
+    scene.environmentIntensity = .65
+    onDrop?.(() => { scene.environment = null; rt.dispose() })
+  }
+  scene.background.setHex(0x16203b)
+  scene.fog = new T.FogExp2(0x283554, .0092)
   key.color.setHex(0xffc7aa)
-  key.intensity = .24
-  sky.intensity = .5
-  rim.color.setHex(0x5caaff)
-  rim.intensity = 1.3
+  key.intensity = .35
+  sky.intensity = .65
+  rim.color.setHex(0x64b0ff)
+  rim.intensity = 1.45
   const road = node(scene)
-  const asphalt = bitmap(512, 512, (g, w, h) => {
-    const tex = g.createImageData(w, h)
-    for (let i = 0; i < tex.data.length; i += 4) {
-      const q = random() * 37 + 47
-      tex.data.set([q, q + 3, q + 9, 255], i)
+  const wetAsphalt = asphaltMat({ rx: 72, ry: 2, wet: .34, seed: 101 })
+  const snowMat = surfaceMat(0xc3d7f2, 'powder', 28, .86, .035)
+  const rockMat = concreteMat({ color: 0x424b5e, rx: 3, ry: 2, seed: 103 })
+  const railSteel = finish(0x707e92, .42, .72)
+  const postSteel = finish(0x526078, .48, .68)
+
+  // Continuous wind-sculpted winter snow terrain with ploughed median & shoulder snowbanks (kept cleanly behind guardrails!)
+  const terrainGeo = new T.PlaneGeometry(620, 220, 160, 128)
+  terrainGeo.rotateX(-PI / 2)
+  const tp = terrainGeo.attributes.position
+  const tuv = terrainGeo.attributes.uv
+  for (let i = 0; i < tp.count; i++) {
+    const x = tp.getX(i), z = tp.getZ(i)
+    tuv.setXY(i, x * .045, z * .045)
+    const d1 = Math.abs(z), d2 = Math.abs(z - OPP_Z)
+    let y = -.42
+    if (d1 < 5.0 || d2 < 5.0) {
+      y = -.42
+    } else if (z < -5.0 && z > OPP_Z + 5.0) {
+      const m = Math.min(d1 - 5.0, d2 - 5.0)
+      const ramp = Math.min(1, m / 1.4)
+      const bank = Math.exp(-(((m - 1.6) / 1.5) ** 2))
+      y = -.35 + ramp * (.3 + bank * (.72 + .22 * sin(x * .11 + z * .5) + .12 * cos(x * .27)))
+    } else if (z > 5.0) {
+      const s = z - 5.0
+      const ramp = Math.min(1, s / 1.5)
+      const bank = Math.exp(-(((s - 1.8) / 1.8) ** 2))
+      y = -.35 + ramp * (.35 + bank * (.92 + .26 * sin(x * .13) + .14 * cos(x * .31)) + Math.max(0, s - 5) * .04 + .72 * sin(x * .035 + z * .06))
+    } else if (z < OPP_Z - 5.0) {
+      const s = (OPP_Z - 5.0) - z
+      const ramp = Math.min(1, s / 1.5)
+      const bank = Math.exp(-(((s - 1.8) / 1.8) ** 2))
+      y = -.35 + ramp * (.35 + bank * (.92 + .24 * sin(x * .12) + .14 * cos(x * .29)) + Math.max(0, s - 5) * .04 + .72 * sin(x * .032 - z * .055))
     }
-    g.putImageData(tex, 0, 0)
-  })
-  asphalt.wrapS = asphalt.wrapT = T.RepeatWrapping
-  asphalt.repeat.set(92, 2)
-  const asphaltMat = new T.MeshStandardMaterial({ map: asphalt, roughness: .69 })
-  const snow = 0xc3d6f1
-  slab(road, snow, 60, -.34, -9.5, 620, .55, 290)
+    tp.setY(i, y)
+  }
+  terrainGeo.computeVertexNormals()
+  const terrain = form(road, terrainGeo, snowMat, 60, 0, 0)
+  terrain.castShadow = false
 
   // Two separate 2-lane carriageways: ours (+X) centred at z = 0, oncoming (-X) at z = OPP_Z.
+  const slushLine = finish(0xd4dde8, .72, 0, { transparent: true, opacity: .62 })
   for (const cz of [0, OPP_Z]) {
-    form(road, new T.PlaneGeometry(580, 8.6), asphaltMat, 60, 0, cz).rotation.x = -Math.PI / 2
+    const deck = form(road, new T.PlaneGeometry(580, 8.8), wetAsphalt, 60, 0, cz)
+    deck.rotation.x = -PI / 2; deck.castShadow = false
+    // Subtle snowy slush ribbons accumulated along the outer road edges & centreline
     for (const s of [-1, 1]) {
+      const edgeSnow = form(road, new T.PlaneGeometry(580, .85), snowMat, 60, .009, cz + s * 4.05)
+      edgeSnow.rotation.x = -PI / 2; edgeSnow.castShadow = false
       const gz = cz + s * 4.55
-      slab(road, 0x657489, 60, .48, gz, 580, .26, .15)
-      slab(road, snow, 60, .63, gz, 580, .056, .19)
-      slab(road, snow, 60, .085, gz, 580, .17, .82)
-      instances(road, new T.BoxGeometry(.11, .53, .11), 0x586884, 145, (o, i) => o.position.set(i * 4 - 230, .26, gz))
-      slab(road, 0xcacdd8, 60, .008, cz + s * 3.72, 580, .015, .13)
+      slab(road, railSteel, 60, .48, gz, 580, .26, .14)
+      slab(road, snowMat, 60, .63, gz, 580, .06, .18)
+      instances(road, new T.BoxGeometry(.11, .54, .11), postSteel, 145, (o, i) => o.position.set(i * 4 - 230, .26, gz))
+      slab(road, slushLine, 60, .01, cz + s * 3.68, 580, .012, .14)
     }
-    // Single dashed lane divider: two lanes in each direction.
-    instances(road, new T.BoxGeometry(3, .01, .14), 0xeeeeec, 64, (o, i) => o.position.set(i * 9 - 228, .01, cz))
+    instances(road, new T.BoxGeometry(3.2, .01, .14), slushLine, 64, (o, i) => o.position.set(i * 9 - 228, .012, cz))
   }
-  instances(road, new T.BoxGeometry(.23, .08, .045), lit(0xffc97e), 140, (o, i) => {
+  instances(road, new T.BoxGeometry(.23, .08, .045), lit(0xffc97e, 1.8), 140, (o, i) => {
     o.position.set(Math.floor(i / 2) * 8 - 220, .57, i % 2 ? -4.35 : 4.35)
   })
-  // Wide snowy median snowbanks and sparse shrubs between the carriageways.
-  instances(road, new T.IcosahedronGeometry(1, 1), snow, 140, (o, i) => {
-    const edge = i % 2 ? -5.8 : -13.4
-    o.position.set(i * 4 - 220, -.16, edge + (random() - .5) * 1.3)
-    o.scale.set(3.4, .4 + .38 * random(), 1.25)
-  })
+  // Classic Finnish orange winter snow-marker poles (aurauskeppi) with reflective collars along outer shoulders!
+  const markerOrange = finish(0xe8581a, .55)
+  const markerWhite = lit(0xf4f8ff, 2.2)
+  for (const [side, mz] of [[1, 5.1], [-1, OPP_Z - 5.1]]) {
+    void side
+    instances(road, new T.CylinderGeometry(.024, .024, 1.8, 6), markerOrange, 36, (o, i) => o.position.set(i * 15 - 210, .88, mz))
+    instances(road, new T.CylinderGeometry(.028, .028, .22, 6), markerWhite, 36, (o, i) => o.position.set(i * 15 - 210, 1.48, mz))
+  }
 
-  // Ploughed outer shoulders give way to snowfields, cut rock and spruce forest.
+  // Craggy granite roadside rock cuts & snow-dusted Finnish spruce forest lining both sides
   for (const [side, edge] of [[1, 6.2], [-1, 25.4]]) {
-    instances(road, new T.IcosahedronGeometry(1, 1), snow, 165, (o, i) => {
-      o.position.set(i * 3.4 - 220, -.15, side * (edge + random() * 1.8))
-      o.scale.set(3.8, .52 + .52 * random(), 1.58)
-    })
-    for (let i = 0; i < 20; i++) {
-      const x = i * 24 - 160, h = 2 + 5 * Math.sin(i * .58) ** 2
-      const z = side * (edge + 12 + random() * 13)
-      form(road, new T.IcosahedronGeometry(1, 1), 0x485267, x, -.8, z).scale.set(16, h, 10)
-      form(road, new T.IcosahedronGeometry(1, 1), snow, x, -.5, z).scale.set(16.2, h, 10)
+    for (let i = 0; i < 18; i++) {
+      const x = i * 26 - 160, h = 2.2 + 4.8 * sin(i * .58) ** 2
+      const z = side * (edge + 13 + random() * 14)
+      const rock = form(road, new T.DodecahedronGeometry(1, 1), rockMat, x, -.6, z)
+      rock.scale.set(14, h, 8.5); rock.rotation.y = i * .7
+      const cap = form(road, new T.DodecahedronGeometry(1, 1), snowMat, x, -.25, z)
+      cap.scale.set(13.6, h * .98, 8.2); cap.rotation.y = i * .7
     }
     const fir = spruceGeometry(4)
     const { color } = fir.attributes
@@ -78,10 +123,10 @@ export function e18(scene, { random, key, sky, rim }) {
       const b = color.getY(i) * 5
       color.setXYZ(i, b * .7, b * .84, b)
     }
-    instances(road, fir, conifer, 320, o => {
-      o.position.set(random() * 480 - 160, -.4, side * (edge + 9 + random() * 45))
-      o.scale.setScalar(6 + random() * 15)
-      o.rotation.y = random() * 6
+    instances(road, fir, conifer, 360, o => {
+      o.position.set(random() * 500 - 170, -.35, side * (edge + 8 + random() * 48))
+      o.scale.setScalar(6.5 + random() * 15)
+      o.rotation.y = random() * 6.28
     })
   }
   const away = [0, -60, 0]
@@ -167,6 +212,11 @@ export function e18(scene, { random, key, sky, rim }) {
   beam.position.set(2.3, .7, 0)
   beam.target.position.set(18, .9, 3.4)
   exterior.add(beam, beam.target)
+  // Fine winter road spray kicking up behind the Supra's rear tyres!
+  const spray = motes(exterior, 0xd8e8ff, .12, 220, (i, t) => {
+    const f = ((i * .037 + t * 4.5) % 1), side = i % 2 ? .72 : -.72
+    return [-1.8 - f * 5.2, .12 + f * (.68 + .25 * sin(i * 5)), side + (sin(i * 11) * .32 * f)]
+  })
   // Two quick flashes while closing on the red Volvo, before drawing level with it at t = 2.47.
   const flash = t => Math.max(...[1.95, 2.24].map(at => Math.min(1, Math.max(0, (.065 - Math.abs(t - at)) / .025))))
   // The end: the Supra pulls away towards the dark sign, drives beneath it as it lights up, and the camera falls back.
@@ -195,6 +245,7 @@ export function e18(scene, { random, key, sky, rim }) {
     pool.visible = false
     title.update(s)
     const x = SUPRA_SPEED * s - run
+    spray(s)
     for (const wheel of wheels) wheel.userData.spin.rotation.z = -SUPRA_SPEED * s / wheelRadius
     exterior.position.set(x, .012, -1.85 + .16 * Math.sin(s * 2.4))
     exterior.rotation.y = -.01 * Math.cos(s * 2.4)
@@ -222,6 +273,7 @@ export function e18(scene, { random, key, sky, rim }) {
     pool.visible = high > 0
     beam.intensity = 520 * high
     for (const wheel of wheels) wheel.userData.spin.rotation.z = -d / wheelRadius
+    spray(t)
     // Supra overtakes in the left (+X passing) lane at z = -1.85.
     const sz = -1.85 + .18 * Math.sin(t * 2)
     exterior.position.set(0, .009 + .004 * Math.sin(d * .48), sz)

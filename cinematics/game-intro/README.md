@@ -39,22 +39,27 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
 - Edvin's and Jani's credits go on with the shot before them, so only the wipe moves: `depot` and `edvin` are one shot of
   the convoy (`film/projects.js`), `plant` and `jani` one flight over Nightfall's refinery (`nightfall` in `main.js`).
   Render each pair in one go when splicing.
-- `film/reel.js` switches sets on each cut. The summer trailer supplies the Googol exterior, homestead,
-  diorama, station, Eagle S, sailboat, boardroom, feast and traffic. Trailer 2 supplies
-  the ring of helmets, auditorium and cabin. Its sets can play a selected time range. Bensa at the console cuts straight to the family’s offer.
-- `film/cast.js` brings back Bensa from *Bensas dag* and the abyss and award ceremony from *Under raffinaderiet*.
+- `film/reel.js` switches sets on each cut and passes `{ renderer, camera, onDrop }` to custom sets so they can use
+  shadows, tone mapping and environment reflections (`film/setkit.js`) and dispose of them on release. The summer trailer
+  supplies the Googol exterior, homestead, diorama, station, Eagle S, sailboat, boardroom, feast and traffic. Trailer 2
+  supplies the ring of helmets, auditorium and cabin. Its sets can play a selected time range. Bensa at the console cuts
+  straight to the family’s offer.
+- `film/cast.js` brings back Bensa from *Bensas dag* (with backlit gauges and a night refinery vista) and the abyss and
+  award ceremony (with pleated curtains, footlights and a foreground hooded audience) from *Under raffinaderiet*.
   In `film/council.js` and `film/family.js` a single camera move follows the 103 € note from the leader's
-  gloved hands onto the table. After dinner, anonymous cult members turn in the auditorium as the camera
-  comes down the aisle. It cuts to *Årets företagare* before the camera would swing round to face them.
+  gloved hands onto the table in a wood-panelled chamber. After dinner, anonymous cult members turn in the auditorium as
+  the camera comes down the aisle. It cuts to *Årets företagare* before the camera would swing round to face them.
   `film/cast.js` supplies the robed audience to `aulan`. Trailer 2 keeps its original workers.
 - In `film/projects.js` Ville passes the tankers and jumps the tractor blockade
   on the divided motorway. The jump, the traffic across the median and the engine follow `jumpClock` in `film/edit.js`,
   which slows to about a third in the air. The Radio Gupi mast rises over flooded Hammars. `film/scenes_road.js` adds the winter snowplough, the wheel coming off at
-  Hax and the midnight refuel at Snigel. `film/scenes_world.js` adds the house at dawn.
-  `film/scenes_gta.js` stages the harbour flyby. `film/scenes_gta2.js` stages the
-  Kervo prison yard. `film/spectacle.js` adds the takeoff at Hindhår International.
+  Hax (using `src/world/gravel.js`) and the midnight refuel at Snigel. `film/scenes_gta.js` stages the harbour flyby with
+  Valkom's cranes (`src/assets/vehicles/hamnkran-*.js`) and coaster (`src/assets/lovisa/ship.js`). `film/scenes_gta2.js`
+  stages the Kervo prison yard. `film/spectacle.js` adds the takeoff at Hindhår International.
 - `film/emsalo.js` films the game's own cabin place on Emsalö (`src/world/cabin/`): the jetty, the moored boat and
-  Sköldvik across the strait at sunset. `main.js` builds it for the `boat` shot only.
+  Sköldvik across the strait at sunset. `film/home.js` films the player's own home (`src/world/home/homeworld.js`, with
+  `dogSleep: true`) at sunrise for `homeDawn`. `main.js` builds each guest world for its shot only and disposes of it
+  afterwards.
 - For the refinery aerial, `main.js` loads Nightfall on demand and renders its `plant` camera range directly
   from `../nightfall/plan.js`. It releases the refinery after Jani's credit. The intro uses its own sound mix.
 - `film/mix.js` and `film/vehiclesound.js` mix the winter diesel, the local Journey recording (or `film/negative.mp3`),
