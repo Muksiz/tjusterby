@@ -1,0 +1,456 @@
+// Offline background vehicle engine sounds for the intro montage.
+// Reuses the game's recorded Supra, M5 and Volvo D24 (van/truck) loop banks
+// from public/audio/, mixed subtly underneath the music so they enrich the
+// cuts without ever drowning out the song.
+import supraLayout from '../../../src/audio/suprabank.json'
+import vanLayout from '../../../src/audio/vanbank.json'
+import m5Layout from '../../../src/audio/m5bank.json'
+import { parseBank } from '../../../src/audio/enginebank.js'
+import { cuts, jumpClock, HAX_SNAP } from './edit.js'
+import { LETTERS, FIRST_LETTER, LETTER_STEP, RAISE, SCRIPT_AT } from './finale.js'
+
+const BANKS = {
+  supra: parseBank(supraLayout),
+  van: parseBank(vanLayout),
+  m5: parseBank(m5Layout),
+}
+
+async function fetchBank(ctx, name) {
+  const res = await fetch(`/audio/${name}-exterior.wav`)
+  if (!res.ok) return null
+  return ctx.decodeAudioData(await res.arrayBuffer())
+}
+
+function makeNoise(ctx, seconds = 2) {
+  const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  return buf
+}
+
+// Schedule a recorded engine bank offline across [start, end] with smooth crossfades
+// between adjacent RPM loops, low-pass warmth, stereo panning and optional Doppler.
+function playBank(ctx, out, buffer, bank, start, end, opts) {
+  if (!buffer) return
+  const dur = end - start
+  if (dur <= .05) return
+  const {
+    rpm,
+    load = () => .75,
+    gain = .14,
+    pitch = 1,
+    cutoff = 2800,
+    pan = () => 0,
+    doppler = () => 1,
+    fadeIn = .1,
+    fadeOut = .14,
+    pops = [],
+  } = opts
+
+  const master = ctx.createGain()
+  const lp = ctx.createBiquadFilter()
+  lp.type = 'lowpass'
+  lp.frequency.value = cutoff
+  lp.Q.value = .6
+  const panner = ctx.createStereoPanner()
+  lp.connect(panner).connect(master).connect(out)
+
+  const fi = Math.min(fadeIn, dur * .35), fo = Math.min(fadeOut, dur * .4)
+  master.gain.setValueAtTime(0, start)
+  master.gain.linearRampToValueAtTime(1, start + fi)
+  master.gain.setValueAtTime(1, end - fo)
+  master.gain.linearRampToValueAtTime(0, end)
+
+  // Pre-build one looped source per power band that gets touched during this shot.
+  const layers = bank.power
+  const steps = Math.max(8, Math.ceil(dur * 36))
+  const samples = Array.from({ length: steps + 1 }, (_, i) => {
+    const u = i / steps, t = start + u * dur
+    const r = rpm(u), ld = load(u), g = typeof gain === 'function' ? gain(u) : gain
+    const dp = doppler(u), p = pan(u)
+    return { t, r, ld, g, dp, p }
+  })
+
+  // Find active layer indices so we only create AudioBufferSourceNodes we need.
+  const used = new Set()
+  for (const s of samples) {
+    let idx = 0
+    while (idx + 1 < layers.length && s.r >= layers[idx + 1].rpm) idx++
+    used.add(idx)
+    if (idx + 1 < layers.length) used.add(idx + 1)
+  }
+
+  const voices = new Map()
+  for (const idx of used) {
+    const clip = layers[idx]
+    const src = ctx.createBufferSource()
+    const g = ctx.createGain()
+    src.buffer = buffer
+    src.loop = true
+    src.loopStart = clip.start
+    src.loopEnd = clip.end
+    g.gain.setValueAtTime(0, start)
+    src.connect(g).connect(lp)
+    src.start(start, clip.start)
+    src.stop(end + .05)
+    voices.set(idx, { clip, src, g })
+  }
+
+  for (let si = 0; si < samples.length; si++) {
+    const s = samples[si]
+    panner.pan.setValueAtTime(Math.max(-1, Math.min(1, s.p)), s.t)
+    let idx = 0
+    while (idx + 1 < layers.length && s.r >= layers[idx + 1].rpm) idx++
+    const a = layers[idx], b = layers[idx + 1]
+    const angle = b ? Math.max(0, Math.min(1, (s.r - a.rpm) / Math.max(1, b.rpm - a.rpm))) * Math.PI / 2 : 0
+    const amp = s.g * (.55 + .45 * s.ld)
+    for (const [vi, v] of voices) {
+      const w = vi === idx ? Math.cos(angle) : vi === idx + 1 ? Math.sin(angle) : 0
+      const rate = Math.max(.25, Math.min(4, (s.r / v.clip.rpm) * pitch * s.dp))
+      if (si === 0) {
+        v.src.playbackRate.setValueAtTime(rate, s.t)
+        v.g.gain.setValueAtTime(amp * w, s.t)
+      } else {
+        v.src.playbackRate.linearRampToValueAtTime(rate, s.t)
+        v.g.gain.linearRampToValueAtTime(amp * w, s.t)
+      }
+    }
+  }
+
+  // Schedule Supra exhaust shift pops from the bank's pop table.
+  if (pops.length && bank.layout.pops) {
+    const popFilter = ctx.createBiquadFilter()
+    popFilter.type = 'lowpass'
+    popFilter.frequency.value = 1350
+    popFilter.connect(master)
+    pops.forEach(([uAt, level], k) => {
+      const at = start + uAt * dur
+      if (at <= start || at >= end - .05) return
+      const src = ctx.createBufferSource(), pg = ctx.createGain()
+      src.buffer = buffer
+      src.playbackRate.value = .92 + (k % 3) * .06
+      pg.gain.value = level
+      src.connect(pg).connect(popFilter)
+      const popIdx = (k * 5 + 2) % bank.layout.pops
+      src.start(at, bank.popStart + popIdx * bank.layout.popSeconds, bank.layout.popSeconds)
+    })
+  }
+}
+
+// Subtle bandpass noise for turbo rush, road wash, traffic hum or electric train pass.
+function playBand(ctx, out, noise, start, end, { f0, f1 = f0, q = 1.2, gain = .05, pan0 = 0, pan1 = pan0 }) {
+  const dur = end - start
+  if (dur <= .05) return
+  const src = ctx.createBufferSource()
+  src.buffer = noise
+  src.loop = true
+  const bp = ctx.createBiquadFilter()
+  bp.type = 'bandpass'
+  bp.Q.value = q
+  bp.frequency.setValueAtTime(f0, start)
+  bp.frequency.linearRampToValueAtTime(f1, end)
+  const panner = ctx.createStereoPanner()
+  panner.pan.setValueAtTime(pan0, start)
+  panner.pan.linearRampToValueAtTime(pan1, end)
+  const g = ctx.createGain()
+  const f = Math.min(.14, dur * .35)
+  g.gain.setValueAtTime(0, start)
+  g.gain.linearRampToValueAtTime(gain, start + f)
+  g.gain.setValueAtTime(gain, end - f)
+  g.gain.linearRampToValueAtTime(0, end)
+  src.connect(bp).connect(panner).connect(g).connect(out)
+  src.start(start)
+  src.stop(end + .05)
+}
+
+// Synthesised peppy 4-cylinder hatch (Ville's Peugeot 206) overtaking with Doppler sweep.
+function playHatchPass(ctx, out, start, end, gain = .11) {
+  const dur = end - start
+  if (dur <= .1) return
+  const lp = ctx.createBiquadFilter()
+  lp.type = 'lowpass'
+  lp.frequency.value = 1400
+  const panner = ctx.createStereoPanner()
+  panner.pan.setValueAtTime(-.55, start)
+  panner.pan.linearRampToValueAtTime(.55, end)
+  const g = ctx.createGain()
+  g.gain.setValueAtTime(0, start)
+  g.gain.linearRampToValueAtTime(gain, start + dur * .42)
+  g.gain.linearRampToValueAtTime(gain * .45, end - .12)
+  g.gain.linearRampToValueAtTime(0, end)
+  lp.connect(panner).connect(g).connect(out)
+
+  for (const [mult, amp, type] of [[1, .55, 'sawtooth'], [2, .35, 'triangle'], [.5, .3, 'sine']]) {
+    const osc = ctx.createOscillator(), og = ctx.createGain()
+    osc.type = type
+    og.gain.value = amp
+    osc.frequency.setValueAtTime(118 * mult, start)
+    osc.frequency.linearRampToValueAtTime(175 * mult, start + dur * .46)
+    osc.frequency.linearRampToValueAtTime(142 * mult, end)
+    osc.connect(og).connect(lp)
+    osc.start(start)
+    osc.stop(end + .05)
+  }
+}
+
+// Synthesised electric train traction hum + aerodynamic rail whoosh (TR Sm3 / Östbanan).
+function playTrain(ctx, out, noise, start, end, gain = .09) {
+  const dur = end - start
+  playBand(ctx, out, noise, start, end, { f0: 420, f1: 280, q: .9, gain: gain * .7, pan0: .45, pan1: -.45 })
+  const osc = ctx.createOscillator(), g = ctx.createGain()
+  osc.type = 'triangle'
+  osc.frequency.setValueAtTime(290, start)
+  osc.frequency.linearRampToValueAtTime(215, end)
+  const f = Math.min(.15, dur * .3)
+  g.gain.setValueAtTime(0, start)
+  g.gain.linearRampToValueAtTime(gain * .24, start + f)
+  g.gain.setValueAtTime(gain * .24, end - f)
+  g.gain.linearRampToValueAtTime(0, end)
+  osc.connect(g).connect(out)
+  osc.start(start)
+  osc.stop(end + .05)
+}
+
+export async function addVehicleAudio(ctx, destination) {
+  const [supraBuf, vanBuf, m5Buf] = await Promise.all([
+    fetchBank(ctx, 'supra'),
+    fetchBank(ctx, 'van'),
+    fetchBank(ctx, 'm5'),
+  ])
+  const noise = makeNoise(ctx, 2)
+
+  // Shared vehicle SFX bus gently tamed in the treble so engines never fight vocals or synths.
+  const shelf = ctx.createBiquadFilter()
+  shelf.type = 'highshelf'
+  shelf.frequency.value = 3000
+  shelf.gain.value = -4
+  const bus = ctx.createGain()
+  bus.gain.value = .88
+  shelf.connect(bus).connect(destination)
+
+  const byName = name => cuts.find(c => c.name === name)
+
+  // Supra on the snowy E18 (`running` & `rush`): real Supra bank + shift pop + turbo.
+  const run = byName('running'), rush = byName('rush')
+  if (run) {
+    playBank(ctx, shelf, supraBuf, BANKS.supra, run.start, run.end, {
+      rpm: u => 3700 + 2550 * u,
+      load: () => .92,
+      gain: .17,
+      cutoff: 3400,
+      pan: u => -.18 + .26 * u,
+    })
+    playBand(ctx, shelf, noise, run.start, run.end, { f0: 1500, f1: 2600, q: 2.2, gain: .024 })
+    playBand(ctx, shelf, noise, run.start, run.end, { f0: 360, f1: 420, q: .7, gain: .035 })
+  }
+  if (rush) {
+    // Hard shift from 3rd to 4th right after entering the tracking pass, with an exhaust pop and Doppler dip.
+    playBank(ctx, shelf, supraBuf, BANKS.supra, rush.start, rush.end, {
+      rpm: u => (u < .24 ? 6150 + 450 * (u / .24) : 4750 + 1950 * ((u - .24) / .76)),
+      load: u => (u > .21 && u < .27 ? .25 : .98),
+      gain: u => .19 * (1 - .28 * u),
+      cutoff: 3800,
+      pan: u => -.32 + .52 * u,
+      doppler: u => 1.04 - .11 * u,
+      pops: [[.24, .22]],
+    })
+    playBand(ctx, shelf, noise, rush.start, rush.end, { f0: 2100, f1: 3100, q: 2.0, gain: .028, pan0: -.25, pan1: .25 })
+  }
+
+  // Claude Code mascot climbing the hill: petrol revving up, fading cleanly as it becomes the drawn dot.
+  const claude = byName('claude')
+  if (claude) {
+    playBank(ctx, shelf, supraBuf, BANKS.supra, claude.start, claude.start + (claude.end - claude.start) * .62, {
+      rpm: u => 2500 + 3400 * u ** 1.15,
+      load: () => .85,
+      gain: u => .125 * (1 - Math.max(0, (u - .68) / .32)),
+      pitch: .86,
+      cutoff: 2400,
+      fadeOut: .22,
+    })
+  }
+
+  // Passing Googol datacenter: subtle cruising engine hum.
+  const player = byName('player')
+  if (player) {
+    playBank(ctx, shelf, m5Buf ?? supraBuf, m5Buf ? BANKS.m5 : BANKS.supra, player.start, player.end, {
+      rpm: u => 2300 + 350 * u,
+      load: () => .45,
+      gain: .09,
+      cutoff: 1200,
+    })
+  }
+
+  // Näste tanker convoy: heavy pitched-down Volvo D24 truck diesel, one pass through `depot` and on under Edvin's credit.
+  const depot = byName('depot'), edvin = byName('edvin')
+  if (depot && edvin) {
+    playBank(ctx, shelf, vanBuf, BANKS.van, depot.start, edvin.end, {
+      rpm: u => 1700 + 620 * u,
+      load: () => .82,
+      gain: u => .15 - .07 * u,
+      pitch: .54,
+      cutoff: 1700,
+      pan: u => -.25 + .5 * u,
+    })
+  }
+
+  const quarry = byName('quarry')
+  if (quarry) {
+    playBank(ctx, shelf, vanBuf, BANKS.van, quarry.start, quarry.end, {
+      rpm: u => 1450 + 550 * Math.sin(Math.PI * u), load: () => .8, gain: .09, pitch: .57, cutoff: 1600,
+    })
+    const beat = (quarry.end - quarry.start) / 6
+    playBand(ctx, shelf, noise, quarry.start + 2 * beat, quarry.start + 4 * beat, { f0: 850, f1: 370, gain: .06, pan0: .6, pan1: -.6 })
+    playBand(ctx, shelf, noise, quarry.end - beat, quarry.end, { f0: 2200, f1: 360, gain: .09, pan0: -.55 })
+  }
+
+  // The snowplough's heavy winter diesel.
+  const plough = byName('snowplough')
+  if (plough) {
+    playBank(ctx, shelf, vanBuf, BANKS.van, plough.start, plough.end, {
+      rpm: u => 2150 + 380 * u,
+      load: () => .92,
+      gain: .145,
+      pitch: .52,
+      cutoff: 1750,
+    })
+    playBand(ctx, shelf, noise, plough.start, plough.end, { f0: 620, f1: 920, q: .75, gain: .058, pan0: -.2, pan1: .45 })
+  }
+
+  // Borgå station & Östbanan express trains.
+  for (const name of ['station', 'express']) {
+    const s = byName(name)
+    if (s) playTrain(ctx, shelf, noise, s.start, s.end, name === 'express' ? .12 : .085)
+  }
+
+  // The end: morning air, a thud as each letter comes to stand on the ridge, and a shimmer as the red word lights up.
+  const titles = byName('titles')
+  if (titles) {
+    playBand(ctx, shelf, noise, titles.start, titles.end, { f0: 700, f1: 320, q: .8, gain: .03 })
+    for (let i = 0; i < LETTERS; i++) {
+      const at = titles.start + FIRST_LETTER + i * LETTER_STEP + RAISE, pan = -.4 + .8 * i / (LETTERS - 1)
+      playBand(ctx, shelf, noise, at, at + .2, { f0: 260, f1: 90, q: 1.6, gain: .16, pan0: pan })
+      playBand(ctx, shelf, noise, at, at + .07, { f0: 2400, f1: 1500, q: 3, gain: .04, pan0: pan })
+    }
+    playBand(ctx, shelf, noise, titles.start + SCRIPT_AT, titles.start + SCRIPT_AT + .4, { f0: 2600, f1: 5600, q: 2.4, gain: .07, pan0: .1, pan1: .4 })
+  }
+
+  // Ville overtaking the Näste convoy: heavy truck diesel underneath + peppy 206 hatch pass!
+  const ville = byName('ville')
+  if (ville) {
+    playBank(ctx, shelf, vanBuf, BANKS.van, ville.start, ville.end, {
+      rpm: u => 1850 + 250 * u,
+      load: () => .75,
+      gain: .095,
+      pitch: .54,
+      cutoff: 1450,
+    })
+    playHatchPass(ctx, shelf, ville.start, ville.end, .115)
+  }
+
+  // Ville's 206 over the tractors: flat out up the ramp, then the engine sinks with the slow motion.
+  const jump = byName('jump')
+  if (jump) {
+    playBank(ctx, shelf, vanBuf, BANKS.van, jump.start, jump.end, {
+      rpm: u => 2700 + 1300 * Math.min(1, u / .3),
+      load: u => (u < .35 ? .95 : .55),
+      gain: .14,
+      pitch: 1.3,
+      // The pitch follows how fast the jump's clock runs.
+      doppler: u => .3 + .7 * (jumpClock(Math.min(1, u + .01)) - jumpClock(Math.max(0, u - .01))) / ((Math.min(1, u + .01) - Math.max(0, u - .01)) * (jump.end - jump.start)),
+      cutoff: 2600,
+      pan: u => -.3 + .6 * u,
+    })
+  }
+
+  // Jerry: Trafik — gentle highway traffic flow hum.
+  const jerry = byName('jerry')
+  if (jerry) {
+    playBand(ctx, shelf, noise, jerry.start, jerry.end, { f0: 460, f1: 580, q: .8, gain: .05 })
+  }
+
+  // Hindhår International airliner takeoff: jet turbine spool + rushing afterburner pass!
+  const jet = byName('airliner')
+  if (jet) {
+    playBand(ctx, shelf, noise, jet.start, jet.end, { f0: 260, f1: 720, q: .65, gain: .14, pan0: -.45, pan1: .55 })
+    const whine = ctx.createOscillator(), wg = ctx.createGain()
+    whine.type = 'sine'
+    whine.frequency.setValueAtTime(920, jet.start)
+    whine.frequency.linearRampToValueAtTime(1650, jet.start + (jet.end - jet.start) * .55)
+    whine.frequency.linearRampToValueAtTime(780, jet.end)
+    wg.gain.setValueAtTime(0, jet.start)
+    wg.gain.linearRampToValueAtTime(.028, jet.start + .22)
+    wg.gain.linearRampToValueAtTime(0, jet.end)
+    whine.connect(wg).connect(shelf)
+    whine.start(jet.start)
+    whine.stop(jet.end + .05)
+  }
+
+  // Gravel thrown against the wheel well and the Golf losing a wheel.
+  const haxShot = byName('hax')
+  if (haxShot) {
+    playHatchPass(ctx, shelf, haxShot.start, haxShot.end, .1)
+    playBand(ctx, shelf, noise, haxShot.start, haxShot.end, { f0: 550, f1: 1650, q: .7, gain: .04 })
+    const snapAt = haxShot.start + (haxShot.end - haxShot.start) * HAX_SNAP / haxShot.part
+    const clunk = ctx.createOscillator(), cg = ctx.createGain()
+    clunk.type = 'triangle'
+    clunk.frequency.setValueAtTime(240, snapAt)
+    clunk.frequency.exponentialRampToValueAtTime(52, snapAt + .18)
+    cg.gain.setValueAtTime(.22, snapAt)
+    cg.gain.exponentialRampToValueAtTime(.001, snapAt + .2)
+    clunk.connect(cg).connect(shelf)
+    clunk.start(snapAt)
+    clunk.stop(snapAt + .22)
+  }
+
+  // Snigel midnight refuel: Volvo 745 pulling away rolling coal.
+  const snig = byName('snigel')
+  if (snig) {
+    playBank(ctx, shelf, vanBuf, BANKS.van, snig.start, snig.end, {
+      rpm: u => 1200 + 1850 * u,
+      load: () => .85,
+      gain: .125,
+      pitch: 1.0,
+      cutoff: 2000,
+    })
+  }
+
+  // Nightfall over Sköldvik: subtle low industrial plant rumble.
+  const plant = byName('plant'), jani = byName('jani')
+  if (plant && jani) {
+    const hum = ctx.createOscillator(), hg = ctx.createGain()
+    hum.type = 'triangle'
+    hum.frequency.value = 74
+    hg.gain.setValueAtTime(0, plant.start)
+    hg.gain.linearRampToValueAtTime(.06, plant.start + .2)
+    hg.gain.setValueAtTime(.06, jani.end - .2)
+    hg.gain.linearRampToValueAtTime(0, jani.end)
+    hum.connect(hg).connect(shelf)
+    hum.start(plant.start)
+    hum.stop(jani.end + .05)
+  }
+
+  // Cockpit flyby over Sköldvik harbour cranes: warm twin-prop hum + air rush.
+  const prop = byName('cockpitHarbour')
+  if (prop) {
+    playBand(ctx, shelf, noise, prop.start, prop.end, { f0: 290, f1: 420, q: .8, gain: .048 })
+    const p1 = ctx.createOscillator(), pg = ctx.createGain(), plp = ctx.createBiquadFilter()
+    p1.type = 'sawtooth'
+    plp.type = 'lowpass'; plp.frequency.value = 460
+    p1.frequency.setValueAtTime(106, prop.start)
+    p1.frequency.linearRampToValueAtTime(118, prop.end)
+    pg.gain.setValueAtTime(0, prop.start)
+    pg.gain.linearRampToValueAtTime(.065, prop.start + .18)
+    pg.gain.setValueAtTime(.065, prop.end - .18)
+    pg.gain.linearRampToValueAtTime(0, prop.end)
+    p1.connect(plp).connect(pg).connect(shelf)
+    p1.start(prop.start)
+    p1.stop(prop.end + .05)
+  }
+
+  // A gentle breeze by the sea and in the prison yard.
+  for (const name of ['boat', 'kervoPrison']) {
+    const s = byName(name)
+    if (s) playBand(ctx, shelf, noise, s.start, s.end, { f0: 260, f1: 440, q: 1.1, gain: .032 })
+  }
+}

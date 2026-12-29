@@ -36,6 +36,18 @@ export const surroundings = {
   },
 }
 
+// The intro follows the bow up towards the plant. Grade the strip between
+// the fence and the water down to quay level so it cannot hide the tanks.
+surroundings.quay = {
+  ...surroundings,
+  height(x, z) {
+    const east = X(x)
+    const h = surroundings.height(x, z)
+    const k = ease((east - 289) / 5) * ease((390 - Math.abs(Z(z))) / 150)
+    return h + k * (Math.min(h, PAD - (3 + 22 * ease((east - 293) / 22)) / S) - h)
+  },
+}
+
 export function dress(s) {
   const r = rng(414)
   fittings(s)

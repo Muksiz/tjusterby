@@ -1,3 +1,5 @@
+// Road and harbour sequences shared by the summer trailer and the opening credits.
+import { skoldvik } from '../art/skoldvik.js'
 import { mood } from '../art/dream.js'
 import { eagle, terminal } from '../art/port.js'
 import { naste } from '../art/convoy.js'
@@ -31,7 +33,7 @@ export function roads(env, id) {
       shot(cam, [-25 + 22 * u, 17 - 9 * E(u), 27 - 13 * u], [1 + 2 * u, 1.8, -16], 42, -0.02 * (1 - u))
     }
   }
-  if (id === 'eagle') {
+  if (id === 'eagle' || id === 'eagleSkoldvik') {
     const p = env.set('amber', 'sea', 60, 165)
     mood(env, 'rose', 0.0038)
     const U = env.sky.uniforms
@@ -48,7 +50,11 @@ export function roads(env, id) {
         o.material.uniforms.sunColor.value.setHex(0xffa458)
       }
     })
-    port(env, p)
+    if (id === 'eagleSkoldvik') {
+      const works = node(p, -160, 12, -125)
+      works.scale.setScalar(0.84)
+      env.tick.push(skoldvik(works))
+    } else port(env, p)
     const ship = node(p, 0, 0, -6)
     eagle(ship)
     const gulls = range(5, () => harbourGull(p, 0.94))

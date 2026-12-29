@@ -53,7 +53,7 @@ const UP = 'Res dig ur hängmattan'
 // art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; car: { kind, home }: the player's vehicle, and whether it stands at home (setCar changes it); onDrive(kind): got into it; onRecall(kind): the button in the garage, true if it was away and now is home; onFleet(): the clipboard with the vehicles is to be opened;
 // computer (story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
 // where its screen is in the view, 0..1: { x, y, w, h } }; bag: { there: whether it stands by the door just now, onTake() }, or none. book: { onOpen() }: the red book lies on the desk, or none. bed: { may: whether one can go to sleep in it just now, onSleep(): the player has lain down }, or none. wardrobe: { robe: Näste's hangs in it }; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, book = null, bed = null, wardrobe: clothes = {}, car = { kind: CARS[0], home: true }, start = null, progress = () => {}, onExit, onDrive, onRecall, onFleet, onCatalog, onState, onSound }) {
+export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, dogSleep = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, book = null, bed = null, wardrobe: clothes = {}, car = { kind: CARS[0], home: true }, start = null, progress = () => {}, onExit, onDrive, onRecall, onFleet, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -209,6 +209,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   const swing = createSwingState()
   const hammock = createHammockState()
   const dog = createDogState()
+  if (dogSleep) Object.assign(dog, { x: HOME_LAYOUT.dogBed.x, z: HOME_LAYOUT.dogBed.z, y: HOME_LAYOUT.house.floorY, yaw: -2.2, mode: 'sleep', rest: 1, timer: 999, route: [HOME_LAYOUT.dogBed], stop: 0 })
   let pictured = 0, picturedLamps = 0, settled = false, lastSun = null
   const exposure0 = renderer?.toneMappingExposure ?? 1
   let sitting = null // null | 'swing' | 'hammock' | 'beanbag' | 'jacuzzi' | 'stool' | 'bench' | 'lounger' | 'sofa' | 'toilet' | 'deckchair' | 'bed' | 'computer'

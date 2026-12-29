@@ -169,12 +169,16 @@ export function award(hall, trophy) {
     const back = new T.PointLight(0xff9629, 3.1, 4.75)
     back.position.set(side * 1.73, 1.16, -1.27)
     hall.add(back)
-    tube(trophy, brass, .013, [side * .114, .31, 0], [side * .211, .35, 0], [side * .202, .223, 0], [side * .067, .163, 0])
   }
-  turn(trophy, brass, 0, 0, 0, [[0, -.113], [.103, -.108], [.103, -.078], [.039, -.057], [.026, .112],
-    [.092, .183], [.127, .265], [.135, .34], [.149, .354], [.14, .367], [.118, .35], [.09, .25], [0, .18]])
-  hoop(trophy, brass, 0, .329, 0, .134, .004, 'y')
+  trophyCup(trophy)
   for (let j = -6; j <= 6; j++) box(hall, 0x7d4631, j * .067, .53, .833, .039, .981, .034)
   hoop(hall, brass, 0, .705, .873, .173, .014)
   sign(hall, 'BORGÅ', 0, .7, .883, .318, .094, 0, null, '#ffe18a')
+}
+
+export function trophyCup(trophy) {
+  for (const side of [-1, 1]) tube(trophy, brass, .013, [side * .114, .31, 0], [side * .211, .35, 0], [side * .202, .223, 0], [side * .067, .163, 0])
+  turn(trophy, brass, 0, 0, 0, [[0, -.113], [.103, -.108], [.103, -.078], [.039, -.057], [.026, .112],
+    [.092, .183], [.127, .265], [.135, .34], [.149, .354], [.14, .367], [.118, .35], [.09, .25], [0, .18]])
+  hoop(trophy, brass, 0, .329, 0, .134, .004, 'y')
 }

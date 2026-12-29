@@ -13,7 +13,7 @@ import { light, lens } from './light.js'
 import { displays } from './office.js'
 import { dress, verge, surroundings } from './set.js'
 
-export async function init({ width, height }) {
+export async function init({ width, height, quayView = false }) {
   seed(17)
   const renderer = new THREE.WebGPURenderer({ forceWebGL: true, antialias: true, preserveDrawingBuffer: true })
   renderer.setSize(width, height)
@@ -23,6 +23,7 @@ export async function init({ width, height }) {
   let shot, air, pose, expose, panels
   const load = freight()
   const mission = {
+    dispose() {},
     models: { pallet: load.pallet, anchor: chain, flares },
     racks: [STORY_RACK], parked: [0, 3, 4, 7, 9, 11, 14, 17, 18, 20], push() {}, off: () => true,
     dress(site, ship) { dress(site); superstructure(ship); panels = [...displays(site), ...signs(site)] },
@@ -31,11 +32,12 @@ export async function init({ width, height }) {
     control(dt, input, eyes) { eyes.set(...shot.eye); return true },
     update() {},
   }
-  const world = await buildOilWorld({ el: renderer.domElement, keys: { held: new Set() }, mission, renderer, surroundings, fullDetail: true })
+  const world = await buildOilWorld({ el: renderer.domElement, keys: { held: new Set() }, mission, renderer, surroundings: quayView ? surroundings.quay : surroundings, fullDetail: true })
   const draw = lens(renderer, width, height)
   let last = 0
   return {
     renderer, cam, audio: song => renderSound(song, world.hear),
+    dispose() { world.dispose(); renderer.dispose() },
     frame(t) {
       shot = filmAt(t)
       cam.fov = shot.fov
