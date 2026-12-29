@@ -12,8 +12,8 @@ Keep the recording and scored exports outside Git.
 
 ## Edit
 
-The trailer opens as the game does (`cinematics/game-intro/`): *Gupi Games Presents* on black (*Tjusterby Tycoon* is kept for the end), then the
-game's intro film rebuilt as a set of the trailer's own (`night745`). The old maroon Volvo 745 drives from Hindhår along
+The trailer opens with *Gupi Games Presents* on black and keeps *Tjusterby Tycoon* for the end. Its first set
+(`night745`) rebuilds the full winter drive behind the game's opening turn (`cinematics/game-intro/`). The old maroon Volvo 745 drives from Hindhår along
 Kungsvägen, past the Tjusterby sign and into the farm's drive on a winter night, where its engine seizes. The cut to the
 model comes as the smoke rises, and from there on the music plays alone. At 0:38.50, `sound.js` starts the recording at its first note and
 plays it uncut, at the original speed and pitch, fading over the last 2.5 seconds under

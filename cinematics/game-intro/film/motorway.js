@@ -1,6 +1,6 @@
 // A moving 35 mm print carries the actual 745. The same road comes back on
 // Kreppelby's blood moon night. In the last run the 745 misses its exit.
-import { T, node, lit, slab, finish, drum, mist, shot, motes, instances, range, sin, cos, PI, light, mix } from '../../trailer/art/workshop.js'
+import { T, node, lit, slab, finish, drum, mist, shot, motes, instances, range, sin, cos, PI, light, mix, type } from '../../trailer/art/workshop.js'
 import { contact } from './shadow.js'
 import { oldCar } from '../../trailer/art/oldcars.js'
 
@@ -54,6 +54,15 @@ export function motorway(p, { key, rim, sky, random }) {
     const [x, h, z] = blocks[i % blocks.length]
     o.position.set(x + Math.floor(random() * 6) - 2.5, Math.floor(random() * h) - 3.6, z - Math.sign(z) * 2.5)
   })
+  const tower = node(p, 0, 0, -14)
+  slab(tower, 0x0e122a, 0, -3.2, 0, 15, 17.4, 4)
+  const marquee = type(tower, 'KREPPELBY', 12.5, 2.15, 0, 4, 2.02, '#fff3ba', '#9c2242')
+  marquee.material.emissiveMap = marquee.material.map
+  marquee.material.emissive.setHex(0xffcba6)
+  for (const y of [2.83, 5.18]) slab(tower, lit(0xff712c), 0, y, 2.04, 14.6, .07, .05)
+  instances(tower, new T.BoxGeometry(.61, .38, .06), lit(0xffcd6e), 140, (o, i) => {
+    o.position.set((i % 14) - 6.5, 2.13 - Math.floor(i / 14) * .77, 2.04)
+  })
   const moon = drum(p, lit(0xff5530), 0, 8, -39, 7, .4, 'z')
   moon.material.fog = false
   const halo = mist(p, 0xff3814, 0, 8, -38, 31, 31, .75)
@@ -69,11 +78,15 @@ export function motorway(p, { key, rim, sky, random }) {
     dust(t)
     const d = t * 17
     strip.position.x = -(d % 12)
-    skyline.position.x = -(d % 36)
+    // A continuous pass past the towers in each take. The red gate repeats
+    // every fourth arch, so wrap only after four have passed.
+    skyline.position.x = 34 * (1 - 2 * u)
+    tower.visible = id === 'cruise'
+    tower.position.x = -6.2 + 23 * (.5 - u)
     gates.forEach((g, i) => {
-      g.position.x = (i - 13) * 8 - d % 8
+      g.position.x = (i - 13) * 8 - d % 32
       g.rotation.x = red ? .18 * sin(g.position.x / 7 + t * 3) : 0
-      g.visible = id !== 'home' || Math.abs(g.position.x) > 5
+      g.visible = id !== 'home' || Math.abs(g.position.x) > 12
     })
     for (const [i, other] of parade.entries()) {
       other.visible = red

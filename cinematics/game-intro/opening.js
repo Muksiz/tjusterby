@@ -19,7 +19,7 @@ export async function opening({ width, height }) {
   let view = null, last = null
   world.cinematic(() => view)
   await world.start()
-  const { px, grab, fade, renderer } = readback(world.renderer, width, height), gl = world.renderer.getContext()
+  const { px, grab, fade } = readback(world.renderer, width, height), gl = world.renderer.getContext()
   // the film at time t: the car and the camera placed, a frame on from the last (the smoke and the world's clock), and
   // again with the clock held until the ground and trees round the camera are all built; then drawn (draw)
   async function step(t, draw) {
@@ -42,7 +42,6 @@ export async function opening({ width, height }) {
   // (a still is drawn as it is asked for, a video's frames follow each other)
   const q = new URLSearchParams(location.search), fps = q.has('stills') || q.has('review') ? 0 : Number(q.get('fps'))
   return {
-    renderer,
     px,
     async frame(t) {
       // (a video's part: all before it gone through first, undrawn)
