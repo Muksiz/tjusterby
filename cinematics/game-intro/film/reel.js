@@ -15,7 +15,6 @@ import { jettyDeal, phoneNeon, kervoPrison } from './scenes_gta2.js'
 import { townHall, frontPage } from './council.js'
 import { crossings, archipelago, servers, refinery } from './projects.js'
 import { stugan } from '../../trailer2/sets/stugan.js'
-import { kontrollrummet } from '../../trailer2/sets/kontrollrummet.js'
 import { aulan } from '../../trailer2/sets/aulan.js'
 import { bryggan } from '../../trailer2/sets/bryggan.js'
 import { ringen } from '../../trailer2/sets/ringen.js'
@@ -54,16 +53,14 @@ register(archipelago, 'island coast radio')
 const trailerAliases = { player: 'googol', traffic: 'rush' }
 const locations = new Set([
   'player', 'traffic', 'googol', 'diorama', 'eagle', 'styrelse', 'carpark', 'skerries',
-  'reef', 'aurora', 'homestead', 'spring', 'summer', 'autumn', 'snowbound',
+  'reef', 'homestead', 'spring', 'summer', 'autumn', 'snowbound',
   'drift', 'station', 'simhall', 'fishladder', 'spiral', 'feast',
 ])
 
 // Reuse Trailer 2's detailed interior/night sets with self-bounced environment light.
-// Start on the wall of gauges so the alarm follows the paw.
 const trailer2Sets = {
   stugan: [stugan, 9.5],
   ringen: [ringen, 9],
-  kontrollrummet: [kontrollrummet, 6.5, 3.8, 5.8],
   aulan: [aulan, 6.75],
   bryggan: [bryggan, 8.5, 1.5, 4.7],
 }

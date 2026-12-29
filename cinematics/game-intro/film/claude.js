@@ -159,7 +159,7 @@ export function claudeHill(scene, { random, key, sky, rim }) {
   }
   // Place Claude Code mascot neatly inside the closed cabin behind the side window.
   const mascot = claudeMascot(car)
-  mascot.root.position.set(-.05, .74, .35)
+  mascot.root.position.set(-.05, .74, -.393)
   mascot.root.scale.setScalar(.86)
 
   return (cam, _id, u, t) => {
@@ -181,12 +181,26 @@ export function claudeHill(scene, { random, key, sky, rim }) {
 
     // First half: close 3/4 tracking shot showing the Claude Code mascot driving up the hill.
     // Second half: pull wide & side-on into an exponential-curve profile as the 2D graph takes over.
-    const pull = ease((u - .34) / .42)
-    const camX = mix(x + 2.8, 17, pull)
-    const camY = mix(y + 1.55, 8.8, pull)
-    const camZ = mix(5.1, 35, pull)
-    const lookX = mix(x + .5, 19, pull)
-    const lookY = mix(y + .95, 7.6, pull)
+    // Finish side-on before the dissolve. Frame the centre of the car at
+    // the dot's exact screen coordinates throughout the overlap.
+    const pull = ease((u - .26) / .26)
+    const distance = 48
+    const metresPerPixel = distance * Math.tan(16 * Math.PI / 180) / 360
+    const wideX = x - curveX(u) * metresPerPixel
+    const wideY = y + .72 + curveY(u) * metresPerPixel
+    // Interpolate distance logarithmically and move the aim with the dolly.
+    const farZ = distance + car.position.z
+    const camZ = 5.1 * (farZ / 5.1) ** pull
+    const dolly = (camZ - 5.1) / (farZ - 5.1)
+    const camX = mix(x + 1.65, wideX, dolly)
+    const camY = mix(y + 1.55, wideY, dolly)
+    const lookX = mix(x + .5, wideX, dolly)
+    const lookY = mix(y + 1.14, wideY, dolly)
     shot(cam, [camX, camY, camZ], [lookX, lookY, 0], mix(41, 32, pull), mix(-.03, 0, pull))
   }
 }
+
+// The graph uses centred 1280 × 720 coordinates. Constant horizontal
+// speed lets the increasing slope accelerate the dot right up to the cut.
+export const curveX = s => -510 + s * 1015
+export const curveY = s => 228 - 515 * Math.expm1(4.8 * s) / Math.expm1(4.8)

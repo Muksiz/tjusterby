@@ -380,17 +380,6 @@ export async function addVehicleAudio(ctx, destination) {
     playBand(ctx, shelf, noise, jerry.start, jerry.end, { f0: 460, f1: 580, q: .8, gain: .05 })
   }
 
-  // BMW M5 under the northern lights: real M5 V8 deep purr.
-  const aurora = byName('aurora')
-  if (aurora) {
-    playBank(ctx, shelf, m5Buf, BANKS.m5, aurora.start, aurora.end, {
-      rpm: u => 1150 + 950 * Math.sin(u * Math.PI),
-      load: () => .55,
-      gain: .135,
-      cutoff: 2200,
-    })
-  }
-
   // Hindhår International airliner takeoff: jet turbine spool + rushing afterburner pass!
   const jet = byName('airliner')
   if (jet) {

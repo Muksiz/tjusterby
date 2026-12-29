@@ -379,14 +379,15 @@ function snigel(p) {
 }
 
 function googol(p, env) {
-  // the company's approach: signs, a visitors' car park and the elk warning
+  // the company's approach: signs, a visitors' car park and a general danger warning
   const sign = node(p, -14, 0, -9)
   for (const s of [-1.6, 1.6]) drum(sign, steel, s, 1, 0, 0.07, 2)
   slab(sign, 0xf1f2ee, 0, 2.3, 0, 4.2, 1.3, 0.1, 0.03)
   type(sign, 'GOOGOL DATACENTER', 3.9, 0.55, 0, 2.55, 0.06, '#1a73e8', '#f1f2ee')
   type(sign, 'Obehöriga äga ej tillträde', 3.6, 0.42, 0, 1.98, 0.06, '#3a3d40', '#f1f2ee')
-  const warn = node(p, 34, 0, -5.6)
-  drum(warn, steel, 0, 0.9, 0, 0.05, 1.8)
+  // Facing approaching +X traffic on the right shoulder, before the camera cuts inside.
+  const warn = node(p, -22, 0, 5.4)
+  drum(warn, steel, 0, 0.9, -0.085, 0.05, 1.8)
   const tri = new T.Shape()
   tri.moveTo(-0.62, 0)
   tri.lineTo(0.62, 0)
@@ -394,8 +395,17 @@ function googol(p, env) {
   // (a plate 3 cm thick, red, its yellow face on the front only and its back plain grey, as a road sign's: two
   // double-sided faces a few millimetres apart flickered through each other from behind)
   form(warn, new T.ExtrudeGeometry(tri, { depth: 0.03, bevelEnabled: false }), finish(0xb4261a, 0.6), 0, 1.6, -0.03)
-  form(warn, new T.ShapeGeometry(tri), finish(0xe8b81c, 0.6, 0, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 1.76, 0.002).scale.setScalar(0.68)
+  form(warn, new T.ShapeGeometry(tri), finish(0xe8b81c, 0.6), 0, 1.76, 0.006).scale.setScalar(0.68)
   form(warn, new T.ShapeGeometry(tri), finish(0x8d9093, 0.7, 0.3, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 1.6, -0.032).rotation.y = PI
+  const mark = new T.Shape()
+  mark.moveTo(-0.06, 0.46)
+  mark.lineTo(0.06, 0.46)
+  mark.lineTo(0.036, 0.15)
+  mark.lineTo(-0.036, 0.15)
+  mark.closePath()
+  const dot = new T.Shape()
+  dot.absarc(0, 0.055, 0.055, 0, 2 * PI)
+  form(warn, new T.ShapeGeometry([mark, dot]), finish(0x101010, 1, 0, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 1.82, 0.012)
   warn.rotation.y = -PI / 2
   for (let i = 0; i < 18; i++) {
     const x = -50 + i * 3 + (i > 8 ? 30 : 0)

@@ -108,14 +108,14 @@ export function auto(p, index = 1, kind = 'saloon') {
     }
     slab(car, 0x532519, -1.47, 0.853, 0, 0.172, 0.541, 1.493, 0.072)
     slab(car, black, 0.604, 0.845, 0, 0.34, 0.183, 1.502, 0.07)
-    hoop(car, iron, 0.368, 0.949, 0.393, 0.187, 0.018, 'x')
+    hoop(car, iron, 0.368, 0.949, -0.393, 0.187, 0.018, 'x')
     for (let i = 0; i < 3; i++)
       rod(
         car,
         iron,
         0.011,
-        [0.368, 0.949, 0.393],
-        [0.368, 0.949 + 0.183 * cos((i * tau) / 3), 0.393 + 0.183 * sin((i * tau) / 3)],
+        [0.368, 0.949, -0.393],
+        [0.368, 0.949 + 0.183 * cos((i * tau) / 3), -0.393 + 0.183 * sin((i * tau) / 3)],
       )
   }
   // door seams and handles, wipers, plates, mud flaps and exhaust
@@ -131,7 +131,7 @@ export function auto(p, index = 1, kind = 'saloon') {
   }
   drum(car, iron, -2.14, 0.22, 0.52, 0.04, 0.24, 'x')
   if (!open) {
-    hoop(car, iron, 0.42, 0.96, 0.36, 0.17, 0.016, 'x')
+    hoop(car, iron, 0.42, 0.96, -0.36, 0.17, 0.016, 'x')
     for (const z of [-0.36, 0.36]) slab(car, iron, -0.1, 0.98, z, 0.14, 0.42, 0.42, 0.05)
   }
   return {

@@ -16,6 +16,10 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
 - `film/claude.js` puts the Claude Code mascot inside a closed saloon climbing a steepening exponential hill before
   `optics.js` dissolves the hill and car into a drawn dot rocketing up an exponential curve. The flat approach blends
   into the exponential over eight metres. The heights under the two axles set the pitch and height of the car.
+  The side-on camera and the dot share the same screen coordinates during the dissolve. Horizontal speed stays
+  constant as the curve steepens until the cut to Googol.
+- Cars facing +X have the driver and wheel on the left (−Z). The Googol approach has a general danger sign
+  on the right shoulder (+Z) in `../trailer/dressing/land.js`.
 - `film/optics.js` draws the studio card (*Gupi Games Presenterar*) and credits (*Jani · Berättelse*, *Edvin · Fordon*,
   *Jerry · Trafik*, *Erik · Karta*, *Claude · Ett spel av*, *GPT · Film*, *Gemini · Kod* with a quick multicolor
   *Googol* fade, plus *Musik · Journey*). Portrait credits open with a diagonal neon live-to-silhouette wipe, subtle
@@ -26,9 +30,9 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   (live phone-lit figure into Kreppelby/Snigel/Radio Gupi neon silhouette) and the closing neon-rimmed `Tjusterby Tycoon`
   title reveal filling with a northern-lights and spruce-treeline gradient. Bensa and Ville appear uncredited.
 - `film/reel.js` switches sets on each cut. The summer trailer supplies the Googol exterior, homestead, seasons,
-  diorama, station, Eagle S, fish ladder, sailboat, northern lights, boardroom, feast and traffic. Trailer 2 supplies
-  the control room, ring of helmets, auditorium, boat at dawn and cabin. Its sets can play a selected time range
-  so the gauges go red just after Bensa lands on the console and the boat arrives before the jetty deal.
+  diorama, station, Eagle S, fish ladder, sailboat, boardroom, feast and traffic. Trailer 2 supplies
+  the ring of helmets, auditorium, boat at dawn and cabin. Its sets can play a selected time range
+  so the boat arrives before the jetty deal. Bensa at the console cuts straight to the family’s offer.
 - `film/cast.js` brings back Bensa from *Bensas dag* and the abyss and award ceremony from *Under raffinaderiet*.
   In `film/council.js` and `film/family.js` the cult leader offers the 103 € note with both gloved hands. The family
   meets again over dinner, followed by the night shift turning to face the empty seat before *Årets företagare*.

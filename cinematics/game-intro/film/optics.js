@@ -1,5 +1,6 @@
 // Moving double exposures and credits for the opening sequence. Each stencil is
 // drawn in an 800 × 500 field; its camera moves independently of the three.js footage.
+import { curveX, curveY } from './claude.js'
 import { TITLE_CARDS } from './titles.js'
 
 const ink = '#191927'
@@ -365,7 +366,7 @@ function portrait(g, frame, u, t, [mask, label, name, side, mid, light]) {
 // Claude credit: 3D car climbing the exponential hill dissolves seamlessly into
 // a crisp drawn dot rocketing up an exponential curve.
 function claudeOverlay(g, u, t) {
-  const graphAlpha = ease((u - .46) / .22)
+  const graphAlpha = ease((u - .46) / .20)
   if (graphAlpha > 0) {
     g.save()
     g.globalAlpha = graphAlpha
@@ -391,11 +392,8 @@ function claudeOverlay(g, u, t) {
     g.restore()
   }
   // Exponential curve y(s) drawn progressively as the dot shoots upward.
-  const drawAlpha = ease((u - .38) / .18)
+  const drawAlpha = ease((u - .52) / .13)
   if (drawAlpha > 0) {
-    const curveX = s => -510 + s * 1015
-    const curveY = s => 228 - 515 * ((Math.exp(4.8 * s) - 1) / (Math.exp(4.8) - 1))
-    const dotS = Math.min(.985, .36 + .625 * ease((u - .42) / .56))
     g.save()
     g.globalAlpha = drawAlpha
     // Faint full reference curve ahead of the dot once the graph is up.
@@ -421,14 +419,14 @@ function claudeOverlay(g, u, t) {
     g.beginPath()
     const steps = 90
     for (let i = 0; i <= steps; i++) {
-      const s = (i / steps) * dotS
+      const s = (i / steps) * u
       if (i === 0) g.moveTo(curveX(s), curveY(s))
       else g.lineTo(curveX(s), curveY(s))
     }
     g.stroke()
     g.shadowBlur = 0
     // The drawn dot itself, pulsing as the slope rockets skyward.
-    const dx = curveX(dotS), dy = curveY(dotS)
+    const dx = curveX(u), dy = curveY(u)
     const pulse = 1 + .18 * Math.sin(t * 16)
     g.globalAlpha = drawAlpha * .32
     circle(g, dx, dy, 28 * pulse, '#ff9a73')
