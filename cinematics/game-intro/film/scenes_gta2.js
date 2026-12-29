@@ -1,13 +1,9 @@
-// Five character, banter & finale scenes inspired by gtavi.webm:
-// - `bensaPorch`: Quiet rural Finnish porch at dusk with warm bulb, refinery worker & Bensa on the gravel
+// The deal, the phone call and the prison yard for the opening montage.
 // - `jettyDeal`: Sunlit Borgå riverfront jetty handshake in front of Old Porvoo's red storehouses
-// - `couchBanter`: Dimly lit 1980s Finnish living room banter with glowing CRT TV showing Säkerhetsfilmen
 // - `phoneNeon`: Phone-lit silhouetted figure in a dark room (crossfades to neon double-exposure in optics.js!)
 // - `kervoPrison`: Deadpan golden-hour Kervo Fängelse yard stinger after the title card
-import { T, PI, node, form, slab, drum, oval, rod, finish, lit, mist, motes, instances, light, shot, type, mix, sin } from '../../trailer/art/workshop.js'
-import { createBensa } from '../../bensas-day/bensa.js'
-import { batch } from '../../arkivet-lib/model.js'
-import { spruceGeometry, conifer, birch } from '../../trailer/art/trees.js'
+import { T, PI, node, form, slab, drum, oval, rod, finish, lit, mist, light, shot, type, mix, sin } from '../../trailer/art/workshop.js'
+import { birch } from '../../trailer/art/trees.js'
 import { contact } from './shadow.js'
 
 // Reusable stylized seated/standing figure matching the game's warm cartoon proportions.
@@ -43,69 +39,7 @@ function figure(parent, { shirt = 0x3a526e, pants = 0x262a34, skin = 0xd29c78, h
   return { g, head, armL, armR }
 }
 
-// ---------- 1. Rural Dusk Porch with Bensa ----------
-export function bensaPorch(scene, { random, key, sky, rim }) {
-  scene.background = new T.Color(0x161420)
-  scene.fog = new T.FogExp2(0x1e1924, .028)
-  key.color.setHex(0xffc07a)
-  key.intensity = .55
-  rim.color.setHex(0x6e8ec4)
-  rim.intensity = .55
-  sky.intensity = .25
-
-  // Gravel yard & weathered Finnish red-timber cottage porch with steps and single warm bulb!
-  slab(scene, finish(0x4a423a, .96), 0, -.05, 0, 60, .1, 60)
-  const porch = node(scene, -2.4, 0, -2.6)
-  slab(porch, finish(0x7a2822, .88), 0, 2.2, -1.6, 8.2, 4.4, 3.2) // Red timber wall
-  slab(porch, finish(0xded6c6, .85), .8, 2.0, .04, 1.35, 1.45, .12) // Window frame
-  slab(porch, lit(0xffcf88, 1.2), .8, 2.0, .06, 1.15, 1.22, .08) // Warm lit kitchen pane
-  slab(porch, finish(0x524034, .92), 0, .42, .8, 5.4, .14, 1.8) // Wooden porch deck
-  slab(porch, finish(0x3a2d24, .94), 0, .2, .76, 5.2, .36, 1.66) // Foundation skirt under deck
-  slab(porch, finish(0x4a392e, .92), 0, .16, 1.85, 2.4, .32, .65) // Solid bottom step
-  slab(porch, finish(0x3a2e28, .9), 0, 3.25, .8, 5.8, .18, 2.2) // Porch roof overhang
-  for (const x of [-2.4, 2.4]) slab(porch, finish(0xded6c6, .85), x, 1.85, 1.6, .14, 2.8, .14)
-  // Warm bare porch bulb casting golden pool over the steps & yard!
-  oval(porch, lit(0xffe29c, 4.5), 0, 3.04, 1.4, .09, .12, .09)
-  const bulbGlow = mist(porch, 0xffc668, 0, 3.0, 1.4, 2.6, 2.6, .65)
-  bulbGlow.material.blending = T.AdditiveBlending
-  light(porch, 0xffbe68, 28, 0, 2.85, 1.6)
-  // Stacked old tyres & red toolbox by the porch rail (rural Finnish yard clutter!).
-  for (let i = 0; i < 3; i++) form(porch, new T.TorusGeometry(.32, .11, 10, 24).rotateX(PI / 2), finish(0x1b1c20, .88), -2.2, .12 + i * .22, 2.2)
-  slab(porch, finish(0xb82b24, .5), 1.6, .68, 1.1, .52, .26, .28)
-
-  // Refinery worker seated quietly on the wooden porch steps leaning elbows on knees!
-  const worker = figure(porch, { shirt: 0x3b4d62, pants: 0x262c36, cap: 0x243448, seated: true })
-  worker.g.position.set(.15, .14, 1.72)
-  worker.g.rotation.y = .45
-  worker.armL.rotation.x = -.65
-  worker.armR.rotation.x = -.65
-
-  // Real Bensa (`createBensa()` from Bensas dag!) sitting calmly on the gravel staring up at the worker!
-  const cat = createBensa()
-  cat.root.position.set(1.25, .01, .65)
-  cat.root.rotation.y = -2.25
-  cat.root.scale.setScalar(1.35)
-  scene.add(cat.root)
-  batch(scene)
-
-  const fir = spruceGeometry(4)
-  instances(scene, fir, conifer, 42, o => {
-    o.position.set(random() * 52 - 26, -.2, -9 - random() * 20)
-    o.scale.setScalar(6 + random() * 9)
-  })
-  const moths = motes(porch, 0xffe49c, .025, 36, (i, t) => [
-    .45 * sin(t * 2.5 + i * 1.7), 2.8 + .28 * sin(t * 3.1 + i), 1.4 + .45 * sin(t * 2.1 + i * 2.3),
-  ])
-
-  return (cam, _id, u, t) => {
-    moths(t)
-    cat.pose({ mode: 'loaf', leftEye: .75, rightEye: .75, headYaw: .14 * sin(t * 1.5), breath: t })
-    worker.head.rotation.x = .24 + .06 * sin(t * 1.2)
-    shot(cam, [mix(3.6, 2.6, u), mix(1.22, 1.45, u), mix(4.1, 3.2, u)], [-.6, .82, -.4], 42)
-  }
-}
-
-// ---------- 2. Jetty Handshake / Shady Local Deal at Borgå Riverfront ----------
+// Jetty Handshake / Shady Local Deal at Borgå Riverfront
 export function jettyDeal(scene, { key, sky, rim }) {
   scene.background = new T.Color(0x6fa8dc)
   scene.fog = new T.FogExp2(0xb8d4e8, .0055)
@@ -164,67 +98,7 @@ export function jettyDeal(scene, { key, sky, rim }) {
   }
 }
 
-// ---------- 3. 1980s Finnish Living Room Couch Banter ----------
-export function couchBanter(scene, { key, sky, rim }) {
-  scene.background = new T.Color(0x161214)
-  scene.fog = null
-  key.color.setHex(0xffbe76)
-  key.intensity = 1.2
-  key.position.set(3, 3.5, 2)
-  rim.color.setHex(0x64baff)
-  rim.intensity = .95
-  sky.intensity = .4
-
-  // Dim 1980s Finnish living room: warm patterned back wall, brown corduroy couch, low table, lamp & glowing CRT TV!
-  slab(scene, finish(0x523b2c, .85), 0, -.05, 0, 8, .1, 6)
-  slab(scene, finish(0x5a4c3e, .9), 0, 2.0, -2.2, 8, 4.2, .2)
-  // Framed Nordic sunset landscape painting behind the sofa.
-  slab(scene, finish(0x3a281c, .7), 0, 2.05, -2.06, 1.65, 1.05, .06)
-  slab(scene, finish(0x4b7454, .8), 0, 2.05, -2.02, 1.48, .88, .04)
-  slab(scene, finish(0xda8a54, .8), 0, 2.24, -1.99, 1.48, .44, .02)
-  slab(scene, finish(0x284534, .85), 0, 1.84, -1.98, 1.48, .32, .02)
-  // Cozy wooden end table supporting the warm amber table lamp!
-  slab(scene, finish(0x483020, .75), -1.9, .46, -1.4, .68, .06, .62)
-  for (const dx of [-.26, .26]) for (const dz of [-.24, .24]) slab(scene, finish(0x3a2416, .8), -1.9 + dx, .22, -1.4 + dz, .06, .44, .06)
-  const lampShade = form(scene, new T.CylinderGeometry(.18, .28, .36, 20), lit(0xffb862, 1.6), -1.9, 1.15, -1.4)
-  void lampShade
-  drum(scene, finish(0x362418, .7), -1.9, .74, -1.4, .06, .54)
-  light(scene, 0xffad58, 16, -1.75, 1.25, -1.1)
-
-  // Brown 80s sofa.
-  const sofa = node(scene, 0, 0, -1.35)
-  slab(sofa, finish(0x6b442c, .92), 0, .36, 0, 2.75, .44, .95, .08)
-  slab(sofa, finish(0x5e3b25, .92), 0, .78, -.36, 2.75, .62, .24, .08)
-  for (const s of [-1, 1]) slab(sofa, finish(0x5e3b25, .92), s * 1.28, .58, 0, .24, .48, .96, .06)
-
-  // Two buddies on the sofa: left buddy exasperated waving both arms, right buddy deadpan shrugging with soda cup!
-  const left = figure(scene, { shirt: 0xa4342e, pants: 0x2a3448, cap: 0x222630, seated: true })
-  left.g.position.set(-.58, .12, -1.32)
-  left.g.rotation.y = .35
-  const right = figure(scene, { shirt: 0xd8c8a2, pants: 0x222834, hair: 0x5c3e26, seated: true })
-  right.g.position.set(.62, .12, -1.32)
-  right.g.rotation.y = -.35
-
-  // Low coffee table with red soda cups, remote & pulla plate, plus glowing cyan CRT TV in foreground edge!
-  slab(scene, finish(0x4c301c, .65), 0, .42, .12, 1.65, .06, .75)
-  for (const x of [-.35, .42]) drum(scene, finish(0xd8362a, .6), x, .54, .12, .055, .17)
-  // Off-screen CRT TV blue-cyan flicker lighting their faces from the front!
-  const tvLight = light(scene, 0x74c6ff, 14, .1, 1.0, 2.2)
-
-  return (cam, _id, u, t) => {
-    tvLight.intensity = 10 + 7 * Math.abs(sin(t * 13))
-    // Left guy gestures wildly in exasperation; right guy slowly shrugs and shakes his head.
-    left.armL.rotation.set(-1.35 + .45 * sin(t * 12), 0, -.35)
-    left.armR.rotation.set(-1.35 - .45 * sin(t * 12), 0, .35)
-    left.head.rotation.y = .22 * sin(t * 8)
-    right.armL.rotation.set(-.55, 0, -.25 - .12 * sin(t * 4))
-    right.armR.rotation.set(-.55, 0, .25 + .12 * sin(t * 4))
-    right.head.rotation.z = .12 * sin(t * 3.5)
-    shot(cam, [mix(-.35, .45, u), 1.24, mix(2.35, 1.95, u)], [0, 1.02, -1.3], 40)
-  }
-}
-
-// ---------- 4. Phone-Lit Dark Room (Crossfades Into Neon Silhouette in optics.js!) ----------
+// Phone-Lit Dark Room (Crossfades Into Neon Silhouette in optics.js!)
 export function phoneNeon(scene, { key, sky, rim }) {
   scene.background = new T.Color(0x05070e)
   scene.fog = null
@@ -258,7 +132,7 @@ export function phoneNeon(scene, { key, sky, rim }) {
   }
 }
 
-// ---------- 5. Kervo Fängelse Golden-Hour Stinger ----------
+// Kervo Fängelse Golden-Hour Stinger
 export function kervoPrison(scene, { random, key, sky, rim }) {
   scene.background = new T.Color(0x884836)
   scene.fog = new T.FogExp2(0xb86a46, .0085)

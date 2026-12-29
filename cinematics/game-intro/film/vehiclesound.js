@@ -229,7 +229,7 @@ export async function addVehicleAudio(ctx, destination) {
 
   const byName = name => cuts.find(c => c.name === name)
 
-  // 1. Supra on the snowy E18 (`running` & `rush`): real Supra bank + shift pop + turbo.
+  // Supra on the snowy E18 (`running` & `rush`): real Supra bank + shift pop + turbo.
   const run = byName('running'), rush = byName('rush')
   if (run) {
     playBank(ctx, shelf, supraBuf, BANKS.supra, run.start, run.end, {
@@ -256,7 +256,7 @@ export async function addVehicleAudio(ctx, destination) {
     playBand(ctx, shelf, noise, rush.start, rush.end, { f0: 2100, f1: 3100, q: 2.0, gain: .028, pan0: -.25, pan1: .25 })
   }
 
-  // 2. Claude Code mascot climbing the hill: petrol revving up, fading cleanly as it becomes the drawn dot.
+  // Claude Code mascot climbing the hill: petrol revving up, fading cleanly as it becomes the drawn dot.
   const claude = byName('claude')
   if (claude) {
     playBank(ctx, shelf, supraBuf, BANKS.supra, claude.start, claude.start + (claude.end - claude.start) * .62, {
@@ -269,7 +269,7 @@ export async function addVehicleAudio(ctx, destination) {
     })
   }
 
-  // 3. Passing Googol datacenter: subtle cruising engine hum.
+  // Passing Googol datacenter: subtle cruising engine hum.
   const player = byName('player')
   if (player) {
     playBank(ctx, shelf, m5Buf ?? supraBuf, m5Buf ? BANKS.m5 : BANKS.supra, player.start, player.end, {
@@ -280,7 +280,7 @@ export async function addVehicleAudio(ctx, destination) {
     })
   }
 
-  // 4. Näste tanker convoy (`depot` and `edvin` cutout): heavy pitched-down Volvo D24 truck diesel.
+  // Näste tanker convoy (`depot` and `edvin` cutout): heavy pitched-down Volvo D24 truck diesel.
   for (const [name, vol] of [['depot', .15], ['edvin', .11]]) {
     const s = byName(name)
     if (!s) continue
@@ -294,7 +294,7 @@ export async function addVehicleAudio(ctx, destination) {
     })
   }
 
-  // 5. Seasons Volvo 745 (`spring`..`autumn`) + snowplough (`snowplough`): D24 cruise then heavy winter plough!
+  // Seasons Volvo 745 (`spring`..`autumn`) + snowplough (`snowplough`): D24 cruise then heavy winter plough!
   const sp = byName('spring'), au = byName('autumn')
   if (sp && au) {
     playBank(ctx, shelf, vanBuf, BANKS.van, sp.start, au.end, {
@@ -317,14 +317,14 @@ export async function addVehicleAudio(ctx, destination) {
     playBand(ctx, shelf, noise, plough.start, plough.end, { f0: 620, f1: 920, q: .75, gain: .058, pan0: -.2, pan1: .45 })
   }
 
-  // 6. Borgå station & Östbanan express trains.
+  // Borgå station & Östbanan express trains.
   for (const name of ['station', 'express']) {
     const s = byName(name)
     if (s) playTrain(ctx, shelf, noise, s.start, s.end, name === 'express' ? .12 : .085)
   }
 
-  // 7. Kreppelby night cruise (`cruise`, `escape`, `titles`): Volvo 745 diesel cruising.
-  for (const [name, vol, r0, r1] of [['cruise', .12, 2350, 2950], ['escape', .13, 2950, 3450], ['titles', .09, 2300, 2750]]) {
+  // The 745 in the server hall and on the streets of Kreppelby.
+  for (const [name, vol, r0, r1] of [['server', .085, 2100, 2850], ['cruise', .12, 2350, 2950], ['escape', .13, 2950, 3450], ['titles', .09, 2300, 2750]]) {
     const s = byName(name)
     if (!s) continue
     playBank(ctx, shelf, vanBuf, BANKS.van, s.start, s.end, {
@@ -336,7 +336,7 @@ export async function addVehicleAudio(ctx, destination) {
     })
   }
 
-  // 8. Ville overtaking the Näste convoy: heavy truck diesel underneath + peppy 206 hatch pass!
+  // Ville overtaking the Näste convoy: heavy truck diesel underneath + peppy 206 hatch pass!
   const ville = byName('ville')
   if (ville) {
     playBank(ctx, shelf, vanBuf, BANKS.van, ville.start, ville.end, {
@@ -349,7 +349,7 @@ export async function addVehicleAudio(ctx, destination) {
     playHatchPass(ctx, shelf, ville.start, ville.end, .115)
   }
 
-  // 9. Tractors blocking the E18: heavy low agricultural diesel chug.
+  // Tractors blocking the E18: heavy low agricultural diesel chug.
   const block = byName('blockade')
   if (block) {
     playBank(ctx, shelf, vanBuf, BANKS.van, block.start, block.end, {
@@ -361,7 +361,7 @@ export async function addVehicleAudio(ctx, destination) {
     })
   }
 
-  // 10. Volvo 745 ramp jump over the tractors: roaring up the ramp + midair rev flare!
+  // Volvo 745 ramp jump over the tractors: roaring up the ramp + midair rev flare!
   const jump = byName('jump')
   if (jump) {
     playBank(ctx, shelf, vanBuf, BANKS.van, jump.start, jump.end, {
@@ -374,13 +374,13 @@ export async function addVehicleAudio(ctx, destination) {
     })
   }
 
-  // 11. Jerry: Trafik — gentle highway traffic flow hum.
+  // Jerry: Trafik — gentle highway traffic flow hum.
   const jerry = byName('jerry')
   if (jerry) {
     playBand(ctx, shelf, noise, jerry.start, jerry.end, { f0: 460, f1: 580, q: .8, gain: .05 })
   }
 
-  // 12. BMW M5 under the northern lights: real M5 V8 deep purr.
+  // BMW M5 under the northern lights: real M5 V8 deep purr.
   const aurora = byName('aurora')
   if (aurora) {
     playBank(ctx, shelf, m5Buf, BANKS.m5, aurora.start, aurora.end, {
@@ -391,19 +391,7 @@ export async function addVehicleAudio(ctx, destination) {
     })
   }
 
-  // 13. Box Schakt dump truck tipping at golden hour: deep heavy quarry diesel.
-  const box = byName('boxschakt')
-  if (box) {
-    playBank(ctx, shelf, vanBuf, BANKS.van, box.start, box.end, {
-      rpm: u => 1250 + 750 * u,
-      load: () => .8,
-      gain: .13,
-      pitch: .48,
-      cutoff: 1450,
-    })
-  }
-
-  // 14. Hindhår International airliner takeoff: jet turbine spool + rushing afterburner pass!
+  // Hindhår International airliner takeoff: jet turbine spool + rushing afterburner pass!
   const jet = byName('airliner')
   if (jet) {
     playBand(ctx, shelf, noise, jet.start, jet.end, { f0: 260, f1: 720, q: .65, gain: .14, pan0: -.45, pan1: .55 })
@@ -420,19 +408,7 @@ export async function addVehicleAudio(ctx, destination) {
     whine.stop(jet.end + .05)
   }
 
-  // 16. Biltema dawn coffee pit stop: gentle multi-truck heavy diesel idle.
-  const coffee = byName('biltema')
-  if (coffee) {
-    playBank(ctx, shelf, vanBuf, BANKS.van, coffee.start, coffee.end, {
-      rpm: () => 860,
-      load: () => .3,
-      gain: .09,
-      pitch: .48,
-      cutoff: 1050,
-    })
-  }
-
-  // 17. Hax gravel road axle snap: bumpy heavy diesel + sharp metallic clunk right on the wheel pop!
+  // Hax gravel road axle snap: bumpy heavy diesel + sharp metallic clunk right on the wheel pop!
   const haxShot = byName('hax')
   if (haxShot) {
     playBank(ctx, shelf, vanBuf, BANKS.van, haxShot.start, haxShot.end, {
@@ -454,7 +430,7 @@ export async function addVehicleAudio(ctx, destination) {
     clunk.stop(snapAt + .22)
   }
 
-  // 18. Snigel midnight refuel: Volvo 745 pulling away rolling coal.
+  // Snigel midnight refuel: Volvo 745 pulling away rolling coal.
   const snig = byName('snigel')
   if (snig) {
     playBank(ctx, shelf, vanBuf, BANKS.van, snig.start, snig.end, {
@@ -466,40 +442,13 @@ export async function addVehicleAudio(ctx, destination) {
     })
   }
 
-  // 19. Albert's sabotage at Hästholmen: DV12 diesel locomotive rumble + subtle distant klaxon!
-  const alb = byName('albert')
-  if (alb) {
-    playBank(ctx, shelf, vanBuf, BANKS.van, alb.start, alb.end, {
-      rpm: u => 1450 + 350 * u,
-      load: () => .82,
-      gain: .12,
-      pitch: .42,
-      cutoff: 1250,
-    })
-    const klax = ctx.createOscillator(), kg = ctx.createGain()
-    klax.type = 'sawtooth'
-    const klp = ctx.createBiquadFilter()
-    klp.type = 'lowpass'; klp.frequency.value = 900
-    klax.frequency.setValueAtTime(420, alb.start)
-    klax.frequency.linearRampToValueAtTime(520, alb.start + .55)
-    klax.frequency.setValueAtTime(420, alb.start + .72)
-    klax.frequency.linearRampToValueAtTime(520, alb.end)
-    kg.gain.setValueAtTime(0, alb.start)
-    kg.gain.linearRampToValueAtTime(.026, alb.start + .12)
-    kg.gain.setValueAtTime(.026, alb.end - .15)
-    kg.gain.linearRampToValueAtTime(0, alb.end)
-    klax.connect(klp).connect(kg).connect(shelf)
-    klax.start(alb.start)
-    klax.stop(alb.end + .05)
-  }
-
-  // 20. Submerged Supra on Borgå å's riverbed: gentle underwater bubble hum.
+  // Submerged Supra on Borgå å's riverbed: gentle underwater bubble hum.
   const sunk = byName('sunkenSupra')
   if (sunk) {
     playBand(ctx, shelf, noise, sunk.start, sunk.end, { f0: 210, f1: 290, q: 2.5, gain: .05 })
   }
 
-  // 21. Crimson Sköldvik sunset: subtle low industrial plant rumble.
+  // Crimson Sköldvik sunset: subtle low industrial plant rumble.
   const red = byName('redRefinery')
   if (red) {
     const hum = ctx.createOscillator(), hg = ctx.createGain()
@@ -514,7 +463,7 @@ export async function addVehicleAudio(ctx, destination) {
     hum.stop(red.end + .05)
   }
 
-  // 25. Cockpit flyby over Sköldvik harbour cranes: warm twin-prop hum + air rush.
+  // Cockpit flyby over Sköldvik harbour cranes: warm twin-prop hum + air rush.
   const prop = byName('cockpitHarbour')
   if (prop) {
     playBand(ctx, shelf, noise, prop.start, prop.end, { f0: 290, f1: 420, q: .8, gain: .048 })
@@ -532,8 +481,8 @@ export async function addVehicleAudio(ctx, destination) {
     p1.stop(prop.end + .05)
   }
 
-  // 26. Finnish skerries lighthouse & Kervo Fängelse closing stinger: gentle coastal / evening breeze.
-  for (const name of ['lighthouse', 'kervoPrison']) {
+  // A gentle breeze by the sea and in the prison yard.
+  for (const name of ['skerries', 'boat', 'lighthouse', 'kervoPrison']) {
     const s = byName(name)
     if (s) playBand(ctx, shelf, noise, s.start, s.end, { f0: 260, f1: 440, q: 1.1, gain: .032 })
   }

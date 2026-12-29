@@ -1,4 +1,4 @@
-// Source times on the uninterrupted Journey recording. The council stamp lands on the chorus.
+// Source times on the uninterrupted Journey recording.
 export const MUSIC = 8.76
 export const FIRST = .51
 const time = cue => MUSIC + cue - FIRST
@@ -9,17 +9,16 @@ const cut = [
   [6, 'rush', 'Past the tracking car'],
   [7.82, 'claude', 'Claude · Ett spel av', 'claudeHill'],
   [11.43, 'player', 'Passing Googol'],
-  [14.85, 'biltema', 'Biltema dawn pit stop'],
+  [14.85, 'server', 'Inside Googol'],
   [16.70, 'depot', 'The convoy'],
   [18.50, 'edvin', 'Edvin · Fordon'],
   [22.05, 'bensa', 'Bensa wakes up'],
-  [23.90, 'bensaPorch', 'Bensa on the porch'],
-  [26.05, 'paws', 'The alarm console', 'console'],
+  [23.90, 'paws', 'The alarm console', 'console'],
+  [26.05, 'alarm', 'The gauges hit the red', 'kontrollrummet'],
   [28.05, 'offer', 'The family makes an offer'],
   [30.10, 'gift', 'A small donation'],
-  [32.00, 'fleet', 'Four tractors'],
+  [32.00, 'homestead', 'Back to the village'],
   [33.85, 'hax', 'Hax gravel road'],
-  [35.65, 'boxschakt', 'Box Schakt quarry'],
   [37.30, 'spring', 'Spring'],
   [38.22, 'summer', 'Summer'],
   [39.14, 'autumn', 'Autumn'],
@@ -28,8 +27,8 @@ const cut = [
   [45.00, 'station', 'Arrival in Borgå'],
   [46.70, 'eagle', 'Eagle S at Sköldvik'],
   [48.45, 'fishladder', 'Against the current'],
-  [50.20, 'elk', 'Moose on the road'],
-  [51.95, 'couchBanter', 'Sofa banter'],
+  [50.20, 'skerries', 'Out to sea'],
+  [51.95, 'aurora', 'Northern lights over the bay'],
   [54.20, 'record', 'Journey', 'chase'],
   [57.30, 'snigel', 'Snigel midnight refuel'],
   [59.00, 'phoneNeon', 'Neon night'],
@@ -41,8 +40,7 @@ const cut = [
   [69.85, 'council', 'The family reconvenes'],
   [71.10, 'dinner', 'Business lunch'],
   [72.15, 'feast', 'The bill'],
-  [73.20, 'envelope', 'Under the table'],
-  [74.91, 'approved', 'The vote'],
+  [73.20, 'audience', 'The night shift turns', 'aulan'],
   [77.33, 'winner', 'Årets företagare'],
   [79.23, 'kervoPrison', 'Kervo Fängelse'],
   [81.78, 'ville', 'Ville overtakes'],
@@ -54,7 +52,7 @@ const cut = [
   [93.63, 'radio', 'Radio Gupi on the air'],
   [95.13, 'redRefinery', 'Crimson Sköldvik sunset'],
   [97.08, 'jani', 'Jani · Berättelse', 'refinery'],
-  [100.08, 'albert', 'Hästholmen sabotage'],
+  [100.08, 'boat', 'An empty boat at dawn', 'bryggan'],
   [101.83, 'jettyDeal', 'Pier briefcase handoff'],
   [103.78, 'cockpitHarbour', 'Sköldvik harbour cranes'],
   [105.93, 'airliner', 'First flight to Tel Aviv'],
@@ -66,8 +64,6 @@ const cut = [
 export const cuts = cut.map(([cue, name, label, scene = name], i) => ({
   start: time(cue), end: cut[i + 1] ? time(cut[i + 1][0]) : END, name, label, scene,
 }))
-export const IMPACT = time(75.45)
-export const fleetStart = cuts.find(s => s.name === 'fleet').start
 export function shotAt(t) {
   return cuts.find(s => t < s.end) ?? cuts.at(-1)
 }

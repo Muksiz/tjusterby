@@ -8,14 +8,14 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
 - `opening.js` runs the turn on the saved winter map. See [the route notes](../../docs/architecture/films.md)
   before changing it. The scene fades out by 8.76 seconds. Its diesel trails under the first card.
 - `film/edit.js` maps cue times in the recording to film time. `film.js` supplies the shot ranges and storyboard.
-  The music runs continuously from the studio card past the first chorus through the closing title. The council stamp
-  lands at 83.7 s.
+  The music runs continuously from the studio card past the first chorus through the closing title.
 - `film/e18.js` stages the Supra on a snowy Finnish right-hand-traffic stretch of the E18, with two lanes per
   carriageway separated by a wide snowy median, oncoming traffic further away on the left, and a roadside `E18` sign
   on the right verge facing approaching drivers. `main.js` blends six exposures over half a frame for both angles and
   adds a fading 15 Hz exposure for the highlights.
 - `film/claude.js` puts the Claude Code mascot inside a closed saloon climbing a steepening exponential hill before
-  `optics.js` dissolves the hill and car into a drawn dot rocketing up an exponential curve.
+  `optics.js` dissolves the hill and car into a drawn dot rocketing up an exponential curve. The flat approach blends
+  into the exponential over eight metres. The heights under the two axles set the pitch and height of the car.
 - `film/optics.js` draws the studio card (*Gupi Games Presenterar*) and credits (*Jani · Berättelse*, *Edvin · Fordon*,
   *Jerry · Trafik*, *Erik · Karta*, *Claude · Ett spel av*, *GPT · Film*, *Gemini · Kod* with a quick multicolor
   *Googol* fade, plus *Musik · Journey*). Portrait credits open with a diagonal neon live-to-silhouette wipe, subtle
@@ -25,20 +25,18 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   the refinery, and a vinyl record for the music. `optics.js` also composites the `phoneNeon` double-exposure transition
   (live phone-lit figure into Kreppelby/Snigel/Radio Gupi neon silhouette) and the closing neon-rimmed `Tjusterby Tycoon`
   title reveal filling with a northern-lights and spruce-treeline gradient. Bensa and Ville appear uncredited.
-- `film/reel.js` switches sets on the cut: trailer sets (`googol`, `diorama`, `rush`, `eagle`, `styrelse`, `elk`,
-  seasons, town), Trailer 2 sets (`stugan`, `ringen`), `film/cast.js` (Bensa from *Bensas dag*, and the award ceremony
-  and subterranean abyss from *Under raffinaderiet*), `film/spectacle.js` (Box Schakt tipping IFK dump truck and the
-  Hindhår International airliner takeoff to Tel Aviv), `film/scenes_road.js` (IFK winter snowplough & salter in a
-  blizzard, Kungsporten Biltema dawn pit stop, Hax gravel road axle snap, and Snigel midnight refuel with ticking fuel
-  prices), `film/scenes_world.js` (Albert's Hästholmen nuclear sabotage with DV12 freight train, the player's house at
-  dawn, and the submerged Supra at the bottom of Borgå å), `film/scenes_gta.js` (crimson sun behind Sköldvik refinery &
-  E18 overpass, banked prop-plane cockpit flyby over Valkom/Sköldvik Tinkercad harbour cranes, and a sunlit Finnish
-  skerries lighthouse), and `film/scenes_gta2.js` (Bensa on a dusk cottage porch, Borgå riverfront jetty briefcase
-  handshake, 1980s living room sofa banter, phone-lit dark room for the neon double exposure, and the golden-hour
-  *Kervo Fängelse* yard cut right after *Årets företagare*).
-- In `film/family.js` the cult leader solemnly offers the 103 € note with both gloved hands (no grabbing hand), paying
-  for four tractors in `film/council.js`. Ville passes the tankers and the 745 jumps the blockade on a divided two-lane
-  Finnish motorway in `film/projects.js`.
+- `film/reel.js` switches sets on each cut. The summer trailer supplies the Googol exterior, homestead, seasons,
+  diorama, station, Eagle S, fish ladder, sailboat, northern lights, boardroom, feast and traffic. Trailer 2 supplies
+  the control room, ring of helmets, auditorium, boat at dawn and cabin. Its sets can play a selected time range
+  so the gauges go red just after Bensa lands on the console and the boat arrives before the jetty deal.
+- `film/cast.js` brings back Bensa from *Bensas dag* and the abyss and award ceremony from *Under raffinaderiet*.
+  In `film/council.js` and `film/family.js` the cult leader offers the 103 € note with both gloved hands. The family
+  meets again over dinner, followed by the night shift turning to face the empty seat before *Årets företagare*.
+- In `film/projects.js` two Volvos race through the Googol server hall, Ville passes the tankers and the 745 jumps
+  the blockade on the divided motorway. `film/scenes_road.js` adds the winter snowplough, the wheel coming off at
+  Hax and the midnight refuel at Snigel. `film/scenes_world.js` adds the house at dawn and the submerged Supra.
+  `film/scenes_gta.js` stages the Sköldvik sunset, harbour flyby and lighthouse. `film/scenes_gta2.js` stages the
+  jetty deal, phone call and Kervo prison yard. `film/spectacle.js` adds the takeoff at Hindhår International.
 - `film/mix.js` and `film/vehiclesound.js` mix the winter diesel, the local Journey recording (or `film/negative.mp3`),
   and subtle background engine audio reused from `public/audio/` (Supra exterior bank with shift pops, Volvo D24 van/truck
   diesel, BMW M5 V8) plus synthesised hatch, train, twin-prop and jet takeoff cues.

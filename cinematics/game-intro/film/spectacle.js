@@ -1,8 +1,7 @@
-// Three brand-new Tjusterby Tycoon spectacle scenes for the opening montage:
+// The airliner and police vans for the opening montage.
 // - `airliner`: Hindhår International Airport takeoff ("Första flyget till Tel Aviv")
 // - `raid`: Finnish Police "Maija" vans roaring in formation at night with flashing blue strobes
-// - `boxschakt`: Golden-hour quarry with tipping IFK dump truck, cascading gravel & tower crane
-import { T, PI, node, form, slab, rod, finish, lit, mist, motes, instances, light, shot, type, range, mix, sin, cos } from '../../trailer/art/workshop.js'
+import { T, node, form, slab, finish, lit, mist, motes, instances, light, shot, type, range, mix, sin } from '../../trailer/art/workshop.js'
 import { filmGeometry } from '../../trailer/art/convoy.js'
 import { spruceGeometry, conifer } from '../../trailer/art/trees.js'
 import { birch } from '../../trailer/art/trees.js'
@@ -11,10 +10,6 @@ import * as planeMain from '../../../src/assets/vehicles/airliner-main.js'
 import * as planeGear from '../../../src/assets/vehicles/airliner-gear.js'
 import { JOINTS as PLANE_JOINTS } from '../../../src/assets/vehicles/airliner-joints.js'
 import * as polis from '../../../src/assets/vehicles/polis.js'
-import * as dumperIfk from '../../../src/assets/vehicles/dumper-ifk.js'
-import * as dumperBed from '../../../src/assets/vehicles/dumper-ifk-bed.js'
-import * as dumperJok from '../../../src/assets/vehicles/dumper-jokerit.js'
-import * as dumperJokBed from '../../../src/assets/vehicles/dumper-jokerit-bed.js'
 
 const ease = x => {
   const c = Math.max(0, Math.min(1, x))
@@ -23,7 +18,7 @@ const ease = x => {
 
 const vcolMat = (rough = .36, metal = .22) => finish(0xffffff, rough, metal, { vertexColors: true })
 
-// ---------- 1. Hindhår International Airport: First Flight to Tel Aviv ----------
+// Hindhår International Airport: First Flight to Tel Aviv
 export function airliner(scene, { random, key, sky, rim }) {
   scene.background = new T.Color(0x161c38)
   scene.fog = new T.FogExp2(0x282746, .0052)
@@ -141,7 +136,7 @@ export function airliner(scene, { random, key, sky, rim }) {
   }
 }
 
-// ---------- 2. Polisen kommer! — Two Finnish Police "Maija" Vans at Night ----------
+// Polisen kommer! — Two Finnish Police "Maija" Vans at Night
 export function raid(scene, { random, key, sky, rim }) {
   scene.background = new T.Color(0x070d1c)
   scene.fog = new T.FogExp2(0x0b152b, .018)
@@ -216,99 +211,5 @@ export function raid(scene, { random, key, sky, rim }) {
     })
     // Dramatic low tracking shot showing both Maija vans in echelon formation and the POLIS flank!
     shot(cam, [10.4 - 2.6 * u, 1.05 + .3 * u, 5.4 - 1.4 * u], [-1.8, 1.35, .15], 39, .03 - .05 * u)
-  }
-}
-
-// ---------- 3. Box Schakt — Golden-Hour Quarry & Tipping IFK Dump Truck ----------
-export function boxschakt(scene, { key, sky, rim }) {
-  scene.background = new T.Color(0x2d1e32)
-  scene.fog = new T.FogExp2(0xd88856, .011)
-  key.color.setHex(0xffb870)
-  key.intensity = 2.6
-  key.position.set(-28, 16, -24)
-  rim.color.setHex(0xff8042)
-  rim.intensity = 2.1
-  rim.position.set(18, 12, 18)
-  sky.intensity = 1.05
-
-  // Blazing golden-orange sunset disc low behind the quarry ridge.
-  const sun = mist(scene, 0xffb858, -58, 16, -78, 72, 72, .68)
-  sun.material.fog = false
-  slab(scene, finish(0x7c5d41, .92), 0, -.25, 0, 260, .5, 220)
-  // Gravel quarry mounds & tiered earth banks.
-  for (let i = 0; i < 16; i++) {
-    const a = -PI * .85 + i * .16, r = 24 + (i % 3) * 9
-    const m = form(scene, new T.IcosahedronGeometry(1, 1), finish(i % 2 ? 0x6b5139 : 0x564334, .95), cos(a) * r, -1.2, sin(a) * r)
-    m.scale.set(9 + (i % 4) * 3, 4 + (i % 3) * 2.5, 8)
-  }
-  // Towering backlit construction crane silhouette behind the quarry.
-  const crane = node(scene, -14, 0, -22)
-  const craneSteel = finish(0x2c2a34, .7, .4)
-  slab(crane, craneSteel, 0, 14, 0, 1.4, 28, 1.4)
-  const jib = node(crane, 0, 27.2, 0)
-  slab(jib, craneSteel, 12, 0, 0, 38, 1.2, 1.2)
-  slab(jib, 0x3b3844, -9, .2, 0, 6, 2, 2.2)
-  rod(jib, craneSteel, .08, [0, 4.5, 0], [26, .4, 0])
-  rod(jib, craneSteel, .08, [0, 4.5, 0], [-10, .4, 0])
-  const craneLamp = mist(crane, 0xff4628, 0, 31.8, 0, 3.6, 3.6, .9)
-  craneLamp.material.blending = T.AdditiveBlending
-
-  // BOX SCHAKT site board.
-  for (const x of [-11.4, -5.6]) slab(scene, 0x3b3740, x, 2.2, -9.5, .18, 4.4, .18)
-  type(scene, 'BOX SCHAKT', 7.2, 1.85, -8.5, 4.1, -9.38, '#fff7dc', '#184b8c')
-
-  // Hero IFK Dump Truck (with hinging bed about dumperIfk.HINGE!) + background Jokerit Dump Truck.
-  const truck = node(scene, 1.5, 0, 1.2)
-  truck.rotation.y = .48
-  const vcol = vcolMat(.35, .2)
-  form(truck, filmGeometry(dumperIfk.rest)[0].g, vcol)
-  form(truck, filmGeometry(dumperIfk.paint)[0].g, finish(0x1f52a8, .3, .28))
-  form(truck, filmGeometry(dumperIfk.front)[0].g, lit(0xffefc2, 2.8))
-  form(truck, filmGeometry(dumperIfk.blink)[0].g, lit(0xff9820, 2.2))
-  contact(truck, 0, .02, 0, 10.5, 3.6)
-
-  const [hx, hy, hz] = dumperIfk.HINGE
-  const bedPivot = node(truck, hx, hy, hz)
-  const bedGeo = filmGeometry(dumperBed.rest)[0].g
-  bedGeo.translate(-hx, -hy, -hz)
-  form(bedPivot, bedGeo, vcol)
-  const beacon1 = mist(truck, 0xff9b24, 2.97, 3.85, 0, 2.6, 2.6, .85)
-  beacon1.material.blending = T.AdditiveBlending
-
-  // Jokerit dump truck parked nearby in the pit.
-  const jok = node(scene, -11.5, 0, -4.5)
-  jok.rotation.y = -.62
-  form(jok, filmGeometry(dumperJok.rest)[0].g, vcol)
-  if (dumperJok.paint) form(jok, filmGeometry(dumperJok.paint)[0].g, finish(0x961c22, .32, .25))
-  form(jok, filmGeometry(dumperJokBed.rest)[0].g, vcol)
-  form(jok, filmGeometry(dumperJok.front)[0].g, lit(0xffe8b4, 2.4))
-  contact(jok, 0, .02, 0, 10.5, 3.6)
-
-  // Tumbling gravel rocks cascading out the back of the tipping IFK bed!
-  const rocks = range(38, i => {
-    const r = form(truck, new T.IcosahedronGeometry(.18 + (i % 4) * .06, 0), finish(i % 2 ? 0x5c4c3d : 0x453b34, .95))
-    return { r, seed: i * 1.73, phase: (i / 38) }
-  })
-  const heap = form(truck, new T.ConeGeometry(2.6, 1.5, 11), finish(0x5b4a3a, .96), -5.6, .55, 0)
-  const dust = motes(scene, 0xffcf94, .22, 220, (i, t) => [
-    ((i * 3.9 + t * 2.5) % 28) - 14, .4 + ((i * 1.7 + t * 1.2) % 8), ((i * 5.1) % 22) - 11,
-  ])
-
-  return (cam, _id, u, t) => {
-    dust(t)
-    jib.rotation.y = .35 + .45 * u
-    beacon1.material.opacity = .25 + .75 * Math.max(0, sin(t * 11)) ** 4
-    craneLamp.material.opacity = .3 + .7 * Math.max(0, sin(t * 6)) ** 4
-    // Hydraulic bed tips smoothly skyward (+Z rotation lifts front of bed up about rear hinge at x = -3.789).
-    const tip = .14 + .52 * ease(u)
-    bedPivot.rotation.z = tip
-    heap.scale.setScalar(.65 + .5 * u)
-    rocks.forEach(({ r, seed, phase }) => {
-      const f = (phase + u * 1.9) % 1
-      r.position.set(-4.3 - f * 1.8 + .35 * sin(seed * 4), 1.45 - 1.35 * f * f, .85 * sin(seed * 7))
-      r.rotation.set(f * 6 + seed, seed, f * 4)
-      r.visible = u > .08
-    })
-    shot(cam, [12.5 - 5.5 * u, 2.2 + 2.8 * u, 11.5 - 2.4 * u], [-1.2, 2.8 + .6 * u, -1.2], 42, -.04 + .06 * u)
   }
 }

@@ -1,16 +1,26 @@
 // The Tycoon routes. The E18, TR express and Googol all run down the same axis.
-// A city of racks closes round the 745 on the cut from the train.
+// A city of racks closes round the 745 on the cut from the data centre.
 import { ville } from '../../../src/assets/vehicles/ville.js'
 import { skoldvik } from '../../trailer/art/skoldvik.js'
 import { T, PI, node, range, lit, form, slab, finish, bitmap, shot, type, sin, cos, instances, mist, drum, rod } from '../../trailer/art/workshop.js'
 import { naste } from '../../trailer/art/convoy.js'
 import { oldCar } from '../../trailer/art/oldcars.js'
 import { trTrain } from '../../trailer/art/trTrain.js'
-import { tractor } from './council.js'
+import * as machine from '../../../src/assets/vehicles/traktor.js'
 import { gupiMast } from '../../../src/assets/buildings/gupiMast.js'
 import { forFilm } from '../../trailer/art/gameModel.js'
 import { perch } from '../../trailer/art/shore.js'
 import { contact } from './shadow.js'
+
+function tractor(p) {
+  const q = node(p)
+  form(q, machine.rest, finish(0xffffff, .52, .12, { vertexColors: true }))
+  form(q, machine.front, lit(0xffedb5))
+  form(q, machine.rear, lit(0xff361b))
+  form(q, machine.blink, lit(0xfd8c11))
+  contact(q, 0, .012, 0, 7.3, 4)
+  return q
+}
 
 function sunset(p, random, water) {
   const bg = bitmap(8, 1024, (g, w, h) => {

@@ -1,5 +1,4 @@
-// The offering across the council table. The cult members present the 103 €
-// banknote that buys the four tractors in council.js, without any hand grabbing it.
+// The cult leader presents the donation and sets it on the table in council.js.
 import { batch } from '../../arkivet-lib/model.js'
 import { T, node, form, fit, oval, shot } from '../../trailer/art/workshop.js'
 import { robeMesh } from '../../under-the-refinery/cult.js'

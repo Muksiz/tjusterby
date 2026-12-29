@@ -1,6 +1,5 @@
-// Four road and vehicle parody scenes for the opening montage:
+// Road and vehicle scenes for the opening montage.
 // - `snowplough`: IFK winter plough & salter blasting snow off the E18 in a blizzard
-// - `biltema`: Box Schakt dump trucks parked at Kungsporten Biltema with steaming coffee at dawn
 // - `hax`: Dump truck bouncing past the HAX sign until a wheel snaps off and rolls past camera
 // - `snigel`: Midnight refuel at Snigel gas station with absurdly ticking fuel prices & 745 coal
 import { T, PI, node, form, slab, drum, finish, lit, mist, motes, instances, light, shot, type, bitmap, range, mix, sin, cos } from '../../trailer/art/workshop.js'
@@ -8,12 +7,10 @@ import { filmGeometry } from '../../trailer/art/convoy.js'
 import { oldCar } from '../../trailer/art/oldcars.js'
 import { spruceGeometry, conifer, birch } from '../../trailer/art/trees.js'
 import { contact } from './shadow.js'
-import * as dumperIfk from '../../../src/assets/vehicles/dumper-ifk.js'
-import * as dumperBed from '../../../src/assets/vehicles/dumper-ifk-bed.js'
+import * as src from '../../../src/assets/vehicles/dumper-ifk.js'
+import * as bed from '../../../src/assets/vehicles/dumper-ifk-bed.js'
 import * as dumperPlough from '../../../src/assets/vehicles/dumper-ifk-plough.js'
 import * as dumperSalter from '../../../src/assets/vehicles/dumper-ifk-salter.js'
-import * as dumperJok from '../../../src/assets/vehicles/dumper-jokerit.js'
-import * as dumperJokBed from '../../../src/assets/vehicles/dumper-jokerit-bed.js'
 
 const ease = x => {
   const c = Math.max(0, Math.min(1, x))
@@ -21,11 +18,9 @@ const ease = x => {
 }
 const vcol = (r = .36, m = .22) => finish(0xffffff, r, m, { vertexColors: true })
 
-// Shared Box Schakt dump truck builder (IFK blue or Jokerit dark red, optional plough/salter).
-function buildDumper(parent, { jokerit = false, winter = false, omitFrontRightWheel = false } = {}) {
+// The same blue IFK truck loses a wheel at Hax and ploughs the E18 in winter.
+function buildDumper(parent, { winter = false, omitFrontRightWheel = false } = {}) {
   const g = node(parent)
-  const src = jokerit ? dumperJok : dumperIfk
-  const bed = jokerit ? dumperJokBed : dumperBed
   const bodyMat = vcol(.35, .2)
   if (omitFrontRightWheel) {
     // Exclude front-right wheel triangles (x > 2.4, y < 1.05, z > 0.4) so it can pop off independently!
@@ -39,7 +34,7 @@ function buildDumper(parent, { jokerit = false, winter = false, omitFrontRightWh
   } else {
     form(g, filmGeometry(src.rest)[0].g, bodyMat)
   }
-  if (src.paint) form(g, filmGeometry(src.paint)[0].g, finish(jokerit ? 0x8f1c24 : 0x1f52a8, .3, .28))
+  if (src.paint) form(g, filmGeometry(src.paint)[0].g, finish(0x1f52a8, .3, .28))
   form(g, filmGeometry(bed.rest)[0].g, bodyMat)
   if (src.front) form(g, filmGeometry(src.front)[0].g, lit(0xffefc2, 2.8))
   if (src.rear) form(g, filmGeometry(src.rear)[0].g, lit(0xff2a1e, 2.2))
@@ -54,7 +49,7 @@ function buildDumper(parent, { jokerit = false, winter = false, omitFrontRightWh
   return g
 }
 
-// ---------- 1. Snowplough Convoy — IFK Dump Truck Clearing the E18 in a Blizzard ----------
+// Snowplough Convoy — IFK Dump Truck Clearing the E18 in a Blizzard
 export function snowplough(scene, { random, key, sky, rim }) {
   scene.background = new T.Color(0x162038)
   scene.fog = new T.FogExp2(0x283654, .016)
@@ -79,7 +74,7 @@ export function snowplough(scene, { random, key, sky, rim }) {
   })
 
   // Hero IFK dump truck equipped with Tinkercad front winter plough & rear salt spreader!
-  const truck = buildDumper(scene, { jokerit: false, winter: true })
+  const truck = buildDumper(scene, { winter: true })
   const beacon = mist(truck, 0xff9a1f, 2.97, 3.85, 0, 4.2, 4.2, .92)
   beacon.material.blending = T.AdditiveBlending
   const amberLight = light(truck, 0xff9a20, 42, 3.0, 4.3, 0)
@@ -116,50 +111,7 @@ export function snowplough(scene, { random, key, sky, rim }) {
   }
 }
 
-// ---------- 3. Kungsporten Biltema Coffee Pit Stop at Dawn ----------
-export function biltema(scene, { random, key, sky, rim }) {
-  scene.background = new T.Color(0x2d3556)
-  scene.fog = new T.FogExp2(0x746b82, .012)
-  key.color.setHex(0xffc99e)
-  key.intensity = 2.1
-  key.position.set(28, 18, 22)
-  rim.color.setHex(0x88b4ff)
-  rim.intensity = 1.1
-  sky.intensity = 1.05
-
-  // Soft dawn sky glow behind Biltema.
-  const dawn = mist(scene, 0xffad86, 18, 14, -65, 160, 58, .55)
-  dawn.material.fog = false
-
-  // Asphalt car park with painted bay lines and Biltema store facade.
-  slab(scene, finish(0x2f343f, .62), 0, -.05, 4, 140, .1, 68)
-  for (let i = -5; i <= 5; i++) slab(scene, 0xd8dce0, i * 4.6, .01, 4, .12, .01, 10)
-  // Blue-and-white BILTEMA building along z = -15.
-  slab(scene, finish(0xe6ebf0, .75), 0, 4.4, -19, 44, 8.8, 10)
-  slab(scene, finish(0x0c55a6, .45), 0, 7.9, -13.9, 44.4, 1.9, .35)
-  const logo = type(scene, 'BILTEMA', 16.5, 2.3, 0, 7.85, -13.68, '#ffffff', '#0c55a6')
-  logo.material.emissiveMap = logo.material.map
-  logo.material.emissive.setHex(0x6fb8ff)
-  for (const x of [-12, 0, 12]) slab(scene, lit(0xffe7bd, 1.2), x, 2.2, -13.92, 7.5, 3.6, .1)
-  // Lamp posts & birch fringe.
-  for (let i = -8; i <= 8; i++) birch(scene, i * 8, -28 - random() * 6, 8 + random() * 3)
-
-  // Four massive Box Schakt dump trucks lined up side-by-side in the car park!
-  const trucks = [-9.2, -4.6, 0, 4.6].map((x, i) => {
-    const tr = buildDumper(scene, { jokerit: i === 2 })
-    tr.position.set(x, 0, -2.2)
-    tr.rotation.y = -PI / 2 // Noses pointing toward +Z (camera)!
-    return tr
-  })
-
-  return (cam, _id, u, t) => {
-    trucks.forEach((tr, i) => { tr.position.y = .008 * sin(t * 28 + i * 2) })
-    // Smooth wide sweep pulling back across all four lined-up trucks under the glowing BILTEMA dawn sign!
-    shot(cam, [mix(-2.4, 7.6, ease(u)), mix(2.1, 3.6, ease(u)), mix(6.2, 11.4, ease(u))], [mix(-1.8, -1.5, ease(u)), mix(2.2, 3.4, ease(u)), mix(-1.8, -4.5, ease(u))], mix(38, 44, u))
-  }
-}
-
-// ---------- 4. Hax Gravel Road Axle Snap — Wheel Pops Off & Rolls Past Camera ----------
+// Hax Gravel Road Axle Snap — Wheel Pops Off & Rolls Past Camera
 export function hax(scene, { random, key, sky, rim }) {
   scene.background = new T.Color(0x526b88)
   scene.fog = new T.FogExp2(0x9fb2c2, .012)
@@ -194,7 +146,7 @@ export function hax(scene, { random, key, sky, rim }) {
   haxSign.rotation.y = .22
 
   // IFK dump truck missing its front-right wheel so we animate the wheel snapping free!
-  const truck = buildDumper(scene, { jokerit: false, omitFrontRightWheel: true })
+  const truck = buildDumper(scene, { omitFrontRightWheel: true })
   // Independent front-right wheel (tyre + rim + hub).
   const wheel = node(scene)
   drum(wheel, finish(0x1f2226, .88), 0, 0, 0, .52, .34, 'z')
@@ -231,7 +183,7 @@ export function hax(scene, { random, key, sky, rim }) {
   }
 }
 
-// ---------- 5. Snigel Gas Station Midnight Refuel — Ticking Fuel Prices & 745 Coal ----------
+// Snigel Gas Station Midnight Refuel — Ticking Fuel Prices & 745 Coal
 export function snigel(scene, { random, key, sky, rim }) {
   scene.background = new T.Color(0x0a1122)
   scene.fog = new T.FogExp2(0x10182b, .016)

@@ -1,4 +1,4 @@
-// Claude Code mascot driving an open-top retro car up a steepening exponential hill.
+// Claude Code mascot driving a closed saloon up a steepening exponential hill.
 // Paired with optics.js, where the hill and car dissolve smoothly into a drawn dot
 // rocketing up an exponential curve.
 import { T, node, form, slab, finish, lit, mist, motes, shot, instances, light, mix } from '../../trailer/art/workshop.js'
@@ -11,10 +11,12 @@ const ease = x => {
   return c * c * (3 - 2 * c)
 }
 
-// Exponential hill elevation y(x) and slope dy/dx. Flat on the left, skyrocketing on the right.
+// Round the join over eight metres. The ramp has zero slope on the flat
+// and unit slope where it meets the original exponential at x = 4.
 const K = .106, A = .24
-export const hillY = x => (x <= 0 ? 0 : A * (Math.exp(K * x) - 1))
-export const hillSlope = x => (x <= 0 ? 0 : A * K * Math.exp(K * x))
+const ramp = x => x >= 4 ? x : Math.max(0, x + 4) ** 2 / 16
+export const hillY = x => A * Math.expm1(K * ramp(x))
+export const hillSlope = x => A * K * Math.exp(K * ramp(x)) * T.MathUtils.clamp((x + 4) / 8, 0, 1)
 
 // The Claude Code CLI pixel mascot ("Clawd") built in crisp terracotta voxels,
 // seated cleanly inside the closed cabin (no arms on the wheel) so you catch a
@@ -144,7 +146,8 @@ export function claudeHill(scene, { random, key, sky, rim }) {
     ((i * 5.93) % 28) - 18,
   ])
 
-  const { car, spin } = auto(scene, 1, 'open')
+  const { car, wheels, spin } = auto(scene, 1, 'open')
+  const halfBase = Math.abs(wheels[0].position.x)
   encloseCar(car)
   contact(car, 0, .025, 0, 5.2, 2.4)
   // Glowing headlights & tail halos on the car.
@@ -163,11 +166,15 @@ export function claudeHill(scene, { random, key, sky, rim }) {
     sparks(t)
     // Car accelerates from x = -4 up the steepening exponential hill to x = 39.
     const x = mix(-4, 39, u ** 1.08)
-    const y = hillY(x)
-    const pitch = Math.atan(hillSlope(x))
-    car.position.set(x, y + .04, .6)
+    // The front axle starts climbing before the rear. Project the wheelbase
+    // onto the road's horizontal axis and ride the chord between the tyres.
+    const dx = halfBase / Math.hypot(1, hillSlope(x))
+    const rear = hillY(x - dx), front = hillY(x + dx)
+    const y = (rear + front) / 2
+    const pitch = Math.atan2(front - rear, 2 * dx)
+    car.position.set(x, y + .02, .6)
     car.rotation.z = pitch
-    spin(x * 1.35)
+    spin(x)
     // Excited little bounce as Claude Code floors it up the exponential curve.
     mascot.body.position.y = .36 + .022 * Math.sin(t * 15)
     mascot.body.rotation.z = -.08 - pitch * .25

@@ -1,123 +1,20 @@
-// Four story and world scenes for the opening montage:
-// - `albert`: Lovisa's Hästholmen nuclear power station with alarm strobes & DV12 diesel freight train
+// The house and underwater scenes for the opening montage.
 // - `homeDawn`: Cozy sunlit dawn in the player's house (sleeping dog, red book, blue Supra outside)
 // - `simhallRooms`: Rapid 3-room match cut through Borgå simhall's Kupolen, jellyfish hall & Frutiger Aero pool
 // - `sunkenSupra`: Deadpan underwater shot of the baby-blue Supra on Borgå å's riverbed with headlights on
-import { T, PI, tau, node, form, slab, drum, oval, rod, tube, finish, lit, mist, motes, instances, light, shot, type, range, mix, sin, cos } from '../../trailer/art/workshop.js'
-import { filmGeometry } from '../../trailer/art/convoy.js'
+import { T, PI, tau, node, form, slab, drum, oval, rod, tube, finish, lit, mist, motes, instances, light, shot, range, mix, sin, cos } from '../../trailer/art/workshop.js'
 import { forFilm } from '../../trailer/art/gameModel.js'
 import { supraCar } from '../../../src/assets/vehicles/supra.js'
 import { perch } from '../../trailer/art/shore.js'
 import { spruceGeometry, conifer } from '../../trailer/art/trees.js'
 import { contact } from './shadow.js'
-import * as dv12 from '../../../src/assets/vehicles/train-dv12.js'
-import * as wagon from '../../../src/assets/vehicles/train-godsvagn.js'
 
 const ease = x => {
   const c = Math.max(0, Math.min(1, x))
   return c * c * (3 - 2 * c)
 }
-const vcol = (r = .36, m = .22) => finish(0xffffff, r, m, { vertexColors: true })
 
-// Center a Tinkercad train part's geometry around x=0, z=0 while keeping y grounded at 0.
-function centeredGeo(geo) {
-  const g = filmGeometry(geo)[0].g.clone()
-  g.computeBoundingBox()
-  const c = g.boundingBox.getCenter(new T.Vector3())
-  g.translate(-c.x, -g.boundingBox.min.y, -c.z)
-  return g
-}
-
-// ---------- 1. Albert's Sabotage — Hästholmen Nuclear Plant & Lovisa DV12 Freight Train ----------
-export function albert(scene, { random, key, sky, rim }) {
-  scene.background = new T.Color(0x0c1726)
-  scene.fog = new T.FogExp2(0x142638, .0075)
-  key.color.setHex(0x88ffd2)
-  key.intensity = .75
-  key.position.set(-20, 26, -34)
-  rim.color.setHex(0xff5236)
-  rim.intensity = 1.8
-  sky.intensity = .55
-
-  // Dark Baltic bay with shimmering emerald-teal reactor reflections.
-  const sea = new T.PlaneGeometry(340, 260, 72, 72)
-  sea.rotateX(-PI / 2)
-  form(scene, sea, finish(0x0b2230, .22, .35, { flatShading: true }), 0, 0, -24)
-  const seaPos = sea.attributes.position
-
-  // Hästholmen rocky island & twin nuclear containment domes across the strait (-Z).
-  const plant = node(scene, 0, 0, -48)
-  const island = form(plant, new T.IcosahedronGeometry(1, 2), finish(0x283238, .92, 0, { flatShading: true }), 0, -3.5, 0)
-  island.scale.set(44, 7.5, 22)
-  const concrete = finish(0x8b959a, .82, .05)
-  for (const x of [-12, 12]) {
-    drum(plant, concrete, x, 7.2, 0, 7.4, 14.4)
-    form(plant, new T.SphereGeometry(7.4, 28, 16, 0, tau, 0, PI / 2), concrete, x, 14.4, 0)
-    // Turquoise-emerald cooling vent sheen rings.
-    drum(plant, lit(0x36ffba, 1.8), x, 14.1, 0, 7.52, .32)
-  }
-  // Turbine hall, tall exhaust stack & glowing HÄSTHOLMEN sign.
-  slab(plant, finish(0x69747d, .75), 0, 5.5, 9.2, 34, 11, 8.5)
-  for (let i = -4; i <= 4; i++) slab(plant, lit(0xb8ffe6, 1.6), i * 3.4, 6.2, 13.52, 2.2, 2.8, .08)
-  drum(plant, finish(0x9ca4a8, .75), 25, 16, -4, 1.45, 32)
-  drum(plant, finish(0xc43628, .65), 25, 28, -4, 1.52, 4.5)
-  const sign = type(plant, 'LOVISA  ·  HÄSTHOLMEN', 18, 2.0, 0, 12.2, 13.56, '#fff6d6', '#162834')
-  sign.material.emissiveMap = sign.material.map
-  sign.material.emissive.setHex(0x88ffd2)
-
-  // Pulsing red sabotage alarm beacons atop both domes & stack!
-  const alarms = [[-12, 22.4, 0], [12, 22.4, 0], [25, 32.8, -4]].map(([x, y, z]) => {
-    const m = mist(plant, 0xff2b1c, x, y, z, 7.5, 7.5, .95)
-    m.material.blending = T.AdditiveBlending
-    return m
-  })
-  const alarmLight = light(plant, 0xff3622, 140, 0, 22, 8)
-  const steam = range(26, () => mist(plant, 0xc4e8de, 25, 33, -4, 6, 6, .35))
-
-  // Coastal railway causeway in foreground (z = 2) with Lovisa's real Tinkercad DV12 + freight wagons!
-  slab(scene, finish(0x4a4642, .9), 0, .5, 2, 240, 1.4, 6.5)
-  for (const z of [1.2, 2.8]) slab(scene, 0xbec6ca, 0, 1.25, z, 240, .12, .12)
-  const train = node(scene, 0, 1.32, 2)
-  const locoGeo = centeredGeo(dv12.rest)
-  const locoHead = dv12.front ? filmGeometry(dv12.front)[0].g.clone() : null
-  if (locoHead) {
-    const bb = filmGeometry(dv12.rest)[0].g
-    bb.computeBoundingBox()
-    const c = bb.boundingBox.getCenter(new T.Vector3())
-    locoHead.translate(-c.x, -bb.boundingBox.min.y, -c.z)
-    form(train, locoHead, lit(0xfff0c4, 3.2))
-  }
-  form(train, locoGeo, vcol(.34, .24))
-  const wagGeo = centeredGeo(wagon.rest)
-  for (let i = 1; i <= 3; i++) form(train, wagGeo, vcol(.38, .22), -i * 12.2, 0, 0)
-  light(train, 0xffe4aa, 28, 8, 2.2, 0)
-
-  const fir = spruceGeometry(4)
-  instances(plant, fir, conifer, 45, o => {
-    o.position.set(random() * 70 - 35, 1, -8 - random() * 8)
-    o.scale.setScalar(4 + random() * 6)
-  })
-
-  return (cam, _id, u, t) => {
-    for (let i = 0; i < seaPos.count; i++) {
-      seaPos.setY(i, .18 * sin(seaPos.getX(i) * .28 + t * 2.2) * cos(seaPos.getZ(i) * .24 - t * 1.6))
-    }
-    seaPos.needsUpdate = true
-    const pulse = Math.max(0, sin(t * 9.5)) ** 2
-    alarms.forEach((m, i) => { m.material.opacity = .2 + .8 * Math.max(0, sin(t * 9.5 + i * .7)) ** 3 })
-    alarmLight.intensity = 65 + 160 * pulse
-    steam.forEach((m, i) => {
-      const f = ((i / 26) + t * .16) % 1
-      m.position.set(25 + f * 18, 33 + f * 16, -4 + sin(i * 3 + t) * 2.5)
-      m.scale.setScalar(3.5 + f * 12)
-      m.material.opacity = .34 * sin(f * PI)
-    })
-    train.position.x = mix(-32, 34, u)
-    shot(cam, [mix(16, -6, u), mix(4.2, 7.6, u), mix(18, 22, u)], [mix(0, 2, u), mix(8.5, 12, u), -28], 44, .03 * sin(t * 2))
-  }
-}
-
-// ---------- 2. The Player's House at Dawn — Sunbeams, Sleeping Dog, Red Book & Blue Supra ----------
+// The Player's House at Dawn — Sunbeams, Sleeping Dog, Red Book & Blue Supra
 export function homeDawn(scene, { key, sky, rim }) {
   scene.background = new T.Color(0xf6c598)
   scene.fog = new T.FogExp2(0xf4cda4, .009)
@@ -202,7 +99,7 @@ export function homeDawn(scene, { key, sky, rim }) {
   }
 }
 
-// ---------- 3. Borgå Simhall: The Impossible Rooms (3-Beat Match Cut!) ----------
+// Borgå Simhall: The Impossible Rooms (3-Beat Match Cut!)
 export function simhallRooms(scene, { key, sky, rim }) {
   scene.background = new T.Color(0x0c2436)
   scene.fog = new T.FogExp2(0x164458, .014)
@@ -294,7 +191,7 @@ export function simhallRooms(scene, { key, sky, rim }) {
   }
 }
 
-// ---------- 4. Submerged Supra at the Bottom of Borgå å — Deadpan Underwater Cutaway ----------
+// Submerged Supra at the Bottom of Borgå å — Deadpan Underwater Cutaway
 export function sunkenSupra(scene, { random, key, sky, rim }) {
   scene.background = new T.Color(0x0b3a4a)
   scene.fog = new T.FogExp2(0x0d4454, .036)

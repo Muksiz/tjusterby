@@ -7,14 +7,17 @@ import { T, rng } from '../../trailer/art/workshop.js'
 import { release } from '../../lib/picture.js'
 import { motorway } from './motorway.js'
 import { claudeHill } from './claude.js'
-import { airliner, boxschakt } from './spectacle.js'
-import { snowplough, biltema, hax, snigel } from './scenes_road.js'
-import { albert, homeDawn, sunkenSupra } from './scenes_world.js'
+import { airliner } from './spectacle.js'
+import { snowplough, hax, snigel } from './scenes_road.js'
+import { homeDawn, sunkenSupra } from './scenes_world.js'
 import { redRefinery, cockpitHarbour, lighthouse } from './scenes_gta.js'
-import { bensaPorch, jettyDeal, couchBanter, phoneNeon, kervoPrison } from './scenes_gta2.js'
+import { jettyDeal, phoneNeon, kervoPrison } from './scenes_gta2.js'
 import { townHall, frontPage } from './council.js'
 import { crossings, archipelago, servers, refinery } from './projects.js'
 import { stugan } from '../../trailer2/sets/stugan.js'
+import { kontrollrummet } from '../../trailer2/sets/kontrollrummet.js'
+import { aulan } from '../../trailer2/sets/aulan.js'
+import { bryggan } from '../../trailer2/sets/bryggan.js'
 import { ringen } from '../../trailer2/sets/ringen.js'
 
 const sets = new Map()
@@ -24,23 +27,18 @@ function register(make, names) {
 register(motorway, 'tailLights sprockets negative chase cruise escape home')
 register(claudeHill, 'claudeHill')
 register(airliner, 'airliner')
-register(boxschakt, 'boxschakt')
 register(snowplough, 'snowplough')
-register(biltema, 'biltema')
 register(hax, 'hax')
 register(snigel, 'snigel')
-register(albert, 'albert')
 register(homeDawn, 'homeDawn')
 register(sunkenSupra, 'sunkenSupra')
 register(redRefinery, 'redRefinery')
 register(cockpitHarbour, 'cockpitHarbour')
 register(lighthouse, 'lighthouse')
-register(bensaPorch, 'bensaPorch')
 register(jettyDeal, 'jettyDeal')
-register(couchBanter, 'couchBanter')
 register(phoneNeon, 'phoneNeon')
 register(kervoPrison, 'kervoPrison')
-register(townHall, 'council offer gift fleet dinner envelope approved')
+register(townHall, 'council offer gift dinner')
 register(frontPage, 'paper')
 register(crossings, 'depot edvin blockade jump express ville')
 register(e18, 'running rush')
@@ -56,12 +54,19 @@ register(archipelago, 'island coast radio')
 const trailerAliases = { player: 'googol', traffic: 'rush' }
 const locations = new Set([
   'player', 'traffic', 'googol', 'diorama', 'eagle', 'styrelse', 'carpark', 'skerries',
-  'reef', 'aurora', 'elk', 'spring', 'summer', 'autumn', 'snowbound',
+  'reef', 'aurora', 'homestead', 'spring', 'summer', 'autumn', 'snowbound',
   'drift', 'station', 'simhall', 'fishladder', 'spiral', 'feast',
 ])
 
 // Reuse Trailer 2's detailed interior/night sets with self-bounced environment light.
-const trailer2Sets = { stugan: [stugan, 9.5], ringen: [ringen, 9.0] }
+// Start on the wall of gauges so the alarm follows the paw.
+const trailer2Sets = {
+  stugan: [stugan, 9.5],
+  ringen: [ringen, 9],
+  kontrollrummet: [kontrollrummet, 6.5, 3.8, 5.8],
+  aulan: [aulan, 6.75],
+  bryggan: [bryggan, 8.5, 1.5, 4.7],
+}
 
 function bounceEnv(renderer, set, dur) {
   const pmrem = new T.PMREMGenerator(renderer)
@@ -97,7 +102,7 @@ export function createReel(width, height) {
   }
   function draw(name, u, t) {
     if (trailer2Sets[name]) {
-      const [build, dur] = trailer2Sets[name]
+      const [build, dur, start = 0, end = dur] = trailer2Sets[name]
       if (current !== 't2:' + name) {
         drop()
         current = 't2:' + name
@@ -110,7 +115,8 @@ export function createReel(width, height) {
         t2Env = bounceEnv(renderer, t2, dur)
       }
       renderer.toneMappingExposure = t2.exposure ?? 1
-      t2.pose(camera, u, u * dur)
+      const seconds = start + (end - start) * u
+      t2.pose(camera, seconds / dur, seconds)
       renderer.render(scene, camera)
       return renderer.domElement
     }
