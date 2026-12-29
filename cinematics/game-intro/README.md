@@ -7,10 +7,10 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
 
 - `opening.js` runs the turn on the saved winter map. See [the route notes](../../docs/architecture/films.md)
   before changing it. The scene fades out by 8.76 seconds. Its diesel trails under the first card.
-- `film/edit.js` maps cue times in the recording to film time. `film.js` supplies the shot ranges and storyboard.
+- `film/edit.js` maps measured accents in the recording to the nearest 30 fps frame. `film.js` supplies the shot ranges and storyboard.
   The music runs continuously from the studio card past the first chorus through the closing title.
 - The montage runs in six parts: the drive in (Supra, Claude, Googol), Tjusterby by road and rail (the village,
-  the snowplough, Borgå, Snigel, the convoy, Hax), out to sea (up to Eagle S), the night (Nightfall, Bensa's alarm), the
+  the snowplough, Borgå, Snigel, the convoy, Hax and Box Schakt), out to sea (up to Eagle S), the night (Nightfall, Bensa's alarm), the
   family's business (from the 103 € note through the award and the jetty on Emsalö to Kervo prison) and the escape (Ville's
   jump, the flight, GEM-1's memory of Tjusterby (Gemini), the morning at home and, out in that same morning, the title). From the village on, every cut falls on a beat of the recording, which
   drifts by a few hundredths around .455 s a beat: measure it, don't count bars.
@@ -36,7 +36,7 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   above the name, where *GEM-1* quickly turns into *Gemini*.
   Claude and Gemini appear over live scenes. The other credits open with a diagonal neon wipe into a moving
   silhouette. Edvin appears above a frame-wide Pendolino over the Näste convoy, Jerry beside a traffic signal
-  over highway traffic and GPT beside a movie camera over the abyss. Erik appears beside a folded map
+  over highway traffic and GPT-6.3 beside a movie camera over the abyss. Erik appears beside a folded map
   over the Tjusterby diorama and, after Nightfall, Jani beside Lager 5 over the refinery.
   Bensa and Ville appear uncredited.
 - Edvin's and Jani's credits go on with the shot before them, so only the wipe moves: `depot` and `edvin` are one shot of
@@ -44,28 +44,32 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   Render each pair in one go when splicing.
 - `film/reel.js` switches sets on each cut and passes `{ renderer, camera, onDrop }` to custom sets so they can use
   shadows, tone mapping and environment reflections (`film/setkit.js`) and dispose of them on release. The summer trailer
-  supplies the Googol exterior, homestead, diorama, station, Eagle S, sailboat, boardroom, feast and traffic. Trailer 2
-  supplies the ring of helmets and the auditorium. Its sets can play a selected time range. Bensa at the console cuts
-  straight to the family’s offer.
+  supplies the Googol exterior, homestead, diorama, station, boardroom, feast and traffic. The village uses a different
+  seed for each room to vary its mullions, curtains and blinds. Trailer 2
+  supplies the ring of helmets and the auditorium camera. Its sets can play a selected time range. The reel renders at
+  1.25 times the output dimensions to smooth fine moving edges before the compositor draws the credits.
 - `film/cast.js` brings back Bensa from *Bensas dag* (with backlit gauges and a night refinery vista) and the abyss and
-  award ceremony (with pleated curtains, footlights and a foreground hooded audience) from *Under raffinaderiet*.
+  award trophy from *Under raffinaderiet*. Both auditorium shots share a stage, lectern, curtains and projection screen.
   In `film/council.js` and `film/family.js` a single camera move follows the 103 € note from the leader's
-  gloved hands onto the table in a wood-panelled chamber. After dinner, anonymous cult members turn in the auditorium as
+  gloved hands toward the lens. `film/supper.js` sets out the lobster and silverware for a diner on the far side of the table.
+  After dinner, anonymous cult members turn in the auditorium as
   the camera comes down the aisle. It cuts to *Årets företagare* before the camera would swing round to face them.
   `film/cast.js` supplies the robed audience to `aulan`. Trailer 2 keeps its original workers.
 - In `film/projects.js` Ville passes the tankers and jumps the tractor blockade
   on the divided motorway. The jump, the traffic across the median and the engine follow `jumpClock` in `film/edit.js`,
   which slows to about a third in the air. The Radio Gupi mast rises over flooded Hammars. `film/scenes_road.js` adds the winter snowplough, the wheel coming off at
-  Hax (using `src/world/gravel.js`) and the midnight refuel at Snigel. `film/scenes_gta.js` stages the harbour flyby with
+  Hax (the Golf on `src/world/gravel.js`) and the autumn morning refuel at Snigel. `film/quarry.js` follows the game's
+  excavator through six beats at Box Schakt. The bucket swings over the camera and empties into a Skaanja.
+  `film/scenes_gta.js` stages the harbour flyby with
   Valkom's cranes (`src/assets/vehicles/hamnkran-*.js`) and coaster (`src/assets/lovisa/ship.js`). `film/scenes_gta2.js`
   stages the Kervo prison yard. `film/spectacle.js` adds the takeoff at Hindhår International.
 - `film/memory.js` films *Tjusterby, ur minnet* in the game's data center (`src/world/datacenter/`) for Gemini's credit: from its
   misspelled village sign up over the roofs, until the sky turns out to be a ceiling. The lamps fail as GEM-1 becomes Gemini.
 - `film/emsalo.js` films the game's own cabin place on Emsalö (`src/world/cabin/`): the jetty, the moored boat and
-  Sköldvik across the strait at sunset. `film/home.js` films the player's own home (`src/world/home/homeworld.js`, with
+  Sköldvik across the strait in clear daylight. `film/home.js` films the player's own home (`src/world/home/homeworld.js`, with
   `dogSleep: true`) at sunrise for `homeDawn`. `main.js` builds each guest world for its shot only and disposes of it
   afterwards.
-- For the refinery aerial, `main.js` loads Nightfall on demand and renders its `plant` camera range directly
+- For Eagle S, `main.js` loads Nightfall with a lowered shoreline, tracks up from the bow and renders its `plant` camera range directly
   from `../nightfall/plan.js`. It releases the refinery after Jani's credit. The intro uses its own sound mix.
 - `film/mix.js` and `film/vehiclesound.js` mix the winter diesel, the local Journey recording (or `film/negative.mp3`),
   and subtle background engine audio reused from `public/audio/` (Supra exterior bank with shift pops, Volvo D24 van/truck

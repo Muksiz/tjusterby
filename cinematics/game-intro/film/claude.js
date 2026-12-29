@@ -31,7 +31,7 @@ export const hillSlope = x => A * K * Math.exp(K * (x - START))
 // clear glimpse of it through the car's windows.
 function claudeMascot(parent) {
   const root = node(parent)
-  const coral = finish(0xd97757, .42, .06, { emissive: 0xd97757, emissiveIntensity: .46 })
+  const coral = finish(0xd96740, .85, 0, { emissive: 0xd97757, emissiveIntensity: .46 })
   const shade = finish(0xb85b3f, .52, .05, { emissive: 0xb85b3f, emissiveIntensity: .24 })
   const eye = finish(0x161622, .6)
 
@@ -47,7 +47,7 @@ function claudeMascot(parent) {
   for (const s of [-1, 1]) {
     slab(body, eye, .175, .04, s * .12, .032, .098, .078)
   }
-  light(root, 0xffc6a0, 3.2, .35, .48, .35)
+  light(root, 0xffa272, .29, .35, .48, .35)
   return { root, body }
 }
 

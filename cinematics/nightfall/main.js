@@ -13,7 +13,7 @@ import { light, lens } from './light.js'
 import { displays } from './office.js'
 import { dress, verge, surroundings } from './set.js'
 
-export async function init({ width, height }) {
+export async function init({ width, height, quayView = false }) {
   seed(17)
   const renderer = new THREE.WebGPURenderer({ forceWebGL: true, antialias: true, preserveDrawingBuffer: true })
   renderer.setSize(width, height)
@@ -32,14 +32,14 @@ export async function init({ width, height }) {
     control(dt, input, eyes) { eyes.set(...shot.eye); return true },
     update() {},
   }
-  const world = await buildOilWorld({ el: renderer.domElement, keys: { held: new Set() }, mission, renderer, surroundings, fullDetail: true })
+  const world = await buildOilWorld({ el: renderer.domElement, keys: { held: new Set() }, mission, renderer, surroundings: quayView ? surroundings.quay : surroundings, fullDetail: true })
   const draw = lens(renderer, width, height)
   let last = 0
   return {
     renderer, cam, audio: song => renderSound(song, world.hear),
     dispose() { world.dispose(); renderer.dispose() },
-    frame(t) {
-      shot = filmAt(t)
+    frame(t, view = filmAt(t)) {
+      shot = view
       cam.fov = shot.fov
       pose(t, shot)
       // Advance the trucks on the film clock, also for stills and partial renders.

@@ -60,7 +60,7 @@ function trSm3(g, t) {
       g.beginPath(); g.moveTo(x, 220); g.lineTo(x, 336); g.stroke()
     }
     // The green band runs low along both cars and round the nose, with the headlamp just above it.
-    path(g, 'M-160 304 H268 V324 H-160 Z M294 304 H776 Q788 312 787.5 324 H294 Z', '#3aa856')
+    path(g, 'M-160 304 H268 V324 H-160 Z M294 304 H776 Q788 312 787.5 324 H294 Z', '#4fab79a6')
     path(g, 'M733 283 L764 301 H744 Q733 296 733 283 Z', '#fff5cb')
     // Separate windows with rounded corners, as on the real train.
     g.fillStyle = ink
@@ -122,7 +122,7 @@ function running(g) {
 }
 
 // Finnish 3-aspect traffic signal silhouette for Jerry: Trafik, with cycling lamps.
-function signal(g, t) {
+function signal(g, _t, u) {
   path(g, 'M304 26 Q304 6 326 6 H474 Q496 6 496 26 V374 Q496 394 474 394 H424 V640 H376 V394 H326 Q304 394 304 374 Z', '#fff')
   // Side lamp visors giving an unmistakable traffic-light contour.
   for (const y of [82, 200, 318]) {
@@ -130,29 +130,27 @@ function signal(g, t) {
     path(g, `M554 ${y - 34} Q524 ${y - 46} 492 ${y - 38} V${y + 24} Q524 ${y + 8} 548 ${y - 6} Z`, '#fff')
   }
   return () => {
-    const phase = (t * .85) % 3
-    const lamps = [
-      [82, '#ff5c5c', phase < 1.1 ? 1 : .28],
-      [200, '#ffcb52', phase >= .85 && phase < 1.9 ? 1 : .28],
-      [318, '#4be89c', phase >= 1.75 ? 1 : .28],
-    ]
-    g.strokeStyle = '#ffecba'
-    g.lineWidth = 4
+    // Two beats of red, red + amber, then green on the fourth beat.
+    const beat = 8 * u
+    g.strokeStyle = '#ffecbaa8'
+    g.lineWidth = 3
     g.strokeRect(316, 18, 168, 364)
-    for (const [y, col, bright] of lamps) {
-      circle(g, 400, y, 48, ink)
-      g.globalAlpha = bright
-      circle(g, 400, y, 38, col)
-      if (bright > .5) {
-        g.globalAlpha = .32
-        circle(g, 400, y, 54, col)
+    for (const [y, rgb, on] of [[82, '255,103,84', beat < 3], [200, '255,205,97', beat >= 2 && beat < 3], [318, '84,240,172', beat >= 3]]) {
+      circle(g, 400, y, 48, '#14152899')
+      const glass = g.createRadialGradient(391, y - 12, 3, 400, y, 45)
+      for (const [stop, alpha] of [[0, .87], [.76, .68], [1, .14]]) glass.addColorStop(stop, 'rgba(' + rgb + ',' + alpha * (on ? 1 : .24) + ')')
+      circle(g, 400, y, 43, glass)
+      if (on) {
+        const halo = g.createRadialGradient(400, y, 27, 400, y, 67)
+        halo.addColorStop(0, 'rgba(' + rgb + ',.34)')
+        halo.addColorStop(1, 'rgba(' + rgb + ',0)')
+        circle(g, 400, y, 67, halo)
       }
-      g.globalAlpha = 1
     }
   }
 }
 
-// Vintage twin-reel 35 mm movie camera silhouette for GPT: Film.
+// Vintage twin-reel 35 mm movie camera silhouette for GPT-6.3: Film.
 function cinema(g, t) {
   circle(g, 250, 126, 108, '#fff')
   circle(g, 476, 126, 108, '#fff')
@@ -187,7 +185,7 @@ function cinema(g, t) {
 
 // The ribbed west wall and loading bay of Lager 5.
 function store(g) {
-  path(g, 'M62 167 L530 70 742 159 V474 H62Z M320 118 V84 L391 70 V107Z', '#fff')
+  path(g, 'M62 167 L530 70 742 159 V474 H62Z', '#fff')
   return () => {
     path(g, 'M530 70 L742 159 V474 H530Z', '#19143755')
     path(g, 'M97 474 V376 L191 371 V474Z M85 363 L203 357 V367 L85 373Z', ink)
@@ -221,7 +219,7 @@ const portraits = {
   erik: [atlas, 'Karta', 'Erik', 1, '#31768f', '#ffec9e'],
   // The train is as wide as the frame, with the lettering above its roof.
   edvin: [trSm3, 'Fordon', 'Edvin', 1, '#7869c6', '#ffb887', { zoom: 1.42, x: -186, y: 47, text: -200 }],
-  gpt: [cinema, 'Film', 'GPT', -1, '#684ea8', '#ffcf98'],
+  gpt: [cinema, 'Film', 'GPT-6.3', -1, '#684ea8', '#ffcf98'],
   jerry: [signal, 'Trafik', 'Jerry', -1, '#429597', '#ffdc94', { zoom: 1.34, x: 24, y: 58 }],
   jani: [store, 'Berättelse', 'Jani', 1, '#c45383', '#ffcc84'],
 }
@@ -283,7 +281,7 @@ function portrait(g, frame, u, t, [mask, label, name, side, mid, light, { zoom =
   sg.translate(-400, -250)
   // Punch the outline out of the backdrop and expose the footage behind it.
   sg.globalCompositeOperation = 'destination-out'
-  const detail = mask(sg, t)
+  const detail = mask(sg, t, u)
   sg.globalCompositeOperation = 'destination-over'
   // A zoomed stencil shows more of its field at the sides, so its footage reaches further out.
   const [wide, high] = zoom > 1 ? [1088, 612] : [952, 536]
@@ -295,7 +293,7 @@ function portrait(g, frame, u, t, [mask, label, name, side, mid, light, { zoom =
   sg.globalAlpha = roleAlpha(u)
   lettering(sg, label, x, 11 + text, 48, light, true, light)
   sg.globalAlpha = nameAlpha(u)
-  lettering(sg, name, x, 88 + text, 92, '#fff8ee')
+  lettering(sg, name, x, 88 + text, name.length > 6 ? 78 : 92, '#fff8ee')
   sg.globalAlpha = 1
   sg.restore()
 
@@ -447,8 +445,6 @@ function geminiOverlay(g, u) {
   g.fillRect(-640, -360, 1280, 720)
   // Googol stays over the name, where GEM-1, its strange AI in the game, quickly turns into Gemini.
   const x = 404 - 18 * u, y = 14, s = u * GEMINI_SECONDS
-  g.globalAlpha = roleAlpha(u)
-  lettering(g, 'Kod', x, y - 108, 46, '#ff9792', true)
   g.globalAlpha = ease((s - .45) / .25) * leave(u)
   googolMark(g, x, y - 45, 54)
   const turned = ease((s - GEMINI_AT + .12) / .24)

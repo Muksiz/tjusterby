@@ -11,7 +11,7 @@ const rowZ = (j) => FRONT + j * PITCH, floor = (j) => Math.max(0, j) * STEP
 const seatX = (i) => (i < SIDE ? -1 : 1) * (0.98 + 0.64 * (i % SIDE))
 const free = 0
 
-function hall(p) {
+function hall(p, dressStage) {
   const back = rowZ(ROWS) + 1.5, wide = 5.6
   const step = skin({ color: 0x39302a, rough: 0.92, high: 'float high(vec3 p,vec2 q){return .0012*vn(p*300.);}', fine: 0.003, paint: 'c*=.7+.5*vn(p*160.)*(.7+.5*fb(p*3.));' })
   for (let j = 0; j <= ROWS; j++) slab(p, step, 0, floor(j) - 0.4, rowZ(j) + (j === ROWS ? 0.9 : 0), 2 * wide, 0.8, j === ROWS ? 2.9 : PITCH + 0.001)
@@ -35,6 +35,7 @@ function hall(p) {
   slab(p, board2, 0, 3, back, 2 * wide, 7, 0.1)
   slab(p, finish(0x2c2622, 0.95), 0, 5.7, 0, 2 * wide, 0.1, 24)
   for (let z = -7; z < back; z += 1.5) slab(p, wood(0x6b4424, { along: 'x', across: 'y' }), 0, 5.5, z, 2 * wide, 0.36, 0.09)
+  if (dressStage) return dressStage(p)
   // the stage: a lectern, a screen
   const sz = FRONT - 3.2
   slab(p, wood(0x7a4e2a, { along: 'x', across: 'z', width: 0.14, rough: 0.35 }), 0, 0.17, sz - 0.2, 7.6, 0.34, 2.4)
@@ -96,11 +97,11 @@ function workers(p, count) {
   return { bodies, heads }
 }
 
-export function aulan(audience = workers) {
+export function aulan(audience = workers, dressStage) {
   const set = stage(0x1a130e, 0.012)
   const { world: p } = set
   Object.assign(set, { middle: V(0, 2.6, 0), ambient: 0.85, exposure: 1.25, bloom: 0.16, corners: 1, live: true })
-  hall(p)
+  hall(p, dressStage)
   const seats = range(ROWS * SIDE * 2, (i) => [i % (SIDE * 2), Math.floor(i / (SIDE * 2))])
   seat(p, seats.length, (o, n) => {
     const [i, j] = seats[n]

@@ -16,12 +16,21 @@ import '@fontsource/alfa-slab-one/400.css'
 // `plant` and on inside Jani's credit.
 async function nightfall(size) {
   const { init } = await import('../nightfall/main.js')
-  const { shots: { plant: [start, end] } } = await import('../nightfall/plan.js')
-  const world = await init(size)
+  const { filmAt, ship, shots: { plant: [start, end] } } = await import('../nightfall/plan.js')
+  const world = await init({ ...size, quayView: true })
   const from = cuts.find(c => c.name === 'plant').start, to = cuts.find(c => c.name === 'jani').end
-  return { ...world, frame: (_u, _s, t) => world.frame(start + (t - from) / (to - from) * (end - start)) }
+  // Use the bow camera before the flyover while keeping trucks and weather on one forward clock.
+  return { ...world, frame(u, _s, t) {
+    const clock = start + (t - from) / (to - from) * (end - start)
+    const view = t < from ? {
+      name: 'eagle', u, roll: 0, fov: 40,
+      eye: ship(60 - 39 * u, 13 + 39 * u, 36 + 23 * u), target: ship(83 + 40 * u, 12 + 6 * u, 14 - 23 * u),
+    } : filmAt(clock)
+    world.frame(clock, view)
+  } }
 }
 const guests = {
+  eagle: nightfall,
   plant: nightfall,
   jani: nightfall,
   boat: async size => (await import('./film/emsalo.js')).init(size),
@@ -33,6 +42,7 @@ export async function init({ width, height, plan }) {
   await Promise.all(['700 52px Caveat', '500 42px Inter', '800 90px Inter', '600 98px Rubik', '400 120px "Alfa Slab One"'].map(f => document.fonts.load(f)))
   const canvas = Object.assign(document.createElement('canvas'), { width, height })
   const g = canvas.getContext('2d', { willReadFrequently: true })
+  g.imageSmoothingQuality = 'high'
   const reel = createReel(width, height)
   // A second, slower exposure for lights only. Sample at 15 Hz even on a seek.
   const glow = Object.assign(document.createElement('canvas'), { width: width / 3, height: height / 3 }).getContext('2d')

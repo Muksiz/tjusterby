@@ -61,7 +61,7 @@ export function hamlet(env, p) {
     [17, 11, 3.4, 0],
   ]
   plots.forEach(([x, z, a, i], k) => {
-    const h = house(p, x, z, i, k === 2)
+    const h = house(p, x, z, i, k === 2, k)
     h.rotation.y = a
   })
   if (!env.dry) {

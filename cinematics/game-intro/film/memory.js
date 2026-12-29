@@ -20,7 +20,7 @@ export async function init({ width, height }) {
   renderer.toneMappingExposure = 1.05
   await renderer.init()
   const world = await buildDatacenterWorld({
-    el: renderer.domElement, keys: { held: new Set() }, renderer, quality: 'high',
+    el: renderer.domElement, keys: { held: new Set() }, renderer, quality: 'high', artScale: 3,
     onExit() {}, onState() {}, onNote() {}, onSound() {},
   })
   const cam = new THREE.PerspectiveCamera(50, width / height, .05, 260), floor = ROOMS.by.y

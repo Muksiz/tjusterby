@@ -2,8 +2,9 @@
 // Rich candlelit Nordic manor chamber with recessed oak wall panelling, gilded heritage painting,
 // brass sconces, dripping candle wax, polished walnut table grain, shadows, dust motes & bounced env light.
 import { family } from './family.js'
+import { lobster } from './supper.js'
 import { T, PI, node, form, slab, drum, oval, finish, lit, mist, motes, light, bitmap, shot, surfaceMat, sin, cos } from '../../trailer/art/workshop.js'
-import { candle, throne, supper, cutlery, glassware } from '../../trailer/art/table.js'
+import { candle, throne, glassware } from '../../trailer/art/table.js'
 import { folder, cup, pencil, spectacles } from '../../trailer/art/props.js'
 import { DONATION } from '../../../src/tycoon/game.js'
 import { contact } from './shadow.js'
@@ -186,9 +187,8 @@ export function townHall(p, ctx) {
   printed(paper, .56, .26, receipt)
   const handoff = family(p, paper)
   const dinner = node(p)
-  const food = supper(dinner)
-  cutlery(food.dish, 0, 0)
-  contact(food.dish, 0, .001, 0, .54, .48)
+  lobster(dinner)
+  contact(dinner, 0, .001, 0, .54, .48)
 
   // Floating golden dust motes drifting lazily through the warm candlelit chamber air
   const dust = motes(p, 0xffdfa8, .014, 110, (i, t) => [
@@ -208,8 +208,7 @@ export function townHall(p, ctx) {
     dust(t)
     handoff(cam, id, u)
     if (dinner.visible) {
-      food.stir(t * 2)
-      shot(cam, [.3 - .5 * u, .41 - .22 * u, .42 + .08 * u], [0, .045, 0], 37)
+      shot(cam, [.23 - .38 * u, .51 - .25 * u, .52 + .005 * u], [0, .045, 0], 37)
     }
   }
 }

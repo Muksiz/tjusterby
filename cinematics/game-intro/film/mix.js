@@ -21,7 +21,7 @@ export async function mix(drive, song) {
   }
   play(engine, 0, engine.duration, 1)
   if (song) {
-    play(music, MUSIC, END - MUSIC, .66, FIRST - .035, 1.8)
+    play(music, MUSIC - .035, END - MUSIC + .035, .66, FIRST - .035, 1.8)
   } else {
     // Fit two passes of the bundled score to the extended edit.
     const half = (END - MUSIC) / 2

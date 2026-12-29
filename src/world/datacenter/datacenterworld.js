@@ -32,7 +32,7 @@ const stepOf = Object.fromEntries(Object.entries(STEP).flatMap(([s, l]) => l.map
 const DEEP_ROOMS = new Set(['arkiv', 'skog'])
 export const DC_FOV = 68
 
-export async function buildDatacenterWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', reduce = false, progress = () => {}, onExit, onState, onNote, onSound }) {
+export async function buildDatacenterWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, quality = 'high', artScale = 1, reduce = false, progress = () => {}, onExit, onState, onNote, onSound }) {
   const low = quality === 'low', breath = () => new Promise(r => setTimeout(r)), sound = (...a) => onSound?.(...a)
   const spread = async g => { let s, t = performance.now(); do { s = g.next(); if (performance.now() - t > 40) { await breath(); t = performance.now() } } while (!s.done); return s.value }
   progress('Hissen är på väg…'); await breath()
@@ -41,7 +41,7 @@ export async function buildDatacenterWorld({ el, keys, lock = null, zoom = NO_ZO
   const bricks = planBricks(rooms, low ? .7 : 1), baked = await spread(lightSteps(rooms, bricks))
   progress('Målar korridorerna…')
   const size = low ? 128 : 256, anisotropy = low ? 2 : 8, [tone, relief] = surfaceArrays(await spread(dcPaintSteps(size)), size, anisotropy)
-  const sheet = await spread(paintSheet(low ? .5 : 1, anisotropy))
+  const sheet = await spread(paintSheet(low ? .5 : artScale, anisotropy))
 
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0); scene.fog = new THREE.Fog(0, 10, 60)
   const M = dcMaterials({ tone, relief, sheet, baked, low }), A = airMaterials(M), geos = new Map(), extra = [sheet, tone, relief], R = {}

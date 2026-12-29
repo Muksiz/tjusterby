@@ -1,10 +1,11 @@
 // Reused scenes from other in-game cinematics: Bensas dag and Under raffinaderiet,
 // upgraded with cinema lighting, shadows, bounced env reflections, cloth folds, audience & readable gauges for reel.js.
 import { batch } from '../../arkivet-lib/model.js'
-import { T, PI, node, form, slab, drum, hoop, finish, lit, mist, motes, light, bitmap, surfaceMat, shot, mix, sin, cos } from '../../trailer/art/workshop.js'
+import { T, PI, node, form, slab, drum, hoop, rod, tube, oval, finish, lit, mist, motes, light, bitmap, surfaceMat, shot, mix, sin, cos } from '../../trailer/art/workshop.js'
 import { mould } from '../../trailer2/art/many.js'
 import { robeMesh } from '../../under-the-refinery/cult.js'
-import { ceremony } from '../../under-the-refinery/career.js'
+import { builder } from '../../under-the-refinery/builder.js'
+import { trophyCup } from '../../under-the-refinery/municipal.js'
 import { buildAbyss, greatDrop } from '../../under-the-refinery/abyss.js'
 import { createBensa } from '../../bensas-day/bensa.js'
 import { buildConsole } from '../../bensas-day/sets.js'
@@ -45,86 +46,106 @@ function velvetCurtain(parent, x, y, z, w, h, ry = 0, depth = .12) {
   return m
 }
 
-// Årets företagare award stage — pleated velvet drapes, warm footlights, overhead spotlight beam, dust motes & hooded audience!
+// The same stage in both directions. The red velvet, birch slats, suspended speakers,
+// conference desk and lighting bridge follow the refinery's lecture hall (oilhalls.js).
+export function auditorium(p, award = false) {
+  const room = node(p, 0, .34, -7.5)
+  const oak = surfaceMat(0x875332, 'oak', 2, .4)
+  const steel = finish(0x262832, .4, .58)
+  const gold = finish(0xd29547, .28, .76)
+  slab(room, oak, 0, -.17, 0, 10.9, .34, 2.96)
+  slab(room, gold, 0, -.08, 1.49, 10.9, .025, .02)
+  slab(room, 0x141c27, 0, 2.7, -1.39, 11, 5.4, .1)
+  for (const s of [-1, 1]) {
+    velvetCurtain(room, s * 4.12, 2.5, -1.12, 2.54, 5, 0, .16)
+    for (let j = 0; j < 12; j++) slab(room, oak, s * 5.45, 2.54, -1.15 + j * .32, .12, 5, .19)
+    for (let j = 0; j < 4; j++) {
+      const y = 3.28 + j * .39
+      slab(room, steel, s * 4.74, y, .96, .64, .37, .49, .03)
+      for (const dx of [-.14, .14]) drum(room, 0x13181a, s * 4.74 + dx, y, 1.21, .12, .02, 'z')
+    }
+    const lamp = light(room, 0xff8741, 6, s * 3.65, .34, -.6)
+    lamp.distance = 4
+    for (let j = 0; j < 2; j++) {
+      const x = s * (1.7 + .78 * j)
+      slab(room, steel, x, .13, 1.22, .5, .24, .33, .035)
+      slab(room, lit(0xffcd86, 2), x, .22, 1.31, .37, .025, .085)
+    }
+  }
+  for (const y of [4.67, 4.93]) rod(room, steel, .045, [-5.4,y,.8], [5.4,y,.8])
+  for (let i = -10; i <= 10; i++) {
+    rod(room, steel, .02, [i * .5, 4.67, .8], [i * .5 + .5, 4.93, .8])
+    if (i % 3) continue
+    drum(room, steel, i * .5, 4.5, .8, .14, .32)
+    drum(room, lit(0xffebc3, 3), i * .5, 4.33, .8, .117, .01)
+  }
+  const screen = bitmap(2048, 888, (g, w, h) => {
+    const bg = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, 1200)
+    bg.addColorStop(0, '#274963'); bg.addColorStop(1, '#101e34')
+    g.fillStyle = bg; g.fillRect(0, 0, w, h)
+    g.lineWidth = 5
+    for (let i = 0; i < 18; i++) {
+      g.strokeStyle = 'rgba(125,212,214,.23)'
+      g.beginPath(); g.moveTo(0, 600 + i * 19)
+      g.bezierCurveTo(900, 350 + i * 38, 1250, 1300 - i * 32, w, 320 + i * 26); g.stroke()
+    }
+    if (award) {
+      g.textAlign = 'center'
+      g.fillStyle = '#ffdb91'; g.font = '600 167px Rubik'
+      g.fillText('ÅRETS FÖRETAGARE', w / 2, 284)
+      g.fillStyle = '#fff4da'; g.font = '600 100px Rubik'
+      g.fillText('Alla har samma möjligheter.', w / 2, 448)
+    }
+  })
+  slab(room, steel, 0, 2.76, -1.25, 5.98, 2.65, .12)
+  form(room, new T.PlaneGeometry(5.82, 2.53), new T.MeshBasicMaterial({ map: screen }), 0, 2.76, -1.17)
+  light(room, 0xabcfff, 6, 0, 2.35, -.96)
+  // Microphones and water glasses for three absent panelists.
+  const table = node(room, -3.2, 0, -.06)
+  slab(table, oak, 0, .76, 0, 2.6, .06, .82)
+  slab(table, 0x652328, 0, .38, .32, 2.48, .74, .05)
+  for (const x of [-.8, 0, .8]) {
+    slab(table, 0x75232a, x, .69, -.54, .58, .81, .1, .045)
+    rod(table, steel, .012, [x, .78, .1], [x, 1.04, -.12])
+    oval(table, 0x252326, x, 1.05, -.13, .031, .031, .054)
+    drum(table, 0x7d928e, x + .21, .86, 0, .045, .14)
+    slab(table, 0xeee9da, x - .18, .8, .03, .22, .01, .31)
+  }
+  const lectern = node(room, 0, 0, .51)
+  slab(lectern, oak, 0, .54, 0, .94, 1.08, .51)
+  for (let j = -6; j <= 6; j++) slab(lectern, 0x664029, j * .067, .53, .265, .039, .98, .034)
+  slab(lectern, gold, 0, 1.08, 0, 1.05, .048, .61)
+  slab(lectern, oak, 0, 1.12, 0, 1.06, .043, .62)
+  tube(lectern, steel, .012, [-.34, 1.11, .13], [-.34, 1.35, .08], [-.15, 1.46, -.2])
+  oval(lectern, 0x101419, -.15, 1.46, -.2, .037, .033, .064)
+  if (!award) return
+  const winner = builder(room), arm = winner.arms[1], cup = node(arm, 0, -.6, 0)
+  trophyCup(cup)
+  batch(room)
+  return u => {
+    arm.rotation.z = .76 + T.MathUtils.smoothstep(u, .02, .6) * 1.56
+    cup.rotation.z = -arm.rotation.z
+    winner.head.rotation.y = .32 * sin(u * PI)
+  }
+}
+
 export function winner(scene, ctx) {
   const { key, rim, sky } = ctx
-  const interior = setupInteriorCinema(scene, ctx, {
-    exposure: 1.04,
-    envIntensity: .52,
-    far: 45,
-    middle: new T.Vector3(0, 1.6, .4),
-  })
-  scene.background = new T.Color(0x160a10)
-  scene.fog = new T.FogExp2(0x160a10, .055)
-  key.color.setHex(0xffe0b0)
-  key.intensity = 2.4
-  key.position.set(2.2, 5.2, 4.4)
-  key.castShadow = true
-  key.shadow.mapSize.set(2048, 2048)
-  Object.assign(key.shadow.camera, { left: -4.5, right: 4.5, top: 4.5, bottom: -4.5, near: .5, far: 18 })
-  key.shadow.bias = -.0003
-  key.shadow.normalBias = .018
-  key.shadow.camera.updateProjectionMatrix()
-  rim.color.setHex(0xffb466)
-  rim.intensity = 1.15
-  rim.position.set(-2.6, 3.4, -2.5)
-  sky.color.setHex(0x6a4448)
-  sky.groundColor.setHex(0x221012)
+  const interior = setupInteriorCinema(scene, ctx, { exposure: 1.12, envIntensity: .46, far: 40, middle: new T.Vector3(0, 2, -6.6) })
+  key.color.setHex(0xffd5a5)
+  key.position.set(1.7, 4, 3)
+  key.intensity = 2.2
+  rim.color.setHex(0xffb46a)
+  rim.intensity = 1.2
   sky.intensity = .55
-
-  const award = ceremony(() => scene)
-  batch(scene)
-
-  // Deep pleated velvet curtains cleanly BEHIND the banner (z = -1.96) & framing the far stage wings!
-  velvetCurtain(scene, -4.15, 2.2, -1.88, 2.1, 4.6, .14, .12)
-  velvetCurtain(scene, 4.15, 2.2, -1.88, 2.1, 4.6, -.14, .12)
-  velvetCurtain(scene, 0, 2.2, -1.96, 7.2, 4.6, 0, .09)
-  // Polished timber stage apron & warm brass footlights along the front lip
-  const stageWood = surfaceMat(0x52311f, 'oak', 3, .32, .01)
-  slab(scene, stageWood, 0, -.04, .95, 7.6, .12, 2.6)
-  const brass = finish(0xd8ae4e, .26, .84)
-  for (let fx = -2.4; fx <= 2.45; fx += .8) {
-    slab(scene, brass, fx, .06, 2.15, .22, .12, .16)
-    slab(scene, lit(0xffdf9e, 3.2), fx, .09, 2.08, .16, .06, .04)
-    const fg = mist(scene, 0xffc66e, fx, .14, 2.0, .65, .45, .32)
-    fg.material.blending = T.AdditiveBlending
-  }
-  light(scene, 0xffd28c, 5.5, 0, 3.8, 1.4)
-  const spotGlow = mist(scene, 0xffe4b0, 0, 3.6, .4, 3.8, 4.8, .14)
-  spotGlow.material.blending = T.AdditiveBlending
-  const motesStage = motes(scene, 0xffe8ba, .016, 130, (i, t) => [
-    sin(i * 3.1 + t * .22) * 2.4,
-    .4 + ((i * .47 + t * .08) % 3.2),
-    -1.1 + cos(i * 2.7 + t * .18) * 1.9,
-  ])
-
-  // Foreground seated anonymous hooded cult audience framing the bottom corners watching the ceremony!
-  const crowdGroup = node(scene)
-  const seats = []
-  for (const [cx, cy, cz, ry, sc] of [
-    [-1.42, .22, 3.15, PI + .24, .78],
-    [-.86, .16, 3.45, PI + .12, .76],
-    [.86, .16, 3.45, PI - .12, .76],
-    [1.42, .22, 3.15, PI - .24, .78],
-    [-1.95, .28, 2.75, PI + .32, .80],
-    [1.95, .28, 2.75, PI - .32, .80],
-  ]) {
-    const robe = robeMesh({ empty: true })
-    robe.position.set(cx, cy, cz)
-    robe.rotation.y = ry
-    robe.scale.setScalar(sc)
-    crowdGroup.add(robe)
-    seats.push(robe)
-  }
+  const raise = auditorium(scene, true)
+  light(scene, 0xffdfb5, 8, 0, 3.7, -5.8)
+  const dust = motes(scene, 0xffdda1, .012, 175, (i,t) => [sin(i * 3.1 + t * .16) * 4, (i * .41 + t * .06) % 4, -7 + cos(i) * 1.6])
   interior.bakeEnv()
-
   return (cam, _id, u, t) => {
-    motesStage(t)
-    seats.forEach((r, i) => { r.userData.hood.rotation.x = -.12 + .06 * sin(t * 2.4 + i * 1.3) })
-    award({
-      name: 'award', p: u, t: 53.8 + 2.6 * u,
-      view: (_hall, eye, target, fov) => shot(cam, eye, [0, target[1] - .44 * u, 0], fov - 21 * u),
-    })
+    raise(u)
+    dust(t)
+    shot(cam, [.56 - .82 * u, 1.48 + .25 * u, -1.3 - 1.6 * u], [0, 2.44 - .22 * u, -7.6], 37 - 5 * u)
   }
 }
 
@@ -153,7 +174,7 @@ export function abyss(scene, { key, rim, sky }) {
 }
 
 // High-resolution readable backlit industrial refinery pressure/temp/flow gauge face.
-function gaugeFace(label, unit, needleAngle, danger = false) {
+function gaugeFace(unit, needleAngle, danger = false) {
   return bitmap(256, 256, (g, w, h) => {
     const cx = w / 2, cy = h / 2, r = 112
     g.fillStyle = '#14181e'; g.fillRect(0, 0, w, h)
@@ -172,8 +193,7 @@ function gaugeFace(label, unit, needleAngle, danger = false) {
       g.lineTo(cx + cos(a) * (r - 6), cy + sin(a) * (r - 6))
       g.stroke()
     }
-    g.font = '800 26px Inter'; g.textAlign = 'center'
-    g.fillText(label, cx, cy - 34)
+    g.textAlign = 'center'
     g.font = '700 22px Inter'; g.fillStyle = danger ? '#c82018' : '#3a4654'
     g.fillText(unit, cx, cy + 62)
     // Crisp red needle pointing into the scale
@@ -224,23 +244,26 @@ export function bensa(scene, ctx) {
   // Full-depth instrument bezel faceplate covering bensas-day's flat dials completely (front at z = -0.324)
   slab(scene, finish(0x1b222a, .52, .38), 0, 1.08, -.366, 3.18, .44, .084)
   const dials = [
-    [-1.12, 'TRYCK', '14.8 BAR', .25, true],
-    [-.67, 'TEMP', '388 °C', .42, true],
-    [-.22, 'FLÖDE', '620 m³/h', -.35, false],
-    [.23, 'NIVÅ', '94 %', .52, true],
-    [.68, 'ÅNGA', '42 BAR', .12, false],
-    [1.12, 'VAKUUM', '0.92 BAR', -.85, false],
+    [-1.12, '14.8 BAR', .25, true],
+    [-.67, '388 °C', .42, true],
+    [-.22, '620 m³/h', -.35, false],
+    [.23, '94 %', .52, true],
+    [.68, '42 BAR', .12, false],
+    [1.12, '0.92 BAR', -.85, false],
   ]
-  const needles = []
-  for (const [gx, label, unit, ang, danger] of dials) {
-    const tex = gaugeFace(label, unit, ang, danger)
+  for (const [gx, unit, ang, danger] of dials) {
+    const tex = gaugeFace(unit, ang, danger)
     const bezel = drum(scene, steel, gx, 1.08, -.318, .135, .028, 'z')
     bezel.castShadow = false
     const face = form(scene, new T.CircleGeometry(.122, 32), finish(0xffffff, .22, .12, {
       map: tex, emissiveMap: tex, emissive: new T.Color(danger ? 0xffe4cc : 0xe4f2ff), emissiveIntensity: .68,
     }), gx, 1.08, -.302)
     face.castShadow = false
-    needles.push(face)
+    hoop(scene, steel, gx, 1.08, -.3, .123, .006)
+    for (const x of [-.142, .142]) for (const y of [-.145, .145]) {
+      drum(scene, steel, gx + x, 1.08 + y, -.32, .009, .012, 'z')
+      slab(scene, 0x131719, gx + x, 1.08 + y, -.313, .012, .002, .002).rotation.z = 8 * gx + x
+    }
   }
 
   // Night refinery vista outside the control-room window (replaces flat blue window pane with atmospheric night depth!)
@@ -284,12 +307,12 @@ export function bensa(scene, ctx) {
   interior.bakeEnv()
 
   return (cam, _id, u, t) => {
-    const pulse = 1 + sin(t * 11)
+    const alarm = cos(u * 18 * PI)
+    const pulse = 1 + alarm
     desk.beaconMat.emissiveIntensity = 2.4 * pulse
     desk.alarmLight.intensity = 1.4 * pulse
-    redWash.intensity = 1.4 + 3.6 * Math.max(0, sin(t * 11))
-    alarmHalo.material.opacity = .22 + .58 * Math.max(0, sin(t * 11))
-    needles.forEach((f, i) => { f.rotation.z = .015 * sin(t * (7 + i * 2.3)) })
+    redWash.intensity = 1.4 + 3.6 * Math.max(0, alarm)
+    alarmHalo.material.opacity = .22 + .58 * Math.max(0, alarm)
     cat.pose({ mode: 'loaf', leftEye: .42, rightEye: .42, headYaw: .3 * sin(t), breath: t })
     shot(cam, [1.25 - .3 * u, 1.19, 1.3], [.12, 1.04, -.14], 44)
   }

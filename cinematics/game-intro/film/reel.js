@@ -3,11 +3,12 @@
 import { e18 } from './e18.js'
 import { summerSign } from './finale.js'
 import { sequence } from '../../trailer/reels/index.js'
-import { bensa, winner, abyss, congregation } from './cast.js'
+import { bensa, winner, auditorium, abyss, congregation } from './cast.js'
 import { T, rng } from '../../trailer/art/workshop.js'
 import { release } from '../../lib/picture.js'
 import { claudeHill } from './claude.js'
 import { airliner } from './spectacle.js'
+import { quarry } from './quarry.js'
 import { snowplough, hax, snigel } from './scenes_road.js'
 import { cockpitHarbour } from './scenes_gta.js'
 import { kervoPrison } from './scenes_gta2.js'
@@ -22,6 +23,7 @@ function register(make, names) {
 }
 register(claudeHill, 'claudeHill')
 register(airliner, 'airliner')
+register(quarry, 'quarry')
 register(snowplough, 'snowplough')
 register(hax, 'hax')
 register(snigel, 'snigel')
@@ -39,7 +41,7 @@ register(archipelago, 'island coast radio')
 // Note: keep `rush` for e18.js above; trailer's `rush` traffic scene is addressed as `traffic`.
 const trailerAliases = { player: 'googol', traffic: 'rush' }
 const locations = new Set([
-  'player', 'traffic', 'googol', 'diorama', 'eagle', 'styrelse', 'carpark', 'skerries',
+  'player', 'traffic', 'googol', 'diorama', 'styrelse', 'carpark',
   'reef', 'homestead', 'snowbound',
   'drift', 'station', 'simhall', 'spiral', 'feast',
   // (the closing title's own, built from the same village: finale.js)
@@ -50,7 +52,7 @@ const locations = new Set([
 const trailer2Sets = {
   ringen: [ringen, 9],
   // Down the aisle only: cut before the camera swings round to face the crowd.
-  aulan: [() => aulan(congregation), 6.75, 0, 3.3],
+  aulan: [() => aulan(congregation, auditorium), 6.75, 0, 3.3],
 }
 
 function bounceEnv(renderer, set, dur) {
@@ -74,7 +76,8 @@ function bounceEnv(renderer, set, dur) {
 
 export function createReel(width, height) {
   const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
-  renderer.setSize(width, height, false)
+  // Oversample railings, foliage and moving vehicle trim before the final 2D composite.
+  renderer.setSize(Math.round(width * 1.25), Math.round(height * 1.25), false)
   const camera = new T.PerspectiveCamera(39, width / height, .012, 550)
   let current, scene, pose, location, t2, t2Env
   const cleanups = []

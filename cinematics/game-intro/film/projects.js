@@ -12,7 +12,7 @@ import { baleGeo } from '../../../src/assets/nature/bale.js'
 import { forFilm } from '../../trailer/art/gameModel.js'
 import { perch } from '../../trailer/art/shore.js'
 import { contact } from './shadow.js'
-import { cuts, jumpClock } from './edit.js'
+import { cuts, jumpClock, LAUNCH } from './edit.js'
 import { setupCinema, concreteMat, asphaltMat, gravelMat, corrugatedMat, flock } from './setkit.js'
 
 function tractor(p) {
@@ -114,6 +114,27 @@ function buildMotorway(p, random) {
     birch(bNode, bx, bz, 9 + random() * 4)
   }
 
+  // The E18 continues through a cut in a wooded ridge, under a concrete overpass.
+  for (const side of [-1, 1]) {
+    const x = side * 119
+    const concrete = concreteMat({ rx: 2, ry: 5 })
+    slab(p, concrete, x, 6.55, -8, 10, 1.1, 87)
+    for (const z of [-29, -9, 9]) {
+      slab(p, concrete, x, 3, z, 7, 6, 1.2)
+      slab(p, concrete, x, 5.7, z, 8, .8, 3)
+    }
+    for (const dx of [-5, 5]) {
+      slab(p, 0x879193, x + dx, 8, -8, .12, .18, 87)
+      instances(p, new T.BoxGeometry(.12, 1.1, .12), 0x646976, 44, (o, i) => o.position.set(x + dx, 7.5, 35 - i * 2))
+    }
+    instances(p, fir, conifer, 290, (o, i) => {
+      const along = i < 170
+      o.position.set(side * (along ? 163 + random() * 22 : 74 + random() * 82), -.6,
+        along ? random() * 175 - 92 : (i % 2 ? 10 : -27) + (i % 2 ? 1 : -1) * random() * 28)
+      o.scale.setScalar(8 + random() * 14)
+      o.rotation.y = random() * PI * 2
+    })
+  }
   // Two textured asphalt carriageways with gravel shoulders, worn lane paint & galvanized W-beam guardrails
   const roadMat = asphaltMat({ rx: 38, ry: 2, wet: .1, seed: 77 })
   const shoulderMat = gravelMat({ color: 0x867a68, rx: 42, ry: 2, damp: .15, seed: 79 })
@@ -147,7 +168,7 @@ function buildMotorway(p, random) {
 
 // A detailed steel stunt launch ramp on the approach to the blockade: treadplate deck, hazard girders,
 // steel cross-braced trusses, concrete ballast blocks & dark rubber tyre skid marks leading up!
-const lip = -11, run = 8, rise = 2.4, speed = 14
+const lip = -11, run = 12, rise = 2.4, speed = 22
 const deck = x => rise * Math.max(0, 1 + (x - lip) / run) ** 2
 function launchRamp(road) {
   const ramp = node(road, 0, 0, 1.7)
@@ -168,7 +189,7 @@ function launchRamp(road) {
     const m = slab(ramp, mat, (a + b) / 2, (deck(a) + deck(b)) / 2 + y, z, Math.hypot(b - a, dy) + .02, .14, width)
     m.rotation.z = Math.atan2(dy, b - a)
   }
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 2 * run; i++) {
     const b = lip - i * .5, a = b - .5
     beam(a, b, -.07, 0, 3.85, plateMat)
     for (const z of [-1.88, 1.88]) {
@@ -232,6 +253,21 @@ export function crossings(p, ctx) {
   })
   const taxi = forFilm(ville())
   road.add(taxi)
+  const wheels = []
+  const alloy = finish(0xb7bfca, .33, .71)
+  for (const x of [-1.173, 1.269]) for (const s of [-1, 1]) {
+    const wheel = node(taxi, x, .324, s * .87)
+    wheels.push(wheel)
+    drum(wheel, alloy, 0, 0, 0, .246, .008, 'z')
+    drum(wheel, 0x383c43, 0, 0, s * .006, .216, .008, 'z')
+    drum(wheel, alloy, 0, 0, s * .012, .078, .02, 'z')
+    for (let i = 0; i < 8; i++) {
+      const spoke = node(wheel)
+      spoke.rotation.z = PI * i / 4
+      slab(spoke, alloy, 0, .144, .012 * s, .056, .155, .012, .006)
+      if (i % 2 === 0) drum(spoke, 0x353639, 0, .049, .023 * s, .011, .005, 'z')
+    }
+  }
   // Subtle headlight & tail glow on Ville's white 206 + sparks at ramp liftoff
   for (const s of [-1, 1]) {
     const hl = mist(taxi, 0xfff0cc, 2.0, .62, s * .58, 1.1, .7, .65)
@@ -261,6 +297,7 @@ export function crossings(p, ctx) {
     taxi.visible = id === 'ville' || id === 'jump'
     taxiShadow.visible = id === 'ville'
     taxi.rotation.z = 0
+    for (const wheel of wheels) wheel.rotation.z = -(id === 'jump' ? speed * clock : 104 * u) / .324
     for (const sp of jumpSparks) sp.material.opacity = 0
     if (id === 'ville') {
       const x = -54 + 104 * u
@@ -281,18 +318,20 @@ export function crossings(p, ctx) {
     const convoy = id === 'depot' || id === 'edvin'
     const k = convoy ? (t - DEPOT.start) / (DEPOT.end - DEPOT.start) : u
     const x = -24 + k * 38
-    fleet.forEach((drive, i) => drive((convoy ? x : -31) - 23 * i))
+    fleet.forEach((drive, i) => drive((convoy ? x : -48 + 11 * clock) - 23 * i))
     if (convoy) {
       const out = k < 1 ? k : 1 + .3 * (1 - Math.exp((1 - k) / .3))
       shot(cam, [x + 14 - 10 * out, 1.25 + 4 * out, 9.5 + out * 7], [x - 3, 1.7, 1.5], 40, -.07)
     }
     if (id === 'jump') {
-      const k = clock / 2.4
-      const x = -20 + k * 29, dt = (x - lip) / speed
+      const dt = clock - LAUNCH, x = lip + speed * dt
+      const k = clock / jumpClock(1)
       const vy = speed * 2 * rise / run
-      const y = dt < 0 ? deck(x) : rise + vy * dt - 4.905 * dt ** 2
+      // The two axles follow the deck. Carry its tangent through the lip into free flight.
+      const track = x => x > lip ? rise + (x - lip) * vy / speed : deck(x)
+      const y = dt < 0 ? (track(x - 1.2) + track(x + 1.2)) / 2 : rise + vy * dt - 4.905 * dt ** 2
       taxi.position.set(x, y + .05, 1.7)
-      taxi.rotation.z = Math.atan(dt < 0 ? 2 * rise * Math.max(0, run + x - lip) / run ** 2 : (vy - 9.81 * dt) / speed)
+      taxi.rotation.z = Math.atan(dt < 0 ? (track(x + 1.2) - track(x - 1.2)) / 2.4 : (vy - 8.6 * dt) / speed)
       shadow.position.set(x, .023, 1.7)
       shadow.visible = x < lip - run || dt > .12
       // Shower of scraping sparks right as Ville's bumper launches off the ramp lip!
@@ -430,8 +469,8 @@ export function archipelago(p, ctx) {
   // ---------- 1. Shimmering Reflective Floodwater (Three.js Water reflecting golden sunset, mast & rooftops) ----------
   const norm = floodNormals()
   const water = new Water(new T.PlaneGeometry(2400, 2400), {
-    textureWidth: 512,
-    textureHeight: 512,
+    textureWidth: 1024,
+    textureHeight: 1024,
     waterNormals: norm,
     distortionScale: 2.6,
     waterColor: 0x103c52,
@@ -552,11 +591,16 @@ export function archipelago(p, ctx) {
   splashRing.rotation.x = -PI / 2; splashRing.castShadow = false
   const updateGulls = flock(p, { count: 9, center: [4, 24, -6], spread: [32, 8, 22], color: 0xf0e8da, scale: .62, speed: 1.15 })
 
+  // One smooth track from the perch to the aerial. Both shot names remain seekable.
+  const path = points => new T.CatmullRomCurve3(points.map(v => new T.Vector3(...v)))
+  const eye = path([[-6, 1.9, 34], [-4, 3.4, 38], [-2, 9.5, 38], [1, 13, 30], [5, 17, 24], [9, 29, 22], [15, 49, 28]])
+  const target = path([[-5, 2.4, 19], [-4, 3.8, 15], [-1, 8, 4], [0, 12.2, 0], [0, 14.5, 0], [0, 22, 0], [0, 36, 0]])
+  const start = cuts.find(c => c.name === 'island').start, end = cuts.find(c => c.name === 'radio').end
   return (cam, id, u, t) => {
     cinema.update(cam, t)
     water.material.uniforms.time.value = t * .42
     updateGulls(t)
-    red.material.opacity = .18 + .82 * Math.max(0, sin(t * PI * 2)) ** 4
+    red.material.opacity = .18 + .82 * Math.max(0, cos((t - start) * PI * 20 / (end - start))) ** 4
     flotsam.forEach(({ f, baseY, ph }) => {
       f.position.y = baseY + .035 * sin(t * 2.1 + ph)
       f.rotation.z = .05 * cos(t * 1.8 + ph)
@@ -576,10 +620,8 @@ export function archipelago(p, ctx) {
       const sp = Math.max(0, Math.min(1, (u - .42) / .45))
       splashRing.scale.setScalar(.8 + sp * 4.5)
       splashRing.material.opacity = sp > 0 && sp < 1 ? .55 * (1 - sp) : 0
-      shot(cam, [-6 + u * 7, 1.9 + 13 * u ** 3, 34 + 13 * u], [-5 + 6 * u, 2.4 + 8 * u ** 2, 19 - 19 * u], 45, -.08 * (1 - u))
-    } else {
-      splashRing.material.opacity = 0
-      shot(cam, [-11 + u * 24, 11 + 42 * u, 23 + 4 * u], [0, 13 + 26 * u, 0], 38, .11 * u)
-    }
+    } else splashRing.material.opacity = 0
+    const k = (t - start) / (end - start)
+    shot(cam, eye.getPoint(k).toArray(), target.getPoint(k).toArray(), 45 - 9 * sin(k * PI), -.08 + .17 * k)
   }
 }

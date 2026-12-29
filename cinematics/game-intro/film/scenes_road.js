@@ -1,8 +1,9 @@
 // Road and vehicle scenes for the opening montage.
-// - `snowplough`: IFK winter plough & salter blasting snow off the E18 in a blizzard
-// - `hax`: Dump truck bouncing past the HAX sign until a wheel snaps off and rolls past camera
-// - `snigel`: Midnight refuel at Snigel gas station with the 745 rolling coal
+// - `snowplough`: winter plough & salter blasting snow off the E18 in a blizzard
+// - `hax`: Golf bouncing past the HAX sign until a wheel snaps off and rolls past camera
+// - `snigel`: Autumn morning refuel at Snigel gas station with the 745 pulling away
 import { T, PI, node, form, slab, drum, hoop, rod, tube, finish, lit, mist, motes, instances, light, shot, type, bitmap, surfaceMat, range, mix, sin, cos } from '../../trailer/art/workshop.js'
+import { HAX_SNAP } from './edit.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { filmGeometry } from '../../trailer/art/convoy.js'
 import { oldCar } from '../../trailer/art/oldcars.js'
@@ -10,6 +11,9 @@ import { spruceGeometry, conifer, birch, ground as meadowGround } from '../../tr
 import { contact } from './shadow.js'
 import { setupCinema, concreteMat, asphaltMat, corrugatedMat, flagPole, flock, weedTufts } from './setkit.js'
 import { gravelTile } from '../../../src/world/gravel.js'
+import * as golf from '../../../src/assets/vehicles/golf.js'
+import golfShapes from '../../../src/assets/vehicles/golf.shapes.js'
+import bedShapes from '../../../src/assets/vehicles/dumper-ifk-bed.shapes.js'
 import * as src from '../../../src/assets/vehicles/dumper-ifk.js'
 import * as bed from '../../../src/assets/vehicles/dumper-ifk-bed.js'
 import * as dumperPlough from '../../../src/assets/vehicles/dumper-ifk-plough.js'
@@ -21,24 +25,14 @@ const ease = x => {
 }
 const vcol = (r = .36, m = .22) => finish(0xffffff, r, m, { vertexColors: true })
 
-// The same blue IFK truck loses a wheel at Hax and ploughs the E18 in winter.
-function buildDumper(parent, { winter = false, omitFrontRightWheel = false } = {}) {
+// The first five parts are the bed decals. Keep the two bare steel sides for the film.
+export function buildDumper(parent, { winter = false } = {}) {
   const g = node(parent)
   const bodyMat = vcol(.35, .2)
-  if (omitFrontRightWheel) {
-    // Exclude front-right wheel triangles (x > 2.4, y < 1.05, z > 0.4) so it can pop off independently!
-    const kept = filmGeometry(src.rest, (_k, x) => (x > 2.4 ? null : 0))
-    const frontLeftOnly = filmGeometry(src.rest, (k, x) => {
-      if (x <= 2.4) return null
-      const z = src.rest.attributes.position.getZ(k), y = src.rest.attributes.position.getY(k)
-      return y < 1.05 && z > .4 ? null : 0
-    })
-    for (const part of [...kept, ...frontLeftOnly]) form(g, part.g, bodyMat)
-  } else {
-    form(g, filmGeometry(src.rest)[0].g, bodyMat)
-  }
+  form(g, filmGeometry(src.rest)[0].g, bodyMat)
   if (src.paint) form(g, filmGeometry(src.paint)[0].g, finish(0x1f52a8, .3, .28))
-  form(g, filmGeometry(bed.rest)[0].g, bodyMat)
+  const start = [1, 2, 3, 4, 5].reduce((n, k) => n + bedShapes['body' + k].f.length, 0)
+  form(g, filmGeometry(bed.rest, i => i < start ? null : 0)[0].g, bodyMat)
   if (src.front) form(g, filmGeometry(src.front)[0].g, lit(0xffefc2, 2.8))
   if (src.rear) form(g, filmGeometry(src.rear)[0].g, lit(0xff2a1e, 2.2))
   if (src.blink) form(g, filmGeometry(src.blink)[0].g, lit(0xff9820, 2.2))
@@ -52,7 +46,7 @@ function buildDumper(parent, { winter = false, omitFrontRightWheel = false } = {
   return g
 }
 
-// Snowplough Convoy — IFK Dump Truck Clearing the E18 in a Winter Night Blizzard
+// Snowplough Convoy — Dump Truck Clearing the E18 in a Winter Night Blizzard
 // Sculpted snowbanks, salted slushy asphalt, Finnish aurauskeppi snow poles, warm sodium verge lamps,
 // snow-dusted spruces & crisp snow spray arcing cleanly off the angled plough blade.
 export function snowplough(scene, ctx) {
@@ -121,7 +115,14 @@ export function snowplough(scene, ctx) {
     dp.setY(i, Math.max(0, edge * (.07 + .03 * sin(x * .25 + z * 1.4))))
   }
   driftGeo.computeVertexNormals()
-  const drift = form(road, driftGeo, bankMat, 0, .005, 2.75)
+  // The cut edge travels with the truck. +X is forward and +Z is the right shoulder.
+  for (let i = 0; i < dp.count; i++) {
+    const z = dp.getZ(i)
+    dp.setX(i, 6.42 - .33 * z + (dp.getX(i) + 180) * .45)
+  }
+  const drift = form(scene, driftGeo, bankMat, 0, .006, 1.8)
+  const crust = form(road, new T.PlaneGeometry(360, 1.1), bankMat, 0, .045, 4.3)
+  crust.rotation.x = -PI / 2
   drift.castShadow = false
 
   // Worn winter lane markings peeking through the slush
@@ -168,7 +169,7 @@ export function snowplough(scene, ctx) {
     o.rotation.y = random() * 6.28
   })
 
-  // Hero IFK dump truck equipped with Tinkercad front winter plough & rear salt spreader!
+  // Hero dump truck equipped with Tinkercad front winter plough & rear salt spreader!
   const truck = buildDumper(scene, { winter: true })
   const beacon = mist(truck, 0xff9a1f, 2.97, 3.88, 0, 3.4, 3.4, .92)
   beacon.material.blending = T.AdditiveBlending
@@ -185,22 +186,34 @@ export function snowplough(scene, ctx) {
     topH.material.blending = T.AdditiveBlending
   }
 
-  // Turbulent organic snow rooster-tail spray thrown cleanly off the right discharge wing of the plough blade!
+  // Roll a bank across the curved face and let it break into clumps at the trailing wing.
   const hRand = (i, k) => { const s = sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
-  const spray = motes(truck, 0xe8f3ff, .28, 900, (i, t) => {
-    const r0 = hRand(i, 1), r1 = hRand(i, 2), r2 = hRand(i, 3), r3 = hRand(i, 4)
-    const f = ((r0 + t * (1.35 + .7 * r1)) % 1)
-    const x = 4.6 - f * (5.2 + 2.6 * r2) + (r3 - .5) * 1.4 * f
-    const y = .35 + (1.8 + 1.6 * r1) * f - (1.4 + .6 * r3) * f * f + (r2 - .5) * .65 * f
-    const z = 2.05 + f * (3.6 + 2.4 * r3) + (r1 - .5) * 1.6 * f
-    return [x, Math.max(.08, y), z]
-  })
+  const clumps = instances(truck, new T.IcosahedronGeometry(1, 0), finish(0x9cadc1, 1, 0, { emissive: 0x363b4b }), 4900, () => {})
+  clumps.frustumCulled = clumps.castShadow = false
+  const bit = new T.Object3D()
+  function spray(t) {
+    for (let i = 0; i < clumps.count; i++) {
+      const r = hRand(i, 2), q = hRand(i, 3), k = (hRand(i, 1) + t * (1.1 + .3 * q)) % 1
+      const z = -1.32 + k * 8.3, a = Math.max(0, z - 2.36)
+      const size = (.018 + .032 * r ** 3) * Math.max(.08, 1 - a * .22)
+      const depth = Math.min(1, (z + 1.4) / 3.4)
+      bit.position.set(6.76 - z * .33 + r * .38 - a * (.32 + r),
+        .09 + q * depth * .82 + .05 * sin(i + t * 19) + a * (.5 + .52 * q - .21 * a), z)
+      bit.rotation.set(i, q * 9, t * 6 + i)
+      bit.scale.set(size * 1.7, size, size * 1.3)
+      bit.updateMatrix()
+      clumps.setMatrixAt(i, bit.matrix)
+    }
+    clumps.instanceMatrix.needsUpdate = true
+  }
+  const powder = range(40, i => mist(truck, 0xe9f2ff, 6.7, .3, 0, 1, 1, .32 + .16 * sin(i)))
+  light(truck, 0xcadfff, 2, 8, 2.6, 1.3)
   const plume = range(22, i => {
     const m = mist(truck, 0xdcebff, 4.6, .8, 2.2, 1.5, 1.2, .34)
     return { m, seed: i * 1.618, r: hRand(i, 7) }
   })
   const blizzard = motes(scene, 0xdcebff, .052, 1900, (i, t) => [
-    ((hRand(i, 11) * 46 + 200 - t * 38) % 46) - 22, ((hRand(i, 13) * 9.5 + 12 - t * 3.8) % 9.5), hRand(i, 17) * 24 - 12,
+    ((hRand(i, 11) * 46 + 4600 - t * 38) % 46) - 22, ((hRand(i, 13) * 9.5 + 950 - t * 3.8) % 9.5), hRand(i, 17) * 24 - 12,
   ])
 
   return (cam, _id, u, t) => {
@@ -209,17 +222,23 @@ export function snowplough(scene, ctx) {
     road.position.x = -d
     blizzard(t)
     spray(t)
+    powder.forEach((m, i) => {
+      const k = (t * .92 + i / powder.length) % 1, z = -1.32 + k * 4.12
+      m.position.set(7.32 - .33 * z, .09 + .42 * k, z)
+      m.scale.setScalar(.59 + k * 1.24)
+      m.material.opacity = .42 * sin(k * PI)
+    })
     truck.position.set(0, .012 + .016 * sin(t * 19), 1.25)
-    const flash = .3 + .7 * Math.max(0, sin(t * 14)) ** 3
+    const flash = .3 + .7 * Math.max(0, cos(u * 10 * PI)) ** 3
     beacon.material.opacity = flash
     amberLight.intensity = 24 + 38 * flash
     plume.forEach(({ m, seed, r }, i) => {
       const f = ((i / 22) + t * 1.9) % 1
-      m.position.set(4.5 - f * (4.8 + r * 1.8), .42 + (2.1 + r * .8) * f - 1.2 * f * f, 2.1 + f * (3.8 + r * 1.4) + .4 * sin(seed * 9))
+      m.position.set(6.2 - f * (3.8 + r * 2.1), .55 + (3.4 + r * .9) * f - 3.55 * f * f, 2.36 + f * (3.8 + r * 1.4) + .4 * sin(seed * 9))
       m.scale.setScalar(.8 + 2.2 * f)
       m.material.opacity = .38 * sin(f * PI)
     })
-    shot(cam, [12.8 - 3.4 * u, 1.35 + .65 * u, 6.6 - 1.4 * u], [1.4, 1.55, 1.35], 40, -.04 + .05 * u)
+    shot(cam, [15.2 - 4.4 * u, 2.2 + 1.3 * u, 4.2 + 4.7 * u], [3.5, 1.38, 1.85], 42, -.04 + .05 * u)
   }
 }
 
@@ -398,6 +417,10 @@ export function hax(scene, ctx) {
       }
     }
   }
+  instances(scene, fir, conifer, 110, o => {
+    o.position.set(-65 - random() * 33, -1.8, (random() - .5) * 55)
+    o.scale.setScalar(8 + 11 * random())
+  })
   // Old weathered wooden fence posts & rails + red POSTI mailbox near the HAX sign
   for (let fx = -14; fx <= 16; fx += 3.2) {
     const fz = -5.6, fy = roadHeight(fx, fz)
@@ -423,7 +446,7 @@ export function hax(scene, ctx) {
   weedTufts(scene, tuftSpots, { color: 0x6c7c3e, height: .48, seed: 89 })
 
   // Classic weathered yellow-and-black Finnish village sign: "HAX" on galvanized post with mounting bolts!
-  const signPost = node(scene, 4.6, roadHeight(4.6, -3.85), -3.85)
+  const signPost = node(scene, -.3, roadHeight(-.3, -3.85), -3.85)
   drum(signPost, finish(0x8a9096, .38, .76), 0, 1.55, 0, .055, 3.1)
   slab(signPost, finish(0x464a50, .5, .6), 0, 2.55, .06, 2.48, .98, .05)
   const haxTex = bitmap(512, 200, (c, w, h) => {
@@ -438,31 +461,36 @@ export function hax(scene, ctx) {
     }
   })
   const haxSign = form(signPost, new T.PlaneGeometry(2.4, .92), finish(0xffffff, .48, .12, { map: haxTex }), 0, 2.55, .09)
-  signPost.rotation.y = .22
+  signPost.rotation.y = .65
   void haxSign
 
-  // ---------- 3. Hero IFK Dump Truck, Detailed Detached Front-Right Wheel, Mud Splash & Metallic Sparks ----------
-  const truck = buildDumper(scene, { omitFrontRightWheel: true })
-  // Exposed metallic brake drum / axle stub on the truck's front-right corner so the missing wheel looks mechanical!
-  drum(truck, finish(0x52565c, .42, .75), 3.41, .52, .95, .24, .22, 'z')
-
-  // Detailed detached heavy truck wheel: deep treaded tyre, dished steel rim, 10 lug nuts & central hub!
-  const wheel = node(scene)
-  const tyreMat = finish(0x1b1d20, .9, .04)
-  const rimMat = finish(0xbcc4cc, .32, .72)
-  drum(wheel, tyreMat, 0, 0, 0, .52, .35, 'z')
-  // Sidewall shoulders & tread lugs around tyre circumference
-  for (const s of [-1, 1]) hoop(wheel, tyreMat, 0, 0, s * .14, .47, .055, 'z')
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * PI * 2
-    const lug = slab(wheel, tyreMat, cos(a) * .52, sin(a) * .52, 0, .05, .08, .33)
-    lug.rotation.z = a
+  // The Golf's near front tyre and rim are parts 4 and 5 in the export.
+  const car = node(scene), wheel = node(scene)
+  const start = [1, 2, 3].reduce((n, k) => n + golfShapes['body' + k].f.length, 0)
+  const end = start + golfShapes.body4.f.length + golfShapes.body5.f.length
+  const body = vcol(.4, .26)
+  for (const { x, g } of filmGeometry(golf.rest, i => i >= start && i < end ? 1.202 : 0, .318)) {
+    if (x) g.translate(0, 0, -.718)
+    form(x ? wheel : car, g, body)
   }
-  drum(wheel, rimMat, 0, 0, .08, .31, .22, 'z')
-  drum(wheel, finish(0x2e3238, .45, .65), 0, 0, .18, .13, .08, 'z')
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * PI * 2
-    drum(wheel, finish(0xd8dfe6, .25, .85), cos(a) * .21, sin(a) * .21, .195, .018, .035, 'z')
+  form(car, filmGeometry(golf.paint)[0].g, finish(0x9e2415, .25, .48))
+  form(car, filmGeometry(golf.front)[0].g, lit(0xffecc4, 1.9))
+  form(car, filmGeometry(golf.rear)[0].g, lit(0xcf2013))
+  contact(car, 0, .015, 0, 4.6, 2.2)
+  type(car, 'BOR-18', .46, .11, 1.95, .4, 0).rotation.y = PI / 2
+  for (const z of [-.86, .86]) {
+    const cap = node(car, -1.201, .318, z)
+    hoop(cap, 0x575958, 0, 0, 0, .185, .015)
+    for (let i = 0; i < 8; i++) drum(cap, 0x19191c, .136 * cos(i * PI / 4), .136 * sin(i * PI / 4), 0, .026, .016, 'z')
+  }
+  drum(car, finish(0x626568, .42, .75), 1.202, .318, .68, .14, .14, 'z')
+  for (const side of [-1, 1]) {
+    const steel = finish(0xc8cacb, .32, .72)
+    hoop(wheel, steel, 0, 0, .142 * side, .175, .012)
+    for (let i = 0; i < 8; i++) {
+      const a = i * PI / 4
+      drum(wheel, 0x19191c, cos(a) * .136, sin(a) * .136, .145 * side, .025, .02, 'z')
+    }
   }
 
   // Dust clouds, mud puddle splash droplets, metallic snap sparks & wheeling crows overhead
@@ -477,23 +505,18 @@ export function hax(scene, ctx) {
   return (cam, _id, u, t) => {
     cinema.update(cam, t)
     updateBirds(t)
-    const snapU = .34
-    const tx = mix(-14, 4.5, u < snapU ? u / .8 : snapU / .8 + (u - snapU) * .45)
-    const bounce = u < snapU ? .16 * Math.abs(sin(t * 22)) : .06 * Math.exp(-(u - snapU) * 6) * sin(t * 36)
-    const sag = u >= snapU ? ease((u - snapU) / .24) : 0
-    truck.position.set(tx, .04 + bounce - .24 * sag, 0)
-    truck.rotation.z = -.045 * sag + .03 * sin(t * 17)
-    truck.rotation.x = .09 * sag
-
-    const hubX = tx + 3.41, hubZ = 1.15
-    if (u < snapU) {
-      wheel.position.set(hubX, .53 + bounce, hubZ)
-      wheel.rotation.set(.18 * sin(t * 38), .22 * cos(t * 38), -tx / .52)
-    } else {
-      const k = (u - snapU) / (1 - snapU)
-      wheel.position.set(hubX + k * 14.5, .53 + Math.abs(sin(k * 9)) * .22 * (1 - k), hubZ + k * 3.6)
-      wheel.rotation.set(.12 * sin(k * 16), -.24, -(tx + k * 14.5) / .52)
-    }
+    const snapU = HAX_SNAP
+    const age = Math.max(0, u - snapU)
+    const tx = -11 + 25 * u - 31 * age * age
+    const bounce = .035 * Math.abs(sin(t * 19)) * (1 - ease(age * 5))
+    const sag = ease(age / .13)
+    car.position.set(tx, .055 + bounce - .065 * sag, 0)
+    car.rotation.z = -.04 * sag + .009 * sin(t * 17)
+    car.rotation.x = .085 * sag
+    const hubX = tx + 1.202, hubZ = .718
+    const wx = hubX + 31 * age * age
+    wheel.position.set(wx, .346 + bounce + Math.abs(sin(age * 23)) * .2 * (1 - 2 * age), hubZ + age * 5.2)
+    wheel.rotation.set(.13 * sin(age * 26), -.2 * sag, -wx / .318)
     // Brief burst of hot orange-white sparks right when the axle snaps!
     const sparkAge = u - snapU
     sparks.forEach((sp, i) => {
@@ -505,12 +528,12 @@ export function hax(scene, ctx) {
     })
     dust.forEach((d, i) => {
       const f = ((i / 22) + u * 2.4) % 1
-      d.position.set(tx - 2 + (i % 5) * 1.4 - f * 3.2, .38 + f * 1.5, (i % 2 ? 1.25 : -1.25) + sin(i * 4) * .55)
+      d.position.set(tx - 1.4 + (i % 3) * .42 - f * 3.2, .38 + f * 1.5, (i % 2 ? 1.25 : -1.25) + sin(i * 4) * .55)
       d.scale.setScalar(.85 + f * 2.4)
       d.material.opacity = .44 * sin(f * PI)
     })
-    shot(cam, [mix(6.2, 13.2, ease(u)), mix(1.32, .85, ease(u)), mix(5.8, 4.9, ease(u))],
-      [mix(tx + 2, wheel.position.x, ease((u - snapU) * 2.5)), mix(1.18, .72, ease((u - snapU) * 2)), mix(0, wheel.position.z, ease((u - snapU) * 2))],
+    shot(cam, [mix(2.4, 9.6, ease(u)), mix(.98, .52, ease(u)), mix(4.2, 3.1, ease(u))],
+      [mix(tx + 1, wheel.position.x, ease((u - snapU) * 2.5)), mix(.88, .46, ease((u - snapU) * 2)), mix(0, wheel.position.z, ease((u - snapU) * 2))],
       42, .028 * sin(t * 9))
   }
 }
@@ -580,27 +603,15 @@ function fuelPump(parent, x, z, steel, redPaint, yellowPaint, darkRubber) {
   return g
 }
 
-// Snigel Gas Station Midnight Refuel — Real hollow lit shop, detailed pumps, wet reflective tarmac, 1.99/1.79 prices & 745 coal.
+// Snigel Gas Station Autumn morning Refuel — Real hollow lit shop, detailed pumps, wet reflective tarmac, 1.99/1.79 prices & 745 coal.
 export function snigel(scene, ctx) {
   const { random, onDrop } = ctx
   const cinema = setupCinema(scene, ctx, {
-    sunAlt: -10.5,
-    sunDir: [-.3, .22, -1],
-    clouds: .58,
-    crisp: .08,
-    fogColor: 0x0c1324,
-    fogDensity: .0125,
-    exposure: 1.06,
-    envIntensity: .42,
-    envGround: 0x101622,
-    shadowSpan: 34,
-    stars: .5,
-    keyColor: 0x7da4e0,
-    keyIntensity: .55,
-    skyIntensity: .42,
-    skyGround: 0x1a1f2c,
-    rimColor: 0xffc878,
-    rimIntensity: .5,
+    sunAlt: 4.8, sunDir: [.46, .24, -1], clouds: .38, crisp: .22,
+    fogColor: 0xe7bd91, fogDensity: .018, exposure: 1.02,
+    envIntensity: .65, envGround: 0x5c4940, shadowSpan: 34,
+    keyColor: 0xffc079, keyIntensity: 3.5, skyIntensity: .86,
+    skyGround: 0x563832, rimColor: 0xffda8b, rimIntensity: 1.15,
   })
 
   const concrete = concreteMat({ color: 0x8e8c84, rx: 4, ry: 2, seed: 47 })
@@ -613,7 +624,7 @@ export function snigel(scene, ctx) {
   const darkSteel = finish(0x242830, .46, .68)
   const darkRubber = finish(0x16181c, .85, .05)
 
-  // ---------- 1. Rain-Slicked Reflective Midnight Forecourt (Planar Reflector + Semi-Transparent Wet Asphalt) ----------
+  // ---------- 1. Rain-Slicked Reflective Autumn morning Forecourt (Planar Reflector + Semi-Transparent Wet Asphalt) ----------
   const mirror = new Reflector(new T.PlaneGeometry(90, 62), {
     color: 0x5c6476,
     textureWidth: 512,
@@ -832,32 +843,29 @@ export function snigel(scene, ctx) {
     o.rotation.y = random() * 6.28
     return new T.Color(.45 + random() * .25, .52 + random() * .25, .58 + random() * .25)
   })
-  // Distant E18 sodium streetlamps glowing softly in the night mist behind the station
-  for (const lx of [-24, 0, 24]) {
-    const lm = mist(scene, 0xffaa52, lx, 8.5, -26, 6, 4.5, .42)
-    lm.material.blending = T.AdditiveBlending
-  }
-
-  // Thick layered coal soot & slanted midnight rain catching the canopy lights
-  const soot = range(34, () => mist(scene, 0x121014, -3, .4, 2.5, 1.8, 1.8, .75))
-  const rain = motes(scene, 0xb8d4ff, .038, 1600, (i, t) => [
-    ((i * 4.3 + t * 2.5) % 40) - 20, ((i * 1.1 + 14 - t * 18) % 10), ((i * 3.7) % 20) - 10,
-  ])
-
+  // Sunlit birches in front of the spruce line. Fallen leaves collect along the kerb.
+  for (let i = 0; i < 19; i++) birch(scene, -28 + i * 3.3, -17 - random() * 5, 9 + random() * 8,
+    { color: i % 3 ? [.74, .36, .032] : [.55, .13, .015], vary: .21, count: 410 })
+  instances(scene, new T.CircleGeometry(1, 6), finish(0xffffff, .7, 0, { side: T.DoubleSide }), 850, o => {
+    o.position.set(random() * 32 - 13, .018 + random() * .008, -.3 + 11 * random() ** 3)
+    o.rotation.set(-PI / 2 + .12 * random(), 0, random() * PI)
+    o.scale.set(.026 + random() * .033, .075, .02)
+    return new T.Color().setHSL(.04 + .085 * random(), .72, .24 + random() * .24)
+  })
+  const soot = range(8, () => mist(scene, 0x99a3b2, -3, .4, 2.5, 1.8, 1.8, .075))
   return (cam, _id, u, t) => {
     cinema.update(cam, t)
     waveFlag(t)
-    rain(t)
     const cx = mix(-5.5, 4.8, ease(u))
     car.position.set(cx, .015 + .008 * sin(t * 28), 2.3)
     car.userData.roll?.(cx)
     passer.position.x = mix(-32, 34, u)
     passer.userData.roll?.(passer.position.x)
     soot.forEach((m, i) => {
-      const f = ((i / 34) + u * 2.1) % 1
-      m.position.set(cx - 2.35 - f * 5.8, .26 + f * 1.55, 2.92 + .45 * sin(i * 5 + t * 3))
-      m.scale.setScalar(.55 + f * 3.0)
-      m.material.opacity = .78 * sin(f * PI)
+      const f = ((i / soot.length) + u * 2.1) % 1
+      m.position.set(cx - 2.35 - f * 2.2, .26 + f * .56, 2.92 + .45 * sin(i * 5 + t * 3))
+      m.scale.setScalar(.25 + f * 1.1)
+      m.material.opacity = .075 * sin(f * PI)
     })
     shot(cam, [mix(6.8, 8.8, u), mix(2.35, 3.45, u), mix(15.0, 16.4, u)], [mix(4.0, 5.6, u), mix(3.2, 4.2, u), mix(.8, 1.6, u)], 45, -.015 + .025 * u)
   }

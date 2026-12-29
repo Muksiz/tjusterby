@@ -6,7 +6,7 @@ import supraLayout from '../../../src/audio/suprabank.json'
 import vanLayout from '../../../src/audio/vanbank.json'
 import m5Layout from '../../../src/audio/m5bank.json'
 import { parseBank } from '../../../src/audio/enginebank.js'
-import { cuts, jumpClock } from './edit.js'
+import { cuts, jumpClock, HAX_SNAP } from './edit.js'
 import { LETTERS, FIRST_LETTER, LETTER_STEP, RAISE, SCRIPT_AT } from './finale.js'
 
 const BANKS = {
@@ -294,6 +294,16 @@ export async function addVehicleAudio(ctx, destination) {
     })
   }
 
+  const quarry = byName('quarry')
+  if (quarry) {
+    playBank(ctx, shelf, vanBuf, BANKS.van, quarry.start, quarry.end, {
+      rpm: u => 1450 + 550 * Math.sin(Math.PI * u), load: () => .8, gain: .09, pitch: .57, cutoff: 1600,
+    })
+    const beat = (quarry.end - quarry.start) / 6
+    playBand(ctx, shelf, noise, quarry.start + 2 * beat, quarry.start + 4 * beat, { f0: 850, f1: 370, gain: .06, pan0: .6, pan1: -.6 })
+    playBand(ctx, shelf, noise, quarry.end - beat, quarry.end, { f0: 2200, f1: 360, gain: .09, pan0: -.55 })
+  }
+
   // The snowplough's heavy winter diesel.
   const plough = byName('snowplough')
   if (plough) {
@@ -376,17 +386,12 @@ export async function addVehicleAudio(ctx, destination) {
     whine.stop(jet.end + .05)
   }
 
-  // Hax gravel road axle snap: bumpy heavy diesel + sharp metallic clunk right on the wheel pop!
+  // Gravel thrown against the wheel well and the Golf losing a wheel.
   const haxShot = byName('hax')
   if (haxShot) {
-    playBank(ctx, shelf, vanBuf, BANKS.van, haxShot.start, haxShot.end, {
-      rpm: u => (u * haxShot.part < .34 ? 1950 + 220 * Math.sin(u * haxShot.part * 25) : 1350 - 300 * u * haxShot.part),
-      load: u => (u * haxShot.part < .34 ? .82 : .25),
-      gain: .13,
-      pitch: .52,
-      cutoff: 1650,
-    })
-    const snapAt = haxShot.start + (haxShot.end - haxShot.start) * .34 / haxShot.part
+    playHatchPass(ctx, shelf, haxShot.start, haxShot.end, .1)
+    playBand(ctx, shelf, noise, haxShot.start, haxShot.end, { f0: 550, f1: 1650, q: .7, gain: .04 })
+    const snapAt = haxShot.start + (haxShot.end - haxShot.start) * HAX_SNAP / haxShot.part
     const clunk = ctx.createOscillator(), cg = ctx.createGain()
     clunk.type = 'triangle'
     clunk.frequency.setValueAtTime(240, snapAt)
@@ -444,7 +449,7 @@ export async function addVehicleAudio(ctx, destination) {
   }
 
   // A gentle breeze by the sea and in the prison yard.
-  for (const name of ['skerries', 'boat', 'kervoPrison']) {
+  for (const name of ['boat', 'kervoPrison']) {
     const s = byName(name)
     if (s) playBand(ctx, shelf, noise, s.start, s.end, { f0: 260, f1: 440, q: 1.1, gain: .032 })
   }

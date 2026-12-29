@@ -1,7 +1,7 @@
 // Hindhår International Airport dusk takeoff ("Första flyget till Tel Aviv") for reel.js.
-// Reuses the game's Tinkercad airliner (airliner-main/gear/joints), runway markings (runway.js style)
+// Reuses the game's Tinkercad airliner (airliner-main/gear), runway markings (runway.js style)
 // and builds a full wet-tarmac airport with terminal, jetway, ATC radar tower, hangar, PAPI lights & windsock.
-import { T, PI, node, form, slab, drum, rod, finish, lit, mist, motes, instances, light, shot, type, bitmap, range, mix, sin, cos } from '../../trailer/art/workshop.js'
+import { T, PI, node, form, slab, drum, rod, finish, lit, mist, motes, instances, light, shot, type, bitmap, range, sin, cos } from '../../trailer/art/workshop.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { filmGeometry } from '../../trailer/art/convoy.js'
 import { spruceGeometry, conifer } from '../../trailer/art/trees.js'
@@ -9,7 +9,6 @@ import { contact } from './shadow.js'
 import { setupCinema, concreteMat, asphaltMat, corrugatedMat, weedTufts } from './setkit.js'
 import * as planeMain from '../../../src/assets/vehicles/airliner-main.js'
 import * as planeGear from '../../../src/assets/vehicles/airliner-gear.js'
-import { JOINTS as PLANE_JOINTS } from '../../../src/assets/vehicles/airliner-joints.js'
 
 const ease = x => {
   const c = Math.max(0, Math.min(1, x))
@@ -239,24 +238,25 @@ export function airliner(scene, ctx) {
   const jet = node(scene)
   const body = vcolMat(.3, .3)
   form(jet, filmGeometry(planeMain.rest)[0].g, body)
-  const pin = PLANE_JOINTS['gear|main'] ?? [4.5, 1.2, 0]
-  const gearPivot = node(jet, pin[0], pin[1], pin[2])
-  const gearGeo = filmGeometry(planeGear.rest)[0].g
-  gearGeo.translate(-pin[0], -pin[1], -pin[2])
-  form(gearPivot, gearGeo, body)
+  // Keep the gear extended throughout this short shot. The nacelles have recessed dark fans.
+  form(jet, filmGeometry(planeGear.rest)[0].g, body)
+  for (const s of [-1, 1]) {
+    const z = s * 3.86
+    drum(jet, 0x171b22, 4.31, .912, z, .55, .025, 'x')
+    drum(jet, 0x616873, 4.36, .912, z, .13, .11, 'x')
+    for (let i = 0; i < 24; i++) {
+      const a = i * PI / 12
+      slab(jet, 0x464d55, 4.33, .912 + .33 * cos(a), z + .33 * sin(a), .016, .39, .027).rotation.x = a + .2
+    }
+  }
 
   const landingL = mist(jet, 0xeef8ff, 5.2, 1.55, -2.1, 4.4, 3.2, .92)
   const landingR = mist(jet, 0xeef8ff, 5.2, 1.55, 2.1, 4.4, 3.2, .92)
   const navPort = mist(jet, 0xff2820, -.4, 2.3, -10.8, 2.5, 2.5, .95)
   const navStbd = mist(jet, 0x28ff64, -.4, 2.3, 10.8, 2.5, 2.5, .95)
   const antiCol = mist(jet, 0xff2a1c, 2.2, 3.9, 0, 2.6, 2.6, .9)
-  const exhaust = [-2.6, 2.6].map(z => {
-    const e = mist(jet, 0xff9442, 1.0, 1.35, z, 5.2, 1.8, .78)
-    e.material.blending = T.AdditiveBlending
-    return e
-  })
   for (const m of [landingL, landingR, navPort, navStbd, antiCol]) m.material.blending = T.AdditiveBlending
-  const jetLight = light(jet, 0xffe4be, 36, 8, 1.8, 0)
+  const jetLight = light(jet, 0xffe4be, 12, 8, 1.8, 0)
   const shadow = contact(scene, 0, .025, 0, 22, 19)
 
   const airDust = motes(scene, 0xbad6ff, .06, 420, (i, t) => [
@@ -273,22 +273,18 @@ export function airliner(scene, ctx) {
     antiCol.material.opacity = .1 + .9 * Math.max(0, sin(t * 11)) ** 6
     strobes.forEach((m, i) => { m.material.opacity = .15 + .85 * Math.max(0, sin(t * 14 - i * .9)) ** 6 })
 
-    const x = mix(-46, 66, u ** 1.18)
-    const lift = ease((u - .34) / .66)
-    const y = 16.5 * lift ** 1.85
-    const pitch = .27 * ease((u - .28) / .38)
-    const bank = -.14 * ease((u - .58) / .42)
-    jet.position.set(x, y, 0)
-    jet.rotation.set(bank, 0, pitch, 'YXZ')
-    const stow = ease((u - .54) / .36)
-    gearPivot.rotation.z = stow * 1.45
-    gearPivot.scale.setScalar(1 - stow * .45)
-    jetLight.intensity = 36 * (1 - lift * .55)
-    for (const e of exhaust) e.scale.set(4.8 + 1.5 * sin(t * 28), 1.6, 1)
+    // Rotate about the main tyres. At liftoff on beat three, ease into a constant climb.
+    const x = -49 + 104 * u + 6 * u * u
+    const pitch = .185 * ease((u - .14) / .64)
+    const air = Math.max(0, (u - .5) * 1.86), ramp = Math.min(air, .48)
+    const y = 9.6 * (ramp * ramp / .96 + air - ramp)
+    jet.position.set(x, .015 + y - 1.54 * sin(pitch) + .346 * (1 - cos(pitch)), 0)
+    jet.rotation.z = pitch
+    jetLight.intensity = 12 - 6 * u
     shadow.position.set(x, .025, 0)
     shadow.material.opacity = Math.max(0, .55 * (1 - y / 14))
 
-    const camX = mix(10, 14, u), camY = mix(1.15, 2.4, u), camZ = mix(9.5, 11.5, u)
-    shot(cam, [camX, camY, camZ], [x + 2, y + 2.2, 0], mix(44, 52, lift), mix(-.03, .06, lift))
+    const camX = 12 + .49 * x
+    shot(cam, [camX, 1.25 + .9 * u, 18.2], [x + 1.6, y + 2.35, 0], 38 + 9 * sin(u * PI), -.018)
   }
 }
