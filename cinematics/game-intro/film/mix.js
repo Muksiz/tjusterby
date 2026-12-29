@@ -2,7 +2,7 @@
 // and sync the sounds of the press camera, the ship and the film transport to edit.js.
 import { rng } from '../../../src/world/geo.js'
 import { wav } from './soundtrack.js'
-import { cuts, END, MUSIC } from './edit.js'
+import { cuts, END, MUSIC, IMPACT } from './edit.js'
 
 export async function mix(drive, song) {
   const ctx = new OfflineAudioContext(2, END * 48000, 48000)
@@ -12,8 +12,8 @@ export async function mix(drive, song) {
   function play(buffer, at, length, volume, offset = 0, release = .12) {
     const source = ctx.createBufferSource(), gain = ctx.createGain()
     source.buffer = buffer
-    gain.gain.setValueAtTime(0, at).linearRampToValueAtTime(volume, at + .035)
-    gain.gain.setValueAtTime(volume, at + length - release).linearRampToValueAtTime(0, at + length)
+    gain.gain.setValueAtTime(0, at).linearRampToValueAtTime(volume, at + Math.min(.035, length / 4))
+    gain.gain.setValueAtTime(volume, at + length - Math.min(release, length / 2)).linearRampToValueAtTime(0, at + length)
     source.connect(gain).connect(out)
     source.start(at, offset, length)
   }
@@ -56,6 +56,10 @@ export async function mix(drive, song) {
         hit(t, .45, 114, 36, .14)
         break
       case 'skid': hit(t - .08, 1.5, 1470, 390, .23, .6, .18); break
+      case 'stamp':
+        hit(IMPACT, .27, 1050, 230, .46, .6)
+        hit(IMPACT, .31, 145, 44, .23)
+        break
       case 'clang':
         hit(t, .27, 1050, 230, .32, .6)
         for (const f of [172, 282, 498, 817]) hit(t, 1.6, f, f * .98, .048)
@@ -67,8 +71,11 @@ export async function mix(drive, song) {
       case 'paper':
         for (let i = 0; i < 7; i++) hit(t + i * .048, .21, 850 + random() * 2500, 1300, .19, 1)
         break
-      case 'tick':
-        for (let i = 0; i < 4; i++) hit(t + i * .25, .085, 2900, 510, .3, 4)
+      case 'coins':
+        for (let i = 0; i < 4; i++) {
+          hit(t + i * .5 + .23, .15, 146, 41, .15)
+          hit(t + i * .5 + .26, .24, 2900, 3050, .26, 14)
+        }
         break
       case 'splash':
         hit(t, 1.6, 330, 4300, .22, .45, .08)

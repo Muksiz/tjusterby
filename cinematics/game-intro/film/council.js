@@ -1,5 +1,6 @@
 // The starting gift buys exactly four tractors. Later a lobster and an envelope
 // find their way onto the same desk. The seal is the town's, from the summer film.
+import { IMPACT } from './edit.js'
 import { T, PI, sin, cos, node, range, lit, form, slab, finish, bitmap, shot, walnut, brass, drum } from '../../trailer/art/workshop.js'
 import { candle, throne, supper, cutlery, glassware, stamp, seal } from '../../trailer/art/table.js'
 import { folder, cup, pencil, spectacles } from '../../trailer/art/props.js'
@@ -130,9 +131,8 @@ export function townHall(p, { key, rim, sky }) {
     lights.forEach(c => c.burn(t))
     food.dish.visible = id === 'dinner'
     food.stir(t * 2)
-    const impact = 30.23
-    mark.visible = t >= impact
-    pen.position.set(.13, .004 + Math.min(.38, 4 * (t - impact) ** 2), .015)
+    mark.visible = t >= IMPACT
+    pen.position.set(.13, .004 + Math.min(.38, 4 * (t - IMPACT) ** 2), .015)
     pen.visible = id === 'approved'
     if (id === 'gift') {
       shot(cam, [-.23 + u * .34, .63 - u * .18, .39 - u * .27], [0, 0, 0], 38, .12 * (1 - u))
