@@ -67,7 +67,7 @@ export function townHall(p, { key, rim, sky }) {
   contact(food.dish, 0, .001, 0, .54, .48)
   return (cam, id, u, t) => {
     dinner.visible = id === 'dinner'
-    paper.visible = id === 'offer' || id === 'gift'
+    paper.visible = id === 'offer'
     lights.forEach(c => c.burn(t))
     handoff(cam, id, u)
     if (dinner.visible) {

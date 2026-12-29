@@ -1,13 +1,11 @@
-// Five atmospheric & aerial scenes inspired by gtavi.webm, adapted to Borgå & Sköldvik:
+// Four atmospheric & aerial scenes inspired by gtavi.webm, adapted to Borgå & Sköldvik:
 // - `hidePolice`: Ducking inside the dark 745 cabin as blue Finnish POLIS strobes sweep across the glass
-// - `redRefinery`: Colossal blood-red sun sinking behind Sköldvik towers & glowing E18 overpasses
 // - `nightDrone`: High night drone over glowing Borgå å bridges & highway interchange traffic rivers
 // - `cockpitHarbour`: Over-the-shoulder prop-plane cockpit banked low over Valkom's harbour cranes
 // - `lighthouse`: Sunlit archipelago drone past a striped Finnish lighthouse & coastal sailboats
-import { T, PI, node, form, slab, drum, oval, rod, finish, lit, mist, motes, instances, light, shot, range, mix, sin, cos } from '../../trailer/art/workshop.js'
+import { T, PI, node, form, slab, drum, oval, rod, finish, lit, mist, instances, light, shot, range, mix, sin, cos } from '../../trailer/art/workshop.js'
 import { filmGeometry } from '../../trailer/art/convoy.js'
 import { spruceGeometry, conifer } from '../../trailer/art/trees.js'
-import { skoldvik } from '../../trailer/art/skoldvik.js'
 import { oldCar } from '../../trailer/art/oldcars.js'
 import * as craneBase from '../../../src/assets/vehicles/hamnkran-base.js'
 import * as craneTop from '../../../src/assets/vehicles/hamnkran-top.js'
@@ -98,68 +96,6 @@ export function hidePolice(scene, { key, sky, rim }) {
     cabinFlash.position.z = sweepZ * .35
     cabinFlash.material.opacity = .18 + .42 * pulse
     shot(cam, [1.85 - .22 * u, 1.24 - .08 * duck, .06 - .1 * u], [-.3, 1.08 - .12 * duck, 0], 38)
-  }
-}
-
-// ---------- 2. Blood-Red Industrial Sunset Over Sköldvik & E18 Overpass ----------
-export function redRefinery(scene, { random, key, sky, rim }) {
-  scene.background = new T.Color(0x281116)
-  scene.fog = new T.FogExp2(0x4a1e1a, .0062)
-  key.color.setHex(0xff6b3a)
-  key.intensity = 1.9
-  key.position.set(0, 12, -80)
-  rim.color.setHex(0xff381e)
-  rim.intensity = 2.4
-  sky.intensity = .55
-
-  // Colossal crimson sun disc hanging high enough to clear the dark foreground overpass!
-  const sun = form(scene, new T.SphereGeometry(16, 36, 24), new T.MeshBasicMaterial({ color: 0xff4c28, fog: false }), 0, 24, -145)
-  const halo = mist(scene, 0xff5a28, sun.position.x, 24, -135, 118, 82, .68)
-  halo.material.fog = false
-  slab(scene, finish(0x161214, .88), 0, -.3, 0, 400, .6, 400)
-
-  // Real Sköldvik refinery silhouette in the middle-background!
-  const plant = node(scene, 6, 0, -56)
-  plant.scale.setScalar(.42)
-  const burn = skoldvik(plant)
-
-  // Sweeping elevated E18 motorway overpass bridges arcing across the lower foreground silhouette!
-  const overpass = node(scene)
-  const pillarMat = finish(0x1a1518, .85)
-  const bridgePts = range(28, i => {
-    const k = i / 27, x = mix(-82, 82, k)
-    return new T.Vector3(x, 4.4 + 2.1 * sin(k * PI), 14 + 12 * sin(k * PI))
-  })
-  const curve = new T.CatmullRomCurve3(bridgePts)
-  for (let i = 0; i < 42; i++) {
-    const a = curve.getPointAt(i / 42), b = curve.getPointAt((i + 1) / 42)
-    const deck = slab(overpass, pillarMat, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, a.distanceTo(b) + .4, .65, 5.2)
-    deck.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x)
-    if (i % 6 === 3) slab(overpass, pillarMat, a.x, a.y / 2, a.z, 1.1, a.y, 1.1)
-  }
-  // Streaming headlights & ruby taillights flowing across the dark silhouetted overpass!
-  const streaks = range(24, i => {
-    const dir = i % 2 ? 1 : -1
-    const c = dir > 0 ? 0xffdf9e : 0xff2c1a
-    const m = mist(overpass, c, 0, 0, 0, 2.8, 1.3, .9)
-    m.material.blending = T.AdditiveBlending
-    return { m, dir, offset: i / 24 }
-  })
-  // Ambient sunset haze motes.
-  const haze = motes(scene, 0xff8a58, .35, 160, (i, t) => [
-    ((i * 11.3 + t * 4) % 120) - 60, 4 + ((i * 3.1) % 24), ((i * 7.7) % 60) - 35,
-  ])
-  void random
-
-  return (cam, _id, u, t) => {
-    burn(t)
-    haze(t)
-    streaks.forEach(({ m, dir, offset }) => {
-      const k = ((offset + dir * u * .45) % 1 + 1) % 1
-      const p = curve.getPointAt(k)
-      m.position.set(p.x, p.y + .7, p.z + dir * 1.1)
-    })
-    shot(cam, [mix(-26, 22, u), mix(5.5, 9.2, u), mix(48, 42, u)], [0, 12.5, -45], 34)
   }
 }
 

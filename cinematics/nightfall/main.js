@@ -23,6 +23,7 @@ export async function init({ width, height }) {
   let shot, air, pose, expose, panels
   const load = freight()
   const mission = {
+    dispose() {},
     models: { pallet: load.pallet, anchor: chain, flares },
     racks: [STORY_RACK], parked: [0, 3, 4, 7, 9, 11, 14, 17, 18, 20], push() {}, off: () => true,
     dress(site, ship) { dress(site); superstructure(ship); panels = [...displays(site), ...signs(site)] },
@@ -36,6 +37,7 @@ export async function init({ width, height }) {
   let last = 0
   return {
     renderer, cam, audio: song => renderSound(song, world.hear),
+    dispose() { world.dispose(); renderer.dispose() },
     frame(t) {
       shot = filmAt(t)
       cam.fov = shot.fov

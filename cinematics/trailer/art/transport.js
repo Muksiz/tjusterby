@@ -31,13 +31,17 @@ import { wear, markers, tufts, blooms } from './kit.js'
 const rubber = finish(0x161516, 0.86),
   rim = finish(0xd0d2cf, 0.26, 0.7)
 const alloys = new T.TorusGeometry(0.24, 0.081, 22, 56)
-const shell = surface(92, 32, (u, v) => {
+function bodyPanel(u, v) {
   const x = 4.26 * (u - 0.5),
     q = PI * (v - 0.5)
   const hood = 0.76 + 0.08 * cos(x * 1.6) + 0.124 * Math.exp(-(((x - 1.42) / 0.51) ** 2))
   const w = 0.85 - 0.114 * Math.abs(2 * u - 1) ** 8 + 0.032 * sin(3 * x) ** 2
   return [x, hood - 0.24 * Math.abs(sin(q)) ** 8, w * sin(q)]
-})
+}
+const shell = surface(92, 32, bodyPanel)
+// Leave the cabin open between the rear deck and the windscreen.
+const bonnet = surface(26, 32, (u, v) => bodyPanel(.72 + .28 * u, v))
+const boot = surface(17, 32, (u, v) => bodyPanel(.18 * u, v))
 export function wheel(p, x, r, z, heavy = false) {
   const w = node(p, x, r, z),
     s = Math.sign(z)
@@ -68,7 +72,8 @@ export function auto(p, index = 1, kind = 'saloon') {
     open = kind === 'open',
     golf = kind === 'golf'
   const wheels = []
-  form(car, shell, m).material.side = T.DoubleSide
+  form(car, open ? bonnet : shell, m).material.side = T.DoubleSide
+  if (open) form(car, boot, m)
   slab(car, m, 0, 0.451, 0, 4.14, 0.405, 1.666, 0.126)
   slab(car, iron, 0, 0.227, 0, 3.98, 0.126, 1.54)
   for (const s of [-1, 1]) {
@@ -103,7 +108,10 @@ export function auto(p, index = 1, kind = 'saloon') {
     }
   } else {
     for (const s of [-1, 1]) {
-      slab(car, 0x52241a, -0.477, 0.85, s * 0.39, 0.115, 0.556, 0.618, 0.048)
+      const seat = node(car, -.425, .725, s * .39)
+      slab(seat, 0x492523, .265, -.035, 0, .56, .12, .59, .055)
+      slab(seat, 0x52241a, 0, .16, 0, .12, .47, .59, .05).rotation.z = .14
+      slab(seat, 0x422021, -.045, .46, 0, .14, .16, .34, .05)
       slab(car, m, 0, 0.813, s * 0.803, 2.83, 0.078, 0.115, 0.033)
     }
     slab(car, 0x532519, -1.47, 0.853, 0, 0.172, 0.541, 1.493, 0.072)

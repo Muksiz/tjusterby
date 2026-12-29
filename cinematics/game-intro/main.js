@@ -12,6 +12,18 @@ import '@fontsource/inter/800.css'
 import '@fontsource/rubik/600.css'
 import '@fontsource/alfa-slab-one/400.css'
 
+// Shots drawn by a world of the game's own, with its own renderer. Each is built when its shot begins and released after it.
+const guests = {
+  // Nightfall's own camera and lighting, independent of any exported MP4.
+  async plant(size) {
+    const { init } = await import('../nightfall/main.js')
+    const { shots: { plant: [start, end] } } = await import('../nightfall/plan.js')
+    const world = await init(size)
+    return { ...world, frame: u => world.frame(start + u * (end - start)) }
+  },
+  boat: async size => (await import('./film/emsalo.js')).init(size),
+}
+
 export async function init({ width, height, plan }) {
   await Promise.all([
     loadPictures(),
@@ -27,7 +39,7 @@ export async function init({ width, height, plan }) {
   function flip(src, dst) {
     for (let i = 0; i < src.length; i += stride) dst.set(src.subarray(i, i + stride), src.length - i - stride)
   }
-  let raw, localScore = true
+  let raw, guest
   function readPixels(_x, _y, _w, _h, _format, _type, out) {
     if (raw) out.set(raw)
     else flip(g.getImageData(0, 0, width, height).data, out)
@@ -47,6 +59,23 @@ export async function init({ width, height, plan }) {
       return
     }
     const s = shotAt(t), u = (t - s.start) / (s.end - s.start)
+    if (guest && guest.name !== s.name) {
+      guest.dispose()
+      guest = null
+    }
+    if (guests[s.name]) {
+      if (!guest) {
+        const random = Math.random
+        try {
+          guest = { ...await guests[s.name]({ width, height }), name: s.name }
+        } finally {
+          Math.random = random
+        }
+      }
+      guest.frame(u, t - s.start)
+      g.drawImage(guest.renderer.domElement, 0, 0)
+      return
+    }
     g.save()
     g.translate(width / 2, height / 2)
     g.scale(width / 1280, height / 720)
@@ -73,8 +102,7 @@ export async function init({ width, height, plan }) {
       g.globalCompositeOperation = 'source-over'
       g.globalAlpha = 1
     } else {
-      const card = s.name === 'record' && !localScore ? 'instrumental' : s.name
-      compose(g, card, u, t, s.name === 'credit' ? null : reel.draw(s.scene, u, t))
+      compose(g, s.name, u, t, s.name === 'credit' ? null : reel.draw(s.scene, u * s.part, t))
     }
     const fade = film.fade(t)
     if (fade < 1) {
@@ -84,7 +112,6 @@ export async function init({ width, height, plan }) {
     g.restore()
   }
   async function audio(song) {
-    localScore = Boolean(song)
     return mix(await (await road()).audio(), song)
   }
   return { renderer, frame, audio }

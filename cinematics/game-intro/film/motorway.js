@@ -90,9 +90,7 @@ export function motorway(p, { key, rim, sky, random }) {
     })
     for (const [i, other] of parade.entries()) {
       other.visible = red
-      const oncoming = id === 'escape'
-      other.rotation.y = oncoming ? PI : 0
-      other.position.set((i - 1) * 9 + ((t > 53 ? t - 55 : t - 49) * (oncoming ? -10 : 2)), 0, -2.25)
+      other.position.set((i - 1) * 9 + ((t > 53 ? t - 55 : t - 49) * 2), 0, -2.25)
     }
     car.userData.roll(d, id === 'negative' ? 8 * u : 0)
     car.position.set(0, .01 + .01 * sin(29 * t), red ? .98 : -.36 * sin(t * 3))
@@ -103,9 +101,7 @@ export function motorway(p, { key, rim, sky, random }) {
       case 'tailLights': shot(cam, [-3.6 - u * 3, .64 + .68 * u, z + .55 + 1.8 * u], [-2 + u, .74, z], 42, .08 - .08 * u); break
       case 'sprockets': shot(cam, [-3 + u * 6, 1.18 + u * 2.1, 4.98], [0, .57, z], 38, -.12 + .2 * u); break
       case 'negative': shot(cam, [5.1 + u * 2, .48 + .47 * u, 2.53 - u * 3], [.2, .81, z], 36, -.04); break
-      case 'chase': shot(cam, [-6.6 + 4 * u, 3.8 - u * 2.7, 5.4], [0, 1.12, 0], 44); break
       case 'cruise': shot(cam, [1 + 3 * u, .83, 5.43], [-.72, 1.15, -.7], 52, -.07); break
-      case 'escape': shot(cam, [7 - u, 1 + u, 1.75 + 3 * u], [0, 1.08, .3], 40, .1 - .2 * u); break
       case 'home': {
         const rise = mix(.3, 1.52, u)
         shot(cam, [-6 * cos(rise), 1 + 11 * sin(rise) ** 3, 2.3 - u], [0, .6, z], 42, u * .36)

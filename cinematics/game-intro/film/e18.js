@@ -84,23 +84,24 @@ export function e18(scene, { random, key, sky, rim }) {
   const flakes = motes(scene, 0xbcd6ff, .043, 1700, (i, t) => [
     (i * 3.173 + 300 - t * 52) % 46 - 30, (i * .71 + 12 - t) % 8, i * 5.812 % 26 - 15,
   ])
-  const lamps = []
+  // Warm lamps every 56 m on the right verge.
+  const color = 0xffae65, z = 4.8, arm = 1.8
   for (let i = -7; i <= 11; i++) {
-    const x = 28 * i, right = i % 2 === 0
-    const z = right ? 4.8 : -4.8, arm = right ? 1.8 : -1.8
-    slab(road, 0x838690, x, 4.2, z, .13, 8.4, .13)
-    slab(road, 0x838690, x, 8.4, (z + arm) / 2, .15, .12, Math.abs(z - arm))
-    const color = right ? 0xffae65 : 0x96ceff
-    slab(road, lit(color, 3), x, 8.33, arm, 1.2, .14, .46)
-    mist(road, color, x, 8.22, arm, 6, 4, .76)
+    const x = 28 * i
+    if (i % 2 === 0) {
+      slab(road, 0x838690, x, 4.2, z, .13, 8.4, .13)
+      slab(road, 0x838690, x, 8.4, (z + arm) / 2, .15, .12, z - arm)
+      slab(road, lit(color, 3), x, 8.33, arm, 1.2, .14, .46)
+      mist(road, color, x, 8.22, arm, 6, 4, .76)
+    }
     // Distant lamp row along the oncoming carriageway so the far highway reads at night.
     const oz = OPP_Z + 4.8
     slab(road, 0x737782, x + 14, 4.2, oz, .12, 8.4, .12)
     slab(road, lit(0xffb46e, 2.5), x + 14, 8.33, OPP_Z + 1.8, 1.1, .14, .44)
     mist(road, 0xffb46e, x + 14, 8.22, OPP_Z + 1.8, 5.5, 3.6, .62)
-    // Only the closest lights of either colour need to illuminate the paint.
-    if (i === 0 || i === 1) lamps.push(light(scene, color, 88, x, 6.2, arm))
   }
+  // Only the closest lamp needs to illuminate the paint.
+  const lamp = light(scene, color, 88, 0, 6.2, arm)
   // Roadside green E18 sign on the right verge (+Z), facing -X toward approaching +X traffic.
   {
     const x = 186, sz = 6.2
@@ -126,7 +127,8 @@ export function e18(scene, { random, key, sky, rim }) {
   const { exterior, wheels, flare, damageMeshes, wheelRadius } = car.userData
   for (const sprite of flare) sprite.removeFromParent()
   scene.add(forFilm(exterior))
-  damageMeshes[4].material = lit(0xe4fbff, 3)
+  const headlamp = damageMeshes[4].material = lit(0xe4fbff, 3)
+  const dipped = headlamp.color.clone()
   const paint = damageMeshes[0].material
   paint.roughness = .24
   paint.metalness = .47
@@ -139,13 +141,43 @@ export function e18(scene, { random, key, sky, rim }) {
     const tail = mist(exterior, 0xff2b20, -2.18, .72, s * .64, .92, .48, .55)
     tail.material.blending = T.AdditiveBlending
   }
+  // High beams: bloom at each lamp, a pool on the asphalt and a spot that catches the car ahead.
+  const blooms = [-1, 1].map(s => {
+    const bloom = mist(exterior, 0xdff6ff, 2.25, .62, s * .68, 2.1, 1.2, 0)
+    bloom.material.blending = T.AdditiveBlending
+    return bloom
+  })
+  const spill = bitmap(256, 128, (g, w, h) => {
+    const px = g.createImageData(w, h)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = x / w, across = (y / h - .5) / (.12 + .34 * k)
+      px.data.set([255, 255, 255, 255 * Math.min(1, k * 4) * (1 - k) ** 1.4 * Math.exp(-across * across * 2.2) * (1 - (2 * y / h - 1) ** 4)], 4 * (y * w + x))
+    }
+    g.putImageData(px, 0, 0)
+  })
+  const pool = form(exterior, new T.PlaneGeometry(24, 9), new T.MeshBasicMaterial({
+    map: spill, color: 0xcfeaff, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+  }), 14, .03, .5)
+  pool.rotation.x = -Math.PI / 2
+  const beam = new T.SpotLight(0xe6f6ff, 0, 60, .62, .7)
+  beam.position.set(2.3, .7, 0)
+  beam.target.position.set(18, .9, 3.4)
+  exterior.add(beam, beam.target)
+  // Two quick flashes while closing on the red Volvo, before drawing level with it at t = 2.47.
+  const flash = t => Math.max(...[1.95, 2.24].map(at => Math.min(1, Math.max(0, (.065 - Math.abs(t - at)) / .025))))
   return (cam, id, u) => {
     const side = id === 'running'
     const t = (side ? 0 : 1.84) + 1.82 * u
     const d = 43 * t + 2.5 * t * t
     road.position.x = -d
     flakes(t)
-    lamps.forEach((lamp, i) => { lamp.position.x = i * 28 - d + 56 * Math.round((d - i * 28) / 56) })
+    lamp.position.x = 56 * Math.round(d / 56) - d
+    const high = flash(t)
+    headlamp.color.copy(dipped).multiplyScalar(1 + high)
+    for (const bloom of blooms) bloom.material.opacity = .6 * high
+    pool.material.opacity = .2 * high
+    pool.visible = high > 0
+    beam.intensity = 520 * high
     for (const wheel of wheels) wheel.userData.spin.rotation.z = -d / wheelRadius
     // Supra overtakes in the left (+X passing) lane at z = -1.85.
     const sz = -1.85 + .18 * Math.sin(t * 2)

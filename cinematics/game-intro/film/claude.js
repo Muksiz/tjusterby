@@ -159,7 +159,7 @@ export function claudeHill(scene, { random, key, sky, rim }) {
   }
   // Place Claude Code mascot neatly inside the closed cabin behind the side window.
   const mascot = claudeMascot(car)
-  mascot.root.position.set(-.05, .74, -.393)
+  mascot.root.position.set(-.17, .72, -.393)
   mascot.root.scale.setScalar(.86)
 
   return (cam, _id, u, t) => {
@@ -176,7 +176,7 @@ export function claudeHill(scene, { random, key, sky, rim }) {
     car.rotation.z = pitch
     spin(x)
     // Excited little bounce as Claude Code floors it up the exponential curve.
-    mascot.body.position.y = .36 + .022 * Math.sin(t * 15)
+    mascot.body.position.y = .34 + .009 * Math.sin(t * 15)
     mascot.body.rotation.z = -.08 - pitch * .25
 
     // First half: close 3/4 tracking shot showing the Claude Code mascot driving up the hill.

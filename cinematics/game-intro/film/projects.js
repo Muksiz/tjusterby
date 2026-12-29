@@ -1,5 +1,4 @@
-// The Tycoon routes. The E18, TR express and Googol all run down the same axis.
-// A city of racks closes round the 745 on the cut from the data centre.
+// The convoy and tractor jump on the E18, flooded Hammars, the Radio Gupi mast and the refinery for reel.js.
 import { ville } from '../../../src/assets/vehicles/ville.js'
 import { skoldvik } from '../../trailer/art/skoldvik.js'
 import { T, PI, node, range, lit, form, slab, finish, bitmap, shot, type, sin, cos, instances, mist, drum, rod } from '../../trailer/art/workshop.js'
@@ -11,6 +10,7 @@ import { gupiMast } from '../../../src/assets/buildings/gupiMast.js'
 import { forFilm } from '../../trailer/art/gameModel.js'
 import { perch } from '../../trailer/art/shore.js'
 import { contact } from './shadow.js'
+import { jumpClock } from './edit.js'
 
 function tractor(p) {
   const q = node(p)
@@ -146,113 +146,58 @@ export function crossings(p, { random, key, rim }) {
   })
   const taxi = forFilm(ville())
   road.add(taxi)
-  contact(taxi, 0, .018, 0, 5.2, 2.8)
-  const train = trains(rail), car = oldCar(road, 'volvo', 0x962138, true)
+  const taxiShadow = contact(taxi, 0, .018, 0, 5.2, 2.8)
+  const train = trains(rail)
   const shadow = contact(road, 0, .03, 0, 7.6, 3.3)
   return (cam, id, u, t) => {
+    // Everything in the jump, traffic and beacons included, runs on its slowing clock.
+    const clock = id === 'jump' ? jumpClock(u) : t
     oncoming.forEach((m, i) => {
-      const ox = 85 - 165 * u - i * 36
+      const ox = id === 'jump' ? 8 + 22 * i - 26 * clock : 85 - 165 * u - i * 36
       m.position.set(ox, .012, OPP_Z + (i % 2 ? 1.85 : -1.85))
-      m.userData.roll?.(165 * u)
+      m.userData.roll?.(id === 'jump' ? 26 * clock : 165 * u)
     })
     ramp.visible = id === 'jump'
-    taxi.visible = id === 'ville'
-    if (taxi.visible) {
+    taxi.visible = id === 'ville' || id === 'jump'
+    taxiShadow.visible = id === 'ville'
+    taxi.rotation.z = 0
+    if (id === 'ville') {
       const x = -54 + 104 * u
       taxi.position.set(x, .01, -1.8)
       fleet.forEach((drive, i) => drive(-28 + 66 * u - i * 23))
       for (const lamp of line) lamp.parent.visible = false
-      car.visible = shadow.visible = rail.visible = false
+      shadow.visible = rail.visible = false
       road.visible = verge.visible = true
       return shot(cam, [x + 5.6 - 8 * u, 1.55 + .85 * u, -6.5], [x, .95, -.4], 44, -.06 + .12 * u)
     }
     rail.visible = id === 'express'
     road.visible = verge.visible = !rail.visible
-    car.visible = shadow.visible = id === 'jump'
+    shadow.visible = id === 'jump'
     line.forEach((lamp, i) => {
       lamp.parent.visible = id !== 'depot' && id !== 'edvin'
-      lamp.material.opacity = (.5 + .5 * cos(i * 3 + t * 9)) ** 4
+      lamp.material.opacity = (.5 + .5 * cos(i * 3 + clock * 9)) ** 4
     })
     const x = -24 + u * 38
     fleet.forEach((drive, i) => drive((id === 'depot' ? x : id === 'edvin' ? 14 + u * 56 : -31) - 23 * i))
     if (id === 'depot') shot(cam, [x + 14 - 10 * u, 1.25 + 4 * u, 9.5 + u * 7], [x - 3, 1.7, 1.5], 40, -.07)
     if (id === 'edvin') shot(cam, [10 + 26 * u, 1.6 + u, 15], [12 + 29 * u, 1.9, 1.5], 41, .05 - .08 * u)
-    if (id === 'blockade') shot(cam, [-11 - 5 * u, .83 + 6.4 * u, -1.6 + u * 7], [-2, 1.74, 0], 48, .09 * (1 - u))
     if (id === 'jump') {
-      const x = -20 + u * 29, dt = (x - lip) / speed
+      const k = clock / 2.4
+      const x = -20 + k * 29, dt = (x - lip) / speed
       const vy = speed * 2 * rise / run
       const y = dt < 0 ? deck(x) : rise + vy * dt - 4.905 * dt ** 2
-      car.position.set(x, y + .05, 1.7)
-      car.rotation.z = Math.atan(dt < 0 ? 2 * rise * Math.max(0, run + x - lip) / run ** 2 : (vy - 9.81 * dt) / speed)
-      car.userData.roll(x)
+      taxi.position.set(x, y + .05, 1.7)
+      taxi.rotation.z = Math.atan(dt < 0 ? 2 * rise * Math.max(0, run + x - lip) / run ** 2 : (vy - 9.81 * dt) / speed)
       shadow.position.set(x, .023, 1.7)
       shadow.visible = x < lip - run || dt > .12
-      shot(cam, [x + 6 - 10 * u, 1.65 + 4.4 * u, 12], [x + 1.3 * (1 - u), y + .8, 1.7], 45, -.065)
+      // Close in a little as time slows.
+      const push = Math.min(1, Math.max(0, (u - .3) / .7))
+      shot(cam, [x + 6 - 10 * k, 1.65 + 4.4 * k, 12], [x + 1.3 * (1 - k), y + .8, 1.7], 45 - 11 * push * push * (3 - 2 * push), -.065)
     }
     if (id === 'express') {
       train.position.x = x
       shot(cam, [x + 10 - 13 * u, 1.32 + u * 4.1, 4.84 + 9 * u], [x - 6, 1.9, 0], 39)
     }
-  }
-}
-
-export function servers(p, { random, rim, sky }) {
-  p.background = new T.Color(0x061226)
-  p.fog = new T.FogExp2(0x0d2751, .035)
-  rim.color.setHex(0x46ffff)
-  sky.intensity = .84
-  const face = bitmap(384, 1024, (g, w, h) => {
-    g.fillStyle = '#091220'
-    g.fillRect(0, 0, w, h)
-    for (let y = 0; y < 1020; y += 40) {
-      g.fillStyle = '#283945'
-      g.fillRect(5, y + 2, 374, 32)
-      for (let i = 0; i < 32; i++) {
-        g.fillStyle = '#0a101d'
-        g.fillRect(23 + i * 8, y + 7, 5, 22)
-      }
-      for (let k = 0; k < 5; k++) {
-        g.fillStyle = random() < .18 ? '#ff9444' : random() < .54 ? '#35ffcd' : '#102734'
-        g.fillRect(300 + k * 13, y + 16, 8, 6)
-      }
-    }
-  })
-  const panel = new T.MeshBasicMaterial({ map: face })
-  for (let i = -12; i <= 12; i++) {
-    const x = i * 3
-    for (const s of [-1, 1]) {
-      slab(p, 0x0d1729, x, 3.93, s * 6.1, 2.97, 8, 2)
-      form(p, new T.PlaneGeometry(2.94, 7.9), panel, x, 3.98, s * 5.08).rotation.y = s === 1 ? PI : 0
-      slab(p, lit(0x44f2d5), x, .01, s * 4.7, 2.4, .018, .08)
-    }
-    slab(p, lit(i % 4 ? 0x44f2d5 : 0xff6935), x, 7.96, 0, .15, .12, 10.4)
-  }
-  for (const y of [-.12, 8.13]) slab(p, 0x173149, 0, y, 0, 90, .22, 10.3)
-  // The door belongs to the car on the ceiling. At the end of the roll its
-  // name reads the right way up, framed between the two cars.
-  const door = node(p, 26, 3.94, 0)
-  door.rotation.y = -PI / 2
-  door.rotation.z = PI
-  slab(door, 0x08142c, 0, 0, -.26, 10.2, 8, .45)
-  const logo = type(door, 'GOOGOL', 8, 2.5, 0, 0, 0, '#eafcff', '#076593')
-  logo.material.emissiveMap = logo.material.map
-  logo.material.emissive.setHex(0x8feaff)
-  for (const s of [-1, 1]) {
-    slab(door, lit(0x30ddff), 0, 1.4 * s, 0, 8, .06, .08)
-    for (let i = 0; i < 10; i++) slab(door, lit(i % 3 ? 0x2ef5e1 : 0xff6935), 4.45 * s, .61 * (i - 4.5), 0, .14, .35, .08)
-  }
-  const car = oldCar(p, 'volvo', 0x922030, true)
-  contact(car, 0, .01, 0, 7, 3)
-  const inverted = node(p)
-  const other = oldCar(inverted, 'volvo', 0x922030, true)
-  inverted.rotation.x = PI
-  inverted.position.y = 7.88
-  return (cam, id, u) => {
-    const x = 26 * u - 13
-    car.position.x = other.position.x = x
-    car.userData.roll(x)
-    other.userData.roll(x)
-    shot(cam, [x - 10, 3.94, .36], [x + 2.8, 3.94, 0], 61, PI * u)
   }
 }
 

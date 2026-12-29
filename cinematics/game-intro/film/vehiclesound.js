@@ -6,7 +6,7 @@ import supraLayout from '../../../src/audio/suprabank.json'
 import vanLayout from '../../../src/audio/vanbank.json'
 import m5Layout from '../../../src/audio/m5bank.json'
 import { parseBank } from '../../../src/audio/enginebank.js'
-import { cuts } from './edit.js'
+import { cuts, jumpClock } from './edit.js'
 
 const BANKS = {
   supra: parseBank(supraLayout),
@@ -323,8 +323,8 @@ export async function addVehicleAudio(ctx, destination) {
     if (s) playTrain(ctx, shelf, noise, s.start, s.end, name === 'express' ? .12 : .085)
   }
 
-  // The 745 in the server hall and on the streets of Kreppelby.
-  for (const [name, vol, r0, r1] of [['server', .085, 2100, 2850], ['cruise', .12, 2350, 2950], ['escape', .13, 2950, 3450], ['titles', .09, 2300, 2750]]) {
+  // The 745 on the streets of Kreppelby.
+  for (const [name, vol, r0, r1] of [['cruise', .125, 2350, 3450], ['titles', .09, 2300, 2750]]) {
     const s = byName(name)
     if (!s) continue
     playBank(ctx, shelf, vanBuf, BANKS.van, s.start, s.end, {
@@ -349,26 +349,16 @@ export async function addVehicleAudio(ctx, destination) {
     playHatchPass(ctx, shelf, ville.start, ville.end, .115)
   }
 
-  // Tractors blocking the E18: heavy low agricultural diesel chug.
-  const block = byName('blockade')
-  if (block) {
-    playBank(ctx, shelf, vanBuf, BANKS.van, block.start, block.end, {
-      rpm: u => 960 + 80 * Math.sin(u * 10),
-      load: () => .5,
-      gain: .11,
-      pitch: .44,
-      cutoff: 1150,
-    })
-  }
-
-  // Volvo 745 ramp jump over the tractors: roaring up the ramp + midair rev flare!
+  // Ville's 206 over the tractors: flat out up the ramp, then the engine sinks with the slow motion.
   const jump = byName('jump')
   if (jump) {
     playBank(ctx, shelf, vanBuf, BANKS.van, jump.start, jump.end, {
-      rpm: u => (u < .35 ? 2700 + 1000 * (u / .35) : 3700 + 380 * Math.sin(((u - .35) / .65) * Math.PI)),
-      load: u => (u < .45 ? .95 : .55),
-      gain: .165,
-      pitch: 1.04,
+      rpm: u => 2700 + 1300 * Math.min(1, u / .3),
+      load: u => (u < .35 ? .95 : .55),
+      gain: .14,
+      pitch: 1.3,
+      // The pitch follows how fast the jump's clock runs.
+      doppler: u => .3 + .7 * (jumpClock(Math.min(1, u + .01)) - jumpClock(Math.max(0, u - .01))) / ((Math.min(1, u + .01) - Math.max(0, u - .01)) * (jump.end - jump.start)),
       cutoff: 2600,
       pan: u => -.3 + .6 * u,
     })
@@ -401,13 +391,13 @@ export async function addVehicleAudio(ctx, destination) {
   const haxShot = byName('hax')
   if (haxShot) {
     playBank(ctx, shelf, vanBuf, BANKS.van, haxShot.start, haxShot.end, {
-      rpm: u => (u < .34 ? 1950 + 220 * Math.sin(u * 25) : 1350 - 300 * u),
-      load: u => (u < .34 ? .82 : .25),
+      rpm: u => (u * haxShot.part < .34 ? 1950 + 220 * Math.sin(u * haxShot.part * 25) : 1350 - 300 * u * haxShot.part),
+      load: u => (u * haxShot.part < .34 ? .82 : .25),
       gain: .13,
       pitch: .52,
       cutoff: 1650,
     })
-    const snapAt = haxShot.start + (haxShot.end - haxShot.start) * .34
+    const snapAt = haxShot.start + (haxShot.end - haxShot.start) * .34 / haxShot.part
     const clunk = ctx.createOscillator(), cg = ctx.createGain()
     clunk.type = 'triangle'
     clunk.frequency.setValueAtTime(240, snapAt)
@@ -431,25 +421,19 @@ export async function addVehicleAudio(ctx, destination) {
     })
   }
 
-  // Submerged Supra on Borgå å's riverbed: gentle underwater bubble hum.
-  const sunk = byName('sunkenSupra')
-  if (sunk) {
-    playBand(ctx, shelf, noise, sunk.start, sunk.end, { f0: 210, f1: 290, q: 2.5, gain: .05 })
-  }
-
-  // Crimson Sköldvik sunset: subtle low industrial plant rumble.
-  const red = byName('redRefinery')
-  if (red) {
+  // Nightfall over Sköldvik: subtle low industrial plant rumble.
+  const plant = byName('plant')
+  if (plant) {
     const hum = ctx.createOscillator(), hg = ctx.createGain()
     hum.type = 'triangle'
     hum.frequency.value = 74
-    hg.gain.setValueAtTime(0, red.start)
-    hg.gain.linearRampToValueAtTime(.06, red.start + .2)
-    hg.gain.setValueAtTime(.06, red.end - .2)
-    hg.gain.linearRampToValueAtTime(0, red.end)
+    hg.gain.setValueAtTime(0, plant.start)
+    hg.gain.linearRampToValueAtTime(.06, plant.start + .2)
+    hg.gain.setValueAtTime(.06, plant.end - .2)
+    hg.gain.linearRampToValueAtTime(0, plant.end)
     hum.connect(hg).connect(shelf)
-    hum.start(red.start)
-    hum.stop(red.end + .05)
+    hum.start(plant.start)
+    hum.stop(plant.end + .05)
   }
 
   // Cockpit flyby over Sköldvik harbour cranes: warm twin-prop hum + air rush.

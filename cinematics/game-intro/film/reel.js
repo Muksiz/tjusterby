@@ -2,50 +2,46 @@
 // storyboard, a single shot and a render of the whole roll use the same cameras.
 import { e18 } from './e18.js'
 import { sequence } from '../../trailer/reels/index.js'
-import { bensa, winner, abyss } from './cast.js'
+import { bensa, winner, abyss, congregation } from './cast.js'
 import { T, rng } from '../../trailer/art/workshop.js'
 import { release } from '../../lib/picture.js'
 import { motorway } from './motorway.js'
 import { claudeHill } from './claude.js'
 import { airliner } from './spectacle.js'
 import { snowplough, hax, snigel } from './scenes_road.js'
-import { homeDawn, sunkenSupra } from './scenes_world.js'
-import { redRefinery, cockpitHarbour, lighthouse } from './scenes_gta.js'
+import { homeDawn } from './scenes_world.js'
+import { cockpitHarbour, lighthouse } from './scenes_gta.js'
 import { jettyDeal, phoneNeon, kervoPrison } from './scenes_gta2.js'
 import { townHall, frontPage } from './council.js'
-import { crossings, archipelago, servers, refinery } from './projects.js'
+import { crossings, archipelago, refinery } from './projects.js'
 import { stugan } from '../../trailer2/sets/stugan.js'
 import { aulan } from '../../trailer2/sets/aulan.js'
-import { bryggan } from '../../trailer2/sets/bryggan.js'
 import { ringen } from '../../trailer2/sets/ringen.js'
 
 const sets = new Map()
 function register(make, names) {
   for (const id of names.split(' ')) sets.set(id, make)
 }
-register(motorway, 'tailLights sprockets negative chase cruise escape home')
+register(motorway, 'tailLights sprockets negative cruise home')
 register(claudeHill, 'claudeHill')
 register(airliner, 'airliner')
 register(snowplough, 'snowplough')
 register(hax, 'hax')
 register(snigel, 'snigel')
 register(homeDawn, 'homeDawn')
-register(sunkenSupra, 'sunkenSupra')
-register(redRefinery, 'redRefinery')
 register(cockpitHarbour, 'cockpitHarbour')
 register(lighthouse, 'lighthouse')
 register(jettyDeal, 'jettyDeal')
 register(phoneNeon, 'phoneNeon')
 register(kervoPrison, 'kervoPrison')
-register(townHall, 'council offer gift dinner')
+register(townHall, 'council offer dinner')
 register(frontPage, 'paper')
-register(crossings, 'depot edvin blockade jump express ville')
+register(crossings, 'depot edvin jump express ville')
 register(e18, 'running rush')
 register(bensa, 'bensa console')
 register(winner, 'winner')
 register(abyss, 'abyss')
 register(refinery, 'refinery')
-register(servers, 'server')
 register(archipelago, 'island coast radio')
 
 // Reuse the trailer's complete sets, including the sky, dressing and wildlife.
@@ -54,15 +50,15 @@ const trailerAliases = { player: 'googol', traffic: 'rush' }
 const locations = new Set([
   'player', 'traffic', 'googol', 'diorama', 'eagle', 'styrelse', 'carpark', 'skerries',
   'reef', 'homestead', 'spring', 'summer', 'autumn', 'snowbound',
-  'drift', 'station', 'simhall', 'fishladder', 'spiral', 'feast',
+  'drift', 'station', 'simhall', 'spiral', 'feast',
 ])
 
 // Reuse Trailer 2's detailed interior/night sets with self-bounced environment light.
 const trailer2Sets = {
   stugan: [stugan, 9.5],
   ringen: [ringen, 9],
-  aulan: [aulan, 6.75],
-  bryggan: [bryggan, 8.5, 1.5, 4.7],
+  // Down the aisle only: cut before the camera swings round to face the crowd.
+  aulan: [() => aulan(congregation), 6.75, 0, 3.3],
 }
 
 function bounceEnv(renderer, set, dur) {

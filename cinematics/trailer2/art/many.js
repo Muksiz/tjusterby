@@ -9,7 +9,7 @@ export function mould(build) {
   g.traverse((o) => {
     if (!o.isMesh) return
     const part = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld)
-    for (const name of Object.keys(part.attributes)) if (!['position', 'normal', 'uv'].includes(name)) part.deleteAttribute(name)
+    for (const name of Object.keys(part.attributes)) if (!['position', 'normal', 'uv'].includes(name) && !(name === 'color' && o.material.vertexColors)) part.deleteAttribute(name)
     kinds.set(o.material, [...(kinds.get(o.material) ?? []), part])
   })
   const parts = [...kinds].map(([m, list]) => [m, mergeGeometries(list)])

@@ -18,29 +18,35 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   into the exponential over eight metres. The heights under the two axles set the pitch and height of the car.
   The side-on camera and the dot share the same screen coordinates during the dissolve. Horizontal speed stays
   constant as the curve steepens until the cut to Googol.
-- Cars facing +X have the driver and wheel on the left (−Z). The Googol approach has a general danger sign
+- Cars facing +X have the driver and wheel on the left (−Z). The Googol approach has a yellow diamond priority road sign
   on the right shoulder (+Z) in `../trailer/dressing/land.js`.
-- `film/optics.js` draws the studio card (*Gupi Games Presenterar*) and credits (*Jani · Berättelse*, *Edvin · Fordon*,
-  *Jerry · Trafik*, *Erik · Karta*, *Claude · Ett spel av*, *GPT · Film*, *Gemini · Kod* with a quick multicolor
-  *Googol* fade, plus *Musik · Journey*). Portrait credits open with a diagonal neon live-to-silhouette wipe, subtle
-  scrolling Nordic diamond lattice inside the cutout, and neon-bloomed script labels. Moving cutouts include a coupled
-  two-car TR Sm3 Pendolino train on catenary sleeper track over the Näste convoy, a Finnish traffic signal over highway
-  flow, a folded map over the 3D Tjusterby diorama, a twin-reel 35 mm movie camera over the cosmic abyss, Lager 5 over
-  the refinery, and a vinyl record for the music. `optics.js` also composites the `phoneNeon` double-exposure transition
+- `film/optics.js` draws the studio card (*Gupi Games Presenterar*) and the credits in order of appearance.
+  Each role (*Fordon*) fades in about 0.7 s before its name (*Edvin*); Gemini's quick *Googol* comes between the two.
+  Claude and Gemini appear over live scenes. The other credits open with a diagonal neon wipe into a moving
+  silhouette. Edvin appears above a frame-wide Pendolino over the Näste convoy, Jerry beside a traffic signal
+  over highway traffic and GPT beside a movie camera over the abyss. After Nightfall, Jani appears beside
+  Lager 5 over the refinery and Erik beside a folded map over the Tjusterby diorama.
+  `optics.js` also composites the `phoneNeon` double-exposure transition
   (live phone-lit figure into Kreppelby/Snigel/Radio Gupi neon silhouette) and the closing neon-rimmed `Tjusterby Tycoon`
   title reveal filling with a northern-lights and spruce-treeline gradient. Bensa and Ville appear uncredited.
 - `film/reel.js` switches sets on each cut. The summer trailer supplies the Googol exterior, homestead, seasons,
-  diorama, station, Eagle S, fish ladder, sailboat, boardroom, feast and traffic. Trailer 2 supplies
-  the ring of helmets, auditorium, boat at dawn and cabin. Its sets can play a selected time range
-  so the boat arrives before the jetty deal. Bensa at the console cuts straight to the family’s offer.
+  diorama, station, Eagle S, sailboat, boardroom, feast and traffic. Trailer 2 supplies
+  the ring of helmets, auditorium and cabin. Its sets can play a selected time range. Bensa at the console cuts straight to the family’s offer.
 - `film/cast.js` brings back Bensa from *Bensas dag* and the abyss and award ceremony from *Under raffinaderiet*.
-  In `film/council.js` and `film/family.js` the cult leader offers the 103 € note with both gloved hands. The family
-  meets again over dinner, followed by the night shift turning to face the empty seat before *Årets företagare*.
-- In `film/projects.js` two Volvos race through the Googol server hall, Ville passes the tankers and the 745 jumps
-  the blockade on the divided motorway. `film/scenes_road.js` adds the winter snowplough, the wheel coming off at
-  Hax and the midnight refuel at Snigel. `film/scenes_world.js` adds the house at dawn and the submerged Supra.
-  `film/scenes_gta.js` stages the Sköldvik sunset, harbour flyby and lighthouse. `film/scenes_gta2.js` stages the
+  In `film/council.js` and `film/family.js` a single camera move follows the 103 € note from the leader's
+  gloved hands onto the table. After dinner, anonymous cult members turn in the auditorium as the camera
+  comes down the aisle. It cuts to *Årets företagare* before the camera would swing round to face them.
+  `film/cast.js` supplies the robed audience to `aulan`. Trailer 2 keeps its original workers.
+- In `film/projects.js` Ville passes the tankers and jumps the tractor blockade
+  on the divided motorway. The jump, the traffic across the median and the engine follow `jumpClock` in `film/edit.js`,
+  which slows to about a third in the air. The Radio Gupi mast rises over flooded Hammars. `film/scenes_road.js` adds the winter snowplough, the wheel coming off at
+  Hax and the midnight refuel at Snigel. `film/scenes_world.js` adds the house at dawn.
+  `film/scenes_gta.js` stages the harbour flyby and lighthouse. `film/scenes_gta2.js` stages the
   jetty deal, phone call and Kervo prison yard. `film/spectacle.js` adds the takeoff at Hindhår International.
+- `film/emsalo.js` films the game's own cabin place on Emsalö (`src/world/cabin/`): the jetty, the moored boat and
+  Sköldvik across the strait at sunset. `main.js` builds it for the `boat` shot only.
+- For the refinery aerial, `main.js` loads Nightfall on demand and renders its `plant` camera range directly
+  from `../nightfall/plan.js`. It releases the refinery when the shot ends. The intro uses its own sound mix.
 - `film/mix.js` and `film/vehiclesound.js` mix the winter diesel, the local Journey recording (or `film/negative.mp3`),
   and subtle background engine audio reused from `public/audio/` (Supra exterior bank with shift pops, Volvo D24 van/truck
   diesel, BMW M5 V8) plus synthesised hatch, train, twin-prop and jet takeoff cues.

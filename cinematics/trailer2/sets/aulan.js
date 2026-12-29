@@ -69,19 +69,7 @@ const seat = mould((g) => {
   }
 })
 
-export function aulan() {
-  const set = stage(0x1a130e, 0.012)
-  const { world: p } = set
-  Object.assign(set, { middle: V(0, 2.6, 0), ambient: 0.85, exposure: 1.25, bloom: 0.16, corners: 1, live: true })
-  hall(p)
-  const seats = range(ROWS * SIDE * 2, (i) => [i % (SIDE * 2), Math.floor(i / (SIDE * 2))])
-  seat(p, seats.length, (o, n) => {
-    const [i, j] = seats[n]
-    o.position.set(seatX(i), floor(j), rowZ(j))
-  })
-  // everybody but one
-  const folk = seats.filter(([i, j]) => !(j === 0 && i === free)), rand = rng(7)
-  const each = folk.map(() => [rand(), rand(), rand(), rand()])
+function workers(p, count) {
   const skinTone = finish(0xb08a72, 0.7), white = finish(0xf2eee4, 0.25), pupil = finish(0x0c0908, 0.15), band = finish(0xd9d6a0, 0.35, 0.1)
   const bodies = mould((g) => {
     const t = lathe(g, overall, 0, 0, 0, [[0.17, 0.46], [0.19, 0.6], [0.18, 0.8], [0.215, 0.98], [0.205, 1.08], [0.13, 1.16], [0.066, 1.2]], 36)
@@ -89,7 +77,7 @@ export function aulan() {
     lathe(g, band, 0, 0, 0, [[0.196, 0.83], [0.2, 0.88]], 36).scale.z = 0.64
     drum(g, skinTone, 0, 1.22, 0, 0.055, 0.1)
     for (const s of [-1, 1]) tube(g, overall, 0.055, [s * 0.2, 1.08, 0], [s * 0.255, 0.86, -0.02], [s * 0.2, 0.7, -0.14], [s * 0.1, 0.64, -0.24])
-  })(p, folk.length, () => {})
+  })(p, count, () => {})
   // (a head looks along -z; under the helmet there is a face, but no more than that)
   const heads = mould((g) => {
     oval(g, skinTone, 0, 0.09, 0, 0.078, 0.112, 0.092)
@@ -104,7 +92,24 @@ export function aulan() {
     const hat = form(g, crown, shell(0xeeece2, 0.12), 0, 0.158, -0.002)
     hat.rotation.y = PI
     hat.scale.setScalar(0.95)
-  })(p, folk.length, () => {})
+  })(p, count, () => {})
+  return { bodies, heads }
+}
+
+export function aulan(audience = workers) {
+  const set = stage(0x1a130e, 0.012)
+  const { world: p } = set
+  Object.assign(set, { middle: V(0, 2.6, 0), ambient: 0.85, exposure: 1.25, bloom: 0.16, corners: 1, live: true })
+  hall(p)
+  const seats = range(ROWS * SIDE * 2, (i) => [i % (SIDE * 2), Math.floor(i / (SIDE * 2))])
+  seat(p, seats.length, (o, n) => {
+    const [i, j] = seats[n]
+    o.position.set(seatX(i), floor(j), rowZ(j))
+  })
+  // everybody but one
+  const folk = seats.filter(([i, j]) => !(j === 0 && i === free)), rand = rng(7)
+  const each = folk.map(() => [rand(), rand(), rand(), rand()])
+  const { bodies, heads } = audience(p, folk.length)
 
   // the free seat: a helmet waits on it, a sign, and the glass on the arm
   const fx = seatX(free), fz = rowZ(0)

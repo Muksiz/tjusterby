@@ -44,19 +44,19 @@ export function family(scene, paper) {
     edge: V(.19 * s, 0, -.12),
   }))
   return (cam, id, u) => {
-    group.visible = id === 'offer' || id === 'gift' || id === 'council'
+    group.visible = id === 'offer' || id === 'council'
     paper.position.set(0, .003, 0)
     paper.rotation.x = 0
     if (!group.visible) return
-    const gift = id === 'gift', meeting = id === 'council'
+    const meeting = id === 'council'
     seated.visible = meeting
     brothers[1].visible = !meeting
     for (const a of arms) a.upper.visible = a.fore.visible = a.hand.visible = !meeting
     seated.userData.hood.rotation.x = .33 * Math.sin(Math.PI * u)
-    // In `offer` the leader brings the note forward; in `gift` he lowers it onto the table and eases back.
-    const extend = gift ? 1 : smooth(u, .08, .82)
-    const setDown = gift ? smooth(u, .05, .62) : 0
-    const release = gift ? smooth(u, .48, .94) : 0
+    // One uninterrupted move from the three hoods to the note on the table.
+    const extend = smooth(u, .05, .49)
+    const setDown = smooth(u, .55, .84)
+    const release = smooth(u, .81, .99)
     paper.position.set(0, .42 - .15 * extend - .267 * setDown, -.53 + .42 * extend + .11 * setDown)
     paper.rotation.x = .52 - .22 * extend - .30 * setDown
     paper.updateMatrix()
@@ -75,7 +75,10 @@ export function family(scene, paper) {
       robe.userData.hood.rotation.y = (1 - i) * (meeting ? .62 * smooth(u, .19, .64) : .24)
     }
     if (meeting) shot(cam, [-.62 + u, .35, 1.3 - .52 * u], [0, .58, -.8], 44)
-    else if (gift) shot(cam, [.08 * (1 - u), .82 - .22 * u, .72 - .42 * u], [0, paper.position.y, paper.position.z], 42)
-    else shot(cam, [0, .74, .96 - .16 * u], [0, .62 - .35 * extend, -.66 + .52 * extend], 45)
+    else {
+      const push = smooth(u, .18, 1)
+      shot(cam, [0, .74 - .14 * push, .96 - .66 * push],
+        [0, paper.position.y + .2 * (1 - extend), paper.position.z - .13 * (1 - extend)], 45 - 3 * push)
+    }
   }
 }

@@ -2,6 +2,8 @@
 // and Så funkar ett raffinaderi, lit and posed for reel.js.
 import { batch } from '../../arkivet-lib/model.js'
 import { T, shot, mix } from '../../trailer/art/workshop.js'
+import { mould } from '../../trailer2/art/many.js'
+import { robeMesh } from '../../under-the-refinery/cult.js'
 import { ceremony } from '../../under-the-refinery/career.js'
 import { buildAbyss, greatDrop } from '../../under-the-refinery/abyss.js'
 import { createBensa } from '../../bensas-day/bensa.js'
@@ -9,6 +11,25 @@ import { buildBasket, buildConsole } from '../../bensas-day/sets.js'
 import { table, TOWER, ways } from '../../how-a-refinery-works/table.js'
 import { drop, speedOf } from '../../how-a-refinery-works/drop.js'
 import { floors, ink } from '../../how-a-refinery-works/plan.js'
+
+// Fit the same anonymous robes as the council to the hall's seated poses.
+// The aisle camera turns each hood independently of its shoulders.
+export function congregation(p, count) {
+  // Cool spill from the back of the hall gives the dark hoods a rim as they turn.
+  const spill = new T.DirectionalLight(0xb9cafa, 1.8)
+  spill.position.set(-2, 4, 5)
+  p.add(spill)
+  const robe = robeMesh({ empty: true })
+  const hood = robe.userData.hood
+  hood.removeFromParent()
+  const cast = (part, neck) => mould(g => {
+    part.rotation.y = Math.PI
+    part.scale.setScalar(.81)
+    part.position.set(0, neck, 0)
+    g.add(part)
+  })(p, count, () => {})
+  return { bodies: cast(robe, 0), heads: cast(hood, -.04) }
+}
 
 export function winner(scene) {
   const award = ceremony(() => scene)

@@ -1,11 +1,9 @@
-// The house and underwater scenes for the opening montage.
+// The house and pool scenes for the opening montage.
 // - `homeDawn`: Cozy sunlit dawn in the player's house (sleeping dog, red book, blue Supra outside)
 // - `simhallRooms`: Rapid 3-room match cut through Borgå simhall's Kupolen, jellyfish hall & Frutiger Aero pool
-// - `sunkenSupra`: Deadpan underwater shot of the baby-blue Supra on Borgå å's riverbed with headlights on
-import { T, PI, tau, node, form, slab, drum, oval, rod, tube, finish, lit, mist, motes, instances, light, shot, range, mix, sin, cos } from '../../trailer/art/workshop.js'
+import { T, PI, tau, node, form, slab, drum, oval, rod, finish, lit, motes, instances, light, shot, range, mix, sin, cos } from '../../trailer/art/workshop.js'
 import { forFilm } from '../../trailer/art/gameModel.js'
 import { supraCar } from '../../../src/assets/vehicles/supra.js'
-import { perch } from '../../trailer/art/shore.js'
 import { spruceGeometry, conifer } from '../../trailer/art/trees.js'
 import { contact } from './shadow.js'
 
@@ -188,93 +186,5 @@ export function simhallRooms(scene, { key, sky, rim }) {
       bubbles.forEach(({ b, y0, phase }) => { b.position.y = y0 + .55 * sin(t * 2.1 + phase) })
       shot(cam, [mix(-4.5, 4.5, k), mix(1.9, 3.1, k), mix(7.8, 3.2, k)], [0, 3.2, -8], 56)
     }
-  }
-}
-
-// Submerged Supra at the Bottom of Borgå å — Deadpan Underwater Cutaway
-export function sunkenSupra(scene, { random, key, sky, rim }) {
-  scene.background = new T.Color(0x0b3a4a)
-  scene.fog = new T.FogExp2(0x0d4454, .036)
-  key.color.setHex(0x88f4e8)
-  key.intensity = 1.65
-  key.position.set(8, 28, 6)
-  rim.color.setHex(0x44b8d8)
-  rim.intensity = 1.4
-  sky.intensity = .95
-
-  // Sandy riverbed with boulders, swaying river weeds & rippling surface sunbeams overhead.
-  slab(scene, finish(0x5e756c, .95), 0, -.15, 0, 140, .3, 140)
-  for (let i = 0; i < 18; i++) {
-    let bx = (random() - .5) * 26, bz = (random() - .5) * 22
-    if (bx > -.5 && bz > .5) bz = -Math.abs(bz) - 2.5
-    const r = form(scene, new T.IcosahedronGeometry(.45 + (i % 4) * .25, 1), finish(0x445a56, .95), bx, .05, bz)
-    r.scale.set(1.4, .65, 1.1)
-  }
-  const weeds = range(30, i => {
-    let wx = (random() - .5) * 22, wz = (random() - .5) * 18
-    // Keep foreground camera sightline to the submerged Supra completely unobstructed.
-    if (wx > -1 && wz > .2) wz = -Math.abs(wz) - 3.2
-    if (Math.hypot(wx, wz) < 3.6) wx -= 4.8
-    const w = node(scene, wx, 0, wz)
-    tube(w, finish(0x285c48, .85), .07, [0, 0, 0], [.18, 1.3, .08], [-.14, 2.7 + (i % 3) * .6, -.1])
-    return { w, phase: i * .7 }
-  })
-  // Diagonal underwater sunbeams streaming down from the river surface.
-  const rayMat = new T.MeshBasicMaterial({ color: 0x8ef6ff, transparent: true, opacity: .14, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending })
-  const rays = range(7, i => {
-    const r = form(scene, new T.PlaneGeometry(1.8 + (i % 3) * .7, 18), rayMat, (i - 3) * 2.6, 8, -3 - (i % 3) * 2)
-    r.rotation.z = -.22
-    return r
-  })
-
-  // The player's actual baby-blue Toyota GR Supra resting calmly on the riverbed, headlights STILL ON!
-  const carData = supraCar()
-  const { exterior, flare, damageMeshes } = carData.userData
-  for (const sp of flare) sp.removeFromParent()
-  const supra = forFilm(exterior)
-  damageMeshes[4].material = lit(0xd8fbff, 3.5)
-  supra.position.set(0, .02, 0)
-  supra.rotation.set(.04, -.28, -.06) // Settled slightly tilted in the river silt.
-  scene.add(supra)
-  contact(supra, 0, .02, 0, 5.8, 2.8)
-  // Blazing volumetric underwater headlight cones slicing through the murky river!
-  for (const s of [-1, 1]) {
-    const halo = mist(supra, 0x9ef6ff, 2.25, .62, s * .68, 1.6, 1.1, .82)
-    halo.material.blending = T.AdditiveBlending
-    const cone = form(supra, new T.ConeGeometry(1.35, 8.5, 20, 1, true).rotateZ(PI / 2), new T.MeshBasicMaterial({ color: 0x9ef8ff, transparent: true, opacity: .18, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }), 6.4, .58, s * .72)
-    cone.renderOrder = 2
-  }
-  light(supra, 0x92f4ff, 36, 4.8, .9, 0)
-
-  // Curious perch swimming right past the Supra's windscreen!
-  const fishList = range(6, i => {
-    const holder = node(scene)
-    const f = perch(holder)
-    holder.scale.setScalar(.75 + (i % 3) * .28)
-    return { holder, ...f, i }
-  })
-  // Steady stream of air bubbles rising from the Supra's grille & cabin!
-  const bubbles = motes(scene, 0xc8ffff, .085, 160, (i, t) => [
-    ((i * .83) % 3.4) - 1.5 + .18 * sin(t * 3 + i),
-    .6 + ((i * .47 + t * 1.8) % 7.5),
-    ((i * .67) % 2.0) - 1.0 + .15 * cos(t * 2.5 + i),
-  ])
-
-  return (cam, _id, u, t) => {
-    bubbles(t)
-    weeds.forEach(({ w, phase }) => { w.rotation.z = .12 * sin(t * 1.6 + phase) })
-    rays.forEach((r, i) => { r.position.x = (i - 3) * 2.6 + .6 * sin(t * .7 + i) })
-    fishList.forEach(({ holder, fish, move, i }) => {
-      move(t * .32 + i, 0)
-      fish.position.set(0, 0, 0)
-      // Hero perch glides calmly right across the Supra's windscreen in the foreground!
-      const fx = i === 0 ? mix(-1.4, 3.6, u) : mix(-5, 6, ((u + i * .19) % 1))
-      const fy = i === 0 ? 1.42 + .14 * sin(t * 3) : 1.1 + (i % 4) * .75 + .2 * sin(t * 2 + i)
-      const fz = i === 0 ? 1.85 : (i % 2 ? 2.4 : -2.6) + .5 * sin(t + i)
-      holder.position.set(fx, fy, fz)
-      holder.rotation.y = i % 2 === 0 ? 0 : PI
-    })
-    // Slow, deadpan drift across the sunken Supra's glowing nose & windscreen.
-    shot(cam, [mix(6.4, 4.8, u), mix(1.45, 2.05, u), mix(4.6, 5.8, u)], [.4, .82, 0], 42, .015 * sin(t * 1.4))
   }
 }

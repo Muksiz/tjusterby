@@ -5,6 +5,10 @@ import { TITLE_CARDS } from './titles.js'
 
 const ink = '#191927'
 const ease = x => Math.min(1, Math.max(0, x)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, x)))
+// Every credit shows what was done first and, after a short beat, who did it. Both leave together.
+const leave = u => ease((1 - u) * 7)
+const roleAlpha = u => ease(u * 7) * leave(u)
+const nameAlpha = u => ease((u - .22) / .12) * leave(u)
 const path = (g, d, colour) => {
   g.fillStyle = colour
   g.fill(new Path2D(d))
@@ -39,34 +43,15 @@ function lettering(g, text, x, y, size, colour, script = false, glow = null) {
 }
 
 // Side elevation of a coupled two-car TR Sm3 Pendolino high-speed train
-// (trailing pantograph car `vagnp` + bellows gangway + aerodynamic `lok` driving nose),
-// running on a ballasted sleeper track beneath an overhead catenary wire.
+// (trailing car + bellows gangway + aerodynamic `lok` driving nose) on a ballasted sleeper track.
+// The trailing car and the track run out of the frame on the left.
 function trSm3(g, t) {
-  // Trailing passenger carriage (left, x = -20..268) + sleek leading Pendolino nose (right, x = 294..788).
-  path(g, 'M-20 342 V210 H260 Q268 210 268 220 V342 Z', '#fff')
+  // Trailing passenger carriage (left, to x = 268) + sleek leading Pendolino nose (right, x = 294..788).
+  path(g, 'M-160 342 V210 H260 Q268 210 268 220 V342 Z', '#fff')
   path(g, 'M294 342 V220 Q294 210 306 210 H584 Q634 210 682 246 L776 304 Q792 316 786 334 Q782 344 762 344 H294 Z', '#fff')
   // Slight recessed articulated gangway bellows coupling the two cars.
   path(g, 'M264 224 H298 V336 H264 Z', '#fff')
   return () => {
-    // Overhead catenary contact wire, messenger wire & vertical droppers spanning the frame.
-    g.strokeStyle = 'rgba(255,222,190,.65)'
-    g.lineWidth = 2.6
-    g.beginPath()
-    g.moveTo(-40, 118); g.lineTo(840, 118)
-    g.moveTo(-40, 88); g.quadraticCurveTo(400, 110, 840, 88)
-    for (let x = 20; x <= 780; x += 95) {
-      const sag = 88 + 16 * (1 - ((x - 400) / 420) ** 2)
-      g.moveTo(x, sag); g.lineTo(x, 118)
-    }
-    g.stroke()
-    // Raised single-arm Z-pantograph mounted on the trailing `vagnp` roof (authentic to src/assets/vehicles/train.js).
-    g.strokeStyle = '#ffddb8'
-    g.lineWidth = 4.6
-    g.lineJoin = 'round'
-    g.lineCap = 'round'
-    g.stroke(new Path2D('M102 208 H172 M146 208 L92 162 L176 122 M144 120 H212'))
-    // Roof equipment pods / HVAC fairing.
-    path(g, 'M22 198 H76 V210 H22 Z M354 198 H468 V210 H354 Z', '#6b6496')
     // Dark corrugated accordion bellows joint between the two coupled cars!
     path(g, 'M268 214 H294 V342 H268 Z', ink)
     g.strokeStyle = '#6c6892'
@@ -75,13 +60,13 @@ function trSm3(g, t) {
       g.beginPath(); g.moveTo(x, 220); g.lineTo(x, 336); g.stroke()
     }
     // Signature TR green lower livery stripe running continuously across both cars and sweeping up into the nose.
-    path(g, 'M-20 298 H268 V316 H-20 Z', '#3aa856')
+    path(g, 'M-160 298 H268 V316 H-160 Z', '#3aa856')
     path(g, 'M294 298 H644 L692 268 L710 280 L656 316 H294 Z', '#3aa856')
     // Continuous dark horizontal passenger window ribbon with crisp thin mullions (not boxy car windows!).
-    path(g, 'M-16 234 H254 V274 H-16 Z', ink)
+    path(g, 'M-160 234 H254 V274 H-160 Z', ink)
     path(g, 'M308 234 H612 V274 H308 Z', ink)
     g.fillStyle = '#9b8cc2'
-    for (const mx of [48, 114, 180, 366, 424, 482, 540]) g.fillRect(mx, 234, 4.5, 40)
+    for (const mx of [-84, -18, 48, 114, 180, 366, 424, 482, 540]) g.fillRect(mx, 234, 4.5, 40)
     // Flush raked aerodynamic cab windscreen & side cab door window.
     path(g, 'M628 234 L718 282 L658 282 L620 242 Z', ink)
     // Passenger entry door seams.
@@ -107,11 +92,11 @@ function trSm3(g, t) {
       }
     }
     // Continuous steel railhead & repeating railway sleepers scrolling rapidly beneath the wheels!
-    path(g, 'M-40 370 H840 V376 H-40 Z', '#b4aed4')
-    path(g, 'M-40 376 H840 V384 H-40 Z', '#383458')
+    path(g, 'M-160 370 H960 V376 H-160 Z', '#b4aed4')
+    path(g, 'M-160 376 H960 V384 H-160 Z', '#383458')
     const shift = (t * 210) % 28
     g.fillStyle = '#736c9c'
-    for (let sx = -40 - shift; sx < 840; sx += 28) {
+    for (let sx = -160 - shift; sx < 960; sx += 28) {
       g.fillRect(sx, 376, 13, 8)
     }
   }
@@ -206,31 +191,6 @@ function store(g) {
   }
 }
 
-function vinyl(g, t) {
-  circle(g, 400, 250, 246, '#fff')
-  return () => {
-    g.save()
-    g.translate(400, 250)
-    g.rotate(t * 3.49)
-    for (let r = 93; r < 245; r += 6) {
-      g.strokeStyle = r % 4 === 1 ? '#17152675' : '#fff3ce47'
-      g.lineWidth = 2
-      g.beginPath()
-      g.arc(0, 0, r, 0, Math.PI * 2)
-      g.stroke()
-    }
-    circle(g, 0, 0, 86, '#ef856f')
-    circle(g, 0, 0, 12, ink)
-    lettering(g, '33', 0, -42, 24, ink)
-    lettering(g, 'A', 0, 47, 28, ink)
-    g.restore()
-    path(g, 'M671 72 L697 83 601 328 581 322Z', '#d2cacb')
-    path(g, 'M575 300 L614 316 593 377 548 361Z', ink)
-    circle(g, 683, 78, 35, '#f2b378')
-    circle(g, 683, 78, 23, ink)
-  }
-}
-
 function atlas(g, t) {
   path(g, 'M32 113 L257 45 515 114 758 48 V381 L515 451 257 386 32 457Z', '#fff')
   return () => {
@@ -250,10 +210,9 @@ function atlas(g, t) {
 }
 
 const portraits = {
-  instrumental: [vinyl, 'Musik', 'Sound', -1, '#a74597', '#ffc089'],
-  record: [vinyl, 'Musik', 'Journey', -1, '#a74597', '#ffc089'],
   erik: [atlas, 'Karta', 'Erik', 1, '#31768f', '#ffec9e'],
-  edvin: [trSm3, 'Fordon', 'Edvin', 1, '#7869c6', '#ffb887'],
+  // The train is as wide as the frame, with the lettering above its roof.
+  edvin: [trSm3, 'Fordon', 'Edvin', 1, '#7869c6', '#ffb887', { zoom: 1.42, x: -186, y: 47, text: -200 }],
   gpt: [cinema, 'Film', 'GPT', -1, '#684ea8', '#ffcf98'],
   jerry: [signal, 'Trafik', 'Jerry', -1, '#429597', '#ffdc94'],
   jani: [store, 'Berättelse', 'Jani', 1, '#c45383', '#ffcc84'],
@@ -298,7 +257,7 @@ function tinted(frame, mid, light, t) {
   return plate.canvas
 }
 
-function portrait(g, frame, u, t, [mask, label, name, side, mid, light]) {
+function portrait(g, frame, u, t, [mask, label, name, side, mid, light, { zoom = 1, x: dx = 0, y: dy = 0, text = 0 } = {}]) {
   stencil ??= Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }).getContext('2d')
   const sg = stencil
   sg.save()
@@ -309,8 +268,8 @@ function portrait(g, frame, u, t, [mask, label, name, side, mid, light]) {
   sg.fillStyle = ink
   sg.fillRect(-640, -360, 1280, 720)
   sg.save()
-  const scale = .97 + .10 * u
-  sg.translate(side * (206 - 39 * u), 17)
+  const scale = zoom * (.97 + .10 * u)
+  sg.translate(side * (206 - 39 * u) + dx, 17 + dy)
   sg.rotate(side * (.036 - .083 * u))
   sg.scale(scale, scale)
   sg.translate(-400, -250)
@@ -318,18 +277,17 @@ function portrait(g, frame, u, t, [mask, label, name, side, mid, light]) {
   sg.globalCompositeOperation = 'destination-out'
   const detail = mask(sg, t)
   sg.globalCompositeOperation = 'destination-over'
-  sg.drawImage(tinted(frame, mid, light, t), -82 + u * 56, -10, 952, 536)
+  // A zoomed stencil shows more of its field at the sides, so its footage reaches further out.
+  const [wide, high] = zoom > 1 ? [1088, 612] : [952, 536]
+  sg.drawImage(tinted(frame, mid, light, t), 394 - wide / 2 + u * 56, 258 - high / 2, wide, high)
   sg.globalCompositeOperation = 'source-over'
   detail()
   sg.restore()
   const x = -side * (431 - 10 * u)
-  sg.globalAlpha = ease(u * 7) * ease((1 - u) * 7)
-  lettering(sg, label, x, 11, 48, light, true, light)
-  lettering(sg, name, x, 88, 92, '#fff8ee')
-  if (mask === vinyl && name === 'Journey') {
-    lettering(sg, 'Separate Ways', x, 161, 36, '#fff8ee')
-    lettering(sg, '(Worlds Apart)', x, 196, 30, '#fff8ee')
-  }
+  sg.globalAlpha = roleAlpha(u)
+  lettering(sg, label, x, 11 + text, 48, light, true, light)
+  sg.globalAlpha = nameAlpha(u)
+  lettering(sg, name, x, 88 + text, 92, '#fff8ee')
   sg.globalAlpha = 1
   sg.restore()
 
@@ -444,8 +402,9 @@ function claudeOverlay(g, u, t) {
     g.fillRect(-640, -360, 1280, 720)
   }
   const x = -390 + 22 * u, y = -98
-  g.globalAlpha = ease(u * 7) * ease((1 - u) * 7)
+  g.globalAlpha = roleAlpha(u)
   lettering(g, 'Ett spel av', x, y - 54, 46, '#ffb391', true)
+  g.globalAlpha = nameAlpha(u)
   lettering(g, 'Claude', x, y + 28, 92, '#fff7ed')
   g.globalAlpha = 1
 }
@@ -479,16 +438,15 @@ function geminiOverlay(g, u) {
   g.fillStyle = grad
   g.fillRect(-640, -360, 1280, 720)
   const x = 404 - 18 * u, y = 14
-  // Quick "Googol" fade right before / above Gemini locks in.
-  const googolAlpha = ease((u - .04) / .1) * ease((.44 - u) / .16)
+  // After the role, a quick "Googol" stands in the name's place before Gemini locks in.
+  const googolAlpha = ease((u - .20) / .08) * ease((.50 - u) / .14)
   if (googolAlpha > 0) {
     g.globalAlpha = googolAlpha
     googolMark(g, x, y + 31, 86)
   }
-  const labelAlpha = ease(u * 7) * ease((1 - u) * 7)
-  g.globalAlpha = labelAlpha
+  g.globalAlpha = roleAlpha(u)
   lettering(g, 'Kod', x, y - 51, 46, '#ff9792', true)
-  const geminiAlpha = ease((u - .26) / .14) * ease((1 - u) * 7)
+  const geminiAlpha = ease((u - .36) / .12) * leave(u)
   if (geminiAlpha > 0) {
     g.globalAlpha = geminiAlpha
     lettering(g, 'Gemini', x, y + 31, 90, '#fff7ed')
