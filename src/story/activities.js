@@ -13,6 +13,7 @@ import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { CONTROL } from '../world/oil/oilground.js'
 import { HALL } from '../world/oil/oilcult.js'
 import { DRUMS_AT, LANE, LIFT, RACE, SPEAKER } from '../world/oil/oilside.js'
+import { BACK_BOARD, FORK_AT, PARKOUR, POOL_AT } from '../world/oil/oilside2.js'
 import { ROOMS as HALLS, SPIRAL } from '../world/bath/bathplan.js'
 import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
 import { bensaAt, hasPhotos, isHome } from './bensa.js'
@@ -44,10 +45,14 @@ function nasteAt(M) {
 const NEW = {
   loppet: 'Ta en cykel och följ kritpilarna',
   genvagen: 'Åk fatet under röret från facklans topp', bowling: 'Rulla fat mot koner', cisternerna: 'Tryck på högtalaren och lyssna',
+  backprov: 'Backa in en tankbil i rutan', rorhopp: 'Spring över rören utan att nudda marken',
+  biljard: 'Sänk alla kulor på så få slag som möjligt', truckprov: 'Flytta pallarna till rätt rutor med trucken',
 }
 const SIDE_AT = {
   loppet: () => spot(RACE[0], 'Kritstrecket vid gamla delen'), genvagen: () => spot(LIFT, 'Facklan'), bowling: () => spot(LANE, 'Bowlingbanan'),
   cisternerna: K => K.heard || K.tune ? spot(DRUMS_AT[0], 'Cisternparken') : spot(SPEAKER, 'Högtalare 4'),
+  backprov: () => spot(BACK_BOARD, 'Lastbilsparkeringen'), rorhopp: () => spot(PARKOUR[0], 'Rörbron'),
+  biljard: () => spot(POOL_AT, 'Lunchgalleriet'), truckprov: () => spot(FORK_AT, 'Utrustningsförrådet'),
 }
 function refinery(S) {
   const M = S.missions.naste, K = M.side, out = [{ id: 'naste', kind: 'main', title: MISSIONS.naste.title, text: M.done ? overText(M) : nasteGoal(M), progress: '', done: M.done, ...nasteAt(M) }]

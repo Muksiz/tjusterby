@@ -4,11 +4,13 @@
 import { LANE, RACE } from '../world/oil/oilside.js'
 import { BUMPS, HEAP, JOINT, LEAN, PUSH, TUB, TUB_START, gather, rideCurve } from '../world/oil/oiltub.js'
 import { hill, lift } from '../world/oil/oilground.js'
+import { BACKERS, FORK_TIMES, PARKOUR_TIMES, POOL_SCORES } from './sidegames.js'
 
 const { sin, cos, tan, abs, hypot, min, max, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 export const freshSide = () => ({
   race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
+  back: 0, parkour: 0, pool: 0, fork: 0,
 })
 const num = v => Number.isFinite(+v) && +v > 0 ? +v : 0
 // a kept one made whole (what an old save has of side missions that are no more is dropped: the films of Arkivet 1975 and the boxes of papers before them, the coffee, the flare's valves, the birds, the sauna in cistern 35, the safety violations)
@@ -17,6 +19,7 @@ export function restoreSide(o) {
   return {
     race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
     tune: !!o.tune, heard: !!o.heard,
+    back: num(o.back), parkour: num(o.parkour), pool: num(o.pool), fork: num(o.fork),
   }
 }
 export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 600)}:${String(floor(c / 10) % 60).padStart(2, '0')},${c % 10}` }
@@ -250,7 +253,7 @@ export function createDrums(on) {
 }
 
 // ---------- the list of them ----------
-// all four, each { id, met: whether the player has come across it, title, text: where to go next, done: completed once, for
+// all eight, each { id, met: whether the player has come across it, title, text: where to go next, done: completed once, for
 // good: a game played to its end, however it went (the best score changes nothing) }
 export function sideOf(K) {
   const o = [], add = (id, met, title, text, done) => o.push({ id, met: !!met, title, text, done: !!done })
@@ -258,5 +261,9 @@ export function sideOf(K) {
   add('genvagen', K.ride || K.clean, 'Genvägen ner', `${K.clean ? 'Hela vägen utan en smäll' : 'Kom ner utan att slå i en enda ventil'}${K.ride ? `. Bästa tid ${clock(K.ride)}` : ''}`, K.ride || K.clean)
   add('bowling', K.bowl, 'Nattskiftets bowling', `Bäst ${K.bowl} poäng. Siv har ${BOWLERS[0].points}`, K.bowl)
   add('cisternerna', K.heard || K.tune, 'Cisternerna', K.tune ? '' : 'Spela högtalarens melodi på de sex cisternerna', K.tune)
+  add('backprov', K.back, 'Backprovet', `Bästa tid ${clock(K.back)}. Siv har ${clock(BACKERS[0].time)}`, K.back)
+  add('rorhopp', K.parkour, 'Rörhoppet', `Bästa tid ${clock(K.parkour)}. Siv har ${clock(PARKOUR_TIMES[0].time)}`, K.parkour)
+  add('biljard', K.pool, 'Lunchbiljard', `Bäst ${K.pool} slag. Siv har ${POOL_SCORES[0].shots}`, K.pool)
+  add('truckprov', K.fork, 'Truckkörkortet', `Bästa tid ${clock(K.fork)}. Siv har ${clock(FORK_TIMES[0].time)}`, K.fork)
   return o
 }

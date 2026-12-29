@@ -161,11 +161,12 @@ function forklift(s, x, z, a) {
     for (const e of [-1, 1]) { for (const [z0, z1] of [[.55, .4], [-1.05, -.9]]) s.bar(e * .48, .8, z0, e * .48, 2.15, z1, .07, I.black); s.bar(e * .48, 2.15, -.95, e * .48, 2.15, .45, .07, I.black); s.bar(e * .3, .1, .82, e * .3, 2.6, .82, .1, I.dark, { h: .14 }); s.rbox(e * .24, .1, 1.45, .12, .045, 1.15, .01, I.steel, { n: 1 }); s.rbox(e * .24, .1, .92, .12, .6, .05, .01, I.steel, { n: 1 }); for (const [t, r] of [[.4, .28], [-.9, .24]]) s.lathe(e * .5, r, t, [[0, -.09], [r, -.09], [r, .09], [0, .09]], I.black, { axis: 'x', seg: 18 }); s.lathe(e * .4, 1.98, .5, [[.07, 0], [.08, .04], [0, .02]], I.lamp, { axis: 'z', seg: 12 }) }
     for (let k = 0; k < 6; k++) s.bar(-.46, 2.17, -.85 + k * .22, .46, 2.17, -.85 + k * .22, .035, I.black); for (const v of [.3, 1.5, 2.55]) s.bar(-.35, v, .82, .35, v, .82, .08, I.dark); s.lathe(0, 2.2, -.8, [[.06, 0], [.06, .1], [0, .12]], LED[2], { seg: 10 }); s.soft(0, 0, 0, 1.6, 3, { k: .55, r: .35 }); s.wall(0, -.1, 1.15, 2, 0, 2.2) })
 }
-function store(s, q, rnd) {
+function store(s, q, rnd, story = false) {
   const { w, d } = q, W = w / 2, D = d / 2, y = .15
   // racks in rows across it, an aisle along the front
   for (let k = 0; k < 9; k++) { const x = -W + 2.2 + k * 4.6; if (Math.abs(x) < 1.2) continue; racking(s, x, -2.4, 1, 4, k * 2); s.sign(String.fromCharCode(65 + k), x, y + 4.6, 3.14, .8, .8, 0, WARN) } for (const v of [4.2, 4.5]) s.box(-3, y + .009, v, w - 12, .004, .1, I.yellow)
-  forklift(s, -18, 6.4, 1); pallet(s, -15.7, y + .1, 6.4); crate(s, -15.7, y + .23, 6.4, 1, .8, .7); forklift(s, 1, -5.2, 0); s.spot('forklift', -18.2, y, 4.9, 'Tuta', 1.8)
+  if (!story) { forklift(s, -18, 6.4, 1); pallet(s, -15.7, y + .1, 6.4); crate(s, -15.7, y + .23, 6.4, 1, .8, .7); s.spot('forklift', -18.2, y, 4.9, 'Tuta', 1.8) }
+  forklift(s, 1, -5.2, 0)
   for (let k = 0; k < 3; k++) { pallet(s, -8 + k * 1.7, y, 7.6); crate(s, -8 + k * 1.7, y + .125, 7.6, 1.1, .7 + k * .25, .75) } for (let k = 0; k < 3; k++) s.wall(-8 + k * 1.7, 7.6, 1.2, .85, y, y + .825 + k * .25); for (let k = 0; k < 5; k++) drum(s, 5.6 + k * .7, 8.4, [I.green, I.blue, I.red][k % 3])
   // the storeman's counter: whatever one wants must be signed for
   s.rbox(20.5, y, 1.2, 6, 1.02, .7, .03, I.slats, { n: 1 }); s.rbox(20.5, y + 1.02, 1.2, 6.2, .05, .85, .015, I.birch, { n: 1 }); s.wall(20.5, 1.2, 6, .8, y, y + 1.1); s.soft(20.5, y, 1.2, 6.4, 1.3, { k: .5, r: .3 }); s.at(20.5, y + 1.07, 1.15, 2, () => { monitor(s, .6, 0, 0, 0, 'sheet'); typing(s, .6, 0, .24, 0); s.lathe(-1, 0, 0, [[.07, 0], [.07, .01], [.05, .05], [.012, .06], [0, .08]], I.brass, { seg: 14 }) }); s.screen('page0', 20.4, y + 1.076, 1.4, .3, .42, .1, Math.PI / 2 - .001); s.sign('UTLÄMNING', 20.5, y + 2.9, 1.5, 5, .45, 0, { ...TAG, double: true }); for (const e of [-2.4, 2.4]) s.bar(20.5 + e, y + 3.1, 1.48, 20.5 + e, y + 9, 1.48, .015, I.black)
@@ -206,11 +207,11 @@ function outpost(s, q, rnd, id) {
 
 const GATES = { 4: [[-9, true], [9, false]], 5: [[-11.2, false], [-3, false], [5.4, true]], 8: [[-13.2, true], [13.2, false]], 9: [[-7.2, true], [4.4, false]] }
 const INNER = { workshop: { inner: I.wall, low: I.sage }, fire: { inner: I.wall, low: I.clay, floor: I.floor }, hall: { inner: I.wall, low: I.navy }, substation: { inner: I.wall }, hut: { inner: I.sand } }
-export function sheds(s, rnd) {
+export function sheds(s, rnd, story = false) {
   for (const q of SHEDS) {
     const at = fn => s.at(q.x, 0, q.z, q.flip ? 2 : 0, fn)
     s.chunk(`house${q.i}`); at(() => { hull(s, q, { gates: GATES[q.i], ...INNER[q.kind] }); if (q.kind === 'substation') for (let k = 0; k < 2; k++) yard(s, -4 + k * 6.4, q.d / 2) })
-    s.chunk(`inside${q.i}`, { near: 70 }); at(() => { if (q.i === 4) workshop(s, q, rnd); else if (q.i === 5) fire(s, q, rnd); else if (q.i === 8) store(s, q, rnd); else if (q.i === 9) forge(s, q, rnd); else if (q.kind === 'hut') outpost(s, q, rnd, q.i === 10 ? 'norr' : 'syd'); else switchgear(s, q) })
+    s.chunk(`inside${q.i}`, { near: 70 }); at(() => { if (q.i === 4) workshop(s, q, rnd); else if (q.i === 5) fire(s, q, rnd); else if (q.i === 8) store(s, q, rnd, story); else if (q.i === 9) forge(s, q, rnd); else if (q.kind === 'hut') outpost(s, q, rnd, q.i === 10 ? 'norr' : 'syd'); else switchgear(s, q) })
   }
 }
 // a transformer in front of a switchgear house

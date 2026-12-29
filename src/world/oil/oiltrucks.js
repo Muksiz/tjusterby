@@ -80,9 +80,9 @@ export const PARKED = [0, 1, 3, 4, 6, 7, 9, 11, 12, 14, 15, 17, 18, 20]
 const ROW = LOTS.length / 2
 // parked: the lots that are taken; still: the ones of them whose trucks are walked round here, and not by who has them
 // to be driven (createRides)
-export function createTrucks({ road, parked = PARKED, still = parked, rnd = Math.random, count = 6 } = {}) {
+export function createTrucks({ road, parked = PARKED, still = parked, reserve = [], rnd = Math.random, count = 6 } = {}) {
   const f = [0, 0], b = [0, 0]
-  const R = routes(road), free = LOTS.map((_, i) => i).filter(i => !parked.includes(i)), bars = BARS.map(() => 0), list = []
+  const R = routes(road), free = LOTS.map((_, i) => i).filter(i => !parked.includes(i) && !reserve.includes(i)), bars = BARS.map(() => 0), list = []
   const pick = t => {
     const used = list.filter(o => o !== t).map(o => o.route), open = r => !used.includes(r)
     const lots = rnd() < .68 ? [] : free.filter(i => open(R.lots[i]) && open(R.lots[(i + ROW) % LOTS.length])).map(i => R.lots[i])

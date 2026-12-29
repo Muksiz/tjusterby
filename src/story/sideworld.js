@@ -12,6 +12,7 @@ import { CONE, DRUMS_AT, LANE, LIFT, RACE, RACE_BOARD, SPEAKER } from '../world/
 import { HEAP, TUB, bogie, tub as tubParts } from '../world/oil/oiltub.js'
 import { HEAP_START_PITCH, HEAP_UP_TIME, TUB_IN_TIME, heapGetUp, tubClimbIn } from '../world/oil/oilanim.js'
 import { BARREL, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createDrums, createRace, createTub, paceAt, raceTable } from './side.js'
+import { createSideWorld2 } from './sideworld2.js'
 import { drawBoard, drawBowling } from './papers.js'
 
 const { sin, cos, PI, hypot, atan2, max, min, abs, tan } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -126,6 +127,8 @@ export function createSideWorld(K, hooks) {
   // (from: 1 on the drums, 0 out of the loudspeaker, one tune at a time)
   function play(gap, from) { for (let i = waits.length - 1; i >= 0; i--) if (waits[i][2] !== false) waits.splice(i, 1); TUNE.forEach((n, k) => later(k * gap + (k >= 7 ? gap : 0), () => { if (from) strike(n, max(.35, loud(DRUMS_AT[n].x, DRUMS_AT[n].z, 180))); else { sound('speaker', NOTES[n], { x: SPEAKER.x, y: y0(SPEAKER.x, SPEAKER.z) + 4.5, z: SPEAKER.z, ref: 24, maxDist: 150 }); ringing[n] = max(ringing[n], .45) } }, from ? 'drums' : 'speaker')) }
 
+  const more = createSideWorld2(K, { mesh, put, board, near, y0, tell, sound, kept, full: hooks.full })
+
   // ---------- begun ----------
   function start(c) {
     ctx = c; S = c.site; points = buildPoints(c.air, 52); c.scene.add(points.mesh); points.off = () => { for (let i = 0; i < 52; i++) points.set(i, 0, -50, 0, 0, 0, 0, 0); points.send() }; points.off()
@@ -154,6 +157,7 @@ export function createSideWorld(K, hooks) {
     lane.guide.visible = false
     const cone = part(s => { s.box(0, 0, 0, .4, .035, .4, C.black); s.lathe(0, .03, 0, [[.15, 0], [.035, .62], [0, .63]], CONE, { seg: 14 }); s.lathe(0, .03, 0, [[.112, .22], [.083, .37]], C.white, { seg: 14, fine: true }) }), one = mesh(cone)
     for (let k = 0; k < 10; k++) { const g = k ? one.clone() : one; pins.push(put(g, 0, -50, 0)) }
+    more.start(c)
     c.scene.updateMatrixWorld(true)
   }
 
@@ -163,7 +167,7 @@ export function createSideWorld(K, hooks) {
       case 'hiss': return abs(S.cage.y - (lifted.to ? S.cage.y1 : S.cage.y0)) > .01
       case 'rutsch': return !!hooks.full?.() || !down.home
       case 'bowla': return !!hooks.full?.()
-      default: return false
+      default: return more.off(s)
     }
   }
   // E at one: true if it was one of these
@@ -185,7 +189,7 @@ export function createSideWorld(K, hooks) {
       case 'bowla': bowl.start(); me.yaw = -PI / 2; me.pitch = -.14; boards.bowl.again(bowlBoard); return true
       case 'cistern': strike(s.n); if (!waits.some(w => w[2] === 'drums')) drums.hit(s.n); return true
       case 'hogtalare': K.heard = true; kept(); play(.5, 0); tell('Och nu…', 6); return true
-      default: return false
+      default: return more.use(s)
     }
   }
 
@@ -245,7 +249,7 @@ export function createSideWorld(K, hooks) {
       eyes.set(LANE.x - 7.3, lane.base + 3.45, LANE.z)
       return true
     }
-    return false
+    return more.control(dt, input, eyes, view)
   }
   const busy = { prompt: null }
   const tubState = { active: false, v: 0, a: 0, air: false }
@@ -265,10 +269,10 @@ export function createSideWorld(K, hooks) {
     get busy() {
       if (down.on || heapUp.active) { busy.prompt = null; return busy }
       if (bowl.playing) { busy.prompt = bowl.phase === 'sikta' ? 'Rulla · A/D Flytta · Mus Sikta · S Avsluta' : null; return busy }
-      return null
+      return more.busy
     },
-    press() { if (bowl.phase === 'sikta') bowl.roll(); return true },
-    quit() { if (!bowl.playing) return false; bowl.stop(); boards.bowl.again(bowlBoard); return true },
+    press() { if (bowl.playing) { if (bowl.phase === 'sikta') bowl.roll(); return true } return more.press() },
+    quit() { if (bowl.playing) { bowl.stop(); boards.bowl.again(bowlBoard); return true } return more.quit() },
     update(dt, t, eyes, camera, body, ride, keys) {
       clockNow = t; me = body; eye = eyes
       for (let i = waits.length; i--;) if ((waits[i][0] -= dt) <= 0) waits.splice(i, 1)[0][1]()
@@ -302,8 +306,9 @@ export function createSideWorld(K, hooks) {
         lane.barrel.position.set(LANE.x + b.u, lane.base + BARREL.r + LANE.high * ramp - (b.gone ? .1 : 0), LANE.z + b.v)
         lane.barrel.rotation.set(0, bowl.phase === 'sikta' ? -bowl.aim : -atan2(b.dv, max(b.du, 1)), -b.spin, 'YXZ')
       }
+      more.update(dt, t, eyes, body, ride)
       // what is counted on the screen
-      const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : bowl.playing ? bowlingMeter() : down.on && !down.boarding ? { text: `${clock(down.t)} · ${Math.round(down.v * 3.6)} km/h`, k: down.k } : null
+      const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : bowl.playing ? bowlingMeter() : down.on && !down.boarding ? { text: `${clock(down.t)} · ${Math.round(down.v * 3.6)} km/h`, k: down.k } : more.meter()
       if (m || meterWas) hooks.meter(m); meterWas = m
       // (the loudspeaker plays now and then by itself)
       if ((tolled += dt) > 75 && !waits.length && near(SPEAKER.x, SPEAKER.z, 70)) { tolled = 0; play(.5, 0) }

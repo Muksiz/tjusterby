@@ -28,7 +28,7 @@ function longTable(S, x, y, z, k = 0) {
   if (k % 2) flowers(S, x, y + .755, z, k); else sprig(S, x, y + .755, z, I.clayware)
   S.lathe(x + .22, y + .755, z, [[.022, 0], [.024, .06], [.014, .075], [0, .08]], I.chrome, { seg: 9, fine: true }); S.lathe(x + .29, y + .755, z, [[.022, 0], [.024, .06], [.014, .075], [0, .08]], I.dark, { seg: 9, fine: true }); S.rbox(x - .27, y + .755, z, .12, .1, .08, .01, I.steel, { n: 1, fine: true }); S.box(x - .27, y + .85, z, .09, .03, .06, I.paper, near)
 }
-export function dining(S, h, rnd) {
+export function dining(S, h, rnd, story = false) {
   const { w, d } = h, W = w / 2, D = d / 2, stairs = [h.x - W + 2.2, h.z - 4.8]
   shell(S, { w, d, floors: 2, wall: paint(0xa9674a, .15), band: C.cream, doors: [{ side: 'e', at: 2, w: 3 }, { side: 'n', at: HX - h.x, k: 1, w: 2.7, h: 2.9 }, { side: 's', at: HX - h.x, k: 1, w: 2.7, h: 2.9 }], blind: ['w0'], stairs: { x: -W + .5, z: -8.4 }, floor: [I.tile, I.oak], inner: [I.sand, I.wall] })
   S.sign('MATSAL', W + .08, 3.6, 2, 3.4, .7, Math.PI / 2, { ...SIGN, room: 0 })
@@ -73,7 +73,7 @@ export function dining(S, h, rnd) {
   // ----- the gallery over it: more tables, a piano nobody plays, billiards, the way on -----
   const g = at0(1); storey(S, h, 'canteen', 1, stairs); k = 0
   for (const [x, z] of [[-9, -8], [-5, -8], [-1, -8], [-9, -3.6], [-5, -3.6], [-1, -3.6], [-9, 1], [-5, 1], [-1, 1], [-9, 6], [-5, 6], [-1, 6], [12.6, -8], [12.6, -3.6], [8, 1], [12, 1]]) { round(S, x, g, z, 4, .55, 'shell', SHELLS[k++ % 4]); hang(S, x, g + 2.35, z, { p: [I.clay, I.forest, I.brass][k % 3], r: .3, drop: 1.8, pool: g + .76 }); if (k % 2) flowers(S, x, g + .75, z, k); else S.lathe(x, g + .75, z, [[.04, 0], [.045, .07], [.04, .07], [.036, .01], [0, .01]], I.glim, { seg: 10 }) }
-  billiards(S, 7.9, g, -6); rug(S, 10.2, g, 8, 6.4, 4.2, I.clay, I.sand); sofa(S, 8.4, g, 9.8, 2, 2.8, CLOTH[1], CLOTH[4]); sofa(S, 12, g, 9.8, 2, 2.8, CLOTH[1], CLOTH[3]); lowTable(S, 10.2, g, 8, .55, I.walnut); armchair(S, 8.3, g, 6.7, .5, CLOTH[4]); armchair(S, 12.1, g, 6.7, -.5, CLOTH[4]); floorLamp(S, 6.6, g, 9.9)
+  billiards(S, 7.9, g, -6, story); rug(S, 10.2, g, 8, 6.4, 4.2, I.clay, I.sand); sofa(S, 8.4, g, 9.8, 2, 2.8, CLOTH[1], CLOTH[4]); sofa(S, 12, g, 9.8, 2, 2.8, CLOTH[1], CLOTH[3]); lowTable(S, 10.2, g, 8, .55, I.walnut); armchair(S, 8.3, g, 6.7, .5, CLOTH[4]); armchair(S, 12.1, g, 6.7, -.5, CLOTH[4]); floorLamp(S, 6.6, g, 9.9)
   piano(S, 14.6, g, 4.2); S.spot('piano', 13.4, g, 5.4, 'Spela en ton', 1.2); for (let q = 0; q < 3; q++) shelf(S, -7.4 + q * 2.3, g, D - .65, 2, 2.2, 2, rnd, false, I.walnut)
   board(S, 'poster1', -W + .45, g + 1.8, 3, Math.PI / 2, 1.3, 1.8, I.walnut); board(S, 'poster0', -W + .45, g + 1.8, 5, Math.PI / 2, 1.3, 1.8, I.walnut); board(S, 'poster2', -W + .45, g + 1.8, 7, Math.PI / 2, 1.3, 1.8, I.walnut); for (let q = 0; q < 3; q++) board(S, 'art' + (q + 1), -9 + q * 4, g + 2.05, -D + .42, 0, 2, 1.2, I.birch); S.sign('← HUVUDKONTOR      AULA →', HX - h.x - 1.6, g + 2.6, 0, 3.4, .32, Math.PI / 2, { ...SIGN, double: true }); rods(S, HX - h.x - 1.6, g + 2.76, 0, Math.PI / 2, 3.4, g + H - .42)
   for (const [x, z] of [[1.4, -5.8], [1.4, 3.4], [5.9, -2.4], [5.9, 4.2]]) pillar(S, x, g, z, H - .42, I.naste); pantry(S, -13.7, g, D - .68, 2, 3, { p: I.naste, top: I.birch, back: I.tiles })
@@ -81,9 +81,9 @@ export function dining(S, h, rnd) {
 }
 const GLOWJUICE = [{ ...I.orange, gloss: 230, glow: 40 }, { ...I.red, gloss: 230, glow: 30 }]
 const CLOTHGREEN = { ...I.green, tex: 90, gloss: 10 }
-function billiards(S, x, y, z) {
+function billiards(S, x, y, z, story = false) {
   S.rbox(x, y + .5, z, 1.5, .28, 2.7, .04, I.walnut, { n: 1 }); S.box(x, y + .782, z, 1.22, .01, 2.42, CLOTHGREEN); for (const e of [-1, 1]) { S.rbox(x + e * .68, y + .77, z, .14, .06, 2.7, .02, I.walnut, { n: 1 }); S.rbox(x, y + .77, z + e * 1.28, 1.5, .06, .14, .02, I.walnut, { n: 1 }); for (const q of [-1, 1]) S.lathe(x + e * .58, y, z + q * 1.12, [[.05, 0], [.07, .1], [.05, .2], [.08, .5]], I.walnut, { seg: 12 }); for (const q of [-1, 0, 1]) S.lathe(x + e * .6, y + .787, z + q * 1.19, [[.055, .046], [0, .046]], I.black, { seg: 12 }) }
-  const ball = (u, v, p) => S.lathe(x + u, y + .82, z + v, [[0, -.028], [.02, -.02], [.028, 0], [.02, .02], [0, .028]], p, { seg: 9 }), P = [I.yellow, I.blue, I.red, I.navy, I.orange, I.forest, I.clay, I.black]; let k = 0; for (let j = 0; j < 4; j++) for (let i = 0; i <= j; i++) ball((i - j / 2) * .058, -.55 - j * .05, P[k++ % 8]); ball(.1, .7, I.white); S.bar(x - .1, y + .84, z + .85, x - .3, y + .88, z + 2.1, .018, I.birch); S.soft(x, y, z, 2, 3.1, { k: .55, r: .4 }); S.wall(x, z, 1.5, 2.7, y, y + .8)
+  if (!story) { const ball = (u, v, p) => S.lathe(x + u, y + .82, z + v, [[0, -.028], [.02, -.02], [.028, 0], [.02, .02], [0, .028]], p, { seg: 9 }), P = [I.yellow, I.blue, I.red, I.navy, I.orange, I.forest, I.clay, I.black]; let k = 0; for (let j = 0; j < 4; j++) for (let i = 0; i <= j; i++) ball((i - j / 2) * .058, -.55 - j * .05, P[k++ % 8]); ball(.1, .7, I.white); S.bar(x - .1, y + .84, z + .85, x - .3, y + .88, z + 2.1, .018, I.birch) } S.soft(x, y, z, 2, 3.1, { k: .55, r: .4 }); S.wall(x, z, 1.5, 2.7, y, y + .8)
   S.rbox(x, y + 1.9, z, .5, .16, 1.8, .04, I.naste, { n: 1 }); S.box(x, y + 1.89, z, .4, .012, 1.7, I.lamp); for (const e of [-.7, .7]) S.bar(x, y + 2.05, z + e, x, y + 4.18, z + e, .012, I.brass); S.soft(x, y + .796, z, 1.2, 2.3, { light: .5, k: 0, r: .4 })
 }
 function piano(S, x, y, z) {

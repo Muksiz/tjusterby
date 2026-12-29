@@ -167,11 +167,11 @@ export function* buildSteps({ story = false, empty = false, models } = {}) {
   site.chunk('coolers'); for (const c of COOLERS) site.at(X(c.x), 0, Z(c.z), 0, () => cooler(site, c.w * S, c.d * S, 14))
   quayPlant(site, rng(1546))
   yield 'stacks'
-  sheds(site, rng(77))
+  sheds(site, rng(77), story)
   yield 'buildings'
   site.chunk('control'); site.at(CONTROL.x, 0, CONTROL.z, 0, () => controlHouse(site, rng(77), story ? PIT.map((v, k) => v - (k % 2 ? CONTROL.z : CONTROL.x)) : null))
   yield 'control'
-  houses(site, rng(1964))
+  houses(site, rng(1964), story)
   yield 'houses'
   terminal(site); gate(site, story); fence(site, story ? [[HOLE.x, HOLE.z, HOLE.w]] : undefined); if (story) { storySite(site, models?.pallet, empty); safetySite(site, STORE); cultSite(site); sideSite(site); bensaSite(site); keysSite(site); camSite(site) } roads(site); tracks(site)
   yield 'roads'

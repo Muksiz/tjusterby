@@ -238,7 +238,7 @@ The staircase and the meeting are there for good, on later visits too.
 
 ### Minigames
 
-Four things to do in the refinery, in any order and all optional (`src/story/side.js`). *Dagbok* and the level's map tell of them and where to go next. Progress is saved.
+Eight things to do in the refinery, in any order and all optional (`src/story/side.js`, `src/story/sidegames.js`). *Dagbok* and the level's map tell of them and where to go next. Progress is saved.
 
 | Minigame | How it plays | Reward |
 |---|---|---|
@@ -246,3 +246,7 @@ Four things to do in the refinery, in any order and all optional (`src/story/sid
 | **Genvägen ner** | Half an oil drum on rollers under an old pipe, 490 m from the top of the flare's tower: one and a half times round the tower, over the woods and between the tankers in the truck park, and off the end into a heap of sulphur. The look is free all the way. The drum swings: the bends throw it out, A and D swing it past 23 drain valves. Nobody brakes or drives it: it gathers speed all the way (about 100 km/h at the end, 26 s in all, if none is hit), and each valve hit takes a third of it. The valves hang further apart the faster it goes there. The empty drum goes back up by itself. | The fast way down, and the staff's lift up the tower from then on (it works once the player has been up the other way). Coming down is enough for the tick; without a knock is for one's honour. |
 | **Nattskiftets bowling** | Five rounds, up to two throws each. The camera stays above the ramp. A and D move the barrel, the mouse points a dashed line and E rolls at the power shown. The line ends early and the meter turns orange for a gutter shot. The board shows the standing cones and each round’s throws. A strike adds 10 and a spare adds 5. S or Esc leaves. | The board: Siv 78, Göran 54, Kaj 9. |
 | **Cisternerna** | Six tanks ring at a note each. A loudspeaker plays the tune; a wrong tank takes one back to the start of the line. | The tanks play it by themselves. |
+| **Backprovet** | Drive a Näste tanker through the chalked start circle in the truck park, then reverse the whole articulated rig cleanly into the cone-lined bay (lot 21, kept free of AI tankers) facing north and hold still. Each cone clipped adds 5 s. | The board: Siv 0:38,0, Göran 0:54,5, Kaj 1:42,0. |
+| **Rörhoppet** | Twelve checkpoints along the elevated pipe racks from the south stair tower north and then east, with nine yellow-striped pipe hurdles to jump or crouch-jump over. Touching the ground ends the run cleanly. | The board: Siv 0:44,0, Göran 0:56,5, Kaj 1:22,0. |
+| **Lunchbiljard** | Playable pool table upstairs in the canteen's *Lunchgalleriet*. Mouse and A/D aim around the cue ball with a dashed sight line and ghost ball, W/S toggles a higher table view, E shoots at the power shown, and Esc leaves. Sinking the white adds 1 stroke and respawns it. Clear all 6 object balls in as few strokes as possible. | The board: Siv 5 slag, Göran 8 slag, Kaj 14 slag. |
+| **Truckkörkortet** | Drive the yellow electric forklift inside *Utrustningsförrådet* (WASD rear-wheel steering, E lifts and sets down pallets, Space/C raises and lowers the forks, Esc leaves) and deliver the red, blue and green cargo pallets into bays 1–3 against the clock. | The board: Siv 0:42,0, Göran 0:58,5, Kaj 1:35,0. |
