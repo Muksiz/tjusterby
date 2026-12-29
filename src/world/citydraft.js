@@ -172,7 +172,7 @@ if (CITY) {
     addXZ('kgupi', 'K-gupimarket', 'Gupi på extrapris varje dag', ...KGUPI.at, KGUPI.a, KGUPI.w, KGUPI.d)
     addXZ('gupikulma', 'Gupikulma', 'Datorer, kablar', 1890.8, 225.4, .885, 20, 16)
     add('bokhus', 'Bokförlagshuset', 'Här blev manus böcker.', 18.6, -11.7, SOUTH, 8.4, 13)
-    for (const [id, b] of LOTS) SIGHTS.push({ id, name: b.sign ? signName(b.sign) : { ind: 'Industrihall', skola: 'Skola', kontor: 'Kontor', parkering: 'Simhallens parkering' }[b.type], tip: b.sign ? SHOP_TIPS[b.sign] ?? '' : b.type === 'ind' ? 'Något tillverkas här.' : '', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d })
+    for (const [id, b] of LOTS) SIGHTS.push({ id, name: b.sign ? signName(b.sign) : { ind: 'Industrihall', skola: 'Skola', kontor: 'Kontor', parkering: 'Simhallens parkering' }[b.type], tip: b.sign ? SHOP_TIPS[b.sign] ?? '' : b.type === 'ind' ? 'Något tillverkas här.' : '', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d, by: b.by })
     addXZ('haikkogard', 'Haikko gård', 'Kejsare har sovit här.', 1473.5, 909, -Math.PI / 2 - .06, 17, 11)
     addXZ('haikkospa', 'Haikko spa', '', 1480.5, 929, -Math.PI / 2 - .06, 21, 9.4)
     addXZ('tolkisbruk', 'Tolkis bruk', 'Sågen har gått sedan 1898', 1178, 1153, 1.05, 27, 19)
@@ -290,7 +290,7 @@ export function draftPlaces(places, SITES, SPURS) {
   // (Snigel over towards the E18, along it; the bus depot up Harabackagatan, where the truck centre is)
   if (places.game?.snigel) places.game.snigel = [1414.8, 332]
   globalThis.__snigelA = Math.atan2(-.818, -.575) - .04
-  // (the swimming hall a little smaller, with its car park behind it, industry.js NYBY)
+  // (the swimming hall a little smaller, with its car park before its doors, industry.js NYBY)
   SITES.swimK = .75
   SITES.snigelK = .82; SITES.snigelGates = [7, -37.5]; snigelAtGate()
   // (no road of its own: straight in off Harabackagatan, cityaprons.js, gateways.js)
