@@ -4,6 +4,7 @@ import { box, cyl, cone, gable, signMesh } from '../../world/kit.js'
 import { mesh, merge, part, MAT } from '../../world/kit.js'
 import { buss } from '../vehicles/bus.js'
 import { kit, hip, MODELS } from './sights.js'
+import { gluckauf, msruneberg, rosteribaten } from './cityships.js'
 import { CITY, KUNGS_SHOPS, LOTS } from '../../world/citydraft.js'
 
 const WHITE = 0xf4f0e4, GRANITE = 0x8b8880, TIN = 0x5d666c, DARK = 0x2f3336, BRICK = 0x9c4a38, OCHRE = 0xe2c17c, SK = 2.5
@@ -79,31 +80,6 @@ function bollplan() {
   for (const x of [-4.4, 4.4]) b(0xf4f4f2, x, .3, 0, .12, .02, 12.8)
   for (const k of [-1, 1]) { for (const x of [-1.3, 1.3]) b(0xf4f4f2, x, .3, k * 6.4, .14, 1.6, .14); b(0xf4f4f2, 0, 1.8, k * 6.4, 2.75, .14, .14) }
   for (const x of [-5, 5]) for (const z of [-6.5, 6.5]) { add(cyl(.1, .14, 7, 6), 0x9aa0a4, { x, z }); b(0xf4f4f2, x, 6.9, z, 1, .4, .4) }
-  return done()
-}
-function hull(add, len, w, h, col, y = -.5) {
-  const s = new THREE.Shape(); s.moveTo(-len / 2, -w / 2 + .3); s.lineTo(len / 2 - w * .9, -w / 2); s.quadraticCurveTo(len / 2 - .4, -w / 4, len / 2, 0); s.quadraticCurveTo(len / 2 - .4, w / 4, len / 2 - w * .9, w / 2); s.lineTo(-len / 2, w / 2 - .3); s.closePath()
-  add(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2).toNonIndexed(), col, { y })
-}
-function gluckauf() {
-  const { add, b, win, done } = kit()
-  hull(add, 13, 3.4, 2.2, 0x24303a); hull(add, 12.9, 3.3, .2, 0xb48a58, 1.7)
-  b(WHITE, -2, 1.8, 0, 4.4, 1.6, 2.1); b(0x9c3b2a, -2, 3.4, 0, 4.7, .2, 2.4)
-  for (const u of [-3.4, -2, -.6]) win(u, 2.2, 1.05, .8, .8)
-  add(cyl(.1, .16, 9, 6), 0xb48a58, { x: 2, y: 1.8 }); add(cyl(.08, .12, 7, 6), 0xb48a58, { x: -5, y: 1.8 })
-  b(0xb48a58, 0, 4.4, 0, 3.8, .12, .12); add(cyl(.05, .09, 3.4, 6), 0xb48a58, { x: 6.3, y: 2, rz: -1.2 })
-  b(0xe9e2cc, 2.8, 1.9, 0, 2.6, 1.9, 2.4)
-  return done()
-}
-function msruneberg() {
-  const { add, b, win, done } = kit()
-  hull(add, 17, 4, 2.2, WHITE); b(0x2f6b4a, -1, .5, 0, 14, .18, 4.02)
-  b(WHITE, -1.4, 1.7, 0, 11, 1.8, 3.3); b(0xb48a58, -1.4, 3.5, 0, 11.4, .15, 3.7)
-  b(WHITE, .6, 3.6, 0, 4.2, 1.7, 2.6); b(0xb48a58, .6, 5.3, 0, 4.6, .15, 3)
-  add(cyl(.5, .6, 2.4, 12), 0xe2b23a, { x: -2.6, y: 3.6 }); add(cyl(.52, .52, .5, 12), DARK, { x: -2.6, y: 5.8 })
-  add(cyl(.07, .1, 5, 6), 0xb48a58, { x: 4.6, y: 2 })
-  for (let i = 0; i < 7; i++) for (const ry of [0, Math.PI]) win((-6 + i * 1.5) * (ry ? -1 : 1), 2.1, 1.65, .9, .8, ry, { cross: false })
-  for (let i = 0; i < 3; i++) for (const ry of [0, Math.PI]) win((-.7 + i * 1.3) * (ry ? -1 : 1), 4, 1.3, .9, .8, ry, { cross: false })
   return done()
 }
 function station() {
@@ -271,7 +247,7 @@ function skola() {
   for (const u of [-5, -3.6, -2.2]) win(u, 1, 4.9, 1, 2, 0)
   return done()
 }
-Object.assign(MODELS, { kraftverk, gbcentrum: () => lot({ w: 22, d: 17, sign: 'GAMMELBACKA CENTRUM', col: 0x2f7a5c, seed: 4 }), vbcentrum: () => lot({ w: 21, d: 16.5, sign: 'VÅRBERGA CENTRUM', col: 0xb5522d, seed: 6 }), vbskola: skola, bollplan1: bollplan, bollplan2: bollplan, bollplan3: bollplan, stadshuset, lundi, lukio, sportplan, bollplan, gluckauf, msruneberg, station, lattahattu, kapell, ishall })
+Object.assign(MODELS, { kraftverk, gbcentrum: () => lot({ w: 22, d: 17, sign: 'GAMMELBACKA CENTRUM', col: 0x2f7a5c, seed: 4 }), vbcentrum: () => lot({ w: 21, d: 16.5, sign: 'VÅRBERGA CENTRUM', col: 0xb5522d, seed: 6 }), vbskola: skola, bollplan1: bollplan, bollplan2: bollplan, bollplan3: bollplan, stadshuset, lundi, lukio, sportplan, bollplan, gluckauf, msruneberg, rosteribaten, station, lattahattu, kapell, ishall })
 // Haikko: the manor, white in two floors with its columned porch, its low wings; and the spa hotel beside it
 function haikkogard() {
   const { add, b, win, done } = kit(), W2 = 0xf3efe2, ROOF = 0x4d5a5c

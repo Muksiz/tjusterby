@@ -13,6 +13,8 @@ const SKIRT = 2.5
 export function kit() {
   const solid = [], glass = []
   const add = (geo, color, at) => { solid.push(part(geo, color, at)) }
+  // (parts made elsewhere, coloured already)
+  const put = (...parts) => { solid.push(...parts) }
   const b = (color, x, y, z, w, h, d, at) => add(box(w, h, d), color, { x, y, z, ...at })
   // a window w × h with its sill at y on the wall facing ry (0: +z), u along the wall, `out` from the middle
   const win = (u, y, out, w, h, ry = 0, { frame = WHITE, bars = 1, cross = true } = {}) => {
@@ -28,7 +30,7 @@ export function kit() {
     if (glass.length) m.add(mesh(merge(glass), MAT.glass, { shadow: false }))
     return m
   }
-  return { add, b, win, done, glass }
+  return { add, put, b, win, done, glass }
 }
 
 // a hipped roof over w × d, h high, its ridge `ridge` long along x, base at y = 0

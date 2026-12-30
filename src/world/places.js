@@ -65,7 +65,7 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
   // Tjusterby manor (world/towns.js placeManor), where the police come for the player and the envelopes leave from
   g.manorObj = manorAt ? put(manor(), [manorAt[0], manorAt[1], -.04]) : null
   // Borgå's sights (sights.js), each clicked and named by its id
-  g.sights = SIGHTS.map(({ id, x, z, a }) => { const m = put(sight(id), [x, z, a]); m.name = 'sight-' + id; m.userData.kind = 'sight'; m.userData.sight = id; m.scale.setScalar(sightOf(id).k ?? 1); return m })
+  g.sights = SIGHTS.map(({ id, x, z, a, afloat }) => { const m = put(sight(id), [x, z, a]); if (afloat) m.position.y = 0; m.name = 'sight-' + id; m.userData.kind = 'sight'; m.userData.sight = id; m.scale.setScalar(sightOf(id).k ?? 1); return m })
   // the cars parked on their lots, drawn together a square of the map at a time (again when the map editor moves a lot)
   g.parkOnLots = () => {
     if (g.parked) { g.remove(g.parked); g.parked.traverse(m => { if (m.isInstancedMesh) m.dispose() }) }

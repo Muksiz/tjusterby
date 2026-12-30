@@ -162,8 +162,12 @@ if (CITY) {
   add('lukio', 'Linnankosken lukio', 'Finskspråkigt gymnasium.', -23, 43, EAST, 11.4, 8)
   add('sportplan', 'Centralidrottsplanen', 'Åtta banor', 50, 37, SOUTH, 14.6, 23.4)
   add('bollplan', 'Bollplanen', 'Grus.', 49.5, 65, SOUTH, 10, 14)
-  add('gluckauf', 'Glückauf', 'Skonare från 1913, numera restaurang.', -38.2, 11, EAST, 13, 3.4)
-  add('msruneberg', 'M/S J.L. Runeberg', 'Går till Helsingfors om somrarna', -37.6, 33, EAST, 17, 4)
+  add('rosteribaten', 'Rosteribåten', 'Kaffe på däck', -38.2, 11.5, EAST, 13, 3.4)
+  add('gluckauf', 'Glückauf', 'Skonare från 1913, numera restaurang.', -37.6, 33, EAST, 17, 3.9)
+  // (downstream of Alexandersgatan's bridge, at a quay of her own: cityscene.js)
+  add('msruneberg', 'M/S J.L. Runeberg', 'Går till Helsingfors om somrarna', -36.3, 69, EAST, 17, 4)
+  // (the ships lie on the water, not on the river's bed: places.js)
+  for (const s of SIGHTS.slice(-3)) s.afloat = true
   addXZ('kapell', 'Näsebackens kapell', '', 1654.6, 345.4, .45, 5, 7.5)
   if (CITY === 'b') {
     addXZ('kraftverk', 'Kraftverket i Johannisberg', 'Värmer halva stan.', 1590, 262, .55, 15, 11)

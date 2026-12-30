@@ -146,6 +146,30 @@ const LIP = (() => { const p = bucketM.rest.attributes.position; let best = null
 // (the bucket's turn as seen from the ground, boom + stick + bucket, from the transport pose: about 150° carries a load
 // upright, about 280° tips it out; curl as the old loader had it: .3 carrying, lower tipping)
 const CARRY = 150 * deg, TIP_PER = 68 * deg
+// The arm digging in a heap (a cone r round and h high, its middle D from the slewing ring) at size scale: only the
+// bucket goes in, its lip bite under the surface; the stick and the boom stay clear over it. { d, h (the bucket's pin from the boom's foot, as
+// reach has them), curl, pose: [boom, stick, bucket] as excavatorStatic takes them }, tried out over the near side of the heap
+const LIP_A = Math.atan2(LIP[1], LIP[0]), LIP_R = Math.hypot(LIP[0], LIP[1]), THICK = .42
+export function digPose({ D, r, h }, scale = 1, bite = .45) {
+  const X0 = (FOOT[0] - SLEW[0]) * scale, Y0 = FOOT[1] * scale, top = x => h * Math.max(0, 1 - Math.abs(x - D) / r)
+  let best = null, bs = -Infinity
+  for (let u = D - r * .92; u <= D - r * .1; u += .1 * scale) for (let T = 60; T <= 250; T += 10) {
+    // (T: the bucket's turn as seen from the ground, clockwise as the arm folds)
+    const a = LIP_A + T * deg, d = u - X0 - Math.cos(a) * LIP_R * scale, y = top(u) - bite * scale - Y0 - Math.sin(a) * LIP_R * scale
+    const { boom, stick } = armIK(d / scale, y / scale), c = T * deg - boom - stick
+    if (boom < BOOM[0] || boom > BOOM[1] || stick < STICK[0] || stick > STICK[1] || c < BUCKET[0] || c > BUCKET[1] || Math.hypot(d, y) > (L1 + L2 - .1) * scale) continue
+    // how clear the stick is of the heap, all the way down it, and the boom's last half; and the teeth point down into it
+    const e = [Math.cos(A1 + boom) * L1 * scale, Math.sin(A1 + boom) * L1 * scale]
+    let free = Infinity
+    for (let k = 0; k <= 10; k++) for (const [p, q] of [[e, [d, y]], [[e[0] / 2, e[1] / 2], e]]) {
+      const x = p[0] + (q[0] - p[0]) * k / 10, v = p[1] + (q[1] - p[1]) * k / 10
+      free = Math.min(free, v + Y0 - THICK * scale - top(x + X0))
+    }
+    const s = Math.min(free / scale, .5) * 4 - Math.abs(Math.sin(a) + 1) * 1.5 - Math.abs(u - (D - r * .62)) / r
+    if (s > bs) { bs = s; best = { d, h: y, curl: .3 - (T * deg - CARRY) / TIP_PER, pose: [boom, stick, c], free } }
+  }
+  return best
+}
 const LUMP = () => {
   const bb = (bucketM.rest.computeBoundingBox(), bucketM.rest.boundingBox), up = [-Math.sin(-CARRY), Math.cos(-CARRY)]
   const c = [(bb.min.x + bb.max.x) / 2 - PIN[0], (bb.min.y + bb.max.y) / 2 - PIN[1]], down = LUMP_SINK

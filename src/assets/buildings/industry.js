@@ -12,11 +12,12 @@ import { crane as harbourCrane } from '../lovisa/harbourCrane.js'
 import { ROCKS, stenkrossTo } from '../machines/stenkross.js'
 import { ship } from '../lovisa/ship.js'
 import { frameParts, columnParts, pipeParts, rackParts, railing, flareStack } from './refinery.js'
-import { excavatorStatic } from '../vehicles/excavator.js'
+import { heapGeo } from '../nature/heap.js'
+import { digPose, excavatorStatic } from '../vehicles/excavator.js'
 
 const ASPHALT = 0x6d6e70, CONCRETE = 0xaeaca4, GRAVEL = 0x9b968a, DARKGRAVEL = 0x77746e, GRASS = 0x7a9f55, LINE = 0xe8e6de, DARK = 0x2f3336, STEEL = 0x7d8488
 const TEAL = 0x1f7f86, PLATE = 0xc6cdd0, PLATE2 = 0xdfe3e2, BLUE = 0x8fa6b2
-const DIGGER = 1.1
+const DIGGER = .8
 
 // ---------- parts ----------
 // a yard's own list of parts: solid (smooth), rough (flat-shaded stone), glass, and what stands apart (signs, machines)
@@ -61,19 +62,8 @@ function hall(K, x, z, w, d, h, { wall = PLATE, band = TEAL, doors = 's', window
   for (const s of doors) { const L = side[s][2], n = Math.max(1, Math.floor(L / 3.6)); for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) * Math.min(3.6, L / n); on(s, u, 0, .05, 2.3, 2.7, 0x565d61); on(s, u, .05, .09, 2, 2.5, 0xe4e2da) } }
   for (const s of windows) { const L = side[s][2]; for (let y = 1; y < h - 1; y += 2) { on(s, 0, y - .1, .03, L - .8, 1.2, DARK); on(s, 0, y, .07, L - 1, 1, 0, glass) } }
 }
-// a heap of loose stuff, r round and h high, its sides hollowed a little and uneven, its foot below the ground
-function heap(K, x, z, r, h, color, { y = 0, seed = 1, long = 1, turn = 0, n = 18, sink = .6 } = {}) {
-  const R = rng(seed * 97 + 5), rings = 6, pos = [], idx = [], at = (i, k) => i === 0 ? 0 : 1 + (i - 1) * n + (k % n)
-  const wob = Array.from({ length: n }, () => R.range(.86, 1.1))
-  pos.push(R.range(-.06, .06) * r, h, R.range(-.06, .06) * r)
-  for (let i = 1; i <= rings; i++) for (let k = 0; k < n; k++) {
-    const t = i / rings, a = (k + (i % 2) * .5) / n * Math.PI * 2, q = r * t * (1 + (wob[k] - 1) * t) * R.range(.97, 1.03)
-    pos.push(Math.cos(a) * q * long, i === rings ? -sink : h * (1 - t) ** 1.12 * R.range(.92, 1.06), Math.sin(a) * q)
-  }
-  for (let k = 0; k < n; k++) { idx.push(0, at(1, k + 1), at(1, k)); for (let i = 1; i < rings; i++) { const a = at(i, k), b = at(i, k + 1), c = at(i + 1, k), d = at(i + 1, k + 1); if (i % 2) idx.push(a, b, c, b, d, c); else idx.push(a, d, c, a, b, d) } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
-  K.rough.push(part(g, color, { x, y, z, ry: turn }))
-}
+// a heap of loose stuff (nature/heap.js)
+function heap(K, x, z, r, h, color, { y = 0, turn = 0, ...shape } = {}) { K.rough.push(part(heapGeo(r, h, shape), color, { x, y, z, ry: turn })) }
 // stones or slabs lying on a heap and round its foot
 function lumps(K, x, z, r, h, colors, { y = 0, n = 26, size = .7, slab = false, seed = 3, out = 1.12, long = 1, turn = 0 } = {}) {
   const R = rng(seed * 131 + 7), c = Math.cos(turn), s = Math.sin(turn)
@@ -91,8 +81,12 @@ function crusher(K, x, z, a, { y = 0, color, stones, reach = 7.5 } = {}) {
   // (what it has crushed since the heap was last fetched)
   K.add(cone(2.3, 1.7, 9), color ? 0x46474a : 0xa3a19a, { x: hx, y: y - .05, z: hz, ry: a })
 }
-// a digger, still, at (x, z) turned a
-function digger(K, x, z, a, y = PAVED, pose = [-.4, .35, .3]) { const e = excavatorStatic(...pose); e.position.set(x, y, z); e.rotation.y = a; e.scale.setScalar(DIGGER); K.own.add(e) }
+// a digger, still, with its bucket in the heap [its x, z, r, h, as heap() has them], standing `off` from the heap's foot on the side
+// that lies at angle a from its middle
+function digger(K, [hx, hz, r, h], a, y = PAVED, off = 3.2) {
+  const D = r + off, x = hx + Math.cos(a) * D, z = hz - Math.sin(a) * D, e = excavatorStatic(...digPose({ D: D + .17 * DIGGER, r, h }, DIGGER).pose)
+  a += Math.PI; e.position.set(x, y, z); e.rotation.y = a; e.scale.setScalar(DIGGER); K.own.add(e)
+}
 // a site hut with a window and a door
 function hut(K, x, z, a, color, y = PAVED) {
   const c = Math.cos(a), s = Math.sin(a), at = (u, v) => ({ x: x + u * c + v * s, z: z - u * s + v * c, ry: a })
@@ -191,7 +185,7 @@ function krossus() {
   heap(K, 14, -17, 7.6, 6.4, ROCK, { seed: 2 }); lumps(K, 14, -17, 7.6, 6.4, ROCKS, { n: 60, size: 1.3, seed: 2 })
   heap(K, -20, -13, 6, 5, STONE, { seed: 3 }); heap(K, -4, -26.5, 5, 3.6, SAND, { seed: 4, long: 1.35 })
   crusher(K, 13, -5.6, Math.PI * .93, { y: Y, reach: 5.4 })
-  digger(K, 20.8, -11.6, 2.5)
+  digger(K, [14, -17, 7.6, 6.4], -.64)
   hut(K, -16.4, 3.4, .1, 0xd8cfb8)
   sign(K, 'KROSSUS', -9.6, 7.4, .3, 6, '#2b3a55')
   return K.done()
@@ -216,7 +210,7 @@ function asfalt() {
   heap(K, 10, -27, 9.6, 7.4, 0x46474a, { seed: 12, long: 1.1 }); heap(K, -9, -20.6, 5.6, 4.6, 0x333436, { seed: 13 }); heap(K, -30, 7, 5, 4, STONE, { seed: 14 })
   heap(K, -14, 11.6, 6, 4.4, 0x4a4b4d, { seed: 15 }); lumps(K, -14, 11.6, 6, 4.4, SLABS, { n: 46, size: 1.1, slab: true, seed: 15 })
   crusher(K, -3, -8.2, Math.PI * .72, { y: Y, color: 0xd8632b, stones: SLABS, reach: 6.4 })
-  digger(K, -3.4, 2.4, .5)
+  digger(K, [10, -4, 9.4, 7], Math.PI + .45)
   hut(K, 20, 40, -.17 - Math.PI / 2, 0xe4ded0)
   sign(K, 'ASFALTRETUR', 2.4, 42.4, -.2, 6.6, '#2f3336')
   return K.done()
@@ -232,7 +226,7 @@ function langmalm() {
   const big = (x, z, r, h, seed) => lumps(K, x, z, r, h, ROCKS, { y: H(x, z, r, h, ROCK, { seed }), n: 70, size: 1.6, seed, out: 1.08 })
   big(21, -3, 9, 7, 21); big(-6, 16, 7.4, 5.6, 22)
   H(3, 6, 8, 6.4, SAND, { seed: 23, long: 1.2 }); H(-13, -14, 7, 5.4, SANDY, { seed: 24 }); H(-1, -14, 6.2, 5, STONE, { seed: 25 }); H(9, 21, 6.6, 5.2, SAND, { seed: 26 }); H(24, 15, 5.6, 4.4, FINE, { seed: 27 })
-  crusher(K, -11, -2, -.3, { y: yAt(-11, -2, 3), reach: 6.6 }); digger(K, 11.6, -9.4, 2.4, yAt(11.6, -9.4, 2))
+  crusher(K, -11, -2, -.3, { y: yAt(-11, -2, 3), reach: 6.6 }); digger(K, [21, -3, 9, 7], Math.PI - .6, yAt(11.6, -9.4, 2))
   hut(K, -17, 8, 1.2, 0xd8cfb8, yAt(-17, 8, 3))
   return K.done()
 }
@@ -277,7 +271,7 @@ function kiviaines() {
   K.patch(K.y.poly, GRAVEL, PAVED, 4)
   hall(K, 14, -4, 6.2, 10, 5.4, { wall: 0x8fa3ad, band: null, pitched: false, doors: 'w' })
   heap(K, -20.4, 3, 7, 6, ROCK, { seed: 41 }); lumps(K, -20.4, 3, 7, 6, ROCKS, { n: 56, size: 1.3, seed: 41 }); heap(K, -11, -4.4, 4.4, 3.8, STONE, { seed: 42 }); heap(K, -4.6, 6, 3.6, 3, SAND, { seed: 43 }); heap(K, 5.4, 5.4, 3.2, 2.6, FINE, { seed: 44 })
-  crusher(K, 1.4, -5.6, Math.PI, { y: PAVED, reach: 5.6 }); digger(K, -10.4, 4.6, 2.8)
+  crusher(K, 1.4, -5.6, Math.PI, { y: PAVED, reach: 5.6 }); digger(K, [-20.4, 3, 7, 6], -.16)
   hut(K, 22.4, 3.6, Math.PI / 2 + .1, 0xd8cfb8); sign(K, 'KROSSUS', 27.4, -6.4, Math.PI / 2, 5, '#2b3a55')
   return K.done()
 }

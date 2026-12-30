@@ -32,7 +32,8 @@ import { busStop } from '../assets/buildings/busStop.js'
 import { busTerminal, busCanopy, busBikeShelter } from '../assets/buildings/busStation.js'
 import { crane } from '../assets/machines/crane.js'
 import { stenkrossTo } from '../assets/machines/stenkross.js'
-import { excavatorStatic, excavatorLoader } from '../assets/vehicles/excavator.js'
+import { heapGeo } from '../assets/nature/heap.js'
+import { digPose, excavatorStatic, excavatorLoader } from '../assets/vehicles/excavator.js'
 import { headlights } from '../assets/vehicles/lights.js'
 import { person } from '../assets/people/person.js'
 import { policeVan, blueLights } from '../assets/vehicles/police.js'
@@ -330,20 +331,19 @@ function depot(L) {
 }
 
 // A loader's arm at work (an excavator: excavator.js excavatorLoader, ld): between its heap (toHeap: from the loader, in its parent's
-// frame) and the bed of the truck it fills. load: { obj, f, snow }, f running 0 to 1 through one bucketful (swing over to .3,
+// frame; r round, h high) and the bed of the truck it fills. load: { obj, f, snow }, f running 0 to 1 through one bucketful (swing over to .3,
 // tip .3 to .55, swing back to .85, dig), or null (waiting by the heap). Returns update(dt, load, emit, calm)
-export function loaderArm(ld, toHeap) {
+export function loaderArm(ld, toHeap, r, h) {
   // the loader's two poses: at the heap (its near side, a little up it) and over a truck's bed; f runs through one
   // bucketful while a truck is loaded (vehicles.js LOADING): swing over (to .3), tip (.3 to .55), swing back (to .85), dig
-  const heapD = Math.hypot(...toHeap)
-  // (its reach as the old loader's, made for one at size 1: scaled with it)
-  const scl = ld.scale
-  const heapPose = { yaw: Math.atan2(-toHeap[1], toHeap[0]), d: heapD - 3.4 * scl - ld.pivot.x, h: -.9 * scl }
-  const cur = { yaw: heapPose.yaw, d: heapPose.d, h: heapPose.h + 1.5 * scl, curl: .3 }
+  // (at the heap only the bucket goes in: excavator.js digPose; between two bucketfuls it is held over it)
+  const scl = ld.scale, dig = digPose({ D: Math.hypot(...toHeap), r, h }, scl), OVER = 1.5 * scl
+  const heapPose = { yaw: Math.atan2(-toHeap[1], toHeap[0]), d: dig.d, h: dig.h }
+  const cur = { yaw: heapPose.yaw, d: heapPose.d, h: heapPose.h + OVER, curl: .3 }
   const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _box = new THREE.Box3()
   let tipped = false
   return (dt, load, emit, calm) => {
-    let want = { ...heapPose, h: heapPose.h + 1.6 * scl, curl: .3 }, lump = true
+    let want = { ...heapPose, h: heapPose.h + OVER, curl: .3 }, lump = true
     if (load) {
       // the bed, in the loader's frame
       _box.setFromObject(load.obj.userData.load).getCenter(_v); ld.g.updateWorldMatrix(true, false); ld.g.worldToLocal(_v)
@@ -352,8 +352,9 @@ export function loaderArm(ld, toHeap) {
       const mix = (A, B, k) => ({ yaw: A.yaw + Math.atan2(Math.sin(B.yaw - A.yaw), Math.cos(B.yaw - A.yaw)) * k, d: lerp(A.d, B.d, k), h: lerp(A.h, B.h, k) })
       if (f < .3) want = { ...mix(want, over, sm(.02, .3)), curl: .3 }
       else if (f < .55) { want = { ...over, curl: .3 - 1.9 * Math.sin(Math.PI * sm(.3, .55)) }; lump = f < .4 }
-      else if (f < .85) { want = { ...mix(over, heapPose, sm(.55, .85)), curl: .2 }; lump = false }
-      else { want = { ...heapPose, h: heapPose.h + Math.sin(Math.PI * sm(.85, 1)) * -.4 * scl, curl: .2 + sm(.88, 1) * .3 }; lump = f > .95 }
+      else if (f < .85) { want = { ...mix(over, { ...heapPose, h: heapPose.h + OVER }, sm(.55, .83)), curl: lerp(.2, dig.curl, sm(.6, .83)) }; lump = false }
+      // (down, the teeth into it, curled up full and lifted out)
+      else { want = { ...heapPose, h: heapPose.h + OVER * (1 - sm(.85, .9) + sm(.92, 1)), curl: lerp(dig.curl, .3, sm(.91, .97)) }; lump = f > .95 }
       if (f >= .38 && f < .55 && !tipped) { tipped = true; if (!calm) { ld.lip(_w); emit.burst(_w.x, _w.y - 1, _w.z, 12, { color: load.snow ? 0xf4f8fc : 0x9a8a6a, size: 1.4, grow: 3, life: 1, rise: 2, speed: 4, alpha: .8 }) } }
       if (f > .6) tipped = false
     }
@@ -368,7 +369,7 @@ export function loaderArm(ld, toHeap) {
 // A stop of the dump trucks' winter round (fleet.js routes.stops, vehicles.js roam's nextStop), beside the patch at the
 // end of its spur (drawn by infra.js dirtWorks), on the side of it with dry land off the road:
 // - a snow pile ('pile'): the towns' ploughed snow in a heap, and a loader that fills the trucks from it (winter only)
-// - a gravel pit ('pit'): heaps of gravel, a screen on legs over one, and a loader that fills the trucks
+// - a gravel pit ('pit'): heaps of gravel and a loader that fills the trucks
 // - the snow tip ('snow'): a quay (laituri) the trucks back onto to tip the snow into the river
 // update(dt, loads): loads, vehicles.dumpers.stopLoads(), the trucks being loaded at stops ({ obj, f, at })
 function stopSite(L, id, sp, e) {
@@ -379,20 +380,15 @@ function stopSite(L, id, sp, e) {
   const hx = heap[0] - c[0], hz = heap[1] - c[1]
   // (each heap on the ground under it, in the loader's frame)
   const rel = q => ({ x: q.x - c[0], y: L.height(q.x, q.z) - g.position.y - .1, z: q.z - c[1] })
-  let arm = null
+  let arm = null, heapH = null
   if (kind === 'pile' || kind === 'pit') {
     const P = lay.parts.slice(1).map(q => ({ ...q, ...rel(q) }))
-    const parts = kind === 'pile'
-      ? [part(cone(5, 3.4, 9), 0xeef2f6, P[0]), part(cone(3, 2, 8), 0xe4e9ee, P[1])]
-      : [
-          part(cone(4.6, 3.8, 9), 0x8f8a7a, P[0]), part(cone(3.4, 2.8, 8), 0xa08960, P[1]), part(cone(3, 2.4, 8), 0x9a9894, P[2]),
-          // (the screen over the second heap: a hopper on four legs)
-          ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([p, q]) => part(box(.3, 4.4, .3), 0x5d6468, { x: P[1].x + p * 1.4, y: P[1].y + .1, z: P[1].z + q * 1.4 })),
-          part(box(3.6, 1.6, 3.6), 0xf2b630, { x: P[1].x, y: P[1].y + 4.5, z: P[1].z }),
-        ]
-    g.add(mesh(merge(parts)))
+    // (the first is the one the loader digs in)
+    const HEAPS = kind === 'pile' ? [[5, 3.4, 0xeef2f6], [3, 2, 0xe4e9ee]] : [[4.6, 3.8, 0x8f8a7a], [3.4, 2.4, 0xa08960], [3, 2.4, 0x9a9894]]
+    heapH = HEAPS[0]
+    g.add(mesh(merge(HEAPS.map(([r, h, color], i) => part(heapGeo(r, h, { seed: 3 + i }), color, { x: P[i].x, y: P[i].y, z: P[i].z }))), MAT.vcFlat))
     const ld = excavatorLoader(LOADER_SIZE); g.add(ld.g)
-    arm = loaderArm(ld, [hx, hz])
+    arm = loaderArm(ld, [hx, hz], heapH[0], heapH[1])
     if (kind === 'pile') g.userData.winterOnly = true
   }
   if (kind === 'snow') {
@@ -457,7 +453,7 @@ function schakt(L) {
   kr.position.y = gy(kr.position.x, kr.position.z) + .12; crusher.add(kr, mesh(merge(SCHAKT_HEAPS.filter(h => h.kross).map(heap))))
   crusher.visible = false
   g.add(crusher)
-  const arm = loaderArm(ld, [Y.heap[0] - Y.loader[0], Y.heap[1] - Y.loader[1]])
+  const mine = SCHAKT_HEAPS.find(q => q.x === Y.heap[0] && q.z === Y.heap[1]), arm = loaderArm(ld, [Y.heap[0] - Y.loader[0], Y.heap[1] - Y.loader[1]], mine.r, mine.h)
   return {
     group: g,
     // n machines (the loader first), and with away one of the others is out at a building site (vehicles.dumpers' kit)

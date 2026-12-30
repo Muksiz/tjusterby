@@ -59,15 +59,20 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD
   if (CITY === 'b') for (const [u, v] of [[-31, -71], [-27.5, -73], [-32, -77], [-28, -82], [-33, -88], [-29, -92], [-20.4, -52.4], [-3.2, -53], [-3.2, -44], [-12, -55]]) treeUV(u, v, 4.4 + rnd())
   // the square's edge limes
   for (const u of [-9.8, 9.8]) for (const v of [22.6, 29.6]) treeUV(u, v, 4)
-  // the quay down the east bank: granite, its edge logs, bollards and lamps
-  const bank = [[2.5, -36.2], [16, -35.8], [30, -35.4], [51, -35]]
-  const edge = v => { let i = 1; while (i < bank.length - 1 && bank[i][0] < v) i++; const [a, b] = [bank[i - 1], bank[i]]; return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]) }
-  for (let v = 5; v < 49; v += 2) {
-    const e = edge(v), w = -30.1 - e, [x, z] = xz(e + w / 2, v), y = 1.75
-    P.push(part(box(w, 5, 2.02), 0xa39e93, { x, y: y - 5, z, ry: A0 }))
-    const [ex, ez] = xz(e + .15, v); P.push(part(box(.4, .3, 2.02), 0x6d5438, { x: ex, y, z: ez, ry: A0 }))
-    if (Math.round((v - 5) / 2) % 4 === 1) { const [lx, lz] = xz(-30.9, v); P.push(part(cyl(.07, .1, 3.2, 6), 0x2f3336, { x: lx, y, z: lz }), part(ball(.25, 1), 0xfff2c8, { x: lx, y: y + 3.3, z: lz })) }
+  // the quays down the east bank, between the bridges and, for the steamer, downstream of them: granite, edge logs, bollards
+  // and lamps. Each from v0 to v1, its edge at u by v
+  const quay = (v0, v1, edge) => {
+    const at = v => { let i = 1; while (i < edge.length - 1 && edge[i][0] < v) i++; const [a, b] = [edge[i - 1], edge[i]]; return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]) }, y = 1.75
+    for (let v = v0; v < v1; v += 2) {
+      const e = at(v), w = -30.1 - e, [x, z] = xz(e + w / 2, v), k = Math.round((v - v0) / 2) % 4
+      P.push(part(box(w, 5, 2.02), 0xa39e93, { x, y: y - 5, z, ry: A0 }))
+      const [ex, ez] = xz(e + .15, v); P.push(part(box(.4, .3, 2.02), 0x6d5438, { x: ex, y, z: ez, ry: A0 }))
+      if (k === 1) { const [lx, lz] = xz(-30.9, v); P.push(part(cyl(.07, .1, 3.2, 6), 0x2f3336, { x: lx, y, z: lz }), part(ball(.25, 1), 0xfff2c8, { x: lx, y: y + 3.3, z: lz })) }
+      if (k === 3) { const [bx, bz] = xz(e + .75, v); P.push(part(cyl(.14, .18, .5, 10), 0x2f3336, { x: bx, y, z: bz }), part(cyl(.2, .2, .1, 10), 0x2f3336, { x: bx, y: y + .5, z: bz })) }
+    }
   }
+  quay(5, 49, [[2.5, -36.2], [16, -35.8], [30, -35.4], [51, -35]])
+  quay(58, 82, [[56, -33.9], [84, -34.1]])
   for (const v of [22, 40, 45]) { const [x, z] = xz(-32.6, v); P.push(part(cyl(.05, .05, 2.2, 6), 0xe8e4da, { x, y: 1.75, z }), part(cone(1.4, .8, 8), [0xc8402f, 0xf1e8d2, 0x2f6b4a][v % 3], { x, y: 3.7, z }), part(cyl(.5, .5, .08, 10), 0xf1e8d2, { x, y: 2.6, z })) }
   const spruce = (x, z, h) => { const y = yAt(x, z); P.push(part(cyl(.14, .2, h * .2, 6), 0x5b4a38, { x, y: y - .2, z }), part(cone(h * .26, h * .85, 7), rnd() < .5 ? 0x2f5b34 : 0x3a6b3c, { x, y: y + h * .15, z, ry: rnd() * 6 })) }
   // Näse cemetery: a stone wall round it, rows of stones, old spruces and birches
