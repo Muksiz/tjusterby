@@ -38,8 +38,6 @@ import { createNaste, overText } from './naste.js'
 import { CAR, CARS, CAR_NAMES, arrive, carHome, choose, has, place, recall, take } from './cars.js'
 import { OIL_OUT } from '../world/oilentry.js'
 import { PLACES } from './places.js'
-import { createSwimHud } from './swimhud.js'
-import { GAMES } from './swimgames.js'
 import { createPause } from './pause.js'
 import { createLeave } from './leave.js'
 import { createCarBox } from './carbox.js'
@@ -56,7 +54,7 @@ import { createNightfall } from './nightfall.js'
 import { createFilms } from './films.js'
 import { focus, frost } from './focus.js'
 import { keepPlace, takePlace } from './resume.js'
-import { SAVE, byDay, eraseAll, hourOf, openOf, restoreStory, tickStory, wake } from './state.js'
+import { MISSIONS, SAVE, byDay, eraseAll, hourOf, openOf, restoreStory, tickStory, wake } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -124,7 +122,7 @@ function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; ret
 const queued = []
 // (walking: in first person out there, not over the map; atWheel: the car driven, or null)
 let film = false, walking = false, atWheel = null
-function clearHud() { hideTodo(); for (const id of ['#artdlg', '#cardlg', '#bookdlg']) if ($(id).open) $(id).close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; for (const id of ['#black', '#flash']) for (const a of $(id).getAnimations()) a.cancel(); $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
+function clearHud() { hideTodo(); for (const id of ['#artdlg', '#cardlg', '#bookdlg']) if ($(id).open) $(id).close(); timers.clear(); hud(null); $('#line').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; for (const id of ['#black', '#flash']) for (const a of $(id).getAnimations()) a.cancel(); $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
 
 // ---------- the renderer ----------
 let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false
@@ -172,7 +170,7 @@ const switcher = createPlaceSwitch(PLACES, {
     if (id === 'ute') { film = walking = false; atWheel = null; await pc.turnOff(); save(); return made({ box: $('#view'), S, kept: backTo?.at, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${backTo ? 'Laddar om…' : PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
-    if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
+    if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), route: await buildSwim(), onExit: leaveSwim })
     // (by day once that first night is over)
     const day = byDay(S)
     S.tod = day ? hourOf(S) ?? climateOf('ute').tod : climateOf('raffinaderi').tod
@@ -191,7 +189,7 @@ const switcher = createPlaceSwitch(PLACES, {
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
     for (const o of hidden) o.frustumCulled = true
   },
-  show(p, id) { for (const h of document.querySelectorAll('.hud')) h.dataset.theme = id; $('#shoot').hidden = id !== 'raffinaderi' || !hasCamera(S.missions.naste); swimHud.show(id === 'simmaren') },
+  show(p, id) { for (const h of document.querySelectorAll('.hud')) h.dataset.theme = id; $('#shoot').hidden = id !== 'raffinaderi' || !hasCamera(S.missions.naste) },
   hide() { hud(null) },
   mapOn() {},
   // (a few frames drawn behind the veil)
@@ -217,7 +215,7 @@ function hideTodo() { $('#todo').hidden = $('#waytip').hidden = true; todoIn = w
 function wayKnown() { timers.cancel(wayFor); $('#waytip').hidden = true; S.wayTold = true; save() }
 function drawTodo() {
   const id = switcher.id, seen = !busy && (id === 'ute' ? walking && !film : !(id === 'raffinaderi' && nasteWorld?.cult.kneeling))
-  const next = seen ? nextOf(S, atlas ? id : null) : null
+  const next = seen ? swim?.goal ?? nextOf(S, atlas ? id : null) : null
   $('#todo').hidden = !next
   if (!next) return
   text($('#todot'), next)
@@ -290,19 +288,16 @@ function arrived(to) {
   }
 }
 
-// ---------- the morning swim (swim.js) ----------
-const swimHud = createSwimHud({ timers, cleared: () => S.missions.simmaren.cleared, sfx })
+// ---------- the morning swim (swimroute.js) ----------
 // The bag by the door taken: from now on the way in the car leads to the hall, and its doors are open (drive.js). The player
 // stays where they are, and walks out to the car
 function takeBag() { S.missions.simmaren.out = true; save() }
 async function buildSwim() {
-  const { createSwimWorld } = await import('./swimworld.js'), kept = S.missions.simmaren
+  const { createSwimRoute } = await import('./swimroute.js')
   S.tod = climateOf('simmaren').tod
-  swim = createSwimWorld(kept, {
-    reduce, line: l => line(l, 6), note, sound: (...a) => sfx(...a), changed: save, task: q => swimHud.task(q), ask: (...a) => swimHud.ask(...a), overlay: (...a) => swimHud.overlay(...a),
-    clear(g, n) { swimHud.count(); note({ title: g.name, text: `En stämpel i badkortet: ${n} av ${GAMES.length}.` }) },
-  })
-  swim.swim.begin(); save()
+  S.missions.simmaren.begun = true
+  swim = createSwimRoute()
+  save()
   return swim
 }
 function leaveSwim() {
@@ -436,7 +431,7 @@ function frame(now) {
   p.update(clock, dt, camera, conditions(dt))
   steps?.update(dt, renderer.toneMappingExposure)
   // (api.noRender: scripts/look.js waiting, the place updating without being drawn)
-  if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); frames++ }
+  if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, p.renderCamera ?? camera); frames++ }
   if (shot) { photo(shot.id, shot.dark); shot = null }
   if (settling && --settling.n <= 0) { settling.done(); settling = null }
   if (!HELD && budget.frame(gone * 1000, performance.now() - t0)) { const b = budget.settings; if (b.res !== res) { res = b.res; size() } p.setBudget?.(b) }
@@ -594,7 +589,8 @@ addEventListener('keydown', e => {
   const p = switcher.place
   if (!p || p.frame || pc.open || busy || menuUp() || dialogUp()) return
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }
-  if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
+  if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote()) p.interact(); return }
+  if (e.code === 'KeyX' && p.quitGame && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) p.quitGame(); return }
   // (into a car, van or bicycle, as E; out of it only F)
   if (e.code === 'KeyF' && p.getInOut && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) p.getInOut(); return }
   // (in a van: seen from inside or outside, as the player's own car)
@@ -602,7 +598,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyT' && steps && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) showWay(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoom.hold(true); return }
   if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat && !lock.escaping) escapeStory(); return }
-  if (menuKey(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) openPause(menuKey(e)); return }
+  if (menuKey(e) && !typing(e)) { e.preventDefault(); if (!e.repeat && !(swim && menuKey(e) === 'map')) openPause(menuKey(e)); return }
   if (keys.legs(e, typing(e)) || keys.down(e, typing(e))) e.preventDefault()
 })
 addEventListener('keyup', e => { if (e.code === 'KeyZ') zoom.hold(false); keys.up(e) })
@@ -629,7 +625,7 @@ function touchMode() {
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, open: () => DEV ? REGIONS.map(r => r.id) : openOf(S), issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), leave: standUp, you: youAt, changed: save, sfx, reduce })
 const menu = createPause(pause, {
-  showMap, journal: () => journalOf(S, atlas ? switcher.id : null, atlas?.where(switcher.place.state())?.id), followed: followNow, follow: followThis, resume, // (the frame's Esc handed on to this page: not a second one)
+  showMap, journal: () => swim ? [{ title: MISSIONS.simmaren.title, items: [{ text: swim.goal }] }] : journalOf(S, atlas ? switcher.id : null, atlas?.where(switcher.place.state())?.id), followed: followNow, follow: followThis, resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
   settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, dynamicRes: prefs.dynamicRes ? 'on' : 'off', storyFps: prefs.storyFps, autoFollow: prefs.autoFollow ? 'on' : 'off', clouds: prefs.clouds ? 'on' : 'off', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol.master, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {

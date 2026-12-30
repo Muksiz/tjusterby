@@ -598,7 +598,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     playSound: emit, audioLevels: () => oilAudio.levels(),
     // what stands over the view of the van seen from outside (from inside it is on the dash): { speed, gear }, or null
     get speedo() { const q = rides.on; if (!outside || !q) return null; const n = Math.round(Math.abs(q.v) * 3.6); return { speed: String(n), gear: gearOf(q) } },
-    standUp, leave() {},
+    quitGame: () => mission?.quit(), standUp, leave() {},
     setQuality(q) { fineFar = q === 'low' ? 75 : 135; rigSeen = q === 'low' ? 1 : .5 },
     setBudget(b) { fineFar = b.shadowSize < 4096 || low ? 75 : 135 },
     get sitting() { return sitting?.id ?? null },

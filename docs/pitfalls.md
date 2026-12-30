@@ -20,6 +20,9 @@ in [optimisations_tricks.md](optimisations_tricks.md).
   bowling's `stopped`, the feet and the lift in `standAt()`). Try: start, leave in the middle, start again.
 - **After an `await` the world has moved on.** The player may have left, closed the page or begun something else. Check
   again before opening, playing or moving anything, and let a failure release what was locked.
+- **A partly rendered picture.** If the view resets during a six-face reflection update, reset the pending room and
+  face index along with the completed picture. Otherwise the next full capture can start in the middle and run past
+  the last cube camera (`bathworld.js`, `look`).
 
 ## Things nobody lets go of
 
@@ -47,6 +50,9 @@ in [optimisations_tricks.md](optimisations_tricks.md).
 - **Division by zero.** A length, a speed or a sum of weights can be 0: guard it (`|| 1`). A `NaN` spreads to everything that
   reads it. In a shader, `normalize` of a zero vector is the same fault.
 - **One too many or too few.** "Blink n times" and the last segment of a line (`k < n - 1`) deserve a test that counts.
+- **Texture array indices.** Round a layer ID after interpolation and before passing it to TSL's `.depth()`.
+  Even with the same ID at every corner, a GPU can give the fragment 4.999999 for 5. The integer conversion
+  then picks layer 4, which put wool on the plaster walls and wicker in the lawn at home.
 - **Triangles facing in.** A hand-made mesh with its corners the wrong way round looks inside out: check that the normals
   point away from the middle.
 - **Open ends.** `bar` in `oilkit.js` draws only a bar's long sides. One thick enough to be looked into at its end needs

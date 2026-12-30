@@ -12,7 +12,7 @@ import { aeroExtras } from './aero.js'
 import { jungleExtras } from './jungle.js'
 import { signGeometry } from './signs.js'
 
-export function* buildModel(S, { water = null, low = false } = {}) {
+export function* buildModel(S, { water = null, low = false, shifting = false } = {}) {
   const mats = S.kinds ??= {
     wall: S.tiled(), floor: S.tiled({ floor: true }), basin: S.tiled({ basin: true }), thing: S.painted(), sunkThing: S.painted({ basin: true }), leaf: S.painted({ leafy: true }), card: S.foliage(),
     glow: S.glow(), glass: S.glass(),
@@ -20,7 +20,8 @@ export function* buildModel(S, { water = null, low = false } = {}) {
   const rooms = {}
   for (const id of ROOM_IDS) {
     const m = new Mesher(id), group = new THREE.Group()
-    buildShell(m, id)
+    const fixed = shifting ? new Mesher(id) : m
+    buildShell(m, id, fixed)
     buildFittings(m, id)
     const extra = furnish(m, id, low) ?? {}
     plantUp(m, id, low)
@@ -42,6 +43,15 @@ export function* buildModel(S, { water = null, low = false } = {}) {
       if (LAYER[k]) mesh.layers.set(LAYER[k])
       if (k === 'glass') mesh.renderOrder = 2
       group.add(mesh); meshes[k] = mesh
+    }
+    if (shifting) {
+      extra.fixed = new THREE.Group()
+      for (const [k, geometry] of Object.entries(fixed.finish())) {
+        const mesh = new THREE.Mesh(geometry, mats[k])
+        if (LAYER[k]) mesh.layers.set(LAYER[k])
+        extra.fixed.add(mesh)
+      }
+      group.add(extra.fixed)
     }
     const signs = signGeometry(id)
     if (signs) { probeCoords(signs, id); const mesh = new THREE.Mesh(signs, S.signs ??= S.sign()); mesh.name = `${id}-signs`; mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; group.add(mesh) }

@@ -221,7 +221,6 @@ const KINDS = {
     m.add(turned([[0, .44], [.19, .44], [.2, .452], [.19, .466], [0, .46]], 32), c, {}, s, { rough: .4 }); for (const x of [-1, 1]) for (const z of [-1, 1]) m.add(rod([x * .2, 0, z * .19], [x * .13, .44, z * .13], .011, 10, .016), c, {}, s, { rough: .4 })
     m.add(ring(.165, .008, 28, 8), c, { y: .22 }, s, { rough: .4 }); m.add(pipe([[-.165, .45, -.1], [-.185, .7, -.17], [-.12, .86, -.22], [0, .89, -.23], [.12, .86, -.22], [.185, .7, -.17], [.165, .45, -.1]], .013, 36, 10), c, {}, s, { rough: .4 }); m.add(cloth(8, 4, (u, v) => { const x = (u - .5) * .32; return [x, .7 + v * .12, -.185 - v * .025 - .03 * (1 - (u * 2 - 1) ** 2)] }, .008), c, {}, s, { rough: .4 })
   },
-  board(m, it) { for (const s of [-1, 1]) m.add(bevel(.08, 2.35, .08, .01), OAK, { x: s * (it.w / 2 - .02) }, W); m.add(bevel(it.w, 1.6, .06, .01), OAK, { y: .65 }, W, { grain: 'x' }); for (const s of [-1, 1]) m.add(bevel(.14, .05, .5, .01), OAK_DARK, { x: s * (it.w / 2 - .02) }, W) },
   shop(m, it) { // swim caps, goggles, trunks for whoever forgot theirs
     const { w, d } = it, r = rng(21)
     m.add(bevel(w, 2.1, .04, .006), 0xe9dcc6, { z: -d / 2 + .02 }, W, { grain: 'x' }); for (const s of [-1, 1]) m.add(bevel(.05, 2.16, d, .01), OAK, { x: s * (w / 2 - .025) }, W); for (const y of [.12, .66, 1.12]) m.add(bevel(w - .1, .035, d - .08, .006), OAK, { y }, W, { grain: 'x' })

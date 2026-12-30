@@ -271,7 +271,9 @@ export function createSurfaces({ size = 512, anisotropy = 4, light = null, paint
   const open = dir => falls(probe.sky, dir, LIGHT_TOP.sky).mul(1.6).add(.25).min(1).mul(shine)
 
   const which = packed ? attribute('finish', 'vec4').mul(vec4(255, 1, 1, 2.55)) : attribute('finish', 'vec4')
-  const at = texture(tone, uv()).depth(which.x)
+  // Interpolation can leave even a constant ID just below its integer. Truncating 4.999999 selects wool instead of plaster.
+  const layer = which.x.round()
+  const at = texture(tone, uv()).depth(layer)
   const both = []
   const surface = {
     uniforms: { skyAbove, skyBelow, lampLight, fireLight, shine, hearth },
@@ -291,7 +293,7 @@ export function createSurfaces({ size = 512, anisotropy = 4, light = null, paint
       m.surfaceRough = which.y.add(at.a.sub(.5)).clamp(.05, 1)
       m.roughnessNode = m.surfaceRough
       m.metalnessNode = which.z
-      if (raised) m.normalNode = normalMap(texture(relief, uv()).depth(which.x), vec2(which.w))
+      if (raised) m.normalNode = normalMap(texture(relief, uv()).depth(layer), vec2(which.w))
       if (leafy) m.side = THREE.DoubleSide
       return this.light(m, outside)
     },

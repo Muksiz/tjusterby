@@ -6,7 +6,7 @@
 import { SIGHTS } from './sights.js'
 import { NYBY, yardSights } from './industry.js'
 import { MARKET, STRANDBODAR, CATHEDRAL_HILL, BELL_TOWER_OFFSET } from './props.js'
-import { OLD_STREETS } from './oldstreets.js'
+import { CHURCH_SCALE, OLD_STREETS } from './oldstreets.js'
 import { BUS_ST, kungsAtGate, snigelAtGate } from './land.js'
 import { KIND as LANE, KINDS as LANES } from './lanes.js'
 import { HOME_STYLES } from '../assets/buildings/homeStyles.js'
@@ -128,7 +128,7 @@ if (CITY) {
     // the cathedral and its belfry in step with the houses, where the real ones stand: straight up from the bridge
     CATHEDRAL_HILL.splice(0, 3, ...xz(...CHURCH), A0)
     BELL_TOWER_OFFSET.splice(0, 2, -21, 20.5)
-    globalThis.__church = .42
+    globalThis.__church = CHURCH_SCALE
     globalThis.__townhall = { x: xz(...HALL)[0], z: xz(...HALL)[1], a: WEST, w: 6.6, d: 4.3, h: 5 }
     globalThis.__core = coreIn
     // the lanes, from the real ones (citygen.js): the main ones, and narrow alleys

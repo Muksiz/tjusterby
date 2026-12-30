@@ -466,20 +466,31 @@ export function hax(scene, ctx) {
 
   // The Golf's near front tyre and rim are parts 4 and 5 in the export.
   const car = node(scene), wheel = node(scene)
-  const start = [1, 2, 3].reduce((n, k) => n + golfShapes['body' + k].f.length, 0)
-  const end = start + golfShapes.body4.f.length + golfShapes.body5.f.length
+  // Keep the tyres and trim on the same rotating pivots. Only the near front wheel detaches.
+  const rear = node(car, -1.201, .318, 0), front = node(car, 1.202, .318, 0)
   const body = vcol(.4, .26)
-  for (const { x, g } of filmGeometry(golf.rest, i => i >= start && i < end ? 1.202 : 0, .318)) {
-    if (x) g.translate(0, 0, -.718)
-    form(x ? wheel : car, g, body)
+  // Split the detachable pair separately since the two front wheels share an axle.
+  function golfParts(loose) {
+    let part = 1, end = golfShapes.body1.f.length
+    return filmGeometry(golf.rest, i => {
+      while (i >= end) end += golfShapes['body' + ++part].f.length
+      if (loose !== (part === 4 || part === 5)) return null
+      if (part >= 12 && part <= 15) return rear.position.x
+      if (part >= 2 && part <= 5) return front.position.x
+      return 0
+    }, .318)
   }
+  for (const { x, g } of golfParts(false)) form(x === rear.position.x ? rear : x ? front : car, g, body)
+  form(wheel, golfParts(true)[0].g.translate(0, 0, -.718), body)
   form(car, filmGeometry(golf.paint)[0].g, finish(0x9e2415, .25, .48))
   form(car, filmGeometry(golf.front)[0].g, lit(0xffecc4, 1.9))
   form(car, filmGeometry(golf.rear)[0].g, lit(0xcf2013))
   contact(car, 0, .015, 0, 4.6, 2.2)
   type(car, 'BOR-18', .46, .11, 1.95, .4, 0).rotation.y = PI / 2
   for (const z of [-.86, .86]) {
-    const cap = node(car, -1.201, .318, z)
+    const cap = node(rear, 0, 0, z)
+    drum(cap, 0x343338, .116, .161, 0, .012, .038, 'z')
+    for (let i = 0; i < 5; i++) drum(cap, 0xb7b6ac, .065 * cos(i * PI * .4), .065 * sin(i * PI * .4), 0, .014, .022, 'z')
     hoop(cap, 0x575958, 0, 0, 0, .185, .015)
     for (let i = 0; i < 8; i++) drum(cap, 0x19191c, .136 * cos(i * PI / 4), .136 * sin(i * PI / 4), 0, .026, .016, 'z')
   }
@@ -513,6 +524,7 @@ export function hax(scene, ctx) {
     car.position.set(tx, .055 + bounce - .065 * sag, 0)
     car.rotation.z = -.04 * sag + .009 * sin(t * 17)
     car.rotation.x = .085 * sag
+    rear.rotation.z = front.rotation.z = -tx / .318
     const hubX = tx + 1.202, hubZ = .718
     const wx = hubX + 31 * age * age
     wheel.position.set(wx, .346 + bounce + Math.abs(sin(age * 23)) * .2 * (1 - 2 * age), hubZ + age * 5.2)
@@ -801,7 +813,7 @@ export function snigel(scene, ctx) {
   const pylonHalo = mist(pylon, 0xffcc48, 0, 6.6, .9, 7.5, 6.5, .26)
   pylonHalo.material.blending = T.AdditiveBlending
 
-  // ---------- 5. Hero Maroon Volvo 745 Rolling Coal + Parked Car + Background Traffic & Forest ----------
+  // ---------- 5. Maroon Volvo 745 + Parked Car + Background Traffic & Forest ----------
   const car = oldCar(scene, 'volvo', 0x962138, true)
   contact(car, 0, .02, 0, 6.8, 3.0)
   // Real glowing headlamps & taillights + headlight ground spill cone
@@ -856,9 +868,9 @@ export function snigel(scene, ctx) {
   return (cam, _id, u, t) => {
     cinema.update(cam, t)
     waveFlag(t)
-    const cx = mix(-5.5, 4.8, ease(u))
+    const cx = mix(-5.5, 6.8, u)
     car.position.set(cx, .015 + .008 * sin(t * 28), 2.3)
-    car.userData.roll?.(cx)
+    car.userData.roll(cx)
     passer.position.x = mix(-32, 34, u)
     passer.userData.roll?.(passer.position.x)
     soot.forEach((m, i) => {

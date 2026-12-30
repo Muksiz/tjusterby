@@ -316,7 +316,7 @@ export function crossings(p, ctx) {
     })
     // Edvin's credit is the same shot of the convoy going on, so the wipe changes nothing in the picture behind it.
     const convoy = id === 'depot' || id === 'edvin'
-    const k = convoy ? (t - DEPOT.start) / (DEPOT.end - DEPOT.start) : u
+    const k = convoy ? (11 / 30 + t - DEPOT.start) / (11 / 30 + DEPOT.end - DEPOT.start) : u
     const x = -24 + k * 38
     fleet.forEach((drive, i) => drive((convoy ? x : -48 + 11 * clock) - 23 * i))
     if (convoy) {

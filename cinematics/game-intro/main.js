@@ -4,7 +4,7 @@ import film from './film.js'
 import { MUSIC, cuts, shotAt } from './film/edit.js'
 import { mix } from './film/mix.js'
 import { createReel } from './film/reel.js'
-import { compose } from './film/optics.js'
+import { compose, WIPE } from './film/optics.js'
 import '@fontsource/caveat/700.css'
 import '@fontsource/inter/500.css'
 import '@fontsource/inter/800.css'
@@ -19,7 +19,7 @@ async function nightfall(size) {
   const { shots: { plant: [start, end] } } = await import('../nightfall/plan.js')
   const world = await init({ ...size, quayView: true })
   const from = cuts.find(c => c.name === 'plant').start, to = cuts.find(c => c.name === 'jani').end
-  return { ...world, frame: (_u, _s, t) => world.frame(start + (t - from) / (to - from) * (end - start)) }
+  return { ...world, frame: (_u, _s, t) => world.frame(start + (20 / 30 + t - from) / (20 / 30 + to - from) * (end - start)) }
 }
 const guests = {
   plant: nightfall,
@@ -35,6 +35,8 @@ export async function init({ width, height, plan }) {
   const g = canvas.getContext('2d', { willReadFrequently: true })
   g.imageSmoothingQuality = 'high'
   const reel = createReel(width, height)
+  const village = cuts.find(c => c.name === 'homestead'), map = cuts.find(c => c.name === 'erik')
+  const villageEnd = map.start + WIPE * (map.end - map.start)
   // A second, slower exposure for lights only. Sample at 15 Hz even on a seek.
   const glow = Object.assign(document.createElement('canvas'), { width: width / 3, height: height / 3 }).getContext('2d')
   const winter = g.createImageData(width, height)
@@ -84,6 +86,10 @@ export async function init({ width, height, plan }) {
     g.save()
     g.translate(width / 2, height / 2)
     g.scale(width / 1280, height / 720)
+    if (t >= village.start && t < villageEnd) {
+      const progress = (t - village.start) / (villageEnd - village.start)
+      g.drawImage(reel.drawVillage(progress, t), -640, -360, 1280, 720)
+    }
     if (['running', 'rush'].includes(s.name)) {
       // A half-frame shutter. Each sample has its own moving camera, wheels,
       // reflections and traffic. Keep the two tracking angles separate.
@@ -106,8 +112,8 @@ export async function init({ width, height, plan }) {
       g.filter = 'none'
       g.globalCompositeOperation = 'source-over'
       g.globalAlpha = 1
-    } else {
-      compose(g, s.name, u, t, s.name === 'credit' ? null : guest ? guest.renderer.domElement : reel.draw(s.scene, u * s.part, t))
+    } else if (s !== village) {
+      compose(g, s.name, u, t, s.name === 'credit' ? null : guest ? guest.renderer.domElement : reel.draw(s.scene, s.offset + u * s.part, t))
     }
     const fade = film.fade(t)
     if (fade < 1) {

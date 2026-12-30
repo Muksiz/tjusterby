@@ -52,7 +52,7 @@ export function createSideWorld(K, hooks) {
 
   // ----- the race -----
   const pace = { x: 0, z: 0 }, race = createRace((what, t) => {
-    if (what === 'start') sound('raceStart'); else if (what === 'port') sound('raceGate'); else if (what === 'mal') { const best = !K.race || t < K.race; if (best) { K.race = Math.round(t * 10) / 10; kept(); boards.race.again(raceBoard) } sound(best ? 'win' : 'chime'); const n = raceTable(K.race).findIndex(r => r.you) + 1; tell(`${clock(t)}. ${best ? `Plats ${n} på tavlan.` : `Ditt bästa är ${clock(K.race)}.`}`, 7) } else tell(what === 'av' ? 'Man måste sitta på cykeln.' : 'Kaj var snabbare.', 4)
+    if (what === 'start') { sound('raceStart'); tell('Rörloppet! X avbryter.', 4) } else if (what === 'quit') tell('Rörloppet avbrutet.', 4); else if (what === 'port') sound('raceGate'); else if (what === 'mal') { const best = !K.race || t < K.race; if (best) { K.race = Math.round(t * 10) / 10; kept(); boards.race.again(raceBoard) } sound(best ? 'win' : 'chime'); const n = raceTable(K.race).findIndex(r => r.you) + 1; tell(`${clock(t)}. ${best ? `Plats ${n} på tavlan.` : `Ditt bästa är ${clock(K.race)}.`}`, 7) } else tell(what === 'av' ? 'Man måste sitta på cykeln.' : 'Kaj var snabbare.', 4)
   }), boards = {}
   const raceBoard = c => drawBoard(c, 'RÖRLOPPET', raceTable(K.race).map(r => [r.name, clock(r.time), r.you]), 'Start vid kritstrecket.')
   const bowlBoard = c => {
@@ -117,7 +117,8 @@ export function createSideWorld(K, hooks) {
 
   // ----- the tanks -----
   const ringing = DRUMS_AT.map(() => 0), drums = createDrums((what, k) => {
-    if (what === 'spelad') { K.tune = true; K.heard = true; kept(); later(1.6, () => play(.42, 1)); later(8, () => sound('win')) } else if (what === 'fel') { sound('tankWrong'); tell(k > 1 ? 'Fel ton. Raden från början.' : 'Fel ton. Från början.', 3) }
+    if (what === 'ton' && k === 1) tell('Cisternerna · X Avbryt', 3)
+    else if (what === 'spelad') { K.tune = true; K.heard = true; kept(); later(1.6, () => play(.42, 1)); later(8, () => sound('win')) } else if (what === 'fel') { sound('tankWrong'); tell(k > 1 ? 'Fel ton. Raden från början.' : 'Fel ton. Från början.', 3) }
   })
   function strike(i, loudness = 1) {
     ringing[i] = 1
@@ -171,10 +172,12 @@ export function createSideWorld(K, hooks) {
     }
   }
   // E at one: true if it was one of these
+  let tubStart
   function use(s) {
     switch (s.id) {
       case 'hiss': callLift(s); return true
       case 'rutsch': {
+        tubStart = { x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch }
         const seatYaw = atan2(-down.o.tx, -down.o.tz)
         heading = seatYaw
         if (ctx.reduce) { down.start(false); me.yaw = seatYaw; me.pitch = -.1; sound('tubLaunch') } else {
@@ -268,11 +271,18 @@ export function createSideWorld(K, hooks) {
     // what the prompt says while it lasts, or null
     get busy() {
       if (down.on || heapUp.active) { busy.prompt = null; return busy }
-      if (bowl.playing) { busy.prompt = bowl.phase === 'sikta' ? 'Rulla · A/D Flytta · Mus Sikta · S Avsluta' : null; return busy }
+      if (bowl.playing) { busy.prompt = bowl.phase === 'sikta' ? 'Rulla · A/D Flytta · Mus Sikta · X Avsluta' : null; return busy }
       return more.busy
     },
     press() { if (bowl.playing) { if (bowl.phase === 'sikta') bowl.roll(); return true } return more.press() },
-    quit() { if (bowl.playing) { bowl.stop(); boards.bowl.again(bowlBoard); return true } return more.quit() },
+    quit() {
+      if (bowl.playing) { bowl.stop(); boards.bowl.again(bowlBoard); return true }
+      if (down.on) { down.on = down.boarding = false; Object.assign(me, tubStart); return true }
+      if (race.on) { race.stop('quit'); return true }
+      if (more.quit()) return true
+      if (drums.at) { drums.reset(); tell('Melodin avbruten.', 3); return true }
+      return false
+    },
     update(dt, t, eyes, camera, body, ride, keys) {
       clockNow = t; me = body; eye = eyes
       for (let i = waits.length; i--;) if ((waits[i][0] -= dt) <= 0) waits.splice(i, 1)[0][1]()
@@ -308,7 +318,7 @@ export function createSideWorld(K, hooks) {
       }
       more.update(dt, t, eyes, body, ride)
       // what is counted on the screen
-      const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : bowl.playing ? bowlingMeter() : down.on && !down.boarding ? { text: `${clock(down.t)} · ${Math.round(down.v * 3.6)} km/h`, k: down.k } : more.meter()
+      const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : bowl.playing ? bowlingMeter() : down.on && !down.boarding ? { text: `${clock(down.t)} · ${Math.round(down.v * 3.6)} km/h · X Avbryt`, k: down.k } : more.meter()
       if (m || meterWas) hooks.meter(m); meterWas = m
       // (the loudspeaker plays now and then by itself)
       if ((tolled += dt) > 75 && !waits.length && near(SPEAKER.x, SPEAKER.z, 70)) { tolled = 0; play(.5, 0) }

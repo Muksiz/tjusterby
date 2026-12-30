@@ -92,12 +92,13 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
     e.stopPropagation()
     // (M opens the map and J the journal, here as in the game, and puts it away again)
     const tab = tabs[menuKey(e)]
-    if (tab) { e.preventDefault(); if (!e.repeat) { if (panel === $('#' + tab.dataset.panel)) resume(); else openAt(tab) } return }
+    if (tab && !tab.hidden) { e.preventDefault(); if (!e.repeat) { if (panel === $('#' + tab.dataset.panel)) resume(); else openAt(tab) } return }
     if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) back(); return }
     const i = buttons.indexOf(e.target)
     if (i < 0 || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
     e.preventDefault()
-    const next = buttons[(i + (e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 1) + buttons.length) % buttons.length]
+    const shown = buttons.filter(b => !b.hidden)
+    const next = shown[(shown.indexOf(e.target) + (e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 1) + shown.length) % shown.length]
     next.focus()
     select(next)
   })
@@ -142,7 +143,14 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
     showAt,
     // place: where the player is: its colours (placethemes.css); to: where the button at the bottom leads: 'above', Tycoon, the map seen from above (from first person out on the map), 'below', back into first person from there, or null
     // tab: what it is opened at, 'map' or 'journal'
-    show(place, to = null, tab = 'map') { dialog.dataset.theme = place; for (const id of ['above', 'below']) $('#' + id).hidden = id !== to; for (const [id, b] of jumps) b.disabled = id === place; sync(); drawJournal(); dialog.showModal(); openAt(tabs[tab]) },
+    show(place, to = null, tab = 'map') {
+      tabs.map.hidden = place === 'simmaren'
+      if (tabs[tab].hidden) tab = 'journal'
+      dialog.dataset.theme = place
+      for (const id of ['above', 'below']) $('#' + id).hidden = id !== to
+      for (const [id, b] of jumps) b.disabled = id === place
+      sync(); drawJournal(); dialog.showModal(); openAt(tabs[tab])
+    },
     close() {
       if (panel === map) showMap(null)
       panel.hidden = true

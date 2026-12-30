@@ -361,18 +361,44 @@ export function flock(parent, { count = 7, center = [0, 18, -30], spread = [30, 
 }
 
 // Fluttering fabric flag on a flagpole.
-export function flagPole(parent, { x = 0, y = 0, z = 0, h = 9, w = 1.9, fh = 1.1, draw } = {}) {
+export function flagPole(parent, { x = 0, y = 0, z = 0, h = 9, w = 1.9, fh = 1.1, draw, gusts = false } = {}) {
   const g = node(parent, x, y, z)
   form(g, new T.CylinderGeometry(.055, .09, h, 10), finish(0xd6dadf, .35, .65), 0, h / 2, 0)
   form(g, new T.SphereGeometry(.12, 12, 10), finish(0xe2b84a, .25, .8), 0, h + .08, 0)
   const tex = bitmap(256, 160, draw ?? ((c, W, H) => {
     c.fillStyle = '#f2f4f8'; c.fillRect(0, 0, W, H)
-    c.fillStyle = '#003580'; c.fillRect(0, H * .38, W, H * .24); c.fillRect(W * .28, 0, W * .15, H)
+    c.fillStyle = '#003580'; c.fillRect(0, H * 4 / 11, W, H * 3 / 11); c.fillRect(W * 5 / 18, 0, W / 6, H)
   }))
-  const geo = new T.PlaneGeometry(w, fh, 18, 6)
+  const cols = gusts ? 42 : 18, rows = gusts ? 18 : 6
+  const geo = new T.PlaneGeometry(w, fh, cols, rows)
   geo.translate(w / 2, 0, 0)
   form(g, geo, finish(0xffffff, .75, 0, { map: tex, side: T.DoubleSide }), .06, h - fh / 2 - .15, 0)
   const pos = geo.attributes.position
+  if (gusts) {
+    // Integrate each row from the fixed hoist. The free edge draws in as
+    // folds deepen, keeping the cloth length constant even in a gust.
+    const segment = w / cols
+    return t => {
+      const wind = .5 + .32 * sin(t * 3.1) + .18 * sin(t * 5.3)
+      for (let row = 0; row <= rows; row++) {
+        const v = row / rows
+        let dx = 0, dy = fh * (.5 - v), dz = 0
+        for (let col = 1; col <= cols; col++) {
+          const u = (col - .5) / cols
+          const ripple = 10 * u - 8 * t + .78 * v + .42 * sin(4 * t - v * 2)
+          const yaw = .24 * sin(3 * t) + (.44 + .65 * u) * sin(ripple) + .22 * sin(1.9 * ripple - 2 * v)
+          const pitch = -.38 + .29 * wind + .32 * sin(5 * u - 6 * t + v) + .38 * u * sin(ripple + .8)
+          const reach = segment * cos(pitch)
+          dx += reach * cos(yaw)
+          dy += segment * sin(pitch)
+          dz += reach * sin(yaw)
+          pos.setXYZ(row * (cols + 1) + col, dx, dy, dz)
+        }
+      }
+      pos.needsUpdate = true
+      geo.computeVertexNormals()
+    }
+  }
   const base = pos.array.slice()
   return t => {
     for (let i = 0; i < pos.count; i++) {

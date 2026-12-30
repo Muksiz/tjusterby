@@ -4,6 +4,10 @@
 import { toWorld } from './footprint.js'
 import { KIND, KINDS } from './lanes.js'
 
+// The cathedral in the current town and in the baked story map.
+export const CHURCH_SCALE = .42
+export const churchSize = k => ({ w: 43 * k, d: 21 * k })
+
 const street = (pts, kind = KIND.kullersten) => ({ kind, w: KINDS[kind].w, pts })
 const alley = pts => street(pts, KIND.grand)
 
