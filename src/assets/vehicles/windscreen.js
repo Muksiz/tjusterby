@@ -9,7 +9,7 @@ import { nearEye } from './cabinparts.js'
 import { ARC, SWEEP, WIPERS, createWipers, stepWipers, wiperAt } from '../../world/wipers.js'
 
 // the glass between the pillars: its foot and head (x, y, half width) in the car's model space
-const PANES = { m5: [[1.2, .965, .9], [.31, 1.465, .72]], supra: [[.98, .805, .78], [.2, 1.255, .62]] }
+const PANES = { m5: [[1.2, .965, .9], [.31, 1.465, .72]], supra: [[.98, .805, .78], [.2, 1.255, .62]], avant: [[1.07, .94, .7], [.38, 1.385, .575]] }
 const BULGE = .04, NX = 14, NY = 6
 
 function pane([[x0, y0, w0], [x1, y1, w1]]) {

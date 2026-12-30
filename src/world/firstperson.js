@@ -18,6 +18,7 @@ import { createBox } from './m5drive.js'
 import { createCockpit } from '../assets/vehicles/cockpit.js'
 import { playerCar } from '../assets/vehicles/m5.js'
 import { poseCar, rideWheels, damageCar, resetCarDamage } from '../assets/vehicles/playercar.js'
+import { avantCar } from '../assets/vehicles/avant.js'
 import { supraCar } from '../assets/vehicles/supra.js'
 import { createDebris } from './debris.js'
 import { createSkidMarks } from './skidmarks.js'
@@ -59,7 +60,7 @@ const NEAR_CAR = 4, ALONG = 400
 // how big a kind's model is drawn
 const sizeOf = kind => carSpec(kind).size ?? CAR_SIZE
 // where the smoke comes up out of a battered one: ahead of its middle, and how high
-const HOOD = { m5: [1.55, .85], supra: [1.25, .72], van: [1.95, 1.05], truck: [1.7, 1.1] }
+const HOOD = { m5: [1.55, .85], supra: [1.25, .72], avant: [1.4, .82], van: [1.95, 1.05], truck: [1.7, 1.1] }
 // the lens (vertical, degrees): the map's is narrow, a person's and a driver's wider, crash camera slightly tighter
 export const FOV = { walk: 62, drive: 58, cockpit: 72, crash: 52 }
 
@@ -348,7 +349,7 @@ export function createFirstPerson(o) {
   // ---------- the car ----------
   function model(kind) {
     if (!models[kind]) {
-      const m = rides?.RIDES[kind]?.() ?? (kind === 'supra' ? supraCar() : playerCar())
+      const m = rides?.RIDES[kind]?.() ?? ({ supra: supraCar, avant: avantCar }[kind] ?? playerCar)()
       m.scale.setScalar(sizeOf(kind))
       m.userData.kind = 'mycar'
       m.visible = false
@@ -900,7 +901,7 @@ export function createFirstPerson(o) {
       const reflect = braking && !carSpec(car).leans && !car.haul && !inside && !carModel.userData.brokenRear && car.wet > .1 && car.surface === 'asphalt'
       if (reflect) {
         if (!reflection) { reflection = brakeReflection(); o.scene.add(reflection) }
-        const dx = Math.cos(car.h), dz = -Math.sin(car.h), back = car.kind === 'supra' ? 2.75 : car.kind === 'van' ? 3.2 : 3.1
+        const dx = Math.cos(car.h), dz = -Math.sin(car.h), back = car.kind === 'supra' || car.kind === 'avant' ? 2.75 : car.kind === 'van' ? 3.2 : 3.1
         const x = car.x - back * dx, z = car.z - back * dz
         const y = env.surface.at(x, z, car.y + 1)
         reflection.position.set(x, y + .045, z)

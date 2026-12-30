@@ -5,11 +5,12 @@ import { attribute } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { contactShadows } from './finish.js'
+import { avantCar } from '../vehicles/avant.js'
 import { supraCar } from '../vehicles/supra.js'
 
 const RED = new THREE.Color(0x8a1018), CLEAR = new THREE.Color(0xd5dde4)
 
-const MODELS = { supra: supraCar }
+const MODELS = { supra: supraCar, avant: avantCar }
 
 // one of Näste's, in the home's light
 async function buildParkedRide(S, kind) {

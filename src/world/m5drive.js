@@ -6,6 +6,7 @@
 // cruise control, a manual mode, or anything that pops in its exhaust (plain).
 // No DOM, no three.js.
 // M5 figures (tests/m5drive.test.js): 0–100 km/h in ~3.1 s with launch control (3.8 s without), 0–200 in ~10.4 s, top speed 380 km/h (just into 8th).
+// Avant 2.8 quattro figures: 0–100 km/h in ~7.8 s, top speed 232 km/h.
 // GR Supra 3.0 figures: 0–100 km/h in ~3.6 s with launch control (4.4 s without), 0–200 in ~13.3 s, top speed 340 km/h.
 export const RATIOS = [5.0, 3.2, 2.143, 1.72, 1.313, 1.0, .823, .64]
 export const SUPRA_RATIOS = [4.714, 3.143, 2.106, 1.667, 1.285, 1.0, .839, .667]
@@ -36,6 +37,17 @@ export const SUPRA = {
   mass: 1570, power: 218e3, grip: 8.02, roll: 175, drag: .23,
 }
 
+// The Avant (B5 A4 2.8 V6 quattro): 193 horsepower without a turbo, five gears changed by hand's pace, and no stability
+// control at all (esp: false). 0–100 km/h in about 7.8 s, top speed 232
+export const AVANT = {
+  id: 'avant', esp: false, hybrid: false, ratios: [3.5, 1.944, 1.3, 1.029, .8], shiftTimes: [.27, .25, .24, .23],
+  shiftScale: 1, rise: 2.6, shiftBase: 2300, kickWait: .24, exhaustGain: .4,
+  top: 232, final: 3.889, wheel: 1.985, idle: 780, redline: 6600, shiftUp: 6400, kickdown: 5200, downIdle: 1500,
+  downBrake: 2300, launch: 4200, settle: .4, overrun: 1,
+  spoolEnd: 2600, minTorque: .72, plateauEnd: 4600, powerPeak: 5900, taperStart: 6250, rpmBase: 5300, motorBase: 0,
+  mass: 1590, power: 121e3, grip: 7.7, roll: 205, drag: .35,
+}
+
 // 0–100 km/h in about 14 s, top speed 150
 export const VAN = {
   id: 'van', plain: true, hybrid: false, ratios: [4.2, 2.34, 1.5, 1.05, .8], shiftTimes: [.46, .42, .38, .36],
@@ -64,7 +76,7 @@ export const TRUCK = {
   mass: 32000, power: 330e3, grip: 2.1, roll: 1700, drag: 3.2,
 }
 
-export const DRIVETRAINS = { m5: M5, supra: SUPRA, van: VAN, bike: BIKE, truck: TRUCK }
+export const DRIVETRAINS = { m5: M5, supra: SUPRA, avant: AVANT, van: VAN, bike: BIKE, truck: TRUCK }
 export const drivetrain = id => (typeof id === 'string' ? DRIVETRAINS[id] : id) ?? M5
 
 export const rpmAt = (kmh, gear, spec = M5) => {
@@ -161,7 +173,7 @@ export function driveKey(b, code, repeat = false) {
     if (code === 'KeyQ') { if (!repeat) b.honks++; return true }
     return false
   }
-  if (code === 'KeyV') {
+  if (code === 'KeyV' && drivetrain(b.spec).esp !== false) {
     if (!repeat) b.dsc = b.dsc ? 0 : 1
     return true
   }
@@ -206,7 +218,7 @@ export function cruisePedal(b, kmh, dt) {
 export const createBox = (rnd = Math.random, spec = 'm5') => {
   const S = drivetrain(spec)
   return {
-    spec: S.id, dsc: 0, manual: false, shiftReq: 0, kmh: 0,
+    spec: S.id, dsc: S.esp === false ? 1 : 0, manual: false, shiftReq: 0, kmh: 0,
     cruise: 0, cruiseI: 0,
     kick: 0, corner: 0,
     charge: S.hybrid ? .8 : 0, boost: 0, motor: 0, regen: 0, cut: 0, shiftKick: 0,

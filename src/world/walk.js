@@ -21,7 +21,7 @@ import { UP, topAt, glideStep } from './carride.js'
 import { rock } from './rocking.js'
 import { angleOf, behind, follow, seat, straight, wrap } from './oil/oilhaul.js'
 import { freshWheelie } from './oil/oilwheelie.js'
-import { BIKE, M5, SUPRA, TRUCK, VAN, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
+import { AVANT, BIKE, M5, SUPRA, TRUCK, VAN, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
 import { castor, tyreStep } from './tyres.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
@@ -49,6 +49,15 @@ export const SUPRA_CAR = {
   coast: 1.05, drag: .0022, steer: .65, steerV: 10.5, grip: 17.5, steerQuick: 1.22, rideScale: 1.16, squatScale: .72, rollScale: .68,
   grade: .7, step: .4, drop: 1.6, bounce: .2, side: .74, wheels: [1.152, -1.071, .72], belly: .12,
 }
+// The Avant (B5 A4 quattro): narrower tyres, softer springs. quattro: the same pull at both ends, always; on the road they hold, and on
+// snow, gravel and grass all four wheels let go together (tyres.js). slick: how much of the usual grip its hard road tyres have on
+// gravel and grass
+export const AVANT_CAR = {
+  id: 'avant', awd: true, quattro: true, slick: .74,
+  r: .86, axle: 1.2, wheelbase: 2.349, top: AVANT.top / KMH, back: 7, rev: 4, brake: 13.4 * 3.6 / KMH, brakeFade: .00012,
+  coast: 1.1, drag: .0025, steer: .63, steerV: 9.4, grip: 14, steerQuick: 1.04, rideScale: .88, squatScale: 1.15, rollScale: 1.35,
+  grade: .75, step: .4, drop: 1.6, bounce: .2, side: .72, wheels: [1.161, -1.188, .67], belly: .15,
+}
 // Näste's van: tall, soft and slow to turn (rocks: its body on the springs of rocking.js)
 export const VAN_CAR = {
   id: 'van', awd: false, rocks: true,
@@ -74,8 +83,8 @@ export const TRUCK_CAR = {
   H: { pin: -1.73 * SIZE, axle: 10.97 * SIZE, nose: 1.2 * SIZE, tail: 13.1 * SIZE, most: 1.35, track: 1.42 * SIZE, r: 1.6 * SIZE, body: [1.4, 3.7, 6, 8.3, 10.4, 11.5].map(d => d * SIZE) },
 }
 // how big each is round its middle, for what meets it (trailer: what the truck pulls)
-export const SIZES = { m5: { half: 2.3, hw: .95, mass: 1.5 }, supra: { half: 2.3, hw: .95, mass: 1.5 }, van: { half: 2.4, hw: .92, mass: 2.3 }, bike: { half: .82, hw: .25, mass: .1 }, truck: { half: 3.8 * SIZE, hw: 1.7 * SIZE, mass: 7 }, trailer: { half: 7.15 * SIZE, hw: 1.7 * SIZE, mass: 7 } }
-export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR, van: VAN_CAR, bike: BIKE_CAR, truck: TRUCK_CAR }
+export const SIZES = { m5: { half: 2.3, hw: .95, mass: 1.5 }, supra: { half: 2.3, hw: .95, mass: 1.5 }, avant: { half: 2.15, hw: .88, mass: 1.5 }, van: { half: 2.4, hw: .92, mass: 2.3 }, bike: { half: .82, hw: .25, mass: .1 }, truck: { half: 3.8 * SIZE, hw: 1.7 * SIZE, mass: 7 }, trailer: { half: 7.15 * SIZE, hw: 1.7 * SIZE, mass: 7 } }
+export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR, avant: AVANT_CAR, van: VAN_CAR, bike: BIKE_CAR, truck: TRUCK_CAR }
 export const carSpec = car => CAR_SPECS[typeof car === 'string' ? car : car?.kind] ?? CAR
 // The follow camera: how far behind and above the car (back a little further at speed: far), the point it looks
 // at (up from the car's middle and ahead of it), how fast it swings round behind the car as it turns (1/s), how fast
@@ -638,13 +647,13 @@ export function driveStep(car, input, dt, env) {
   const left = env.surface.at(car.x - dx, car.z - dz, top, leftTyre)
   const right = env.surface.at(car.x + dx, car.z + dz, top, rightTyre)
   const l = surfaceGrip(leftTyre.surface), r = surfaceGrip(rightTyre.surface)
-  const base = (l + r) / 2
+  const base = (l + r) / 2, slick = base < 1 ? 1 - (1 - (C.slick ?? 1)) * Math.min(1, (1 - base) / .22) : 1
   car.split = r - l
   // A change in crossfall kicks the rack briefly. A constant bank does not.
   car.bump = clamp((right - left - car.crossfall) / dt, -2, 2)
   car.crossfall = right - left
   car.loose = Math.max(car.winter, base < .99 ? 1 : 0, car.wet * .3)
-  car.grip = base * (1 - .26 * car.wet) * (1 - .38 * car.winter)
+  car.grip = base * slick * (1 - .26 * car.wet) * (1 - .38 * car.winter)
   const totalSpeed = Math.hypot(car.v, Math.hypot(car.impVx, car.impVz))
   const n = Math.max(1, Math.ceil(60 * dt), Math.ceil(totalSpeed * dt / STRIDE))
   let hit = false
@@ -730,7 +739,8 @@ const LAUNCH = { boost: .3, full: 29, done: 80 }
 const launchPull = (car, kmh) => car.launched ? 1 + LAUNCH.boost * clamp((LAUNCH.done - kmh) / (LAUNCH.done - LAUNCH.full), 0, 1) : 1
 
 // Acceleration budget in world units/s². Reserve grip for cornering, then
-// split the load between axles. AWD (M5) can divert excess rear torque forward;
+// split the load between axles. AWD (M5) can divert excess rear torque forward,
+// quattro (Avant) shares it evenly, so that all four spin or none;
 // RWD (Supra) sends all torque to the rear axle and breaks loose more eagerly with VSC OFF.
 // least: how much they spin at least, 0 to 1 (held on the brakes)
 function driveLimit(car, demand, kmh, dt, C, launch, least = 0) {
@@ -742,7 +752,8 @@ function driveLimit(car, demand, kmh, dt, C, launch, least = 0) {
   const budget = available * Math.sqrt(1 - lateral * lateral)
   const rearLoad = (C.awd ? .51 : .53) + clamp(car.gSmooth * (C.awd ? .023 : .026), 0, .16)
   let unassisted
-  if (C.awd) {
+  if (C.quattro) unassisted = budget * .96
+  else if (C.awd) {
     const rearBias = rearLoad + (.94 - rearLoad) * clamp(1 - kmh / 65, 0, 1) * clamp((b.drive - .36) / .55, 0, 1)
     const rear = budget * rearLoad, front = budget - rear
     unassisted = Math.min(rear / rearBias, front / (1 - rearBias))
@@ -750,14 +761,17 @@ function driveLimit(car, demand, kmh, dt, C, launch, least = 0) {
     // Pure RWD: rear tyres carry all drive torque; weight transfer under launch helps them hook up
     unassisted = budget * Math.min(1, rearLoad * 1.24)
   }
-  const freedom = car.launched || !b.dsc ? 0 : 1
+  // (quattro: on asphalt, wet too, it holds what the engine gives; how loose the ground is decides how freely the wheels spin)
+  const ground = C.quattro ? clamp((car.loose - .3) / .5, 0, 1) : 1, freedom = car.launched || !b.dsc ? 0 : ground
+  // (and once all four slide on it they go on spinning on less, through a gear change too)
+  if (C.quattro && ground && b.dsc && demand > 0) least = Math.max(least, .6 * ground * clamp((Math.abs(car.slip) - .16) / .12, 0, 1))
   const threshold = budget - freedom * (budget - unassisted)
   const excess = Math.max(0, demand - threshold)
   const target = Math.max(least, freedom * Math.min(1, excess / (threshold * (C.awd ? .44 : .36))))
   if (target > .1 && car.spin < .01) car.chirp = .12
   else car.chirp = Math.max(0, car.chirp - dt)
   // (a clutch let up breaks them loose at once)
-  car.spin += clamp(target - car.spin, -dt * 6, dt * (b.dump > .1 ? 16 : 3))
+  car.spin += clamp(target - car.spin, -dt * (C.quattro && Math.abs(car.slip) > .14 ? 1.5 : 6), dt * (b.dump > .1 ? 16 : 3))
   b.cut = excess ? (1 - freedom) * excess / demand : 0
   return budget * (1 - (.32 + .32 * car.winter) * car.spin)
 }

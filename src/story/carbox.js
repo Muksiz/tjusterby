@@ -2,11 +2,11 @@
 // still behind it as behind the pause menu, whose look it has (story.css .askbox, .carbox). Closed with Kör, Enter or Esc.
 // By touch (touch.js) it tells of the stick and the buttons instead. The keys themselves are read in world/index.js, world/keys.js and world/m5drive.js driveKey.
 import { touching } from '../touch.js'
-import { CAR } from './cars.js'
+import { CAR, CAR_NAMES } from './cars.js'
 
 // kind: the car (cars.js CARS), which decides its name and what its stability control is called; touch: by touch
 export function carKeys(kind = CAR, touch = false) {
-  const supra = kind === 'supra', title = supra ? 'Så kör du Supran' : 'Så kör du M5:an'
+  const supra = kind === 'supra', avant = kind === 'avant', title = `Så kör du ${CAR_NAMES[kind] ?? 'M5:an'}`
   if (touch) return {
     title,
     groups: [
@@ -35,8 +35,7 @@ export function carKeys(kind = CAR, touch = false) {
         [['A', 'D', '←', '→'], 'Styr'],
         [['Mellanslag'], 'Handbroms'],
         [['Shift'], 'Koppling: håll ner, gasa och släpp, så släpper bakhjulen'],
-        [['V'], `Antisladd (${supra ? 'VSC' : 'DSC'}) av och på`],
-        [['W', 'S'], 'Gas och broms samtidigt: bränn gummi (med antisladden av)'],
+        ...avant ? [[['W', 'S'], 'Gas och broms samtidigt: bromsa mitt i sladden']] : [[['V'], `Antisladd (${supra ? 'VSC' : 'DSC'}) av och på`], [['W', 'S'], 'Gas och broms samtidigt: bränn gummi (med antisladden av)']],
         [['Mellanslag', 'W'], 'Snabbstart: håll båda när bilen står still och släpp sedan mellanslag'],
       ]],
       ['Växellåda', [

@@ -35,6 +35,7 @@ const SPECS = {
     exitPitch: .34,
     doorPeek: .26,
   },
+  avant: { doorFwd: -.24, doorLat: 1.18, duckDip: .2, exitDuck: .16, settleDip: .036, roll: .085, duckPitch: .23, exitPitch: .28, doorPeek: .23 },
   // (Näste's van and truck: one climbs up into them; the bicycle: one leg over it)
   van: { doorFwd: .5, doorLat: 1.35, duckDip: .05, exitDuck: .08, settleDip: .05, roll: .05, duckPitch: .1, exitPitch: .2, doorPeek: .2 },
   truck: { doorFwd: 1.1, doorLat: 1.5, duckDip: 0, exitDuck: .05, settleDip: .06, roll: .05, duckPitch: .05, exitPitch: .25, doorPeek: .2 },

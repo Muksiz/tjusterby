@@ -1,9 +1,10 @@
 // Driver's view in M5 model space. +X is forward, +Z is the passenger side.
-// Built on the first camera switch. Fixed trim, moving wheel and one screen. The Supra's trim and wheel: supracabin.js.
+// Built on the first camera switch. Fixed trim, moving wheel and one screen. The Supra's trim and wheel: supracabin.js; the Avant's, and its dials: avantcabin.js.
 import * as THREE from 'three/webgpu'
 import { roundel } from './roundel.js'
 import { alloy, black, blue, box, button, edge, ice, leather, mirrorGlass, nearEye, pad, placed, red, ring, shadeTrim, sheet } from './cabinparts.js'
 import { SUPRA_EYE, supraSteeringWheel, supraTrim } from './supracabin.js'
+import { AVANT_COLUMN, AVANT_EYE, avantDisplay, avantSteeringWheel, avantTrim } from './avantcabin.js'
 import { part } from '../../world/kit.js'
 import { KMH, steerMax } from '../../world/walk.js'
 import { M5, SUPRA, DSC, SUPRA_DSC } from '../../world/m5drive.js'
@@ -263,22 +264,22 @@ function supraDisplay() {
   return { screen, paint }
 }
 
+// each car's: its wheel on its column (at, tilt, size), what stands still, its instruments, and where the driver's eye is
+const CABINS = {
+  m5: { wheel: steeringWheel, trim, display, eye: M5_EYE, column: { at: [.17, .9, -.36], tilt: -.26, size: .955 } },
+  supra: { wheel: supraSteeringWheel, trim: supraTrim, display: supraDisplay, eye: SUPRA_EYE, column: { at: [.045, .75, -.34], tilt: -.24, size: .94 } },
+  avant: { wheel: avantSteeringWheel, trim: avantTrim, display: avantDisplay, eye: AVANT_EYE, column: AVANT_COLUMN },
+}
 export function createCockpit(kind = 'm5') {
-  const isSupra = kind === 'supra'
+  const own = CABINS[kind] ?? CABINS.m5
   const group = new THREE.Group(), material = nearEye(new THREE.MeshBasicMaterial({ vertexColors: true }))
-  const wheel = new THREE.Mesh(isSupra ? supraSteeringWheel() : steeringWheel(), material), column = new THREE.Group()
-  if (isSupra) {
-    column.position.set(.045, .75, -.34)
-    column.rotation.z = -.24
-    wheel.scale.setScalar(.94)
-  } else {
-    column.position.set(.17, .9, -.36)
-    column.rotation.z = -.26
-    wheel.scale.setScalar(.955)
-  }
+  const wheel = new THREE.Mesh(own.wheel(), material), column = new THREE.Group()
+  column.position.set(...own.column.at)
+  column.rotation.z = own.column.tilt
+  wheel.scale.setScalar(own.column.size)
   column.add(wheel)
-  const { screen, paint } = isSupra ? supraDisplay() : display()
-  group.add(new THREE.Mesh(isSupra ? supraTrim() : trim(), material), column, screen)
+  const { screen, paint } = own.display()
+  group.add(new THREE.Mesh(own.trim(), material), column, screen)
   let clock = 1, flashT = 0
   function update(car, dt, night = 0) {
     material.color.setScalar(1 - .72 * night)
@@ -288,5 +289,5 @@ export function createCockpit(kind = 'm5') {
     flashT = car.abs || car.box.cut > .01 ? flashT + dt : 0
     if (clock >= .08) { paint(car, Math.floor(flashT * 6) % 2 === 0); clock = 0 }
   }
-  return { group, update, wheel, screen, eye: isSupra ? SUPRA_EYE : M5_EYE }
+  return { group, update, wheel, screen, eye: own.eye }
 }

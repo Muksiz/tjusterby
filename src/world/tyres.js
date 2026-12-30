@@ -52,8 +52,11 @@ export function tyreStep(car, C, dt, { grip, a = 0, hand = false, spin = 0, dsc 
     const yf = w + lf * r, yr = w - lb * r
     af = Math.atan2(yf * cd - u * sd, Math.abs(u * cd + yf * sd) + .5); ar = Math.atan2(yr, Math.abs(u) + .5)
     // (what pulls or brakes takes its share of the grip: at the front of a car driven there, at the rear of all)
-    const pullF = a > 0 ? (C.awd ? .3 : 0) * a : .55 * a, pullR = a > 0 ? (C.awd ? .7 : 1) * a : .3 * a
-    const Ff = -grip * Nf * front * bite(af, peak * 1.15, Math.max(left, TYRE.front)) * Math.sqrt(Math.max(.3, 1 - (pullF / (grip * Nf)) ** 2))
+    const share = C.quattro ? .5 : C.awd ? .3 : 0, pullF = a > 0 ? share * a : .55 * a, pullR = a > 0 ? (1 - share) * a : .3 * a
+    const heldF = Math.sqrt(Math.max(.3, 1 - (pullF / (grip * Nf)) ** 2))
+    // (quattro: the front wheels spin with the rear ones, and then hold sideways no better than they do: the whole car drifts)
+    const loseF = C.quattro && !hand ? spin * .8 * (heldF - Math.max(.46, Math.abs(yf) / Math.hypot(yf, SPIN * spin + .01))) : 0
+    const Ff = -grip * Nf * front * bite(af, peak * 1.15, Math.max(left, TYRE.front)) * (heldF - Math.max(0, loseF))
     let Fr, Fx = 0
     if (hand) {
       // (locked: it only drags, against the way it goes)
@@ -67,7 +70,9 @@ export function tyreStep(car, C, dt, { grip, a = 0, hand = false, spin = 0, dsc 
       const wild = smooth(.1, .32, Math.abs(ar)) * (dsc ? 0 : 1)
       Fx = wild * Math.max(0, Math.min(push, grip * (C.awd ? .72 : Nr) * SPUN * Math.max(.75, 1 - turning)) - Math.max(0, a))
     }
-    const du = -Ff * sd * .5 + r * w + Fx, dw = Ff * cd + Fr - r * u, dr = (lf * Ff * cd - lb * Fr) / k2
+    // (and pull the way they are turned: out of the slide)
+    const Fp = C.quattro ? Fx * .5 * sd : 0
+    const du = -Ff * sd * .5 + r * w + Fx, dw = Ff * cd + Fr + Fp - r * u, dr = (lf * (Ff * cd + Fp) - lb * Fr) / k2
     // ----- the wheels rolling where they point, as far as the grip will do it -----
     const rk = clamp(u * sd / cd / L, -grip / Math.max(1, speed), grip / Math.max(1, speed)), wk = lb * rk
     const near = (x, to, most) => x + clamp(to - x, -most * h, most * h), sliding = Math.abs(yr) > .9
