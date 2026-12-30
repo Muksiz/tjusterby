@@ -57,6 +57,8 @@ import { buildVehicleShades } from '../src/assets/oil/day.js'
 import { buildFires, buildSmoke, buildSteam } from '../src/assets/oil/glows.js'
 import { buildSigns } from '../src/assets/oil/panels.js'
 import { lightSteps } from '../src/world/oil/oillight.js'
+import { createSurfaces } from '../src/assets/home/surfaces.js'
+import { piece } from '../src/assets/home/pieces.js'
 import { createBathSurfaces } from '../src/assets/bath/surfaces.js'
 
 function stubRenderer(isWebGPU) {
@@ -127,6 +129,21 @@ describe('WorldStandardMaterial', () => {
     const keys = new Set([base, snowOnly, lots, both].map(m => m.customProgramCacheKey()))
     expect(keys.size).toBe(4)
   })
+})
+
+test('home colour and relief sample the nearest finish layer even when interpolation undershoots', () => {
+  const S = createSurfaces({ size: 16 })
+  const wall = new THREE.Mesh(piece(new THREE.BoxGeometry(), 0xffffff, {}, 'plaster'), S.mat())
+  for (const gpu of [true, false]) {
+    const { fs } = compileShaders(wall, gpu)
+    // Both array reads must round before the backend converts the layer to an integer.
+    const layer = fs.match(/(\w+)\s*=\s*round\(\s*\w+\.x\s*\)/)?.[1]
+    expect(layer).toBeDefined()
+    const reads = fs.split('\n').filter(line => /\btexture(?:Sample)?\(.*\b(?:i32|int)\(/.test(line))
+    expect(reads).toHaveLength(2)
+    for (const read of reads) expect(read).toContain(layer)
+  }
+  S.dispose()
 })
 
 describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', () => {

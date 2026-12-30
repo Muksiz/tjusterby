@@ -47,6 +47,9 @@ in [optimisations_tricks.md](optimisations_tricks.md).
 - **Division by zero.** A length, a speed or a sum of weights can be 0: guard it (`|| 1`). A `NaN` spreads to everything that
   reads it. In a shader, `normalize` of a zero vector is the same fault.
 - **One too many or too few.** "Blink n times" and the last segment of a line (`k < n - 1`) deserve a test that counts.
+- **Texture array indices.** Round a layer ID after interpolation and before passing it to TSL's `.depth()`.
+  Even with the same ID at every corner, a GPU can give the fragment 4.999999 for 5. The integer conversion
+  then picks layer 4, which put wool on the plaster walls and wicker in the lawn at home.
 - **Triangles facing in.** A hand-made mesh with its corners the wrong way round looks inside out: check that the normals
   point away from the middle.
 - **Open ends.** `bar` in `oilkit.js` draws only a bar's long sides. One thick enough to be looked into at its end needs
