@@ -84,12 +84,12 @@ function lumps(K, x, z, r, h, colors, { y = 0, n = 26, size = .7, slab = false, 
   }
 }
 // a crusher at (x, z), turned a, its belt out over a heap `reach` from its front
-const CRUSHER = .95
+const CRUSHER = .8
 function crusher(K, x, z, a, { y = 0, color, reach = 7.5 } = {}) {
   const L = 2.4 + reach, hx = x + L * Math.cos(a), hz = z - L * Math.sin(a), o = stenkrossTo(hx, hz, a, CRUSHER, color)
   o.position.y = y; K.own.add(o)
   // (what it has crushed since the heap was last fetched)
-  K.add(cone(2.3, 1.7, 9), color ? 0x55534f : 0xa3a19a, { x: hx, y: y - .05, z: hz, ry: a })
+  K.add(cone(2.3, 1.7, 9), color ? 0x46474a : 0xa3a19a, { x: hx, y: y - .05, z: hz, ry: a })
 }
 // a digger, still, at (x, z) turned a
 function digger(K, x, z, a, y = PAVED, pose = [-.4, .35, .3]) { const e = excavatorStatic(...pose); e.position.set(x, y, z); e.rotation.y = a; e.scale.setScalar(DIGGER); K.own.add(e) }
@@ -191,7 +191,7 @@ function krossus() {
   heap(K, 14, -17, 7.6, 6.4, ROCK, { seed: 2 }); lumps(K, 14, -17, 7.6, 6.4, ROCKS, { n: 60, size: 1.3, seed: 2 })
   heap(K, -20, -13, 6, 5, STONE, { seed: 3 }); heap(K, -4, -26.5, 5, 3.6, SAND, { seed: 4, long: 1.35 })
   crusher(K, 13, -5.6, Math.PI * .93, { y: Y, reach: 5.4 })
-  digger(K, 18.6, -9.6, 2.2)
+  digger(K, 20.8, -11.6, 2.5)
   hut(K, -16.4, 3.4, .1, 0xd8cfb8)
   sign(K, 'KROSSUS', -9.6, 7.4, .3, 6, '#2b3a55')
   return K.done()
