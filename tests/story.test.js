@@ -11,7 +11,7 @@ import { GAMES } from '../src/story/swimgames.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
 import { journalOf } from '../src/story/journal.js'
-import { SAVE, eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, byDay, hourOf, inbox, lootOf, mailOf, missionsOf, newGamePlus, newTycoon, nightAt, openOf, readMail, restoreStory, tickStory, tycoonOn, unread, wake } from '../src/story/state.js'
+import { SAVE, eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, byDay, hourOf, inbox, lootOf, mailOf, missionsOf, newGamePlus, newTycoon, nightAt, openOf, readMail, restoreStory, skipNaste, tickStory, tycoonOn, unread, wake } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste, nasteGoal } from '../src/story/naste.js'
 import { FADE, HOLE as MAP_HOLE, OIL_PARKED, SMOKERS, START, START_T, HOLE_PARKED, createOuting, inHole, waitsByHole } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
@@ -554,4 +554,11 @@ test('Tycoon opens with the first mission slept on; a new game begins the story 
   newTycoon(storage, 'tjusterby-story-idle')
   expect([...kept.keys()]).toEqual([SAVE, 'tjusterby-story-idle-endings']); expect(tycoonOn(restoreStory(JSON.parse(kept.get(SAVE))))).toBe(true)
   eraseAll(storage); expect(tycoonOn(restoreStory(kept.get(SAVE) ?? null))).toBe(false)
+})
+
+test("developer mode's way past the first mission leaves the story as it is the morning after it", () => {
+  const S = freshStory(); skipNaste(S)
+  expect(tycoonOn(S)).toBe(true); expect(hourOf(S)).toBe(null); expect(S.clock).toBeTruthy(); expect(byDay(S)).toBe(true)
+  // (nothing of it is lost in a save, and the cult writes as soon as one is up)
+  expect(restoreStory(JSON.parse(JSON.stringify(S))).missions).toEqual(S.missions); tickStory(S, 1); expect(S.mails.gava).toEqual({ read: false })
 })

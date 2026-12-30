@@ -49,14 +49,14 @@ import { journalOf, nextOf } from './journal.js'
 import { visit } from './mapsheet.js'
 import { followed, follow, wayTo } from './wayfind.js'
 import { REGIONS } from './regions.js'
-import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
+import { STORY_TOOLS, MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
 import { createNightfall } from './nightfall.js'
 import { createFilms } from './films.js'
 import { focus, frost } from './focus.js'
 import { keepPlace, takePlace } from './resume.js'
-import { SAVE, byDay, eraseAll, hourOf, lootOf, newGamePlus, newTycoon, nightAt, openOf, restoreStory, tickStory, tycoonOn, wake } from './state.js'
+import { SAVE, byDay, eraseAll, hourOf, lootOf, newGamePlus, newTycoon, nightAt, openOf, restoreStory, skipNaste, tickStory, tycoonOn, wake } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -664,8 +664,10 @@ const menu = createPause(pause, {
   above: () => switcher.id === 'home' ? setOff('hem') : switcher.place?.above?.(),
   below: () => switcher.place?.back?.(),
   dev: DEV && {
-    teleports: TELEPORTS, tools: TOOLS, mapTools: MAP_TOOLS, trafficTools: TRAFFIC_TOOLS,
+    teleports: TELEPORTS, tools: TOOLS, storyTools: STORY_TOOLS, mapTools: MAP_TOOLS, trafficTools: TRAFFIC_TOOLS,
     go: id => id === 'ute' ? outTheDoor() : go(id),
+    does: () => !S.missions.naste.slept,
+    do() { skipNaste(S); save(); skipOnce(sessionStorage); location.reload() },
     // (the map's own: out there first, if need be)
     async use(id) { if (switcher.id !== 'ute') await outTheDoor(); switcher.place?.tool?.(id) },
     async open({ href, built }) {

@@ -14,6 +14,10 @@ export const TOOLS = [
   { id: 'korsningar', name: 'Korsningar', href: './?dev&korsningar' },
   { id: 'editor', name: 'Fordonsredigerare', href: './editor.html', built: './editor/editor.html' },
 ]
+// what is done to the story (main.js), and then the game starts again at home
+export const STORY_TOOLS = [
+  { id: 'skipNaste', name: 'Hoppa över Näste-uppdraget' },
+]
 // out on the map: gone to first, if need be
 export const MAP_TOOLS = [
   { id: 'roads', name: 'Vägbygge' },

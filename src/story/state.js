@@ -95,6 +95,12 @@ export const hourOf = ({ clock, missions: { naste } }) => naste.done && !naste.s
 // The player wakes up the morning after the first mission: the clock starts, the whole map is open (openOf), the cult's mail
 // is on its way and there is Tycoon to play
 export function wake(S) { S.missions.naste.slept = true; S.clock = morningAfter(S.clock); S.tod = hourOf(S) }
+// the first mission as if it had been done and slept on, for whoever tests the game (developer mode, devtools.js STORY_TOOLS)
+export function skipNaste(S) {
+  Object.assign(S.missions.naste, { begun: true, seen: true, nightfall: true, tip: 'klader', open: true, bensa: 'hemma', keys: 'oppen', step: STEPS.at(-1), cult: STAGES.at(-1), end: 'kna', done: true, told: true, tried: true, up: true })
+  S.mails.naste = { read: true }
+  wake(S)
+}
 // into the refinery by night: where the clock runs it is night on it too, and goes on from there as one comes out
 export function nightAt(S) { if (S.clock) S.clock.tod = climateOf('raffinaderi').tod }
 // Whether Tycoon is open, and with it the whole map, the clock and the bag for the second mission: from the morning after the first
