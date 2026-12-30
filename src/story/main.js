@@ -56,7 +56,7 @@ import { createNightfall } from './nightfall.js'
 import { createFilms } from './films.js'
 import { focus, frost } from './focus.js'
 import { keepPlace, takePlace } from './resume.js'
-import { SAVE, byDay, eraseAll, hourOf, openOf, restoreStory, tickStory, wake } from './state.js'
+import { SAVE, byDay, eraseAll, hourOf, newTycoon, openOf, restoreStory, tickStory, tycoonOn, wake } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -676,6 +676,17 @@ const menu = createPause(pause, {
     const url = new URL(location.href)
     if (engine === 'webgpu') url.searchParams.delete('webgl')
     location.replace(url.href)
+  },
+  // Tycoon begun again, for whoever wants another ending: the first mission is done once and for all, and Tycoon open from
+  // the start of every game after that, until everything is erased (reset, below)
+  newGame: {
+    open: () => tycoonOn(S),
+    start() {
+      save()
+      if (switcher.place?.frame) switcher.place.dispose()
+      newTycoon(localStorage, TYCOON_SAVE + (DEV ? '-dev' : ''))
+      skipOnce(sessionStorage); location.reload()
+    },
   },
   reset() {
     resetting = true

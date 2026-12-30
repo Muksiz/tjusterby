@@ -123,6 +123,11 @@
       </fieldset>
     </div>
     <div class="reset">
+      <button id="newGame" hidden>Nytt spel</button>
+      <div id="confirmNew" role="group" aria-label="Nytt spel" hidden>
+        <p>Pengarna och allt du har byggt börjar om. Uppdragen, fordonen och sluten har du kvar.</p>
+        <button id="cancelNew">Avbryt</button><button id="startNew">Ja, börja om</button>
+      </div>
       <button id="resetStory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>Återställ spelet</button>
       <div id="confirmReset" role="group" aria-label="Återställ spelet" hidden>
         <button id="cancelReset">Avbryt</button><button id="eraseStory">Ja, radera allt</button>

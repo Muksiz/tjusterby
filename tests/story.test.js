@@ -11,7 +11,7 @@ import { GAMES } from '../src/story/swimgames.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
 import { journalOf } from '../src/story/journal.js'
-import { eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, byDay, hourOf, inbox, missionsOf, openOf, readMail, restoreStory, tickStory, unread, wake } from '../src/story/state.js'
+import { SAVE, eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, byDay, hourOf, inbox, missionsOf, newTycoon, openOf, readMail, restoreStory, tickStory, tycoonOn, unread, wake } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste, nasteGoal } from '../src/story/naste.js'
 import { FADE, HOLE as MAP_HOLE, OIL_PARKED, SMOKERS, START, START_T, HOLE_PARKED, createOuting, inHole, waitsByHole } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
@@ -535,4 +535,15 @@ test('reset erases everything the game has kept, developer mode, the settings an
   eraseAll(local, session)
   // (what another page on the same address keeps is not the game's)
   expect(local.left()).toEqual(['someone-elses']); expect(session.left()).toEqual([])
+})
+
+test('Tycoon opens with the first mission slept on, and is open from the start of every game after that until all is erased', () => {
+  const kept = new Map(), storage = { get length() { return kept.size }, key: i => [...kept.keys()][i] ?? null, removeItem: k => kept.delete(k) }
+  const S = freshStory(); expect(tycoonOn(S)).toBe(false)
+  S.missions.naste.done = true; expect(tycoonOn(S)).toBe(false)
+  wake(S); expect(tycoonOn(S)).toBe(true)
+  kept.set(SAVE, JSON.stringify(S)); kept.set('tjusterby-story-idle', '{"won":true}'); kept.set('tjusterby-story-idle-endings', '["flyg"]')
+  newTycoon(storage, 'tjusterby-story-idle')
+  expect([...kept.keys()]).toEqual([SAVE, 'tjusterby-story-idle-endings']); expect(tycoonOn(restoreStory(JSON.parse(kept.get(SAVE))))).toBe(true)
+  eraseAll(storage); expect(tycoonOn(restoreStory(kept.get(SAVE) ?? null))).toBe(false)
 })

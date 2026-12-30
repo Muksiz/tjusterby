@@ -385,6 +385,9 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 #resetStory svg{width:17px;height:17px}
 #resetStory:hover{background:var(--danger);color:var(--on);box-shadow:none}
 .reset button:hover{box-shadow:inset 0 0 0 50px color-mix(in srgb,var(--wash) 9%,transparent)}
+#newGame:not([hidden])+#confirmNew+#resetStory{margin-left:8px}
+#confirmNew p{margin:0 0 10px;color:var(--sub);font-size:15px}
+#startNew{margin-left:8px}
 #eraseStory{margin-left:8px;color:var(--warn);background:color-mix(in srgb,var(--danger) 12%,transparent)}
 #settingsError:empty{display:none}
 @container (max-width:380px){

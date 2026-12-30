@@ -1,7 +1,7 @@
 import { menuKey } from '../world/keys.js'
 
 // The pause menu. followed(): the id of what in the journal the footsteps lead to (wayfind.js), or null: there are none here; follow(id): it is to be that one. showMap(box, or null when it is put away; the id of an activity to open it at, activities.js): the map of where the player is, a level's own or the computer's (main.js).
-export function createPause(dialog, { showMap, journal, followed = () => null, follow = null, resume, escaping, settings, change, reload, reset, above, below, dev = null }) {
+export function createPause(dialog, { showMap, journal, followed = () => null, follow = null, resume, escaping, settings, change, reload, reset, newGame, above, below, dev = null }) {
   const $ = s => dialog.querySelector(s)
   if (!dev) { $('#devTab').remove(); $('#devtools').remove() }
   const buttons = [...dialog.querySelectorAll('nav button')]
@@ -55,10 +55,16 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
     )))
   }
   let panel = null
-  function confirm(on) {
-    $('#resetStory').hidden = on
-    $('#confirmReset').hidden = !on
-    if (on) $('#cancelReset').focus()
+  // (which: 'reset', everything erased, or 'new', Tycoon begun again, or null: neither is asked about)
+  let asked = null
+  function confirm(which) {
+    const was = asked
+    asked = which
+    $('#resetStory').hidden = !!which
+    $('#newGame').hidden = !!which || !newGame.open()
+    $('#confirmReset').hidden = which !== 'reset'
+    $('#confirmNew').hidden = which !== 'new'
+    if (which) $(which === 'new' ? '#cancelNew' : '#cancelReset').focus(); else if (was) $(was === 'new' ? '#newGame' : '#resetStory').focus()
   }
   // at: an activity's id: the map opened there
   function select(button, at) {
@@ -66,7 +72,7 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
     if (next === panel && !at) return
     if (panel === map) showMap(null)
     if (panel) panel.hidden = true
-    confirm(false)
+    asked = null; confirm(null)
     panel = next
     panel.hidden = false
     for (const b of buttons) b.setAttribute('aria-pressed', String(b === button))
@@ -83,7 +89,7 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
   // the map, opened at an activity (from the journal)
   const showAt = id => { buttons[0].focus({ preventScroll: true }); select(buttons[0], id) }
   function back() {
-    if (!$('#confirmReset').hidden) { confirm(false); $('#resetStory').focus() }
+    if (asked) confirm(null)
     else if (!escaping()) resume()
   }
   dialog.oncancel = e => { e.preventDefault(); back() }
@@ -124,8 +130,12 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
   $('#resume').onclick = resume
   $('#above').onclick = () => { resume(); above() }
   $('#below').onclick = () => { resume(); below() }
-  $('#resetStory').onclick = () => confirm(true)
-  $('#cancelReset').onclick = () => { confirm(false); $('#resetStory').focus() }
+  $('#resetStory').onclick = () => confirm('reset')
+  $('#newGame').onclick = () => confirm('new')
+  $('#cancelReset').onclick = $('#cancelNew').onclick = () => confirm(null)
+  $('#startNew').onclick = () => {
+    try { newGame.start() } catch { $('#settingsError').textContent = 'Ett nytt spel kunde inte börjas.' }
+  }
   $('#eraseStory').onclick = () => {
     try { reset() } catch { $('#settingsError').textContent = 'Spelet kunde inte återställas.' }
   }

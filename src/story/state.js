@@ -128,6 +128,8 @@ export function readMail(S, id) { if (!S.mails[id] || S.mails[id].read) return f
 // the missions given so far: { id, state: 'new' | 'begun' | 'done', ... }
 export const missionsOf = S => [...Object.keys(MISSIONS).filter(id => MISSIONS[id].when?.(S)), ...inbox(S).filter(m => m.mission).map(m => m.mission)].map(id => ({ id, ...MISSIONS[id], state: S.missions[id].done ? 'done' : S.missions[id].begun ? 'begun' : 'new' }))
 
+// Tycoon alone begun again (key: its save): the story, and the endings reached (tycoon/endings.js), stay
+export const newTycoon = (storage, key) => storage.removeItem(key)
 // Everything the game has kept in the browser, whichever way it was played: the story, Tycoon and its endings, developer
 // mode's own saves, the settings and what the map tools remember. Nothing of the game is left (every key of its begins the same)
 const OURS = 'tjusterby'
