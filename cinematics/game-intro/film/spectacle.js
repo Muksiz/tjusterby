@@ -1,4 +1,4 @@
-// Hindhår International Airport dusk takeoff ("Första flyget till Tel Aviv") for reel.js.
+// Hindhår International Airport dusk takeoff for reel.js.
 // Reuses the game's Tinkercad airliner (airliner-main/gear), runway markings (runway.js style)
 // and builds a full wet-tarmac airport with terminal, jetway, ATC radar tower, hangar, PAPI lights & windsock.
 import { T, PI, node, form, slab, drum, rod, finish, lit, mist, motes, instances, light, shot, type, bitmap, range, sin, cos } from '../../trailer/art/workshop.js'
@@ -47,7 +47,7 @@ function buildRunwayMap(random) {
   return tex
 }
 
-// Hindhår International Airport: First Flight to Tel Aviv
+// Hindhår International Airport takeoff
 export function airliner(scene, ctx) {
   const { random, onDrop } = ctx
   const cinema = setupCinema(scene, ctx, {
@@ -195,7 +195,7 @@ export function airliner(scene, ctx) {
   for (let mx = -19; mx <= 19; mx += 3.8) slab(term, darkSteel, mx, 3.8, 7.64, .18, 5.8, .22)
   slab(term, darkSteel, 0, 3.8, 7.64, 39.5, .18, .22)
   light(term, 0xffd28e, 32, 0, 4.5, 11)
-  const board = type(term, 'HINDHÅR INTL  ·  TEL AVIV', 26, 2.6, 0, 9.9, 8.8, '#fff7dc', '#103260')
+  const board = type(term, 'HINDHÅR INTL', 13.5, 2.6, 0, 9.9, 8.8, '#fff7dc', '#103260')
   board.material.emissiveMap = board.material.map; board.material.emissive.setHex(0x8ec8ff); board.material.emissiveIntensity = .85
   // Boarding jetway extending out onto the apron
   const jetway = node(term, 14, 0, 11.5); jetway.rotation.y = .32

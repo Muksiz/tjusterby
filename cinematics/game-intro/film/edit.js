@@ -38,7 +38,7 @@ const cut = [
   [2571, 'kervoPrison', 'Kervo Fängelse'],
   [2641, 'ville', 'Ville overtakes'],
   [2697, 'jump', 'Over the tractors'],
-  [2796, 'airliner', 'First flight to Tel Aviv'],
+  [2796, 'airliner', 'Takeoff from Hindhår'],
   [2852, 'gemini', 'Googol · Gemini'],
   [2949, 'homeDawn', 'Morning at home'],
   [3005, 'titles', 'Tjusterby Tycoon'],
