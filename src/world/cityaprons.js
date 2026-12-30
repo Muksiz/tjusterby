@@ -47,6 +47,7 @@ function bendTo(p, f, hit, half, lanes) {
     const dx = d(0), dz = d(1), n = Math.hypot(dx, dz) || 1
     out.push({ x: at(0), z: at(1), dx: dx / n, dz: dz / n, t, half: w + (half - w) * (1 - smooth(t * 1.25)) })
   }
+  out.gravel = KINDS[l.kind].tex === 1
   return out
 }
 const segDist = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t) }
@@ -180,7 +181,8 @@ export function drawAprons(scene, plan) {
     for (const g of o.gates) {
       if (g.bend) {
         const edge = g.bend.map((q, i) => { const y = topAt(q.x, q.z) + (g.y - topAt(q.x, q.z)) * smooth(q.t) + (i ? 0 : .004); return [-1, 1].map(s => [q.x - q.dz * q.half * s, y, q.z + q.dx * q.half * s]) })
-        for (let i = 1; i < edge.length; i++) { const [a, b] = edge[i - 1], [d, c] = edge[i]; pos.push(...a, ...d, ...c, ...a, ...c, ...b); if (i < edge.length - 1) for (const s of [0, 1]) kerb(edge[i - 1][s], edge[i][s], .18, 1.5) }
+        const to = g.bend.gravel ? loose : pos
+        for (let i = 1; i < edge.length; i++) { const [a, b] = edge[i - 1], [d, c] = edge[i]; to.push(...a, ...d, ...c, ...a, ...c, ...b); if (i < edge.length - 1) for (const s of [0, 1]) kerb(edge[i - 1][s].map((v, k) => k === 1 && g.bend.gravel ? v - .12 : v), edge[i][s].map((v, k) => k === 1 && g.bend.gravel ? v - .12 : v), .18, 1.5, g.bend.gravel ? 0x9b968a : KERB) }
         continue
       }
       const M = 10, row = g.cols.map(c => Array.from({ length: M + 2 }, (_, j) => {

@@ -1,6 +1,6 @@
 // The models of the industry's yards (src/world/industry.js YARDS): the plastics plant, the stone and sand yards, the
-// asphalt recycling yard and the heaps in Långmalm's quarry. Each is made in its yard's own frame, its paving PAVED over
-// the ground, merged to a mesh or two and set on the map as a sight (sights.js MODELS).
+// asphalt recycling yard, Tolkis harbour, Dansholmen and the heaps in Långmalm's quarry. Each is made in its yard's own
+// frame, its paving PAVED over the ground, merged to a mesh or two and set on the map as a sight (sights.js MODELS).
 import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, cone, ball, gable, mesh, signMesh, MAT } from '../../world/kit.js'
 import { rng } from '../../world/geo.js'
@@ -18,10 +18,10 @@ const TEAL = 0x1f7f86, PLATE = 0xc6cdd0, PLATE2 = 0xdfe3e2, BLUE = 0x8fa6b2, YEL
 const DIGGER = 1.1
 
 // ---------- parts ----------
-// a yard's own list of parts: solid (smooth), rough (flat-shaded stone), glass, and what stands apart (signs, machines)
+// a yard's own list of parts: solid (smooth), rough (flat-shaded stone), glass, lamp, and what stands apart (signs, machines)
 function yardKit(id) {
   const y = YARDS.find(o => o.id === id), { x0, x1, z0, z1 } = yardBox(y), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2
-  const solid = [], rough = [], glass = [], lot = [], own = new THREE.Group()
+  const solid = [], rough = [], glass = [], lamp = [], lot = [], own = new THREE.Group()
   const add = (geo, color, at) => solid.push(part(geo, color, at))
   const b = (color, x, y, z, w, h, d, at) => add(box(w, h, d), color, { x, y, z, ...at })
   // a flat patch of the ground, poly, its top at y
@@ -37,13 +37,16 @@ function yardKit(id) {
     if (solid.length) inn.add(mesh(merge(solid)))
     if (rough.length) inn.add(mesh(merge(rough), MAT.vcFlat))
     if (glass.length) inn.add(mesh(merge(glass), MAT.glass, { shadow: false }))
+    if (lamp.length) inn.add(mesh(merge(lamp), MAT.lamp, { shadow: false }))
     inn.add(own); g.add(inn)
     if (cars.length) g.userData.cars = cars.map(c => ({ ...c, x: c.x - cx, z: c.z - cz }))
+    if (solids.length) g.userData.solids = solids.map(s => ({ ...s, x: s.x - cx, z: s.z - cz }))
     return g
   }
-  // a car parked in the yard (citymodels.js: userData.cars)
+  // a car parked in the yard (citymodels.js: userData.cars) and first-person solid boxes (firstperson.js: userData.solids)
   const cars = [], car = (x, z, ry, color) => cars.push({ x, y: PAVED + .03, z, ry, color })
-  return { y, solid, rough, glass, lot, own, add, b, patch, rect, car, done }
+  const solids = [], solidBox = (x, z, w, d, a = 0) => solids.push({ x, z, w, d, a })
+  return { y, cx, cz, solid, rough, glass, lamp, lot, own, add, b, patch, rect, car, solidBox, done }
 }
 // a hall w (x) by d (z), h high, round (x, z): plate walls in panels, a flat roof with its edge and vents, roller doors on
 // the sides named in doors (n s w e), a strip of windows on the ones in windows, a coloured band under the roof
@@ -242,7 +245,7 @@ function langmalm() {
   return K.done()
 }
 
-// ---------- Tolkis: the harbour, the stone yard, the switchyard; the depot on Dansholmen ----------
+// ---------- Tolkis: the harbour, the stone yard, the switchyard; Dansholmen ----------
 const mast = (K, x, z, h = 7) => { K.add(cyl(.08, .13, h, 6), 0x5b666c, { x, y: PAVED, z }); K.b(0xf4f4f2, x, PAVED + h, z, 1.3, .16, .4) }
 function hamn() {
   const K = yardKit('hamn'), { b, add } = K, Y = PAVED, P = K.y.poly, R = rng(77)
@@ -299,20 +302,197 @@ function elstation() {
   fence(K, K.y.poly, [11, 1], 2.9)
   return K.done()
 }
-// the depot: the long store, three bunkers under grass, the guard's hut with its boom, a watchtower and two fences
-function forrad() {
-  const K = yardKit('forrad'), { b, add } = K, Y = PAVED, OLIVE = 0x6b7355, P = K.y.poly
-  K.patch(P, ASPHALT, Y, 4); K.patch([[-15.2, 5.4], [1.8, 5.4], [1.8, 13.4], [-13.7, 13.4], [-15.2, 9.6]], GRASS, Y + .05)
-  b(0x8b8880, 8.2, Y - .1, .4, 9, .5, 21); b(OLIVE, 8.2, Y, .4, 8.6, 4.4, 20.6); add(new THREE.CylinderGeometry(5.6, 5.6, 21, 20, 1, false, Math.PI / 2 - .88, 1.76).rotateX(-Math.PI / 2), 0x4c5441, { x: 8.2, y: Y + .8, z: .4 })
-  for (let i = 0; i < 4; i++) { b(0x3f4637, 3.86, Y, -7 + i * 5, .1, 3.2, 3); for (const y of [1, 2]) b(0x353b2f, 3.8, Y + y, -7 + i * 5, .06, .07, 3) } for (let v = -9; v < 10.6; v += 1.6) b(0x5f664b, 3.88, Y, v, .06, 4.3, .12)
-  for (const u of [-11.4, -6, -.9]) { add(new THREE.SphereGeometry(3, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(.92, .95, 1.25), 0x6f9150, { x: u, y: Y - .1, z: 9.6 }); b(CONCRETE, u, Y, 6.5, 3.6, 2.7, .7); b(0x4a5240, u, Y, 6.12, 1.9, 2, .12); b(0x9d998f, u, Y, 5.4, 3, .1, 2.2); add(cyl(.14, .14, .9, 8), DARK, { x: u, y: Y + 2.5, z: 10 }) }
-  hut(K, -3, -9.6, Math.PI, OLIVE); b(0xf1efe8, -11.9, Y, -10.8, .34, 1.3, .34); for (let i = 0; i < 6; i++) b(i % 2 ? 0xf1efe8 : 0xc0392b, -11.2 + i * .85, Y + 1.05, -10.8, .86, .16, .14)
-  for (const u of [-14.6, -12.6]) for (const v of [-3.4, -1.4]) b(0x6d5438, u, Y, v, .2, 6, .2); b(OLIVE, -13.6, Y + 6, -2.4, 2.8, 1, 2.8); for (const u of [-14.9, -12.3]) for (const v of [-3.7, -1.1]) b(OLIVE, u, Y + 7, v, .16, 1.1, .16); add(cone(2.3, 1.1, 4), 0x4c5441, { x: -13.6, y: Y + 8.1, z: -2.4, ry: Math.PI / 4 }); for (let i = 0; i < 10; i++) b(0x6d5438, -12.4, Y + .4 + i * .58, -2.4, .06, .08, .7)
-  b(0xf0f0ee, .9, Y, -10.6, .14, 7.4, .14); b(0xffffff, 1.95, Y + 5.9, -10.6, 2, 1.2, .06); b(0x1d4f9c, 1.95, Y + 6.35, -10.6, 2.02, .3, .08); b(0x1d4f9c, 1.7, Y + 5.88, -10.6, .3, 1.24, .08)
-  for (const [i, c] of [[0, 0x7a6a48], [1, OLIVE], [2, OLIVE]]) for (let y = 0; y < 2 - (i === 2); y++) b(c, -12.8 + i * 1.9, Y + y * .95, 2.6, 1.6, .9, 1.2)
-  mast(K, 13.8, -8.4, 7); mast(K, 13.6, 10.6, 7); mast(K, -8, 4.4, 7)
-  sign(K, 'FÖRRÅD 7', -14.2, -11.2, Math.PI, 3.4, '#4a5240')
-  fence(K, P, [-9, -12.4], 3.4); fence(K, P.map(([u, v]) => [u * .955, v * .94]), [-9, -11.7], 3.4, [1, 2, 3, 4])
+// Dansholmen (Tolkis FBK): the 1958–59 ship-shaped dance pavilion overlooking the sea, the red cafeteria with its covered
+// outdoor terrace, two ticket kiosks by the gravel entrance, picnic tables, festoon lights and the boat pier out east
+export function dansholmen() {
+  const K = yardKit('dansholmen'), { b, add, glass, lamp } = K, Y = PAVED, P = K.y.poly
+  const CREAM = 0xf0ebe0, TRIM = 0xf8f6f0, ROOF = 0x434b50, NAVY = 0x1e4568, RED = 0x9c3b32, WOOD = 0xb68b60, WOOD2 = 0xc59a6e
+  const extrude = (pts, color, y, h) => {
+    const s = new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(u, -v)))
+    add(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).rotateX(-Math.PI / 2), color, { y })
+  }
+  // grassy festival peninsula with warm gravel entrance, courtyard and path round the bow to the boat pier
+  K.patch(P, GRASS, Y, 4)
+  K.patch([[-13.2, -12.4], [-4.5, -12.4], [-2.5, -9.6], [2.4, -9.6], [2.4, 5.4], [-11.8, 5.4], [-14.2, 2], [-14.2, -9.6]], GRAVEL, Y + .04)
+  K.patch([[.8, 5.0], [2.8, 5.0], [4.2, 10.6], [7.4, 11.8], [11.2, 10.2], [14.8, 6.4], [14.8, 9.2], [11.6, 12.2], [7.4, 13.4], [3.0, 12.2], [.8, 7.6]], GRAVEL, Y + .04)
+
+  // the ship-shaped dance pavilion on the east side: broad rounded stern to the north, tapered prow facing the sea to the south
+  const hull = k => [
+    [7.4 - 4.2 * k, -10.2], [7.4 - 3.1 * k, -11.4], [7.4 + 3.1 * k, -11.4], [7.4 + 4.2 * k, -10.2],
+    [7.4 + 4.2 * k, 4.0], [7.4 + 3.0 * k, 7.6], [7.4 + 1.5 * k, 9.6], [7.4, 10.6],
+    [7.4 - 1.5 * k, 9.6], [7.4 - 3.0 * k, 7.6], [7.4 - 4.2 * k, 4.0],
+  ]
+  extrude(hull(1.03), 0x8b8880, Y - .15, .5)
+  extrude(hull(1.0), CREAM, Y + .32, 3.85)
+  extrude(hull(1.015), NAVY, Y + .32, .45)
+  extrude(hull(1.08), TRIM, Y + 4.15, .24)
+  extrude(hull(1.07), ROOF, Y + 4.38, .22)
+  // stage bay on the east (waterside) flank, with matching navy base, trim and high windows
+  b(0x8b8880, 12.1, Y - .15, -1.6, 1.5, .5, 8.2); b(CREAM, 12.1, Y + .32, -1.6, 1.4, 3.65, 8); b(NAVY, 12.12, Y + .32, -1.6, 1.44, .45, 8.04)
+  b(TRIM, 12.1, Y + 3.82, -1.6, 1.68, .18, 8.35); b(ROOF, 12.1, Y + 4.0, -1.6, 1.72, .2, 8.45)
+  for (const v of [-4.2, -1.6, 1.0]) { b(TRIM, 12.82, Y + 2.55, v, .08, .85, 1.7); glass.push(part(box(.08, .66, 1.5), 0xffffff, { x: 12.85, y: Y + 2.64, z: v })) }
+  // upper ship's bridge / clerestory deck with panoramic windows and mast
+  const bridge = k => [
+    [7.4 - 2.3 * k, -7.8], [7.4 + 2.3 * k, -7.8], [7.4 + 2.3 * k, 3.0],
+    [7.4 + 1.3 * k, 5.2], [7.4, 6.2], [7.4 - 1.3 * k, 5.2], [7.4 - 2.3 * k, 3.0],
+  ]
+  extrude(bridge(1.0), CREAM, Y + 4.58, 1.55)
+  extrude(bridge(1.12), TRIM, Y + 6.12, .16)
+  extrude(bridge(1.1), ROOF, Y + 6.28, .18)
+  for (const s of [-1, 1]) {
+    b(DARK, 7.4 + s * 2.35, Y + 4.95, -2.4, .08, .92, 9.4)
+    glass.push(part(box(.08, .76, 9.2), 0xffffff, { x: 7.4 + s * 2.38, y: Y + 5.03, z: -2.4 }))
+    for (let v = -6.2; v <= 1.8; v += 1.6) b(TRIM, 7.4 + s * 2.41, Y + 4.95, v, .07, .92, .1)
+  }
+  b(TRIM, 7.4, Y + 6.42, 4.6, .14, 3.0, .14); b(TRIM, 7.4, Y + 8.4, 4.6, 1.5, .08, .08); b(RED, 7.9, Y + 9.0, 4.6, .9, .36, .05)
+  // promenade ribbon windows on both long walls of the pavilion (proud of hull wall to avoid z-fighting)
+  for (const s of [-1, 1]) {
+    const wx = 7.4 + s * 4.25
+    for (const [z0, z1] of [[-9.2, -3.4], [1.6, 3.6]]) {
+      const len = z1 - z0, cz = (z0 + z1) / 2
+      b(TRIM, wx, Y + 1.65, cz, .1, 1.65, len + .25)
+      glass.push(part(box(.08, 1.42, len), 0xffffff, { x: wx + s * .04, y: Y + 1.76, z: cz }))
+      for (let v = z0 + 1.2; v < z1 - .4; v += 1.4) b(TRIM, wx + s * .07, Y + 1.72, v, .06, 1.52, .1)
+    }
+  }
+  // west entrance veranda, steps, glass double doors and overhanging canopy facing the courtyard
+  b(WOOD, 2.35, Y, -.6, 1.9, .34, 6.2); b(WOOD2, 1.25, Y, -.6, .55, .17, 4.2)
+  b(TRIM, 3.14, Y + .34, -.6, .12, 2.7, 3.6); glass.push(part(box(.08, 2.45, 3.2), 0xffffff, { x: 3.09, y: Y + .42, z: -.6 }))
+  b(TRIM, 3.06, Y + .34, -.6, .07, 2.65, .12); b(TRIM, 3.06, Y + 1.65, -.6, .07, .1, 3.3)
+  b(TRIM, 2.1, Y + 3.2, -.6, 2.5, .24, 5.4); b(NAVY, 2.1, Y + 3.42, -.6, 2.6, .14, 5.5)
+  for (const v of [-3.0, 1.8]) b(TRIM, 1.15, Y + .34, v, .14, 2.9, .14)
+  for (const v of [-2.4, -1.2, 0, 1.2]) lamp.push(part(ball(.12, 1), 0xffe4a0, { x: 1.0, y: Y + 3.16, z: v }))
+  // white ship-deck railing around the south bow
+  const railPts = [[3.0, 4.1], [4.2, 7.8], [5.8, 9.9], [7.4, 11.0], [9.0, 9.9], [10.6, 7.8], [11.8, 4.1]]
+  extrude(railPts, WOOD, Y, .34)
+  for (let i = 0; i < railPts.length; i++) {
+    const [ax, az] = railPts[i]
+    b(TRIM, ax, Y + .34, az, .11, .95, .11)
+    if (i < railPts.length - 1) {
+      const [bx, bz] = railPts[i + 1], L = Math.hypot(bx - ax, bz - az), ry = -Math.atan2(bz - az, bx - ax)
+      for (const h of [.72, 1.24]) b(TRIM, (ax + bx) / 2, Y + h, (az + bz) / 2, L, .07, .07, { ry })
+    }
+  }
+  // pavilion sign above the entrance canopy
+  const pavSign = signMesh('DANSHOLMEN', 4.6, .78, { w: 640, h: 108, bg: '#1e4568', fg: '#faf3dc', font: '800 66px Rubik, sans-serif', double: true })
+  pavSign.position.set(.85, Y + 3.72, -.6); pavSign.rotation.y = -Math.PI / 2; K.own.add(pavSign)
+  K.solidBox(7.4, -.5, 8.8, 21.8)
+
+  // the red cafeteria / buffé building on the south-west shore with a spacious covered terrace (150 seats)
+  const cx0 = -9.6, cz0 = 9.4
+  b(0x8b8880, cx0, Y - .1, cz0, 6.6, .4, 5.2); b(RED, cx0, Y, cz0, 6.4, 3.2, 5.0)
+  add(gable(6.8, 5.4, 1.35), ROOF, { x: cx0, y: Y + 3.2, z: cz0 })
+  for (const sx of [-3.16, 3.16]) for (const sz of [-2.46, 2.46]) b(TRIM, cx0 + sx, Y, cz0 + sz, .16, 3.2, .16)
+  for (const s of [-1, 1]) {
+    b(TRIM, cx0, Y + 1.05, cz0 + s * 2.54, 4.4, 1.45, .08)
+    glass.push(part(box(4.1, 1.22, .08), 0xffffff, { x: cx0, y: Y + 1.16, z: cz0 + s * 2.58 }))
+    for (const u of [-1.4, 0, 1.4]) b(TRIM, cx0 + u, Y + 1.05, cz0 + s * 2.6, .09, 1.45, .06)
+  }
+  b(0x63696e, cx0 - 1.8, Y + 3.8, cz0 - .8, .55, 1.3, .55)
+  K.solidBox(cx0, cz0, 6.6, 5.2)
+  // covered wooden terrace extending east from the cafeteria
+  const tx = -2.8, tz = 9.2, tw = 7.2, td = 5.4
+  b(0x745138, tx, Y - .1, tz, tw, .24, td); b(WOOD, tx, Y + .12, tz, tw - .1, .16, td - .1)
+  for (const u of [-3.3, 0, 3.3]) for (const v of [-2.4, 2.4]) b(TRIM, tx + u, Y + .28, tz + v, .16, 2.75, .16)
+  b(TRIM, tx, Y + 2.95, tz, tw + .4, .22, td + .4); b(ROOF, tx, Y + 3.16, tz, tw + .5, .16, td + .5)
+  for (const h of [.65, 1.12]) b(TRIM, tx, Y + h, tz + td / 2 - .12, tw - .2, .07, .07)
+  for (let u = -2.8; u <= 2.8; u += 1.4) lamp.push(part(ball(.11, 1), 0xffe4a0, { x: tx + u, y: Y + 2.88, z: tz - td / 2 + .05 }))
+
+  // wooden picnic tables under the covered terrace and out on the sunny lawn
+  const table = (x, z, y0 = Y, ry = 0) => {
+    const c = Math.cos(ry), s = Math.sin(ry), put = (u, v, h, W, H, D, col = WOOD) => b(col, x + u * c + v * s, y0 + h, z - u * s + v * c, W, H, D, { ry })
+    put(0, 0, .74, 1.9, .09, .82, WOOD2); for (const v of [-.68, .68]) put(0, v, .44, 1.9, .08, .3, WOOD)
+    for (const u of [-.68, .68]) { put(u, 0, 0, .1, .75, .7, 0x7c5a3c); put(u, 0, .38, .08, .09, 1.55, 0x7c5a3c) }
+  }
+  for (const u of [-1.8, 1.4]) for (const v of [-1.1, 1.1]) table(tx + u, tz + v, Y + .28)
+  table(-6.6, 1.4); table(-3.2, 1.4); table(-4.9, -1.6)
+
+  // two classic ticket kiosks flanking the entrance, a welcoming low white wooden fence, sign and flagpole
+  for (const kx of [-13.2, -4.6]) {
+    const kz = -9.6
+    b(0x8b8880, kx, Y - .1, kz, 2.5, .3, 2.5); b(RED, kx, Y, kz, 2.3, 2.4, 2.3)
+    add(gable(2.8, 2.8, .75), ROOF, { x: kx, y: Y + 2.4, z: kz })
+    for (const sx of [-1.12, 1.12]) for (const sz of [-1.12, 1.12]) b(TRIM, kx + sx, Y, kz + sz, .12, 2.4, .12)
+    b(TRIM, kx, Y + 1.0, kz - 1.18, 1.3, .95, .08); glass.push(part(box(1.1, .75, .08), 0xffffff, { x: kx, y: Y + 1.1, z: kz - 1.21 }))
+    b(WOOD, kx, Y + .96, kz - 1.35, 1.4, .08, .28)
+    K.solidBox(kx, kz, 2.6, 2.6)
+  }
+  for (const [x0, x1] of [[-15.6, -12.0], [-5.8, 2.2]]) {
+    const L = x1 - x0, n = Math.max(2, Math.round(L / 1.5))
+    for (let i = 0; i <= n; i++) b(TRIM, x0 + L * i / n, Y, -12.1, .1, 1.05, .1)
+    for (const h of [.42, .85]) b(TRIM, (x0 + x1) / 2, Y + h, -12.1, L, .07, .06)
+  }
+  sign(K, 'DANSHOLMEN', -13.6, -12.1, Math.PI, 4.2, '#1e4568')
+  // tall white flagpole with the Finnish flag beside the entrance
+  b(0xf4f4f2, -.6, Y, -10.2, .14, 7.8, .14)
+  b(0xffffff, .45, Y + 6.3, -10.2, 2, 1.2, .06); b(0x1d4f9c, .45, Y + 6.75, -10.2, 2.02, .3, .08); b(0x1d4f9c, .2, Y + 6.28, -10.2, .3, 1.24, .08)
+
+  // festoon light posts strung across the summer courtyard
+  const posts = [[-11.2, -6.2], [-3.4, -6.2], [-10.8, 4.2], [-2.8, 4.2], [.8, 5.2]]
+  for (const [u, v] of posts) b(0x5b4634, u, Y, v, .14, 4.1, .14)
+  for (const [[ax, az], [bx, bz]] of [[posts[0], posts[1]], [posts[1], [1.15, -3.0]], [posts[2], posts[3]], [posts[3], posts[4]], [posts[0], posts[2]]]) {
+    const L = Math.hypot(bx - ax, bz - az), ry = -Math.atan2(bz - az, bx - ax), n = Math.max(4, Math.round(L / 1.4))
+    b(DARK, (ax + bx) / 2, Y + 3.95, (az + bz) / 2, L, .04, .04, { ry })
+    for (let i = 1; i < n; i++) {
+      const t = i / n, sag = Math.sin(t * Math.PI) * .35
+      lamp.push(part(ball(.11, 1), 0xffe4a0, { x: ax + (bx - ax) * t, y: Y + 3.85 - sag, z: az + (bz - az) * t }))
+    }
+  }
+
+  // three summer visitors' cars parked side-by-side along the west gravel edge
+  for (const [i, col] of [[0, 0x3f5c7a], [1, 0xa8322a], [2, 0xd8d6cf]]) K.car(-11.4, -5.0 + i * 2.5, i === 1 ? Math.PI : 0, col)
+
+  // the boat pier (brygga) extending east from the south-east shore into deep water, with 4 moored summer boats
+  const y0 = groundY?.(...yardAt(K.y, K.cx, K.cz)) ?? 1.6, sea = -y0, deck = sea + .46, py = 7.8
+  // short timber boardwalk over the eased shore bank (u = 14.4..18.2), then sloped gangway (u = 18.2..22.8) down to the floating pier
+  for (let i = 0; i < 12; i++) b(i % 4 ? WOOD : WOOD2, 14.55 + i * .32, Y + .02, py, .3, .14, 2.3)
+  for (const u of [14.8, 16.4, 18.0]) for (const s of [-1, 1]) b(0x4b4238, u, Y - 2.4, py + s * 1.0, .16, 2.44, .16)
+  for (const s of [-1, 1]) {
+    const rz = py + s * 1.02
+    for (const u of [14.6, 16.4, 18.2]) b(TRIM, u, Y + .14, rz, .1, 1.0, .1)
+    b(TRIM, 16.4, Y + 1.08, rz, 3.7, .09, .1)
+  }
+  const rx0 = 18.2, rx1 = 22.8, rTop = Y + .08, rampL = Math.hypot(rx1 - rx0, rTop - deck), rampA = Math.atan2(deck - rTop, rx1 - rx0)
+  add(box(rampL, .16, 2.2), WOOD, { x: (rx0 + rx1) / 2, y: (rTop + deck) / 2 - .08, z: py, rz: rampA })
+  for (const s of [-1, 1]) {
+    const rz = py + s * 1.02
+    for (let i = 0; i <= 3; i++) b(TRIM, rx0 + (rx1 - rx0) * i / 3, rTop + (deck - rTop) * i / 3, rz, .1, 1.05, .1)
+    add(box(rampL, .09, .1), TRIM, { x: (rx0 + rx1) / 2, y: (rTop + deck) / 2 + .98, z: rz, rz: rampA })
+  }
+  // main pier walkway (u = 22.8..34.8) and cross T-head (u = 34.0, v = 4.0..11.6)
+  b(DARK, 28.8, sea - .24, py, 12.0, .48, 2.2)
+  for (let i = 0; i < 36; i++) b(i % 4 ? WOOD : WOOD2, 22.95 + i * .33, deck - .12, py, .31, .12, 2.4)
+  b(DARK, 34.1, sea - .24, py, 2.0, .48, 7.6)
+  for (let i = 0; i < 24; i++) b(i % 4 ? WOOD : WOOD2, 34.1, deck - .12, py - 3.65 + i * .32, 2.2, .12, .30)
+  for (const u of [23.1, 26.5, 29.9, 33.3]) for (const s of [-1, 1]) {
+    add(cyl(.13, .13, 4.6, 6), 0x4b4238, { x: u, y: sea - 3.8, z: py + s * 1.1 })
+    b(TRIM, u, sea + .82, py + s * 1.1, .24, .1, .24)
+  }
+  for (const v of [py - 3.6, py + 3.6]) for (const u of [33.2, 35.0]) {
+    add(cyl(.13, .13, 4.6, 6), 0x4b4238, { x: u, y: sea - 3.8, z: v })
+    b(TRIM, u, sea + .82, v, .24, .1, .24)
+  }
+  // 4 moored summer launches berthed in deep water along the pier
+  const boat = (bx, bz, dir, accent, cabin) => {
+    const hullPart = (y, h, color, sc) => {
+      const sh = box(2.1, h, 5.4), p = sh.attributes.position
+      for (let j = 0; j < p.count; j++) {
+        const bow = p.getZ(j) * dir < 0
+        p.setX(j, p.getX(j) * sc * (bow ? .36 : 1) * (p.getY(j) ? 1 : .86))
+      }
+      sh.computeVertexNormals()
+      add(sh, color, { x: bx, y: sea + y, z: bz })
+    }
+    hullPart(-.38, .98, TRIM, 1); hullPart(.46, .14, accent, 1.04)
+    b(accent, bx, sea + .62, bz + dir * .45, 1.32, .12, 3.4)
+    b(0x73a5bd, bx, sea + .74, bz - dir * .35, 1.24, .6, .2)
+    b(DARK, bx, sea - .18, bz + dir * 2.85, .52, 1.15, .52)
+    if (cabin) { b(accent, bx, sea + .74, bz + dir * .45, 1.25, .64, 1.7); b(TRIM, bx, sea + 1.38, bz + dir * .45, 1.5, .14, 2.1) }
+  }
+  boat(25.2, py - 4.1, -1, NAVY, true)
+  boat(29.6, py - 4.1, -1, RED, false)
+  boat(26.0, py + 4.1, 1, TEAL, false)
+  boat(30.4, py + 4.1, 1, 0x3b6b4c, true)
   return K.done()
 }
 // the hamburger place: a low house under a green mansard, the window where cars are served round its side, tables under
@@ -363,7 +543,7 @@ function parkering({ w, d }) {
   return g
 }
 if (CITY === 'b') {
-  Object.assign(MODELS, { hamn, kiviaines, elstation, forrad })
+  Object.assign(MODELS, { hamn, kiviaines, elstation, dansholmen })
   for (const [id, o] of LOTS) if (o.type === 'burgare') MODELS[id] = () => burgare(o); else if (o.type === 'parkering') MODELS[id] = () => parkering(o)
 }
 if (CITY === 'b') Object.assign(MODELS, { norrsken, krossus, krossus2, asfalt, langmalm })
