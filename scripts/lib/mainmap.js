@@ -45,7 +45,7 @@ import { routeKit } from '../../src/world/infra.js'
 import { faceStreets, placeDirt, fleetRoutes, junctionRoutes } from '../../src/world/fleet.js'
 import { placeStop, busRoutes } from '../../src/world/buses.js'
 import { planner, smallStreets, byLimit } from '../../src/world/ways.js'
-import { levelPlot, onPlot } from '../../src/world/airport.js'
+import { levelPlot, onPlot, cutPlot } from '../../src/world/airport.js'
 import { buildVehicles } from '../../src/world/vehicles.js'
 import { planTown, dirtClear } from '../../src/world/townplan.js'
 import { planRefinery, closeRefineryRoad, clipLanes } from '../../src/world/refinery.js'
@@ -103,7 +103,7 @@ export function buildMain({ actions = [] } = {}) {
   const eased = easeKinks(N)
   // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)
   const hamC = oldAt(...HAMMARS), oldK = Math.hypot(oldAt(100, 0)[0] - oldAt(0, 0)[0], oldAt(100, 0)[1] - oldAt(0, 0)[1]) / 100
-  const cuts = [cutOut(N, s => s.pts.some(p => onPlot(p[0], p[1], 6)), 'flygplatsen'), cutOut(N, sinks(hamC, 58 * oldK), 'under vattnet')]
+  const cuts = [cutPlot(N).cut, cutOut(N, sinks(hamC, 58 * oldK), 'under vattnet')]
   // (as index.js: Hamnvägen ends at the refinery's gate)
   closeRefineryRoad(N)
   tuckRingArms(N)

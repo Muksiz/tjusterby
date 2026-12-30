@@ -232,7 +232,7 @@ export function placeDirt(P, clear, rail = null, wet = null) {
   // (the ground a haul track crosses: open, and off the railway's embankment)
   const track = clear.track ?? clear, open = (x, z) => track(x, z) && railD(x, z) > RAIL_CLEAR
   const RAIL = oldAt(282, 246)
-  const site = { p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y - 58], p_air4: [AIR.x + 58, AIR.y - 64], p_kylning: DC_SPOTS[0].slice(0, 2), p_ostbanan: RAIL, p_station: RAIL, p_dubbel: RAIL }
+  const site = { p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y + 63], p_air4: [AIR.x + 68, AIR.y + 60], p_kylning: DC_SPOTS[0].slice(0, 2), p_ostbanan: RAIL, p_station: RAIL, p_dubbel: RAIL }
   // the railway's digs: beside the line, clear of it, each its own (the dig's patch round its pad, HAUL_SHORT short of
   // the track's end)
   // (on the station's side of the line if a street reaches it there without crossing the line, else on the other)

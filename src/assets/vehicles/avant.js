@@ -6,7 +6,9 @@ import { glasshouse, hull, panels, slab, wrap } from './facets.js'
 
 export const AVANT_GREEN = 0x1f5c46
 const paint = AVANT_GREEN, black = 0x0b0e12, gloss = 0x151a21, rubber = 0x22262b
-const metal = 0xc4ccd2, glass = 0x1c252b, tyre = 0x141518, amber = 0xe8902c
+const metal = 0xc4ccd2, glass = 0x1c252b, tyre = 0x141518, mesh = 0x454d55, bowl = 0xb9c3ca, shade = 0x17493a
+// a circle's outline, eight-sided
+const round = (x, y, r) => Array.from({ length: 8 }, (_, i) => { const a = (i + .5) * Math.PI / 4; return [x + Math.cos(a) * r, y + Math.sin(a) * r] })
 const radius = .318, frontAxle = 1.29, rearAxle = -1.32, END = 2.24
 
 // Round shoulders over a plain, upright side, a short nose far ahead of the wheels and an upright tail.
@@ -50,9 +52,7 @@ function sides(parts, lamps, lights, revLights, s) {
   on(parts, 'window', glass, .009, [-1.88, .99], [-1.2, .985], [-1.14, 1.32], [-1.69, 1.295])
   // the doors' shut lines, the rub strip along them and the sill
   for (const [x, a, b] of [[.93, .2, .82], [-.3, .2, .83], [-1.02, .62, .83]]) on(parts, 'side', gloss, .004, [x - .005, a], [x + .005, a], [x + .005, b], [x - .005, b])
-  on(parts, 'side', rubber, .012, [-.93, .485], [.9, .485], [.9, .555], [-.93, .555])
-  on(parts, 'side', rubber, .012, [1.7, .47], [1.98, .46], [1.98, .52], [1.7, .53])
-  on(parts, 'side', rubber, .012, [-2.0, .47], [-1.74, .47], [-1.74, .53], [-2.0, .53])
+  on(parts, 'side', shade, .012, [-.93, .495], [.9, .495], [.9, .548], [-.93, .548])
   for (const x of [-.14, -.9]) parts.push(block(paint, x, .765, s * .862, .19, .032, .03), block(gloss, x, .742, s * .852, .17, .02, .014))
   parts.push(
     // mirrors on their feet, the rails along the roof on three feet each, the bumpers' lips
@@ -60,28 +60,32 @@ function sides(parts, lamps, lights, revLights, s) {
     block(gloss, -.72, 1.452, s * .5, 1.9, .028, .032), ...[-1.62, -.72, .18].map(x => block(gloss, x, 1.425, s * .5, .11, .045, .04)),
     ...panels(slab(rubber, .17, .215, [[2.235, 0], [2.235, .42], [2.0, .74], [1.72, .8], [1.72, 0]]), s),
   )
-  // Nose: a wide lamp with its amber corner, the grille between them in a thin bright frame, the low intake and a round fog lamp.
-  on(parts, 'front', gloss, .006, [.29, .555], [.37, .665], [.735, .665], [.765, .56], [.7, .545])
-  on(lamps, 'front', 0xffffff, .012, [.32, .57], [.385, .65], [.62, .65], [.62, .562])
-  on(parts, 'front', amber, .012, [.64, .562], [.64, .65], [.73, .65], [.752, .57], [.71, .56])
-  on(parts, 'front', metal, .006, [0, .54], [.225, .54], [.275, .675], [0, .675])
-  on(parts, 'front', black, .011, [0, .552], [.215, .552], [.257, .664], [0, .664])
-  for (const y of [.58, .608, .636]) on(parts, 'front', 0x2b3138, .015, [0, y - .004], [.222 + (y - .56) * .35, y - .004], [.222 + (y - .56) * .35, y + .004], [0, y + .004])
-  on(parts, 'front', rubber, .01, [0, .455], [.6, .455], [.74, .46], [.74, .5], [.6, .5], [0, .5])
-  on(parts, 'front', black, .006, [0, .25], [.4, .25], [.37, .4], [0, .4])
-  on(parts, 'front', black, .006, [.47, .27], [.68, .29], [.68, .41], [.49, .4])
-  on(parts, 'front', 0xe9eef2, .011, [.535, .305], [.605, .312], [.64, .345], [.605, .385], [.54, .38], [.51, .34])
+  // Nose: a wide grille of fine mesh in a bright frame, and clear one-piece lamps out to the corners: a round lens and a
+  // reflector beside it before a bright bowl, the indicator's glass at the corner. The low intake, and a slit on each side of it.
+  on(parts, 'front', metal, .006, [0, .52], [.29, .52], [.335, .548], [.358, .655], [.34, .674], [0, .674])
+  on(parts, 'front', black, .011, [0, .534], [.282, .534], [.319, .556], [.34, .65], [.33, .66], [0, .66])
+  for (let i = 0; i < 9; i++) for (const d of [-1, 1]) { const x = .018 + i * .035, u = d * .017; on(parts, 'front', mesh, .014, [x - u - .003, .54], [x - u + .003, .54], [x + u + .003, .656], [x + u - .003, .656]) }
+  for (const y of [.569, .598, .627]) on(parts, 'front', mesh, .0145, [0, y - .0025], [.3 + (y - .53) * .2, y - .0025], [.3 + (y - .53) * .2, y + .0025], [0, y + .0025])
+  on(parts, 'front', gloss, .005, [.375, .55], [.392, .672], [.7, .67], [.75, .645], [.768, .563], [.72, .543])
+  on(parts, 'front', bowl, .01, [.387, .56], [.402, .662], [.695, .66], [.74, .638], [.755, .57], [.715, .554])
+  on(parts, 'front', 0xe3d3b2, .013, [.672, .565], [.672, .652], [.695, .652], [.732, .634], [.745, .574], [.713, .562])
+  on(lamps, 'front', 0xffffff, .014, [.402, .57], [.413, .652], [.488, .652], [.488, .568])
+  on(parts, 'front', gloss, .013, ...round(.575, .608, .05)); on(lamps, 'front', 0xffffff, .017, ...round(.575, .608, .038))
+  on(parts, 'front', black, .006, [0, .245], [.37, .245], [.35, .372], [0, .372])
+  on(parts, 'front', black, .006, [.45, .262], [.7, .29], [.695, .372], [.465, .372])
+  for (const [a, b] of [[0, .345], [.47, .69]]) for (const y of [.292, .33]) on(parts, 'front', mesh, .01, [a, y - .003], [b, y - .003], [b, y + .003], [a, y + .003])
 
-  // Tail: tall lamps in the corners, red over white and amber, the tailgate's lines and the plate's recess.
-  on(parts, 'rear', gloss, .005, [.5, .585], [.5, .885], [.72, .9], [.785, .82], [.8, .585])
-  on(lights, 'rear', 0xffffff, .011, [.514, .72], [.514, .873], [.714, .887], [.772, .815], [.785, .72])
-  on(parts, 'rear', amber, .011, [.65, .598], [.65, .71], [.785, .71], [.787, .598])
-  on(parts, 'rear', 0xdfe5e8, .011, [.514, .598], [.514, .71], [.638, .71], [.638, .598])
-  on(revLights, 'rear', 0xffffff, .015, [.53, .615], [.53, .693], [.622, .693], [.622, .615])
-  on(parts, 'rear', gloss, .005, [0, .6], [.4, .6], [.4, .608], [0, .608])
-  on(parts, 'rear', gloss, .006, [0, .645], [.3, .645], [.32, .79], [0, .79])
-  on(parts, 'rear', rubber, .01, [0, .485], [.6, .485], [.76, .49], [.76, .54], [.6, .54], [0, .54])
-  on(parts, 'rear', black, .006, [0, .25], [.62, .26], [.58, .33], [0, .33])
+  // Tail: tall lamps from the bumper up to the window, red with a clear band across them, the tailgate's shut lines, a lip over
+  // the plate's recess, and the bumper's three slits.
+  on(parts, 'rear', gloss, .005, [.522, .598], [.505, .884], [.7, .892], [.768, .815], [.79, .598])
+  on(lights, 'rear', 0xffffff, .011, [.519, .765], [.516, .872], [.695, .88], [.757, .809], [.764, .765])
+  on(lights, 'rear', 0xffffff, .011, [.533, .609], [.527, .706], [.77, .706], [.778, .609])
+  on(revLights, 'rear', 0xffffff, .012, [.526, .714], [.521, .757], [.7, .757], [.7, .714]); on(parts, 'rear', 0xdfe5e8, .012, [.704, .714], [.704, .757], [.765, .757], [.77, .714])
+  for (const y of [.715, .757]) on(parts, 'rear', gloss, .0125, [.523, y - .003], [.767, y - .003], [.767, y + .003], [.523, y + .003])
+  on(parts, 'rear', gloss, .005, [0, .588], [.515, .588], [.515, .596], [0, .596]); on(parts, 'rear', gloss, .005, [.492, .596], [.5, .596], [.494, .9], [.486, .9])
+  on(parts, 'rear', shade, .005, [0, .64], [.3, .64], [.325, .79], [0, .79]); on(parts, 'rear', paint, .022, [0, .795], [.33, .795], [.33, .832], [0, .832])
+  for (const [a, b] of [[0, .27], [.31, .62]]) on(parts, 'rear', black, .006, [a, .355], [b, .355], [b, .41], [a, .41])
+  on(parts, 'rear', black, .006, [0, .25], [.62, .26], [.6, .3], [0, .3])
 }
 
 // (what plate() needs: reading TJ-295, Tjusterby 1995)

@@ -5,11 +5,16 @@
 // it, its streets taken off it (as the board's own roads through it are cut once the earthworks start), and kept
 // clear of houses. No DOM, no three.js.
 import { runwayLocal, fromRunway } from './land.js'
+import { nearestOn, segsAt, splitSeg } from './roadgraph.js'
+import { cutOut } from './cuts.js'
 import { AIR } from './data.js'
 import { lerp, smooth } from './geo.js'
 
 // the plot in runway coordinates (u along the runway, v across it; as world/land.js levels it on the board)
-export const PLOT = { du: 14, v0: -86, v1: 26, blend: 40 }
+// (the runway along its north edge; the terminal and its car park south of it, airportsite.js)
+export const PLOT = { du: 14, v0: -26, v1: 104, blend: 40 }
+// where the road to the airport ends: in the car park's south edge. It is Fallasvägen, which ran on across the plot before
+export const ROAD = { u: -28, v: 101, street: 'Fallasvägen' }
 
 // how far (x, z) is outside the plot (0 inside)
 export function plotD(x, z) {
@@ -46,6 +51,30 @@ export function flatPlot(height, airH, roadD = () => 99) {
     const k = (1 - smooth(FLAT.out, FLAT.out + FLAT.blend, d)) * (d <= FLAT.out ? 1 : smooth(1, 5, roadD(x, z)))
     return lerp(height(x, z), airH, k)
   }
+}
+
+// The road to the airport split off from the rest of its street, which goes as the plot is built on: N.segs' ids (none if it isn't
+// there), and the node it ends at. top(x, z): how high a road lies on the ground there with the
+// plot levelled, which its last stretch is eased onto
+export function airRoad(N, top = null) {
+  const at = fromRunway(ROAD.u, ROAD.v)
+  let best = null
+  for (const s of Object.values(N.segs)) if (s.street === ROAD.street) { const n = nearestOn(s.pts, at); if (!best || n.d < best.d) best = { id: s.id, d: n.d } }
+  if (!best || best.d > 8) return { ids: [], node: null }
+  // (the piece whose other end is off the plot)
+  const node = splitSeg(N, best.id, at), end = s => { const p = s.a === node.id ? s.pts.at(-1) : s.pts[0]; return plotD(p[0], p[1]) }
+  const seg = segsAt(N, node.id).reduce((a, b) => end(b) > end(a) ? b : a)
+// (and the piece that goes, as it leaves the node: a road's bed lies as low as it does)
+  if (top) for (const q of segsAt(N, node.id)) for (const p of q.pts) { const d = Math.hypot(p[0] - node.x, p[1] - node.z); if (p[2] != null) p[2] = lerp(top(p[0], p[1]), p[2], smooth(10, 45, d)) }
+  if (node.y != null && top) node.y = top(node.x, node.z)
+  return { ids: [seg.id], node }
+}
+
+// The streets that go as the plot is built on: all that run across it (cuts.js cutOut), but for the road to the airport. Returns
+// { way: airRoad's, cut: cutOut's }
+export function cutPlot(N, top = null) {
+  const way = airRoad(N, top)
+  return { way, cut: cutOut(N, s => !way.ids.includes(s.id) && s.pts.some(p => onPlot(p[0], p[1], 3)), 'flygplatsen') }
 }
 
 // the outline of plot ({ u0, u1, v0, v1 } in runway coordinates; the whole plot if none), for world/nature.js

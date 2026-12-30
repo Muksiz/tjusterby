@@ -252,6 +252,11 @@ export const SCHAKT_HEAPS = [
   { x: SCHAKT_YARD.heap[0], z: SCHAKT_YARD.heap[1], r: 4.4, h: 4, n: 9, color: 0xa08960 },
   { x: -12, z: -1, r: 4, h: 3.6, n: 9, color: 0x9a9a92, kross: true },
 ]
+// Kreppelby's car park (sites.js krepLot), on the main map: its middle there; slab [x0, x1, z0, z1] round it, its two rows of bays [z0, z1]
+// along x, each bay w wide, and the drive [x0, x1, z0, z1] from its south edge down to the road (index.js: 'v85')
+export const KREP_LOT = { at: [2788.5, -118], slab: [-12, 12, -9, 9], rows: [[-8.2, -3.6], [3.6, 8.2]], x: [-10.8, 10.8], w: 2.4, drive: [-.6, 5.8, 8.8, 18] }
+// (its ground levelled, a little below the towers': level.js levelPads)
+export const krepPads = () => { const { at: [x, z], slab: [a, b, c, d] } = KREP_LOT, out = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) out.push({ x: x + a + 4 + (b - a - 8) * i / 3, z: z + c + 4 + (d - c - 8) * j / 2, r: 6, key: 'krepLot' }); return out }
 export const SCHAKT_CRUSHER = [-1.4, 5.9, -10.5, -7.6]
 export const SCHAKT_MACHINES = [[11.5, 6, 2.15, [0, 0, 0, 0]], [6.5, -3.5, .15, [.4, .9, 1.4, .6]], [-12, 12.5, .3, [0, 0, 0, 0]], [-5, -2.6, 2.5, [-.2, 1.5, .8, -.3]], [10.2, -9.5, Math.PI, [.2, .5, .3, 0]]]
 export const schaktAt = (lx, lz) => {
@@ -267,7 +272,7 @@ export const HAUL_SHORT = 14
 // the double track, bought once the station stands: further east along the line, past the platforms' end)
 const AIR_OFF = [176, 87], DC_OFF = [368, 139], RAIL_OFF = [300, 282], RAIL_AT = [282, 246], STATION_AT = [303, 251], DUBBEL_AT = [340, 250]
 export const HAULS = {
-  p_air1: [AIR_OFF, [AIR.x, AIR.y]], p_air2: [AIR_OFF, [AIR.x, AIR.y]], p_air3: [AIR_OFF, [AIR.x, AIR.y - 58]], p_air4: [AIR_OFF, [AIR.x + 58, AIR.y - 64]],
+  p_air1: [AIR_OFF, [AIR.x, AIR.y]], p_air2: [AIR_OFF, [AIR.x, AIR.y]], p_air3: [AIR_OFF, [AIR.x, AIR.y + 63]], p_air4: [AIR_OFF, [AIR.x + 68, AIR.y + 60]],
   p_kylning: [DC_OFF, DC_SPOTS[0]],
   p_ostbanan: [RAIL_OFF, RAIL_AT], p_station: [RAIL_OFF, STATION_AT], p_dubbel: [RAIL_OFF, DUBBEL_AT],
 }

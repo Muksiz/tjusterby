@@ -49,13 +49,13 @@ export const SUPRA_CAR = {
   coast: 1.05, drag: .0022, steer: .65, steerV: 10.5, grip: 17.5, steerQuick: 1.22, rideScale: 1.16, squatScale: .72, rollScale: .68,
   grade: .7, step: .4, drop: 1.6, bounce: .2, side: .74, wheels: [1.152, -1.071, .72], belly: .12,
 }
-// The Avant (B5 A4 quattro): narrower tyres, softer springs. quattro: the same pull at both ends, always; on the road they hold, and on
+// The Avant (B5 A4 quattro): narrower tyres and a little softer springs than the Supra's, its steering nearly as quick. quattro: the same pull at both ends, always; on the road they hold, and on
 // snow, gravel and grass all four wheels let go together (tyres.js). slick: how much of the usual grip its hard road tyres have on
 // gravel and grass
 export const AVANT_CAR = {
   id: 'avant', awd: true, quattro: true, slick: .74,
   r: .86, axle: 1.2, wheelbase: 2.349, top: AVANT.top / KMH, back: 7, rev: 4, brake: 13.4 * 3.6 / KMH, brakeFade: .00012,
-  coast: 1.1, drag: .0025, steer: .63, steerV: 9.4, grip: 14, steerQuick: 1.04, rideScale: .88, squatScale: 1.15, rollScale: 1.35,
+  coast: 1.1, drag: .0025, steer: .65, steerV: 10.3, grip: 16, steerQuick: 1.2, rideScale: 1.02, squatScale: .92, rollScale: .95,
   grade: .75, step: .4, drop: 1.6, bounce: .2, side: .72, wheels: [1.161, -1.188, .67], belly: .15,
 }
 // Näste's van: tall, soft and slow to turn (rocks: its body on the springs of rocking.js)

@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu'
 import { instancedBufferAttribute } from 'three/tsl'
 import { standardMat } from './material.js'
 import { rng, clamp, smooth, lerp, Path } from './geo.js'
-import { MAT } from './kit.js'
+import { bareMat, bareOf, MAT } from './kit.js'
 import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET, oldAt } from './land.js'
 import { traffic, BOX as JBOX } from './traffic.js'
 import { pointOn } from './ways.js'
@@ -1104,7 +1104,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
           const tp = B?.unload ? turnRound(P, B, wb) : null, d1 = B?.unload ? B.unload + (tp?.T ?? 0) : dwell
           const T = legT(P) + park, T1 = B ? legT(B) + d1 : legT(P) + dwell
           Object.assign(obj.userData, { kind, born: worldT })
-          root.add(obj); all.push(obj)
+          root.add(bareOf(obj)); all.push(obj)
           list.push({ obj, P, B, T, T1, d1, tp, off: ((i * GOLD) % 1) * (T + T1), leg: -1, line: i % paths.length })
         }
         while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
@@ -1494,7 +1494,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     // dump truck (null)
     const rigs = new Map()
     const useRig = (v, on) => {
-      if (on && !v.rig) { v.rig = MODELS.dragbil(list.indexOf(v)); v.rig.userData.kind = kind; root.add(v.rig); rigs.set(v.rig, v) }
+      if (on && !v.rig) { v.rig = MODELS.dragbil(list.indexOf(v)); v.rig.userData.kind = kind; root.add(bareOf(v.rig)); rigs.set(v.rig, v) }
       else if (!on && v.rig) { if (v.rig.userData.trailer) hitch(v.rig, null, root); root.remove(v.rig); rigs.delete(v.rig); v.rig = null; v.obj.visible = true }
     }
     function rigStep(v, nightK, t) {
@@ -1508,7 +1508,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     function startKit(P) {
       if (!withKit) return
       if (kit && kit.P === P && kit.phase !== 'wait') { kit.over = false; if (kit.phase === 'call') kit.phase = 'work'; return } // (the next stage at the same site)
-      if (!trailer) { trailer = MODELS.lavett(); dig = MODELS.digger(); root.add(trailer, dig) }
+      if (!trailer) { trailer = MODELS.lavett(); dig = MODELS.digger(); root.add(bareOf(trailer), bareOf(dig)) }
       trailer.visible = dig.visible = false
       // the trailer beside the way (its kingpin; the deck and the ramps behind it, towards the way's end), on the side with
       // room (no road, rail or water there), and the excavator further out
@@ -1647,7 +1647,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         while (list.length < n) {
           const obj = make(list.length), home = homeOf(), P = jobP || all_[home], dir = Math.random() < .5 ? 1 : -1, Q = dir < 0 && P.hem ? P.hem : P
           Object.assign(obj.userData, { kind, born: worldT })
-          root.add(obj); all.push(obj)
+          root.add(bareOf(obj)); all.push(obj)
           list.push({ obj, P: Q, home, s: Math.random() * Q.len, dir, wait: 0, fresh: true })
           refit(list.at(-1))
         }
@@ -1960,7 +1960,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         const tool = header(), reel = tool.userData.reel
         tool.scale.z = rowPlan(f).g / ROW_GAP
         obj.add(tool)
-        root.add(obj); all.push(obj)
+        root.add(bareOf(obj)); all.push(obj)
         const s0 = ((i * GOLD) % 1) * P.len
         tractors.push({ obj, P, tool, reel, s0, puff: 0 })
         // (those there from the start have been round their fields already)
@@ -2062,7 +2062,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   const packed = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, Math.max(1, n)); m.setMatrixAt(0, ZERO); m.count = 1; m.frustumCulled = false; m.userData.dynamic = true; return m }
   const MODS = ROAD_MODELS.map(({ M }, mi) => {
     const n = cars.filter(c => c.mi === mi && !c.ragg).length
-    const paint = packed(M.paint, MAT.vcShiny, n), rest = packed(M.rest, MAT.vcShiny, n), rear = packed(M.lamps.rear, MAT.red, n)
+    const paint = packed(M.paint, bareMat(MAT.vcShiny), n), rest = packed(M.rest, bareMat(MAT.vcShiny), n), rear = packed(M.lamps.rear, MAT.red, n)
     rest.instanceMatrix = rear.instanceMatrix = paint.instanceMatrix
     paint.castShadow = true; rest.castShadow = false
     paint.setColorAt(0, new THREE.Color())
@@ -2119,7 +2119,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     for (const m of MODS) { filled(m.paint, m.n); m.rest.count = m.rear.count = m.paint.count; filled(m.blink, m.lit) }
     carLampMs.forEach((l, k) => filled(l, lampN[k]))
   }
-  for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
+  for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(bareOf(c.model)) }
   yield
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   const CAR_L = 4.6 * CAR_SIZE, CAR_HW = .95 * CAR_SIZE, CAR_ACC = 6, DEC = 14, FOLLOW_B = 4
@@ -2758,7 +2758,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         for (const [k, kind] of trainKinds(len).entries()) {
           const o = MODELS.tagCar(kind, k === 0)
           Object.assign(o.userData, { kind: 'tag', train: i })
-          root.add(o); all.push(o); cars.push(o)
+          root.add(bareOf(o)); all.push(o); cars.push(o)
         }
         trains.push({ cars, at: carOffsets(cars.map(o => o.userData.look)), off: ((i * GOLD) % 1) * sched(len).T, leg: -1 })
       }
@@ -2817,8 +2817,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       [R(-86, 0), 3], [R(-60, 0), 14], [R(0, 0), 34], [R(40, 0), 42], [R(90, 6), 46], [R(170, 22), 48],
       [W(500, 50, 70), 50], [W(660, 66, 220), 52], [W(720, 74, 420), 54], [W(600, 72, 650), 54], [W(380, 70, 760), 54],
       [W(140, 66, 700), 54], [W(-20, 60, 520), 52], [W(-90, 54, 260), 50], [R(-330, 44), 46], [R(-230, 26), 40], [R(-150, 10), 36],
-      [R(-95, 1.5), 32], [R(-70, 0), 28], [R(-20, 0), 16], [R(30, 0), 8], [R(52, 0, -6), 6], [R(46, 0, -18), 6],
-      [R(20, 0, -24), 7], [R(-60, 0, -24), 7], [R(-88, 0, -18), 5], [R(-96, 0, -6), 4],
+      [R(-95, 1.5), 32], [R(-70, 0), 28], [R(-20, 0), 16], [R(30, 0), 8], [R(51, 0, 5), 6], [R(46, 0, 16), 6],
+      [R(20, 0, 20), 7], [R(-60, 0, 20), 7], [R(-86, 0, 15), 5], [R(-95, 0, 5), 4],
     ].map(k => Array.isArray(k[0]) ? k : [k, 50])
     const curve = new THREE.CatmullRomCurve3(K.map(([p]) => new THREE.Vector3(...p)), true, 'centripetal')
     const N = 3000, pts = curve.getSpacedPoints(N)
@@ -2840,7 +2840,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         const obj = new THREE.Group(), ship = airliner()
         ship.position.y = -2.3; obj.add(ship)
         obj.userData = { kind: 'flyg' }
-        root.add(obj); all.push(obj)
+        root.add(bareOf(obj)); all.push(obj)
         plane = { obj, ship, route: buildPlaneRoute(), yaw: 0, t0: null, gear: 1 }
       }
       if (!on && plane) { root.remove(plane.obj); all.splice(all.indexOf(plane.obj), 1); plane = null }
@@ -2880,7 +2880,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // so as to be there in about `dur` seconds, bouncing on the unpaved Hax road; it tips its load there and drives home. Each run
   // has a truck of its own (runs): the one before may still be on its way home (obj: the latest).
   // break(): it breaks down where it is (returns its position), smokes, and is towed away after BROKEN seconds
-  const BROKEN = 20, HAX_TIP = 5, HAX_V = 13
+  const BROKEN = 20, HAX_TIP = 5, HAX_V = 10.6
   const hx = { runs: [], P: infra.routes.hax, now: null, paved: false }
   const haxI = hx.P ? hx.P.ids.indexOf(HAX_ROAD) : -1
   const haxGone = r => { if (r.smoke) emit.remove(r.smoke); Object.assign(r, { leg: null, smoke: null, broke: 0 }); r.obj.visible = false; r.obj.userData.gapHid = false }
@@ -2891,7 +2891,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       if (!r) {
         const obj = MODELS.dumper(); obj.userData.setSponsor?.(false)
         Object.assign(obj.userData, { kind: 'dumper', born: -10 })
-        root.add(obj); all.push(obj); hx.runs.push(r = { obj })
+        root.add(bareOf(obj)); all.push(obj); hx.runs.push(r = { obj })
       }
       Object.assign(r, { leg: 'out', s: 0, v: 0, left: dur, wait: 0, broke: 0, ghost: 0, slow: 0 })
       r.obj.userData.load.visible = true; r.obj.userData.tipTo(0); r.obj.visible = true; r.obj.userData.gapHid = false
@@ -2965,7 +2965,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       if (!vl.obj) {
         vl.obj = MODELS.ville(); vl.obj.visible = false
         Object.assign(vl.obj.userData, { kind: 'ville', born: -10 })
-        root.add(vl.obj); all.push(vl.obj)
+        root.add(bareOf(vl.obj)); all.push(vl.obj)
       }
       if (!vl.end || Math.abs(vl.end - now - left) > 1) {
         // (a game loaded while he is on his way home: only the way back)
@@ -3041,7 +3041,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       root.add(m); cr.meshes.push(m); return m
     }
     // (a roof in its own paint only if the model has one: cruiserRoof)
-    const body = inst(cruiserBody, MAT.vcShiny, N, true), roof = cruiserRoof && inst(cruiserRoof, MAT.vcShiny, N, true)
+    const body = inst(cruiserBody, bareMat(MAT.vcShiny), N, true), roof = cruiserRoof && inst(cruiserRoof, bareMat(MAT.vcShiny), N, true)
     const c = new THREE.Color()
     for (let i = 0; i < N; i++) {
       const [b, r] = CRUISER_PAINT[(i * 7) % CRUISER_PAINT.length]
@@ -3050,7 +3050,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     // every other car on the other beat (k: i % 2): its ambers front and back and its headlights; the inner tail lights
     // just lit
     const half = k => k ? Math.floor(N / 2) : Math.ceil(N / 2), beats = f => [0, 1].map(k => f(k, half(k)))
-    cr.parts = { all: [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserTail.steady, MAT.red, N)],
+    cr.parts = { all: [body, roof, inst(cruiserRest, bareMat(MAT.vcShiny), N, true), inst(cruiserTail.steady, MAT.red, N)],
       beat: [beats((k, n) => inst(cruiserAmber, cr.amber[k], n)), beats((k, n) => inst(cruiserTail.flash, cr.amber[k], n)), beats((k, n) => inst(cruiserLamps.front, cr.head[k], n))] }
     const crBeamMat = beamMat(TONE.old.beam); cr.beam = inst(beamInstanced(beamPair(CRUISER_BEAM.front, CRUISER_BEAM.z), crBeamMat, N), crBeamMat, N); cr.beam.raycast = noPick; cr.parts.all.push(cr.beam)
     // the glow: a sprite at each side's flashers, front (AMBER_AT) and back (TAIL_AT), and at the headlights (HEAD_AT,

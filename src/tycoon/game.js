@@ -517,7 +517,7 @@ export function benkkuStep(S, dt) {
 // is back. Hax is far off: that job takes HAX_TRIP s, as long as the truck is on its way there on the map (vehicles.js hax),
 // and pays as it gets there, HAX_PAY times as much. But its road is all potholes: HAX_AT of the way the truck breaks its axle with HAX_BREAK
 // chance and is scrap (own.dumper down, no pay, HAX_ANG anger or mood). Asfaltera Haxvägen (p_haxvag) ends that.
-export const GRAVEL_OFFER = 30, GRAVEL_TRIP = 40, HAX_TRIP = 200, HAX_AT = .85, HAX_PAY = 3, HAX_BREAK = .3, HAX_ANG = 6
+export const GRAVEL_OFFER = 30, GRAVEL_TRIP = 40, HAX_TRIP = 240, HAX_AT = .94, HAX_PAY = 3, HAX_BREAK = .3, HAX_ANG = 6
 export const gravelTrip = place => place === 'hax' ? HAX_TRIP : GRAVEL_TRIP
 export const GRAVEL_PLACES = [
   { id: 'tjusterby', n: 'Tjusterby', pay: 1 }, { id: 'kullo', n: 'Kullo', pay: .9 }, { id: 'saxby', n: 'Saxby', pay: 1.2 },
