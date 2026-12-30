@@ -1,7 +1,7 @@
 // The industry round Nyby and Kullo and the quarry at Långmalm, at its real places: the plastics plant inside the loop of
 // Pekemavägen and Råvägen, the stone and sand yard on Metsäpirttivägen, the asphalt recycling yard off Sköldviksvägen, the
-// halls along Nybyvägen, Tolkis harbour with its power station, the stone yard and the switchyard south of it, the depot on
-// Dansholmen and the heaps in Långmalm's quarry. The places are real (OpenStreetMap's plots and buildings), the
+// halls along Nybyvägen, Tolkis harbour with its power station, the stone yard and the switchyard south of it, Dansholmen
+// and the heaps in Långmalm's quarry. The places are real (OpenStreetMap's plots and buildings), the
 // companies invented. Here: where each lies, the shape of its yard, its way in and where the dump trucks tip in it; the
 // models are in src/assets/buildings/industry.js, the ways in and the level ground in cityaprons.js. No DOM, no three.js.
 //
@@ -33,7 +33,7 @@ export const YARDS = [
   { id: 'elstation', name: 'Tolkis elstation', tip: 'Surrar i g',
     x: 1176, z: 1338, a: 0, gate: [7, 1, Math.PI / 2], half: 2.4,
     poly: [[-11, -8], [11, -8], [11, 8], [-11, 8]] },
-  { id: 'forrad', name: 'Förråd 7', tip: 'Här finns ingenting',
+  { id: 'dansholmen', name: 'Dansholmen', tip: 'Tolkis FBK:s danspaviljong sedan 1922.',
     x: 1276, z: 1307, a: -.09, gate: [-9, -8.4, Math.PI], half: 2.6, up: .8,
     poly: [[-16, -12.4], [12, -12.4], [15, -9], [15, 11], [10, 14], [-14, 14], [-16, 10]] },
   { id: 'langmalm', name: 'Krossus täkt i Långmalm', tip: 'Ett berg som blev mindre',
