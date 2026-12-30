@@ -76,7 +76,7 @@ export const byDay = ({ missions: { naste } }) => naste.done && naste.slept
 // tod: the hour a level has set out on the map, or null for the game's own (climate.js). It goes when the player comes
 // home, so it is never taken up from a save: the game starts there. clock: what the hour and the season are once they go
 // round by themselves (climate.js), or null before that. started: the player has gone out to Tycoon from the cult's mail. carTold: the car's keys have been shown (carbox.js); wayTold: and T, the way to what is next (main.js drawTodo)
-export const freshStory = () => ({ v: 1, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), garage: freshGarage(), carTold: false, wayTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
+export const freshStory = () => ({ v: 1, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), garage: freshGarage(), carTold: false, wayTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: { ...freshSwim(), done: false, out: false } } })
 
 // what older saves called how far one had come with the whistleblower and the keys, as it is told now
 const OLD_TIP = { sedd: 'klader', vag: 'sagt', inne: 'sagt', rum: 'sagt' }, OLD_KEYS = { folj: 'har' }
@@ -109,9 +109,9 @@ export const openOf = S => tycoonOn(S) ? REGIONS.map(r => r.id) : ['vast', 'skol
 // what the player follows in each level (wayfind.js): { level: an activity's id }
 const restoreFollow = k => k && typeof k === 'object' ? Object.fromEntries(Object.entries(k).filter(([, id]) => typeof id === 'string')) : {}
 function restoreSwim(k) {
-  const fresh = { ...freshSwim(), out: false }, num = (v, d) => Number.isFinite(v) ? v : d
+  const fresh = { ...freshSwim(), done: false, out: false }, num = (v, d) => Number.isFinite(v) ? v : d
   if (!k || typeof k !== 'object' || !SWIM_STEPS.includes(k.step)) return fresh
-  return { begun: !!k.begun, step: k.step, laps: num(k.laps, 0), dives: num(k.dives, 0), cleared: Array.isArray(k.cleared) ? [...new Set(k.cleared)].filter(id => gameOf(id)) : [], games: k.games && typeof k.games === 'object' ? k.games : {}, tint: [0, 1, 2].includes(k.tint) ? k.tint : null, out: !!k.out }
+  return { begun: !!k.begun, done: !!k.done, step: k.step, laps: num(k.laps, 0), dives: num(k.dives, 0), cleared: Array.isArray(k.cleared) ? [...new Set(k.cleared)].filter(id => gameOf(id)) : [], games: k.games && typeof k.games === 'object' ? k.games : {}, tint: [0, 1, 2].includes(k.tint) ? k.tint : null, out: !!k.out }
 }
 
 // dt seconds at home (abed: in bed): the mails that came meanwhile

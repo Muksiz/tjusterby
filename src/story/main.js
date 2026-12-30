@@ -141,7 +141,7 @@ function conditions(dt = 0) {
     if (skyOf?.weather !== c.weather) weather.setMode(c.weather)
     skyOf = { id, set: S.tod, ...c }
   }
-  const tod = api.hour ?? clock?.tod ?? skyOf.tod
+  const tod = api.hour ?? swim?.story.tod ?? clock?.tod ?? skyOf.tod
   if (tod !== sky.tod || !sky.sun) { const d = daylight(tod); Object.assign(sky, { tod, night: d.night, twilight: d.twilight, sun: d.dir }) }
   weather.update(dt, tod, skyOf.season, reduce)
   return sky
@@ -296,11 +296,12 @@ async function buildSwim() {
   const { createSwimRoute } = await import('./swimroute.js')
   S.tod = climateOf('simmaren').tod
   S.missions.simmaren.begun = true
-  swim = createSwimRoute()
+  swim = createSwimRoute(Math.random, line)
   save()
   return swim
 }
 function leaveSwim() {
+  if (swim?.story.done) S.missions.simmaren.done = true
   save(); leaveFor('ute', 'simhall')
 }
 // The film in which night falls (nightfall.js): the map is left behind it, and the refinery loaded, in through the hole

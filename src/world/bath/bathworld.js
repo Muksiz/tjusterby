@@ -12,6 +12,7 @@ import { createBathSurfaces, FLOORS, WATERS } from '../../assets/bath/surfaces.j
 import { createWater } from '../../assets/bath/water.js'
 import { buildModel } from '../../assets/bath/model.js'
 import { buildOutside } from '../../assets/bath/outside.js'
+import { swimmers } from '../../assets/bath/swimmers.js'
 import { townSteps } from '../../assets/bath/town.js'
 import { buildEffects } from '../../assets/bath/effects.js'
 import { buildSpray } from '../../assets/bath/spray.js'
@@ -119,6 +120,8 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     if (r.meshes.card) { const m = new THREE.Mesh(r.meshes.card.geometry, cutter); m.castShadow = true; m.layers.set(CASTER_LAYER); m.matrixAutoUpdate = false; casters.add(m) }
   }
   scene.add(casters)
+  const story = route?.story, visitors = story && swimmers(scene, rooms, story)
+  let space = false
   const shift = route && shiftingHall(route, rooms)
   progress('Tänder i manetlamporna…')
   await breathe()
@@ -211,7 +214,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   function interact() {
     if (exiting || slide || (anim.kind && anim.kind !== 'sit')) return false
     if (sitting) return standUp()
-    const own = mission?.spot()
+    const own = (story?.spot(me) ?? mission?.spot())
     if (own) { own.use(); say(true); return true }
     if (mission?.driving) return false
     const up = wayOut(me, out)
@@ -245,7 +248,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   }
   function say(force = false) {
     const busy = !!slide || (anim.kind && anim.kind !== 'sit')
-    const free = !sitting && !busy, own = free && mission?.spot(), away = own || mission?.driving, near = free ? own || (away ? null : nearestSpot(me, me.y + me.legs.h)) : null, edge = free && !away && wayOut(me, out)
+    const free = !sitting && !busy, own = free && (story?.spot(me) ?? mission?.spot()), away = own || mission?.driving, near = free ? own || (away ? null : nearestSpot(me, me.y + me.legs.h)) : null, edge = free && !away && wayOut(me, out)
     const key = `${sitting?.id ?? ''}|${edge ? 'up' : near?.id ?? ''}|${near?.label ?? ''}|${busy}`
     if (!force && key === hintKey) return
     hintKey = key
@@ -285,7 +288,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     if (mirror.width !== w || mirror.height !== h) mirror.setSize(w, h)
     // (the furniture of the rooms beyond is not worth its triangles there)
     for (const id of ROOM_IDS) { const on = mirrored.has(id); rooms[id].group.visible = on; if (on) things(id, wetAt(id, choice.level) && near(id, camera.position)) }
-    town.group.visible = looksOut(mirrored)
+    town.group.visible = !space && looksOut(mirrored)
     town.lean(true)
     renderer.setRenderTarget(mirror); renderer.render(scene, mirrorEye); renderer.setRenderTarget(null)
     town.lean(false)
@@ -445,6 +448,10 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       if (!anim.kind && !driven && !slide && !sitting) eyes.y += backF.now.dy + backF.now.bob
       roll += backF.now.roll
     }
+    if (story) {
+      story.tick(dt, me, input, !!slide)
+      space = visitors.update(me, route.room, reduce ? 0 : clock)
+    }
     if (mission) { mission.tick(dt, input, eyes, roomAt(eyes.x, eyes.z, eyes.y - 1)?.id ?? null, sitting?.id ?? null, settling); roll += mission.roll }
     camera.position.copy(eyes)
     euler.set(me.pitch, me.yaw, roll, 'YXZ'); camera.quaternion.setFromEuler(euler)
@@ -455,6 +462,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     skyState.eye = camera.position; skyState.clock = reduce ? 0 : clock; skyState.winter = c.winter; skyState.autumn = c.autumn; skyState.spring = c.spring
     skyState.lapse = conditions.lapse; skyState.blood = conditions.rare?.blood; skyState.aurora = conditions.rare?.aurora; skyState.meteors = conditions.rare?.meteors
     sky.apply(conditions.tod ?? .34, skyState)
+    if (space) sky.dome.visible = sky.stars.visible = false
     if (conditions.sun) sky.disc.fromArray(conditions.sun)
     all.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     // (carried through a wall one sees what one saw)
@@ -509,9 +517,9 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     outside.update(clock, c)
     // the town: only where a window shows it, in the hour's own light
     if (renderer) { aimMirror(camera, here, dt); u.mirror.value *= daylight }
-    const townSeen = !wet && looksOut(seen)
+    const townSeen = !space && !wet && looksOut(seen)
     town.group.visible = townSeen
-    if (townSeen || looksOut(mirrored)) {
+    if (townSeen || (!space && looksOut(mirrored))) {
       const t = town.air.u
       t.sun.value.copy(u.sunLight.value).multiplyScalar(.95); t.sunAt.value.copy(corner.copy(sun.position).sub(sun.target.position).normalize())
       t.zenith.value.copy(scene.background).lerp(hemi.color, .35).multiplyScalar(.05 + .62 * fill + .25 * direct + flash)
@@ -534,6 +542,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   const falls = [['hall', -41, -26.8, 11], ['hall', -43.4, -49.4, 3.4], ['djungel', -105, -87.6, 3.4]]
 
   function dispose() {
+    visitors?.dispose()
     mission?.dispose()
     el.removeEventListener('pointerdown', onDown)
     for (const [k, f] of [['pointerup', onUp], ['pointermove', onMove], ['blur', onBlur]]) removeEventListener(k, f)

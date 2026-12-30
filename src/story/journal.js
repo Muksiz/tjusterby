@@ -25,7 +25,7 @@ function wayToNaste(S) {
 }
 // and the second, which is told of only once the bag by the door has been taken (state.js MISSIONS; it is what opens the hall:
 // drive.js). No word of the drive there either
-const wayToHall = ({ missions: { simmaren: M } }) => [{ text: 'Ta badväskan vid dörren', done: true }, { text: 'Simma i Borgå Simhall', done: M.begun }]
+const wayToHall = ({ missions: { simmaren: M } }) => [{ text: 'Ta badväskan vid dörren', done: true }, { text: 'Simma i Borgå Simhall', done: M.begun }, ...(M.begun ? [{ text: 'Hitta ut ur simhallen', done: M.done }] : [])]
 
 // what has been done of a level's mission, in order. What to do now is the list's own (kind 'main')
 const DONE = {
