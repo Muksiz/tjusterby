@@ -155,10 +155,8 @@ export function auditorium(p, award = false) {
     rod(cup, gold, .003, [.092 * sin(a), .183, .092 * cos(a)], [.128 * sin(a), .266, .128 * cos(a)])
   }
   for (const side of [-1, 1]) {
-    slab(winner.g, 0x462e29, .065 * side, 1.262, .11, .038, .196, .016).rotation.z = -.32 * side
     drum(winner.arms[side > 0 ? 1 : 0], 0xf6e6ce, 0, -.54, 0, .049, .024)
   }
-  drum(winner.g, gold, .08, 1.31, .128, .013, .008, 'z')
   batch(room)
   return u => {
     arm.rotation.z = .76 + T.MathUtils.smoothstep(u, .02, .6) * 1.56
