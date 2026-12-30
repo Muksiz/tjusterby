@@ -412,7 +412,7 @@ export function createFirstPerson(o) {
     // (a bicycle's lamp is left as it is)
     car.box = Object.assign(createBox(car.box.rnd, car.kind), { heat, charge, dsc, honks, lights: bike && car.box.lights })
     if (bike) steady(car)
-    car.v = car.accel = car.gSmooth = car.latG = car.wheelKmh = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
+    car.v = car.accel = car.gSmooth = car.latG = car.wheelKmh = car.slip = car.beta = car.turning = car.castor = car.workF = car.workR = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
     car.abs = car.launched = false
     car.chirp = car.split = 0
     skids?.breakTrails()

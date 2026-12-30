@@ -22,6 +22,7 @@ import { rock } from './rocking.js'
 import { angleOf, behind, follow, seat, straight, wrap } from './oil/oilhaul.js'
 import { freshWheelie } from './oil/oilwheelie.js'
 import { BIKE, M5, SUPRA, TRUCK, VAN, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
+import { castor, tyreStep } from './tyres.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
 // grade climbed, the highest step up (a kerb, a deck's edge) and the deepest step down
@@ -57,7 +58,7 @@ export const VAN_CAR = {
 }
 // and the bicycle (leans: into the bends; it is not wrecked by anything). out: how far to its side one gets off
 export const BIKE_CAR = {
-  id: 'bike', awd: false, leans: true, out: .95,
+  id: 'bike', awd: false, leans: true, rolls: true, out: .95,
   r: .34, axle: .46, wheelbase: 1.008, top: BIKE.top / KMH, back: 1.1, rev: 1.6, brake: 6.5 * 3.6 / KMH, brakeFade: 0,
   coast: .5, drag: .002, steer: .72, steerV: 4.6, grip: 5, steerQuick: 1.2, rideScale: 1.3, squatScale: 0, rollScale: 0,
   grade: .7, step: .4, drop: 1.6, bounce: .1, side: .1, wheels: [.504, -.504, .1], belly: .2,
@@ -66,7 +67,7 @@ export const BIKE_CAR = {
 // tractor, with the trailer H after it (oil/oilhaul.js). mass: against that of a car, which it shoves aside
 const SIZE = .7 / 1.35
 export const TRUCK_CAR = {
-  id: 'truck', awd: false, rocks: true, size: SIZE, mass: 7,
+  id: 'truck', awd: false, rocks: true, rolls: true, size: SIZE, mass: 7,
   r: 1.6 * SIZE, axle: 2.2 * SIZE, wheelbase: 4.83 * SIZE, top: TRUCK.top / KMH, back: 2.7, rev: 1.5, brake: 5.8 * 3.6 / KMH, brakeFade: .00012,
   coast: 1, drag: .002, steer: .66, steerV: 6.5, grip: 5, steerQuick: .5, rideScale: .7, squatScale: 0, rollScale: 0,
   grade: .7, step: .4, drop: 1.6, bounce: .08, side: 1.42 * SIZE, wheels: [2.23 * SIZE, -2.6 * SIZE, 1.42 * SIZE], belly: .24,
@@ -562,7 +563,7 @@ export const createCar = (x, z, y, h = 0, kind = 'm5', th = null) => hitchUp({
   kind,
   x, y, z, h, v: 0, accel: 0, gSmooth: 0, latG: 0, wheelKmh: 0, abs: false, launched: false, split: 0, bump: 0, crossfall: 0, chirp: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
   pitch: 0, roll: 0, ride: [0, 0, 0, 0], vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(Math.random, kind),
-  impVx: 0, impVz: 0, yawRate: 0,
+  impVx: 0, impVz: 0, yawRate: 0, loose: 0, beta: 0, turning: 0, castor: 0, workF: 0, workR: 0,
   lean: 0, ...freshWheelie(), crank: 0, gone: 0, dive: 0, diveV: 0, sway: 0, swayV: 0,
   ...CAR_SPECS[kind]?.H && { th: h, tx: 0, tz: 0, ty: y, tp: 0, tr: 0, tsway: 0, hauled: 0, haul: { kind: 'trailer', x, y, z, h, v: 0, pitch: 0, board: null } },
   airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false,
@@ -581,6 +582,9 @@ export const steerMax = (v, spec = CAR) => {
   return Math.min(C.steer / (1 + Math.abs(v) / C.steerV), Math.atan(C.wheelbase * C.grip / (v * v)))
 }
 
+// how far the front wheels turn at most when they follow a slide (more than the keys alone turn them)
+const SLIDE_LOCK = .8
+
 // A/D move a virtual rack between -1 and 1. Short taps use the fine
 // centre of the curve. Unwinding and crossing centre take less time than
 // winding on lock, particularly when catching the rear of the car.
@@ -588,15 +592,19 @@ export function steerStep(car, key, v, dt, handbrake = false) {
   const C = carSpec(car)
   const input = -clamp(key, -1, 1)
   const speed = Math.min(1, Math.abs(v) / 40)
-  const catchSlide = v > 0 && input * car.slip < 0
+  const catchSlide = v > 0 && Math.abs(car.slip) > .14 && input * car.slip < 0
   const reversing = input * car.lock < 0
   const modeGain = 1.16
   const rate = !input ? 7.2 * C.steerQuick : reversing ? 12 * C.steerQuick : catchSlide ? 8.4 * C.steerQuick : modeGain * C.steerQuick / (.24 + .14 * speed)
   car.lock += clamp(input - car.lock, -rate * dt, rate * dt)
   const centre = .60 - .28 * speed
   const rack = car.lock * (centre + (1 - centre) * Math.abs(car.lock))
-  const assist = !input && !handbrake && !car.box.dsc && v > 3 ? clamp(car.slip * .52, -.24, .24) : 0
-  car.steer = clamp(rack - assist * (1 - Math.abs(rack)), -1, 1) * steerMax(v, C)
+  // (the wheels follow the way the car slides by themselves, a moment behind it: the keys steer from there)
+  const self = v > 3 && !C.rolls ? castor(car.slip) * (handbrake ? .35 : 1) : 0
+  car.castor += (self - car.castor) * (1 - Math.exp(-dt * 9))
+  if (Math.abs(car.castor) < 1e-4 && !self) car.castor = 0
+  const held = 1 - .55 * clamp((Math.abs(car.castor) - .05) / .3, 0, 1)
+  car.steer = clamp(rack * steerMax(v, C) * held + car.castor, -SLIDE_LOCK, SLIDE_LOCK)
 }
 
 // the acceleration for input { f (1 gas, -1 brake or reverse) } at speed v (units: a unit is 3.6 / KMH metres)
@@ -634,6 +642,7 @@ export function driveStep(car, input, dt, env) {
   // A change in crossfall kicks the rack briefly. A constant bank does not.
   car.bump = clamp((right - left - car.crossfall) / dt, -2, 2)
   car.crossfall = right - left
+  car.loose = Math.max(car.winter, base < .99 ? 1 : 0, car.wet * .3)
   car.grip = base * (1 - .26 * car.wet) * (1 - .38 * car.winter)
   const totalSpeed = Math.hypot(car.v, Math.hypot(car.impVx, car.impVz))
   const n = Math.max(1, Math.ceil(60 * dt), Math.ceil(totalSpeed * dt / STRIDE))
@@ -756,6 +765,7 @@ function moveStep(car, input, dt, env) {
   // the speed: gas, brakes, reverse, and rolling to a stop
   const C = carSpec(car), D = drivetrain(car.kind)
   let v = car.v
+  const was = v
   const crashed = car.crashed
   const fIn = crashed ? 0 : input.f
   const sIn = crashed ? 0 : input.s
@@ -765,7 +775,7 @@ function moveStep(car, input, dt, env) {
     if (b.cruise > 0) cancelCruise(b)
   }
   const pedal = fIn !== 0 ? fIn : cruisePedal(b, v * KMH, dt)
-  b.corner = Math.abs(v * v * Math.tan(car.steer)) / (C.wheelbase * C.grip * car.grip)
+  b.corner = Math.min(1, Math.max(Math.abs(car.latG) / (C.grip * car.grip), b.dsc ? (car.workR - .8) * .9 : 0))
   // Actual road speed drives shift decisions even when the tyres are spinning.
   boxStep(b, v * KMH, pedal, dt, hand, wheelSlipKmh(car))
   if (b.launch) car.launched = true
@@ -809,49 +819,24 @@ function moveStep(car, input, dt, env) {
   // (braking stops at zero; holding the key on goes into reverse, or forward, from there)
   if (fIn < 0 && car.v > 0 && v < 0) v = 0
   if (fIn > 0 && car.v < 0 && v > 0) v = 0
-  v = clamp(v, -C.back, C.top)
+  v = clamp(v, Math.min(-C.back, was), C.top)
   const dmgPullSteer = !crashed && car.damage.total > .35 ? (car.damage.right - car.damage.left) * .08 : 0
   steerStep(car, sIn + dmgPullSteer, v, dt, hand)
-  // Front grip limits the path. Soften the last third of the steering
-  // range into understeer instead of turning excess lock into rear yaw.
-  const speed = Math.abs(v), turn = v * Math.tan(car.steer) / C.wheelbase
+  const speed = Math.abs(v), grip = C.grip * car.grip
   // Trail braking transfers load forward onto the front axle for sharper turn-in bite;
   // lifting off the throttle after accelerating mid-corner gently tucks the nose in too.
   const brakeDive = braking && speed > 3 ? clamp(-car.gSmooth / C.brake, 0, 1) : 0
   const liftOff = !braking && !hand && pedal <= .05 && b.history > .35 && speed > 5 ? clamp((b.history - .35) / .65, 0, 1) : 0
   const frontBite = 1 + brakeDive * (C.awd ? .09 : .12) + liftOff * (C.awd ? .06 : .1)
-  // AWD spreads drive torque, preserving steering grip under power; RWD keeps front tyres free of drive torque for crisp turn-in.
-  const effort = braking ? Math.min(.48, Math.abs(a) / C.brake * .48) : Math.abs(a) / ((C.awd ? 2.4 : 3.0) * C.grip)
-  const lateral = C.grip * car.grip * (hand ? .26 : Math.sqrt(Math.max(.22, 1 - effort * effort)) * frontBite)
-  const maxTurn = lateral / Math.max(1, speed)
-  const load = Math.abs(turn) / maxTurn
-  const excess = Math.max(0, load - .88)
-  const corner = Math.min(load, .88) + .12 * excess / (.12 + excess)
-  const latTarget = crashed ? 0 : Math.sign(turn) * corner * maxTurn * speed
-  car.latG += (latTarget - car.latG) * (1 - Math.exp(-dt * 8))
-  // Only unequal contact or a kerb disturbs a straight run.
+  // The tyres (tyres.js): how far it turns and slides. Only unequal contact or a kerb disturbs a straight run.
   const yaw = (car.split * a * .055 + car.bump * .05) * Math.min(1, speed / 5)
-  const path = car.h - car.slip + (Math.sign(turn) * corner * maxTurn + car.yawRate + yaw) * dt
-  const rolling = clamp((speed - 2) / 6, 0, 1)
-  const power = clamp((car.throttle - (C.awd ? .55 : .42)) / (C.awd ? .45 : .58), 0, 1)
-  const freedom = b.dsc ? 1 : .05
-  const rwdKick = C.awd ? 1 : 1.38
-  // Unloading the rear under trail braking or sudden lift-off rotates the car cleanly when stability control is off.
-  const trailRear = b.dsc ? brakeDive * Math.max(0, load - .52) * (C.awd ? .24 : .38) : 0
-  const liftRear = b.dsc ? liftOff * Math.max(0, load - .48) * (C.awd ? .2 : .36) : 0
-  const rear = hand ? Math.min(b.dsc ? (C.awd ? .8 : .9) : .21, load * (C.awd ? .32 : .38))
-    : Math.min(C.awd ? .85 : .98,
-      freedom * power * (.45 * Math.max(0, load - (C.awd ? .85 : .74)) + .65 * car.spin * load) * rwdKick +
-      trailRear + liftRear)
-  const target = Math.sign(turn) * rolling * rear * Math.min(1, 25 / Math.max(1, speed))
-  const response = hand ? 5 + 2 * (1 - car.grip) : (C.awd ? 2 : 2.4) + 3 * car.grip + (!b.dsc ? 3 : 0)
-  const slip = car.slip + (target - car.slip) * (1 - Math.exp(-dt * response))
-  car.slip = slip
-  const h = path + slip
-  car.skid = Math.min(1, Math.abs(slip) * 1.8 + (hand ? rolling * .64 : braking ? rolling * .18 : 0) +
-    car.spin * .9 +
-    (braking ? Math.max(0, Math.abs(demand) - limit) / C.grip : 0) + .35 * Math.max(0, load - .62))
-  v *= Math.exp(-dt * Math.abs(slip) * .32)
+  car.v = v
+  const side = tyreStep(car, C, dt, { grip: crashed ? grip * .5 : grip, a: braking || pedal * v > 0 ? a : 0, hand, spin: car.spin, dsc: !b.dsc, front: frontBite, loose: car.loose, knock: yaw, gain: !braking && !hand ? a * dt : 0 })
+  v = car.v
+  car.latG += ((crashed ? 0 : side) - car.latG) * (1 - Math.exp(-dt * 8))
+  const rolling = clamp((Math.abs(v) - 2) / 6, 0, 1)
+  car.skid = !v ? 0 : Math.min(1, rolling * Math.max(clamp((car.workF - .85) * .4, 0, .5), clamp((car.workR - .85) * .5, 0, 1)) + (hand ? rolling * .64 : braking ? rolling * .18 : 0) +
+    car.spin * .9 + (braking ? Math.max(0, Math.abs(demand) - limit) / C.grip : 0))
   // Decay residual collision knockback and spin
   const impDecay = Math.exp(-dt * (crashed ? 3.2 : 6.5))
   car.impVx *= impDecay; car.impVz *= impDecay
@@ -860,8 +845,9 @@ function moveStep(car, input, dt, env) {
   car.yawRate *= Math.exp(-dt * (crashed ? 2.8 : 5.5))
   if (Math.abs(car.yawRate) < .005) car.yawRate = 0
 
+  const h = car.h + (car.turning + car.yawRate) * dt, path = h + car.beta
   const fx = Math.cos(h), fz = -Math.sin(h), vx = Math.cos(path), vz = -Math.sin(path)
-  const travel = (braking ? (car.v + v) * .5 : v) * dt
+  const travel = (braking ? (was + v) * .5 : v) * dt
   let x = car.x + vx * travel + car.impVx * dt, z = car.z + vz * travel + car.impVz * dt
   let pushed = 0, px = 0, pz = 0, hitCx = x, hitCz = z, hitObs = null
   for (let pass = 0; pass < 2; pass++) {
@@ -907,7 +893,7 @@ function moveStep(car, input, dt, env) {
   }
   if (C.H && dt > 0 && !haulOn(car, env, C.H, v)) { car.blocked = true; v = 0 }
   else if (C.H) v = _haul.v
-  if (pushed || car.blocked || !v) car.slip = 0
+  if (pushed || car.blocked || !v) car.slip = car.beta = car.turning = 0
   car.v = v
   car.wheelKmh = Math.min(D.top, Math.abs(v) * KMH + wheelSlipKmh(car))
   car.hit = Math.max(0, car.hit - dt * 2)

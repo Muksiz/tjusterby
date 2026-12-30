@@ -282,7 +282,8 @@ export function createCockpit(kind = 'm5') {
   let clock = 1, flashT = 0
   function update(car, dt, night = 0) {
     material.color.setScalar(1 - .72 * night)
-    wheel.rotation.x = -car.steer / Math.max(.055, steerMax(car.v, car.kind)) * 1.7
+    // (against a slide the front wheels turn much further than the keys turn them: car.castor)
+    wheel.rotation.x = -((car.steer - car.castor) / Math.max(.055, steerMax(car.v, car.kind)) * 1.7 + car.castor * 4.5)
     clock += dt
     flashT = car.abs || car.box.cut > .01 ? flashT + dt : 0
     if (clock >= .08) { paint(car, Math.floor(flashT * 6) % 2 === 0); clock = 0 }
