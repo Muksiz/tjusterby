@@ -122,7 +122,8 @@ async function paper(what) {
 function meter(m) { const e = $('#meter'); e.hidden = !m; e.classList.toggle('bowling', !!m?.bowling); if (!m) return; text($('#metert'), m.text); $('#meterk').style.scale = `${m.k ?? 0} 1`; e.classList.toggle('low', !!m.low) }
 function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; return true } if ($('#note').hidden) return false; timers.cancel(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
 const queued = []
-// (walking: in first person out there, not over the map; atWheel: the car driven, or null)
+// (walking: in first person out there, not over the map; atWheel: the car driven, the last one after one has gone in
+// somewhere, or null)
 let film = false, walking = false, atWheel = null
 function clearHud() { hideTodo(); for (const id of ['#artdlg', '#cardlg', '#bookdlg']) if ($(id).open) $(id).close(); timers.clear(); swimHud.show(false); hud(null); $('#line').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; for (const id of ['#black', '#flash']) for (const a of $(id).getAnimations()) a.cancel(); $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
 
@@ -170,7 +171,7 @@ const switcher = createPlaceSwitch(PLACES, {
     const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: id === 'home' && !!S.clock && seasonOf(S.clock) === 'winter', progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return S.missions.naste.slept && !S.missions.simmaren.out }, onTake: takeBag }, book: S.missions.naste.end ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: S.missions.naste.end === 'kna' }, car: { kind: S.garage.chosen, home: carHome(S) }, onRecall: () => { const away = recall(S); save(); return away }, onFleet: openFleet, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
     if (id === 'ute') { film = walking = false; atWheel = null; await pc.turnOff(); save(); return made({ box: $('#view'), S, kept: backTo?.at, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${backTo ? 'Laddar om…' : PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
-    if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
+    if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), car: atWheel ?? S.garage.chosen, onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), mission: await buildSwim(), onExit: leaveSwim })
     // (by day once that first night is over)
@@ -384,7 +385,7 @@ function openFleet() {
 }
 $('#cardlg').addEventListener('change', e => {
   if (!choose(S, e.target.value)) return
-  save(); switcher.place?.setCar?.(S.garage.chosen)
+  atWheel = null; save(); switcher.place?.setCar?.(S.garage.chosen)
 })
 for (const id of ['#artdlg', '#cardlg']) {
   $(id).addEventListener('close', () => { if (switcher.id === 'home' && !pc.open && !busy) lock.want(true) })

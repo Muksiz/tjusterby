@@ -57,3 +57,11 @@ export async function buildParkedCar(S, kind) {
   group.add(contactShadows([[x, y + .008, z, w * .67, d * .59, .75]]))
   return group
 }
+
+// The same car somewhere else: its middle at (x, y, z), its nose towards -z when ry is 0
+export async function parkCarAt(S, kind, { x, y, z, ry = 0 }) {
+  const car = await buildParkedCar(S, kind), at = HOME_LAYOUT[kind], group = new THREE.Group()
+  car.position.set(-at.x, -at.y, -at.z)
+  group.name = car.name; group.position.set(x, y, z); group.rotation.y = ry + Math.PI
+  return group.add(car)
+}

@@ -283,7 +283,7 @@ function shift(b, S, next) {
 
 // f is signed pedal demand. Holding the handbrake and full throttle at
 // rest preloads the clutch. A normal start never uses launch RPM.
-export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
+export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0, eager = false) {
   const S = drivetrain(b.spec)
   b.kmh = kmh
   b.age += dt
@@ -292,7 +292,8 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
   const demand = unit(back ? -f : f)
   const staging = S.launch > 0 && handbrake && kmh >= 0 && kmh < .5 && demand > .9 && b.gear === 1
   // Rate-limit the first part of a keyboard start, easing into full power.
-  const slow = !back && !staging && demand > .5 ? unit(1 - kmh / 40) : 0
+  // (eager: the wheels spin already, in a slide or a burnout: the whole of the pedal at once)
+  const slow = !back && !staging && !eager && demand > .5 ? unit(1 - kmh / 40) : 0
   const step = (demand - b.pedal) * (1 - Math.exp(-dt / (demand > b.pedal ? .145 : .06)))
   b.pedal += Math.min(step, dt * (S.rise + (1 - slow) ** 2 * 6))
   b.kick = demand > .76 ? b.kick + dt : 0

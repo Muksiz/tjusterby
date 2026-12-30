@@ -252,7 +252,7 @@ export const SCHAKT_HEAPS = [
   { x: SCHAKT_YARD.heap[0], z: SCHAKT_YARD.heap[1], r: 4.4, h: 4, n: 9, color: 0xa08960 },
   { x: -12, z: -1, r: 4, h: 3.6, n: 9, color: 0x9a9a92, kross: true },
 ]
-export const SCHAKT_CRUSHER = [-1, 5, -10.5, -5.5]
+export const SCHAKT_CRUSHER = [-.1, 7.3, -10.5, -5.6]
 export const SCHAKT_MACHINES = [[11.5, 6, 2.15, [0, 0, 0, 0]], [6.5, -3.5, .15, [.4, .9, 1.4, .6]], [-12, 12.5, .3, [0, 0, 0, 0]], [-5, -2.6, 2.5, [-.2, 1.5, .8, -.3]], [10.2, -9.5, Math.PI, [.2, .5, .3, 0]]]
 export const schaktAt = (lx, lz) => {
   const [x, z] = SITES.schakt, c = Math.cos(SITES.schaktA), s = Math.sin(SITES.schaktA)

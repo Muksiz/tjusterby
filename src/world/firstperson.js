@@ -818,6 +818,9 @@ export function createFirstPerson(o) {
     }
     const held = keys.held
     input.f = (held.has('fwd') ? 1 : 0) - (held.has('back') ? 1 : 0)
+    // (at the wheel both at once are both pedals: a burnout)
+    input.brake = mode === 'drive' && held.has('fwd') && held.has('back')
+    if (input.brake) input.f = 1
     input.s = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0)
     input.run = keys.fast; input.jump = !!keys.jump; input.crouch = !!keys.crouch
     let simDt = dt
@@ -891,7 +894,7 @@ export function createFirstPerson(o) {
     if (car && carModel) {
       stand(carModel, car)
       rideWheels(carModel, car.ride)
-      const braking = mode === 'drive' && !car.sunk && (input.handbrake || input.f * car.v < 0)
+      const braking = mode === 'drive' && !car.sunk && (input.handbrake || input.brake || input.f * car.v < 0)
       car.braking = braking
       const reflect = braking && !carSpec(car).leans && !car.haul && !inside && !carModel.userData.brokenRear && car.wet > .1 && car.surface === 'asphalt'
       if (reflect) {

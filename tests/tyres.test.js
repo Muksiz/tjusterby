@@ -68,3 +68,32 @@ describe('sliding', () => {
     for (const c of [fast, slow]) { expect(Math.abs(c.h - l.h)).toBeLessThan(.45); expect(Math.hypot(c.x - l.x, c.z - l.z)).toBeLessThan(1.6) }
   })
 })
+
+describe('on the gas', () => {
+  test('a slide with the gas held keeps its speed', () => {
+    for (const kind of ['m5', 'supra']) {
+      const c = flick(car(kind, 65, 1)), v = c.v
+      drive(c, 3, (t, c) => ({ f: 1, s: c.slip * DEG > 34 ? 1 : c.slip * DEG < 24 ? -1 : 0 }))
+      expect(c.v).toBeGreaterThan(v)
+      expect(c.box.drive).toBeGreaterThan(.3)
+    }
+  })
+  test('gas and brake together: it stands and spins its wheels, swings round its nose, and is off when the brake is let go', () => {
+    for (const kind of ['m5', 'supra']) {
+      const c = drive(car(kind, 0, 1), 1.5, () => ({ f: 1, brake: true }))
+      expect(c.v).toBe(0); expect(c.spin).toBeGreaterThan(.8); expect(c.box.rpm).toBeGreaterThan(4500)
+      expect(Math.hypot(c.x, c.z)).toBeLessThan(.01)
+      drive(c, 1, () => ({ f: 1, brake: true, s: -1 }))
+      expect(c.h).toBeGreaterThan(.5)
+      expect(drive(c, 1, () => ({ f: 1 })).v * KMH).toBeGreaterThan(15)
+    }
+  })
+  test('with stability control on the brake wins, and in a slide a dab of it slows the car without ending the slide', () => {
+    const on = drive(car('supra', 60, 0), 2.5, () => ({ f: 1, brake: true }))
+    expect(on.v).toBe(0); expect(on.spin).toBeLessThan(.05)
+    const aim = c => c.slip * DEG > 35 ? 1 : c.slip * DEG < 25 ? -1 : 0, c = flick(car('supra', 75, 1))
+    drive(c, .9, (t, c) => ({ f: 1, s: aim(c) })); const v = c.v
+    drive(c, .6, (t, c) => ({ f: 1, brake: true, s: aim(c) }))
+    expect(c.v).toBeLessThan(v); expect(c.slip).toBeGreaterThan(.12)
+  })
+})

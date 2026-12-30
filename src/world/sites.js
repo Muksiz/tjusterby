@@ -31,6 +31,7 @@ import { swimHall } from '../assets/buildings/swimHall.js'
 import { busStop } from '../assets/buildings/busStop.js'
 import { busTerminal, busCanopy, busBikeShelter } from '../assets/buildings/busStation.js'
 import { crane } from '../assets/machines/crane.js'
+import { stenkrossTo } from '../assets/machines/stenkross.js'
 import { excavatorStatic, excavatorLoader } from '../assets/vehicles/excavator.js'
 import { headlights } from '../assets/vehicles/lights.js'
 import { person } from '../assets/people/person.js'
@@ -451,10 +452,9 @@ function schakt(L) {
   })]
   machines.forEach(m => { m.visible = false })
   let shown = 0, away = false
-  const crusher = mesh(merge([
-    part(box(6, 5, 5), 0x5d6468, { x: 2, z: -8 }), part(cone(3, 3, 4), 0x777777, { x: 2, y: 5, z: -8, ry: Math.PI / 4 }),
-    part(box(12, .5, 1.4), 0x333333, { x: -6, y: 4, z: -8, rz: -.35 }), ...SCHAKT_HEAPS.filter(h => h.kross).map(heap),
-  ]))
+  // (its belt out over the heap at the back, SCHAKT_CRUSHER round the machine; and another heap it has made)
+  const crusher = new THREE.Group(), kr = stenkrossTo(-4.4, -9, Math.PI, BIG_SIZE)
+  kr.position.y = gy(kr.position.x, kr.position.z) + .12; crusher.add(kr, mesh(merge(SCHAKT_HEAPS.filter(h => h.kross).map(heap))))
   crusher.visible = false
   g.add(crusher)
   const arm = loaderArm(ld, [Y.heap[0] - Y.loader[0], Y.heap[1] - Y.loader[1]])
@@ -682,23 +682,24 @@ export function snigel(L) {
 }
 
 // Hax Bil & Plåt (SITES.haxGarage, HAX_GARAGE): a long low workshop along the back of a gravelled yard, its three doors open
-// (dark inside) towards the yard, where the road cars nose in to be seen to; a sign on the roof, an old wreck and a pile of
-// tyres by the end wall
+// (dark inside) towards the yard, where the road cars nose in to be seen to; a sign on the roof, a pile of tyres by the end wall
 function haxGarage(L) {
   const g = new THREE.Group(), toW = (lx, lz) => HAX_GARAGE.at(lx, lz)
   const wall = 0xd9cfbd, trim = 0x2f5f8f
-  // the yard: flat on its pad right to its edges, over the end of the Hax road (kit.js lotMesh)
-  g.add(lotMesh(drape(L, [-13, 13, -9.5, 9.5], 0x8f8a80, .5, ROAD_UP, [toW, SITES.haxGarage], null, true), MAT.lot))
+  // the yard: flat on its pad right to its edges, over the end of the Hax road (kit.js lotMesh), and low enough that the wheels
+  // stand on it (its ground is level: lots.js haxPads)
+  g.add(lotMesh(drape(L, [-13, 13, -9.5, 9.5], 0x55595b, .5, .04, [toW, SITES.haxGarage], null, true), MAT.lot))
   g.add(mesh(merge([
     part(box(22, 4.4, 6), wall, { x: -1.5, z: -6 }), part(box(22.4, .5, 6.6), 0x6b6f72, { x: -1.5, y: 4.4, z: -6 }),
     part(box(22.1, .6, .1), trim, { x: -1.5, y: 3.6, z: -2.95 }),
     // the open doors: dark inside, a frame round each
-    ...HAX_GARAGE.DOORS.flatMap(x => [part(box(3.4, 3.2, .1), 0x24282b, { x, y: .2, z: -2.94 }), part(box(.2, 3.4, .14), trim, { x: x - 1.8, y: .2, z: -2.93 }), part(box(.2, 3.4, .14), trim, { x: x + 1.8, y: .2, z: -2.93 })]),
-    // the tyres by the end wall, and a wreck waiting for parts
-    ...[0, 1, 2, 3].map(i => part(cyl(.45, .45, .3, 10), 0x1d1f21, { x: 10.8, y: .2 + i * .3, z: -7.5 })),
-    ...[0, 1, 2].map(i => part(cyl(.45, .45, .3, 10), 0x1d1f21, { x: 11.8, y: .2 + i * .3, z: -6.8 })),
-    part(box(4, 1.1, 1.8), 0x8a5a3a, { x: -10.5, y: .4, z: 6.5, ry: .3 }), part(box(2, .8, 1.6), 0x7a4e33, { x: -10.8, y: 1.4, z: 6.4, ry: .3 }),
+    ...HAX_GARAGE.DOORS.flatMap(x => [part(box(3.4, 3.2, .1), 0x24282b, { x, y: .04, z: -2.94 }), part(box(.2, 3.4, .14), trim, { x: x - 1.8, y: .04, z: -2.93 }), part(box(.2, 3.4, .14), trim, { x: x + 1.8, y: .04, z: -2.93 })]),
+    // the tyres in stacks by the end wall, one leaning on them
+    ...[[10.9, -7.6, 4], [12, -7, 3], [11, -6.5, 2]].flatMap(([x, z, n]) => Array.from({ length: n }, (_, i) => part(new THREE.TorusGeometry(.33, .15, 6, 12).rotateX(Math.PI / 2), 0x1d1f21, { x: x + (i % 2) * .05, y: .19 + i * .28, z }))),
+    part(new THREE.TorusGeometry(.33, .15, 6, 12), 0x1d1f21, { x: 11.05, y: .5, z: -5.85, rx: -.3 }),
   ])))
+  // (cars waiting for parts along the front of the yard, out of the way of those that come in)
+  const kept = staffCars(L, [-11, -8.2, -5.4, 1.6].map((x, i) => [x, 7.1, Math.PI / 2 + (i === 3 ? .12 : 0)]), [toW, SITES.haxGarage], 7); kept.position.y = -.16; g.add(kept)
   const sign = signMesh('HAX BIL & PLÅT', 9, 1.2, { w: 512, h: 72, bg: '#2f5f8f', fg: '#f4f1ea', font: '800 50px Rubik, sans-serif' })
   sign.position.set(-1.5, 5.3, -3.1); g.add(sign)
   return g

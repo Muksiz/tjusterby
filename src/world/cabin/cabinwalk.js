@@ -5,6 +5,8 @@
 // No DOM, no three.js (tests/cabinjump.test.js, which also measures the models against the heights here).
 import { HIGH_LEGS as LEGS, createLegs, legsFloor, legsPace, legsStep } from '../legs.js'
 import { solidGrid } from '../walk.js'
+import { carSlices } from '../home/homeplan.js'
+import { CARS, HOME_LAYOUT } from '../home/homelayout.js'
 import { BOUNDS, DECK, HEARTH, HOUSE, JETTY, OPENINGS, PORCH, ROOMS, SAUNA, STAIR, THINGS, UP, WATER, YARD, boxOf, ceilingAt, floorAt, groundAt, onStair, opening } from './cabinplan.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -46,8 +48,6 @@ const MORE = {
 // (the lamp over the table in the big room: one goes round it up there)
 const LAMP = { x: -1.4, z: -3.2, r: .2 }
 
-// The car's outline from the side: how far behind its middle, and how high its sheet metal is there; and what it has on its roof
-const CAR_SIDE = [[-2.2, .9], [-1.9, .94], [-1, 1.04], [-.45, 1.49], [1.75, 1.51], [2.12, 1.02]], LUGGAGE = [[-.5, .56, .08, .56, 1.89], [-.34, .34, .75, 1.25, 1.76]]
 // The logs to sit on round the fire: [the way round it, length]
 const LOGS = [[.4, 1.5], [2.3, 1.3], [4.3, 1.6]]
 
@@ -71,7 +71,8 @@ function furnish(list, room) {
   for (const o of MORE[room] ?? []) add(o)
 }
 
-export function groundSolids() {
+// car: which of the player's stands in the yard (homelayout.js CARS)
+export function groundSolids(car = CARS[0]) {
   const list = [], { box: rect } = put(list)
   // a wall with gaps where one walks through
   const wall = (at, c, t, a, b) => {
@@ -114,12 +115,8 @@ export function groundSolids() {
   // ---------- out in the yard: each thing over the ground it stands on ----------
   const Y = YARD, on = (x, z) => put(list, groundAt(x, z)), box = (p, w = p.w, d = p.d) => on(p.x, p.z).at(p.x, p.z, p.ry).box(-w / 2, w / 2, -d / 2, d / 2), post = (x, z, r, top) => on(x, z).add({ x, z, r, top })
   box(Y.dass); box(Y.vaxthus); box(Y.vedbod); box(Y.bathus)
-  // the car in thin slices along it, so that one walks up its windscreen
-  {
-    const p = on(Y.bil.x, Y.bil.z).at(Y.bil.x, Y.bil.z, Y.bil.ry), N = 36, from = CAR_SIDE[0][0], d = (CAR_SIDE.at(-1)[0] - from) / N
-    for (let i = 0; i < N; i++) { const v = from + (i + .5) * d, k = CAR_SIDE.findIndex(q => q[0] >= v), [a, ya] = CAR_SIDE[k - 1], [b, yb] = CAR_SIDE[k]; p.box(-.87, .87, v - d / 2, v + d / 2, ya + (yb - ya) * (v - a) / (b - a)) }
-    for (const q of LUGGAGE) p.box(...q)
-  }
+  // the player's own car, its nose towards the house
+  { const p = on(Y.bil.x, Y.bil.z).at(Y.bil.x, Y.bil.z, Y.bil.ry), long = HOME_LAYOUT[car].d; for (const { at, d, w, top } of carSlices(car)) p.box(-w / 2, w / 2, at - long / 2 - d / 2, at - long / 2 + d / 2, top) }
   // the rowing boat ashore: its thwarts
   { const p = on(Y.roddbat.x, Y.roddbat.z).at(Y.roddbat.x, Y.roddbat.z, Y.roddbat.ry); p.box(-.62, .62, -1.1, 1.9, .46); p.box(-.4, .4, -1.9, -1.1, .5) }
   // the table under the trees and its benches, the swings in their frame
@@ -168,9 +165,9 @@ const overStuga = (x, z, feet) => feet > UP - .1 && x > -7.2 && x <= -.06 && z >
 
 // What the walker meets: the ground's solids and the upper floor's, and the doors' lintels. trunks: the trees one bumps into
 // (cabinvista.js trunks). floorAt(x, z, feet): what one stands on there, the floor or the highest top within reach of the feet
-export function createEnv(trunks = []) {
+export function createEnv(trunks = [], car) {
   const env = {
-    ground: solidGrid([...groundSolids(), ...trunks], 4), upper: solidGrid(upperSolids(), 4), lintels: lintels(),
+    ground: solidGrid([...groundSolids(car), ...trunks], 4), upper: solidGrid(upperSolids(), 4), lintels: lintels(),
     floorAt(x, z, feet = 0) {
       let y = floorAt(x, z, feet)
       const up = aloft(x, z, feet)
