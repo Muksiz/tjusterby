@@ -496,24 +496,28 @@ export function kervoPrison(scene, ctx) {
       }
     })
 
-    // One step per beat. During stance the foot moves back in hip space by
-    // exactly the distance travelled, so the shoe stays planted on the path.
-    const steps = 5 * u + .25, length = .64
-    const hip = .955 - .026 * cos(2 * PI * steps)
+    // Moonwalk left while facing right. The flat shoe slides back under
+    // the body while the other pivots on its planted toe for one beat.
+    const steps = 5 * u + .25, length = .56, hip = .957
+    const ankle = .091, toe = .176 // Sole depth and toe reach in tailor.js.
     for (let i = 0; i < 2; i++) {
-      const phase = (steps + i) % 2, swing = Math.max(0, phase - 1)
+      const phase = (steps + i) % 2, support = phase < 1
+      const lift = support ? .86 * sin(PI * phase) ** 2 : 0
       const foot = feet[i]
-      foot[1] = .02 + .091 - hip + .108 * sin(PI * swing) ** 2
-      foot[2] = length * (.5 - phase + 2 * swing * swing * (3 - 2 * swing))
+      foot[1] = .02 - hip + ankle * cos(lift) + toe * sin(lift)
+      foot[2] = length * (.5 - Math.abs(phase - 1)) + ankle * sin(lift) + toe * (1 - cos(lift))
+      guardPatrol.legs[i].end.rotation.x = lift
     }
     guardPatrol.pose(t, {
       at: [-.2 - length * steps, hip, -8.3],
       feet,
-      turn: -PI / 2,
-      stride: -.84 * cos(PI * steps),
+      turn: PI / 2,
+      stride: .38 * cos(PI * steps),
       twist: .075 * cos(PI * steps),
-      lean: .04,
-      yaw: -.35 + .2 * sin(t * 1.5),
+      sway: .055 * sin(PI * steps),
+      lean: .13,
+      pitch: .12,
+      yaw: .18 + .12 * sin(t * 1.5),
     })
     guardGate.pose(t, {
       at: [6.8, .96, -7.8],
