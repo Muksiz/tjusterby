@@ -1019,6 +1019,8 @@ $('#dinner').addEventListener('click', () => {
 })
 // played again from an ending
 function restart() {
+  // (in the story the whole game begins again: story/main.js startOver)
+  if (OUT) return outside?.tellParent({ again: true })
   // a new game has the map's own roads: a board built from the player's roads is built again
   if (Object.keys(S.roads || {}).length) { S = newGame(); save(); location.reload(); return }
   world?.travel('main', true)

@@ -1,7 +1,7 @@
 import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { excavator, excavatorStatic, excavatorLoader, armIK, BOOM, STICK, BUCKET } from '../src/assets/vehicles/excavator.js'
+import { excavator, excavatorStatic, excavatorLoader, armIK, digPose, BOOM, STICK, BUCKET } from '../src/assets/vehicles/excavator.js'
 import { MAT, NIGHT_MATS } from '../src/world/kit.js'
 import { JOINTS } from '../src/assets/vehicles/excavator-joints.js'
 
@@ -82,8 +82,20 @@ describe('the loader at work (sites.js loaderArm)', () => {
     const ld = excavatorLoader(.7), root = new THREE.Group(); root.add(ld.g)
     const truck = new THREE.Group(), load = new THREE.Mesh(new THREE.BoxGeometry(3, .5, 1.6)); load.position.set(0, 1.8, 0); truck.add(load); truck.userData.load = load
     truck.position.set(5.5, 0, 1); root.add(truck); root.updateMatrixWorld(true)
-    const arm = loaderArm(ld, [6.5, .5]), emit = { burst() {} }
+    const arm = loaderArm(ld, [6.5, .5], 4.4, 4), emit = { burst() {} }
     for (let i = 0; i <= 60; i++) arm(.1, i < 10 ? null : { obj: truck, f: (i - 10) / 50 }, emit, true)
     expect(Number.isFinite(ld.upper.rotation.y)).toBe(true)
   })
+})
+
+test('digging, only the bucket is in the heap, wherever the machine stands to it', () => {
+  const v = new THREE.Vector3()
+  for (const [D, r, h, k] of [[6.5, 4.4, 4, .7], [6.6, 4.6, 3.8, .7], [6.6, 5, 3.4, .7], [10, 7.6, 6.4, .8], [11.8, 9.4, 7, .8], [9.4, 7, 6, .8]]) {
+    const e = excavator(), g = new THREE.Group(), ud = e.userData; ud.pose(...digPose({ D, r, h }, k).pose); e.scale.setScalar(k); g.add(e)
+    // (from the slewing ring, not from the middle of the tracks)
+    g.updateMatrixWorld(true); const ring = ud.upper.getWorldPosition(new THREE.Vector3()).x
+    const deep = o => { const p = o.children[0].geometry.attributes.position; let m = -9; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.children[0].matrixWorld); m = Math.max(m, h * Math.max(0, 1 - Math.hypot(v.x - ring - D, v.z) / r) - v.y) } return m }
+    expect(deep(ud.boom)).toBeLessThan(0); expect(deep(ud.stick)).toBeLessThan(0)
+    expect(deep(ud.bucket)).toBeGreaterThan(.2); expect(deep(ud.bucket)).toBeLessThan(1)
+  }
 })

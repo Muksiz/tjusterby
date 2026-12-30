@@ -11,6 +11,8 @@ export const RUNNING = Object.freeze({ time: 'cycle', season: 'cycle', weather: 
 // The clock that runs once Tycoon has started (the story's S.clock): the hour, and the seconds the year has run. It goes on
 // while the player is at home (story/main.js) or out on the map (world/index.js, which takes it over there and hands it back)
 export const freshClock = () => ({ tod: MORNING_T, year: 0 })
+// the morning after, on a clock that may not have begun: the year goes on
+export const morningAfter = clock => ({ ...clock ?? freshClock(), tod: MORNING_T })
 export const readClock = k => k && k.tod >= 0 && k.tod < 1 && k.year >= 0 && Number.isFinite(k.year) ? { tod: k.tod, year: k.year } : null
 export const seasonOf = clock => seasonAt(RUNNING.season, clock.year)
 export function stepClock(clock, dt) {

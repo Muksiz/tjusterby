@@ -11,7 +11,7 @@ import { GAMES } from '../src/story/swimgames.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
 import { journalOf } from '../src/story/journal.js'
-import { SAVE, eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, byDay, hourOf, inbox, missionsOf, newTycoon, openOf, readMail, restoreStory, tickStory, tycoonOn, unread, wake } from '../src/story/state.js'
+import { SAVE, eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, byDay, hourOf, inbox, lootOf, mailOf, missionsOf, newGamePlus, newTycoon, nightAt, openOf, readMail, restoreStory, tickStory, tycoonOn, unread, wake } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste, nasteGoal } from '../src/story/naste.js'
 import { FADE, HOLE as MAP_HOLE, OIL_PARKED, SMOKERS, START, START_T, HOLE_PARKED, createOuting, inHole, waitsByHole } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
@@ -25,7 +25,7 @@ import { FENCE, GATE, fenceRuns } from '../src/world/refineryplan.js'
 import { planRefinery } from '../src/world/refinery.js'
 import { createCar, createSurface, createWalker, driveStep, solidGrid, walkStep } from '../src/world/walk.js'
 import { MORNING_T, NIGHT_T } from '../src/world/daytime.js'
-import { stepClock } from '../src/climate.js'
+import { climateOf, freshClock, stepClock } from '../src/climate.js'
 import { DONATION } from '../src/tycoon/game.js'
 import { BODY, createClimber, createEnv, stepClimber, withVehicles } from '../src/world/oil/oilwalk.js'
 import { createRides, outOf } from '../src/world/oil/oildrive.js'
@@ -537,12 +537,20 @@ test('reset erases everything the game has kept, developer mode, the settings an
   expect(local.left()).toEqual(['someone-elses']); expect(session.left()).toEqual([])
 })
 
-test('Tycoon opens with the first mission slept on, and is open from the start of every game after that until all is erased', () => {
+test('Tycoon opens with the first mission slept on; a new game begins the story again with all of it open, until everything is erased', () => {
   const kept = new Map(), storage = { get length() { return kept.size }, key: i => [...kept.keys()][i] ?? null, removeItem: k => kept.delete(k) }
   const S = freshStory(); expect(tycoonOn(S)).toBe(false)
   S.missions.naste.done = true; expect(tycoonOn(S)).toBe(false)
   wake(S); expect(tycoonOn(S)).toBe(true)
   kept.set(SAVE, JSON.stringify(S)); kept.set('tjusterby-story-idle', '{"won":true}'); kept.set('tjusterby-story-idle-endings', '["flyg"]')
+  S.garage.owned.push('van'); S.missions.naste.end = 'kna'; S.carTold = true
+  const plus = restoreStory(JSON.parse(JSON.stringify(newGamePlus(S))))
+  expect(tycoonOn(plus)).toBe(true); expect(openOf(plus)).toEqual(openOf(S)); expect(plus.clock).toBeTruthy(); expect(plus.missions).toEqual(freshStory().missions)
+  expect([plus.garage.owned.includes('van'), lootOf(plus), plus.carTold, plus.started]).toEqual([true, { book: true, robe: true }, true, true])
+  // (its first mail says it otherwise, and still gives the mission; the night comes on the clock, which goes on after)
+  tickStory(plus, TIP_AT); expect(inbox(plus)[0].id).toBe('naste'); expect(inbox(plus)[0].subject).not.toBe(mailOf('naste').subject); expect(missionsOf(plus).map(m => m.id)).toContain('naste')
+  nightAt(plus); expect(plus.clock.tod).toBe(climateOf('raffinaderi').tod); plus.missions.naste.done = true; expect(hourOf(plus)).toBe(null)
+  plus.clock.year = 900; wake(plus); expect(plus.clock.year).toBe(900); expect(plus.clock.tod).toBe(freshClock().tod)
   newTycoon(storage, 'tjusterby-story-idle')
   expect([...kept.keys()]).toEqual([SAVE, 'tjusterby-story-idle-endings']); expect(tycoonOn(restoreStory(JSON.parse(kept.get(SAVE))))).toBe(true)
   eraseAll(storage); expect(tycoonOn(restoreStory(kept.get(SAVE) ?? null))).toBe(false)

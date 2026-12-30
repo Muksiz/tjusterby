@@ -11,13 +11,14 @@ import { keptBensa } from './bensa.js'
 import { KEYS } from './keys.js'
 import { TIP } from './tipster.js'
 import { REGIONS } from './regions.js'
-import { climateOf, freshClock, readClock } from '../climate.js'
+import { climateOf, freshClock, morningAfter, readClock } from '../climate.js'
 import { DONATION } from '../tycoon/game.js'
 
 export const SAVE = 'tjusterby-story'
 export const TIP_AT = 14 // seconds at home before the first mission's mail comes
 
-// Each mail: when(S, abed) it comes (abed: the player lies in the bed at home); from, address, subject, body (paragraphs); mission: the mission it gives
+// Each mail: when(S, abed) it comes (abed: the player lies in the bed at home); from, address, subject, body (paragraphs); mission: the mission it gives;
+// again: what it says instead in a game after the first (S.plus)
 export const MAILS = [
   {
     // (what it says of 1975 is true: docs/story-mode.md has the sources)
@@ -33,6 +34,18 @@ export const MAILS = [
       '/Redaktören',
       'PS. Rör ingenting.',
     ],
+    again: {
+      subject: 'Näste igen',
+      body: [
+        'Hej!',
+        'Visselblåsaren på Näste har ringt igen. Samma torn, samma båt. De har börjat lasta arsenik på Eagle S en gång till.',
+        'Vill du åka tillbaka och snoka är det fritt fram. Hålet i staketet på södra sidan är kvar. Ingen har brytt sig om att laga det.',
+        'Det är ingen brådska. Du har hö att tänka på också.',
+        'Tar du jobbet vill jag ha bilder på Eagle S, precis som förra gången.',
+        '/Redaktören',
+        'PS. Rör ingenting den här gången.',
+      ],
+    },
   },
   {
     // the morning after the first mission, as the player gets out of bed. Once it is read, the computer leads out to Tycoon
@@ -47,9 +60,21 @@ export const MAILS = [
       '/Familjen',
       'PS. Du behöver inte tacka oss.',
     ],
+    again: {
+      subject: 'Grattis igen',
+      body: [
+        'God morgon!',
+        'Du har knäböjt en gång till. Det räcker egentligen med en.',
+        'Gåvan har du redan fått. Den ges bara en gång per knäböjare och resa.',
+        'Fortsätt med hö.',
+        'Oleum nostrum.',
+        '/Familjen',
+        'PS. Du behöver inte tacka oss nu heller.',
+      ],
+    },
   },
 ]
-export const mailOf = id => MAILS.find(m => m.id === id)
+export const mailOf = (id, S = null) => { const m = MAILS.find(m => m.id === id); return S?.plus && m?.again ? { ...m, ...m.again } : m }
 
 // at: the place on the map (world units); place: what is said of it, if anything
 export const MISSIONS = {
@@ -65,18 +90,29 @@ export const levelsDone = S => Object.keys(MISSIONS).filter(id => S.missions[id]
 
 // The story's hour, at home and wherever nothing else is said (S.tod, climate.js): midnight for whoever is out of the refinery
 // and has not slept yet, else null: the game's own day before that, and the running clock (S.clock) from that morning on
-export const hourOf = ({ missions: { naste } }) => naste.done && !naste.slept ? climateOf('raffinaderi').tod : null
+// (in a game after the first the clock runs already, and is at midnight then: nightAt)
+export const hourOf = ({ clock, missions: { naste } }) => naste.done && !naste.slept && !clock ? climateOf('raffinaderi').tod : null
 // The player wakes up the morning after the first mission: the clock starts, the whole map is open (openOf), the cult's mail
 // is on its way and there is Tycoon to play
-export function wake(S) { S.missions.naste.slept = true; S.clock = freshClock(); S.tod = hourOf(S) }
-export const tycoonOn = S => S.missions.naste.slept
+export function wake(S) { S.missions.naste.slept = true; S.clock = morningAfter(S.clock); S.tod = hourOf(S) }
+// into the refinery by night: where the clock runs it is night on it too, and goes on from there as one comes out
+export function nightAt(S) { if (S.clock) S.clock.tod = climateOf('raffinaderi').tod }
+// Whether Tycoon is open, and with it the whole map, the clock and the bag for the second mission: from the morning after the first
+// mission in a first game, from the start of every game after it
+export const tycoonOn = S => S.plus || S.missions.naste.slept
+// what the first mission leaves at home: the red book on the desk, and the robe in the wardrobe for whoever knelt. Kept from game to game
+export const lootOf = S => ({ book: !!S.loot?.book || !!S.missions.naste.end, robe: !!S.loot?.robe || S.missions.naste.end === 'kna' })
+// A new game for whoever has had Tycoon open: the story from its start, the first mission to be done again or left alone. What is
+// kept: the vehicles, the maps found, what is at home, and that the keys have been told of
+export const newGamePlus = S => ({ ...freshStory(), plus: true, started: true, clock: freshClock(), garage: S.garage, maps: S.maps, loot: lootOf(S), carTold: S.carTold, wayTold: S.wayTold })
 // whether the refinery is seen by day: on every visit once that night is over
 export const byDay = ({ missions: { naste } }) => naste.done && naste.slept
 
 // tod: the hour a level has set out on the map, or null for the game's own (climate.js). It goes when the player comes
 // home, so it is never taken up from a save: the game starts there. clock: what the hour and the season are once they go
 // round by themselves (climate.js), or null before that. started: the player has gone out to Tycoon from the cult's mail. carTold: the car's keys have been shown (carbox.js); wayTold: and T, the way to what is next (main.js drawTodo)
-export const freshStory = () => ({ v: 1, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), garage: freshGarage(), carTold: false, wayTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
+// plus: a game after the first (newGamePlus); loot: what is kept at home from the ones before (lootOf)
+export const freshStory = () => ({ v: 1, plus: false, loot: null, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), garage: freshGarage(), carTold: false, wayTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
 
 // what older saves called how far one had come with the whistleblower and the keys, as it is told now
 const OLD_TIP = { sedd: 'klader', vag: 'sagt', inne: 'sagt', rum: 'sagt' }, OLD_KEYS = { folj: 'har' }
@@ -88,7 +124,7 @@ export function restoreStory(kept) {
   if (!kept || typeof kept !== 'object' || kept.v !== S.v) return S
   const n = kept.missions?.naste, o = n && typeof n === 'object' ? n : {}, fresh = S.missions.naste
   const garage = restoreGarage(kept.garage), story = {
-    ...S, garage, cars: restoreCars(kept.cars, garage), t: +kept.t || 0, started: kept.started === true,
+    ...S, plus: kept.plus === true, loot: kept.loot && typeof kept.loot === 'object' ? { book: !!kept.loot.book, robe: !!kept.loot.robe } : null, garage, cars: restoreCars(kept.cars, garage), t: +kept.t || 0, started: kept.started === true,
     maps: restoreMaps(kept.maps), carTold: kept.carTold === true, wayTold: kept.wayTold === true, follow: restoreFollow(kept.follow),
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
     // (a story from before the mission was made anew keeps none of its steps; one from before the cult had to be joined, and could
@@ -102,8 +138,7 @@ export function restoreStory(kept) {
   return story
 }
 
-// The regions of the map (regions.js) that are open: the two to the left from the start, and all of it from the morning
-// after the first mission
+// The regions of the map (regions.js) that are open: the two to the left from the start, and all of it once Tycoon is
 export const openOf = S => tycoonOn(S) ? REGIONS.map(r => r.id) : ['vast', 'skoldvik']
 
 // what the player follows in each level (wayfind.js): { level: an activity's id }
@@ -122,13 +157,13 @@ export function tickStory(S, dt, abed = false) {
   return came
 }
 // newest first
-export const inbox = S => MAILS.filter(m => S.mails[m.id]).reverse()
+export const inbox = S => MAILS.filter(m => S.mails[m.id]).map(m => mailOf(m.id, S)).reverse()
 export const unread = S => inbox(S).filter(m => !S.mails[m.id].read).length
 export function readMail(S, id) { if (!S.mails[id] || S.mails[id].read) return false; S.mails[id].read = true; return true }
 // the missions given so far: { id, state: 'new' | 'begun' | 'done', ... }
 export const missionsOf = S => [...Object.keys(MISSIONS).filter(id => MISSIONS[id].when?.(S)), ...inbox(S).filter(m => m.mission).map(m => m.mission)].map(id => ({ id, ...MISSIONS[id], state: S.missions[id].done ? 'done' : S.missions[id].begun ? 'begun' : 'new' }))
 
-// Tycoon alone begun again (key: its save): the story, and the endings reached (tycoon/endings.js), stay
+// Tycoon's save taken away (key), as a new game begins: the endings reached (tycoon/endings.js) stay
 export const newTycoon = (storage, key) => storage.removeItem(key)
 // Everything the game has kept in the browser, whichever way it was played: the story, Tycoon and its endings, developer
 // mode's own saves, the settings and what the map tools remember. Nothing of the game is left (every key of its begins the same)

@@ -56,7 +56,7 @@ import { createNightfall } from './nightfall.js'
 import { createFilms } from './films.js'
 import { focus, frost } from './focus.js'
 import { keepPlace, takePlace } from './resume.js'
-import { SAVE, byDay, eraseAll, hourOf, newTycoon, openOf, restoreStory, tickStory, tycoonOn, wake } from './state.js'
+import { SAVE, byDay, eraseAll, hourOf, lootOf, newGamePlus, newTycoon, nightAt, openOf, restoreStory, tickStory, tycoonOn, wake } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -169,7 +169,7 @@ const switcher = createPlaceSwitch(PLACES, {
     const made = await PLACES[id].load(), make = async o => putBack(await withSteps(await made(o), id))
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: id === 'home' && !!S.clock && seasonOf(S.clock) === 'winter', progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return S.missions.naste.slept && !S.missions.simmaren.out }, onTake: takeBag }, book: S.missions.naste.end ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: S.missions.naste.end === 'kna' }, car: { kind: S.garage.chosen, home: carHome(S) }, onRecall: () => { const away = recall(S); save(); return away }, onFleet: openFleet, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return tycoonOn(S) && !S.missions.simmaren.out }, onTake: takeBag }, book: lootOf(S).book ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: lootOf(S).robe }, car: { kind: S.garage.chosen, home: carHome(S) }, onRecall: () => { const away = recall(S); save(); return away }, onFleet: openFleet, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
     if (id === 'ute') { film = walking = false; atWheel = null; await pc.turnOff(); save(); return made({ box: $('#view'), S, kept: backTo?.at, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${backTo ? 'Laddar om…' : PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), car: atWheel ?? S.garage.chosen, onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
@@ -177,6 +177,7 @@ const switcher = createPlaceSwitch(PLACES, {
     // (by day once that first night is over)
     const day = byDay(S)
     S.tod = day ? hourOf(S) ?? climateOf('ute').tod : climateOf('raffinaderi').tod
+    if (!day) nightAt(S)
     naste = createNaste(S.missions.naste, {
       onStep: save,
     })
@@ -343,7 +344,10 @@ function heardOutside(m) {
   // (one of Näste's has come all the way to Tjusterby: the player's now)
   if (m.arrived) { const fresh = arrive(S, m.arrived); save(); if (fresh) line(['', `Nu är ${CAR_NAMES[m.arrived]} din. Byt fordon i garaget.`]) }
   if (m.clock) S.clock = readClock(m.clock) ?? S.clock
-  if (m.tod !== undefined) { S.tod = m.tod; if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() } }
+  if (m.tod !== undefined) S.tod = m.tod
+  if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() }
+  // (played again from an ending: a new game)
+  if (m.again) return startOver()
   if (m.seen && !S.missions.naste.nightfall && !S.missions.naste.done) nightfall.ready()
   // (asked for while the veil is still going up, it is done after)
   if (m.go) { if (pause.open) resume(); for (const k in m.cars) place(S, k, m.cars[k]); save(); wayIn = m.by ?? 'hal'; const off = () => { if (busy) setTimeout(off, 100); else go(m.go) }; off() }
@@ -677,17 +681,7 @@ const menu = createPause(pause, {
     if (engine === 'webgpu') url.searchParams.delete('webgl')
     location.replace(url.href)
   },
-  // Tycoon begun again, for whoever wants another ending: the first mission is done once and for all, and Tycoon open from
-  // the start of every game after that, until everything is erased (reset, below)
-  newGame: {
-    open: () => tycoonOn(S),
-    start() {
-      save()
-      if (switcher.place?.frame) switcher.place.dispose()
-      newTycoon(localStorage, TYCOON_SAVE + (DEV ? '-dev' : ''))
-      skipOnce(sessionStorage); location.reload()
-    },
-  },
+  newGame: { open: () => tycoonOn(S), start: startOver },
   reset() {
     resetting = true
     // (Tycoon saves as its frame goes, so that first)
@@ -697,6 +691,14 @@ const menu = createPause(pause, {
     location.replace(location.pathname)
   },
 })
+// A new game, for whoever wants another ending: the story and Tycoon from their start, with all of it open (state.js newGamePlus)
+function startOver() {
+  resetting = true
+  if (switcher.place?.frame) switcher.place.dispose()
+  newTycoon(localStorage, TYCOON_SAVE + (DEV ? '-dev' : ''))
+  try { localStorage.setItem(KEY, JSON.stringify(newGamePlus(S))) } catch { /* private mode, or full */ }
+  skipOnce(sessionStorage); location.reload()
+}
 // the next load goes on from here
 function stayHere() {
   const p = switcher.place
