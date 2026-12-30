@@ -418,6 +418,7 @@ export function kervoPrison(scene, ctx) {
   })
 
   // Two prison guards: one patrolling along the fence walkway, one standing watch near the security gate
+  const feet = [[-.105, 0, 0], [.105, 0, 0]]
   const guardPatrol = player(scene, 0, 'suit', { glasses: false })
   dressActor(guardPatrol, { shirt: 0x1d283b, pants: 0x182030, cap: 0x1a2232, badge: true })
   const guardGate = player(scene, 3, 'suit', { glasses: false })
@@ -442,7 +443,7 @@ export function kervoPrison(scene, ctx) {
     slab(scene, wood, px, 9.1, -32, 1.8, .12, .12)
   }
 
-  const waveFlag = flagPole(scene, { x: 12.2, y: 0, z: -13.5, h: 10.5, w: 2.1, fh: 1.25 })
+  const waveFlag = flagPole(scene, { x: 12.2, y: 0, z: -13.5, h: 10.5, w: 2.34, fh: 1.43, gusts: true })
   const updateBirds = flock(scene, { count: 9, center: [4, 21, -42], spread: [34, 5, 18], color: 0x26242a, scale: .55, speed: 1.1 })
   // Boiler chimney steam rising in the golden evening air
   const steam = range(18, () => mist(scene, 0xffe4c4, -28.5, 17.6, -23, 2.2, 2.2, .32))
@@ -495,12 +496,23 @@ export function kervoPrison(scene, ctx) {
       }
     })
 
-    // Patrolling guard walks calmly from right to left along the fence walkway
-    const gx = mix(2.2, -3.4, u)
+    // One step per beat. During stance the foot moves back in hip space by
+    // exactly the distance travelled, so the shoe stays planted on the path.
+    const steps = 5 * u + .25, length = .64
+    const hip = .955 - .026 * cos(2 * PI * steps)
+    for (let i = 0; i < 2; i++) {
+      const phase = (steps + i) % 2, swing = Math.max(0, phase - 1)
+      const foot = feet[i]
+      foot[1] = .02 + .091 - hip + .108 * sin(PI * swing) ** 2
+      foot[2] = length * (.5 - phase + 2 * swing * swing * (3 - 2 * swing))
+    }
     guardPatrol.pose(t, {
-      at: [gx, .96, -8.3],
+      at: [-.2 - length * steps, hip, -8.3],
+      feet,
       turn: -PI / 2,
-      stride: sin(t * 4.6) * .75,
+      stride: -.84 * cos(PI * steps),
+      twist: .075 * cos(PI * steps),
+      lean: .04,
       yaw: -.35 + .2 * sin(t * 1.5),
     })
     guardGate.pose(t, {
