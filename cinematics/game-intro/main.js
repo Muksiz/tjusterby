@@ -19,7 +19,7 @@ async function nightfall(size) {
   const { shots: { plant: [start, end] } } = await import('../nightfall/plan.js')
   const world = await init({ ...size, quayView: true })
   const from = cuts.find(c => c.name === 'plant').start, to = cuts.find(c => c.name === 'jani').end
-  return { ...world, frame: (_u, _s, t) => world.frame(start + (t - from) / (to - from) * (end - start)) }
+  return { ...world, frame: (_u, _s, t) => world.frame(start + (20 / 30 + t - from) / (20 / 30 + to - from) * (end - start)) }
 }
 const guests = {
   plant: nightfall,
@@ -107,7 +107,7 @@ export async function init({ width, height, plan }) {
       g.globalCompositeOperation = 'source-over'
       g.globalAlpha = 1
     } else {
-      compose(g, s.name, u, t, s.name === 'credit' ? null : guest ? guest.renderer.domElement : reel.draw(s.scene, u * s.part, t))
+      compose(g, s.name, u, t, s.name === 'credit' ? null : guest ? guest.renderer.domElement : reel.draw(s.scene, s.offset + u * s.part, t))
     }
     const fade = film.fade(t)
     if (fade < 1) {

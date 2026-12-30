@@ -1,20 +1,19 @@
 # Tjusterby Tycoon opening credits
 
 The 745 slides past Tjusterby's sign on a winter night. The picture fades to black before the first note
-of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 114 seconds at 30 fps.
+of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 104⅓ seconds (3,130 frames) at 30 fps.
 
 ## Edit
 
 - `opening.js` runs the turn on the saved winter map. See [the route notes](../../docs/architecture/films.md)
-  before changing it. The scene fades out by 8.76 seconds. Its diesel trails under the first card.
-- `film/edit.js` maps measured accents in the recording to the nearest 30 fps frame. `film.js` supplies the shot ranges and storyboard.
-  The music runs continuously from the studio card past the first chorus through the closing title.
+  before changing it. The picture and diesel start 48 frames into the turn and fade out by frame 191.
+- `film/edit.js` stores each cut as a frame number at 30 fps. `film.js` supplies the shot ranges and storyboard.
+  Just before Erik’s credit at 20.9 seconds, the mix skips 16 repeated instrumental beats with a short crossfade. The vocals and chorus stay at their original tempo.
 - The montage runs in six parts: the drive in (Supra, Claude, Googol), Tjusterby by road and rail (the village,
   the snowplough, Borgå, Snigel, the convoy, Hax and Box Schakt), out to sea (up to Eagle S), the night (Nightfall, Bensa's alarm), the
   family's business (from the 103 € note through the award and the jetty on Emsalö to Kervo prison) and the escape (Ville's
   jump, the flight, GEM-1's memory of Tjusterby (Gemini), the morning at home and, out in that same morning, the title). From the village on, every cut falls on a beat of the recording, which
   drifts by a few hundredths around .455 s a beat: measure it, don't count bars.
-  Erik's, Edvin's, Jerry's and Jani's credits start 29 beats (13 s) apart.
 - `film/e18.js` stages the Supra on a snowy Finnish right-hand-traffic stretch of the E18, with two lanes per
   carriageway separated by a wide snowy median, oncoming traffic further away on the left, and a roadside `E18` sign
   on the right verge facing approaching drivers. `main.js` blends six exposures over half a frame for its shots and
@@ -83,7 +82,7 @@ Check the whole edit or a single shot first.
 ```sh
 bun run storyboard --film game-intro
 bun run preview-film edvin --film game-intro
-bun cinematics/render.js --film game-intro --still 8,10,13,15.6,22,32,41,51,65,72,89,92.6,98,104,109,112 --w 640 --h 360
+bun cinematics/render.js --film game-intro --still 2.4,7,10,14,22,32,41,51,65,72,89,92.6,98,102 --w 640 --h 360
 ```
 
 For a 720p working copy that the game plays at startup, run:

@@ -453,7 +453,7 @@ export function compose(g, name, u, t, frame) {
   if (name === 'credit') {
     g.fillStyle = '#000'
     g.fillRect(-640, -360, 1280, 720)
-    g.globalAlpha = ease(u * 5) * ease((1 - u) * 5)
+    g.globalAlpha = ease(u * 8) * ease((1 - u) * 8)
     g.font = '500 26.64px Inter'
     g.letterSpacing = '11.88px'
     g.textAlign = 'center'
