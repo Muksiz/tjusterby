@@ -18,6 +18,12 @@ export const TOOLS = [
 export const STORY_TOOLS = [
   { id: 'skipNaste', name: 'Hoppa över Näste-uppdraget' },
 ]
+// the hour, the season and the weather held still at home and on the map (climate.js HOLDS; '': as the game has it)
+export const CLIMATE_ROWS = [
+  { id: 'time', name: 'Tid', choices: { '': 'Spelets', morning: 'Morgon', day: 'Dag', evening: 'Kväll', night: 'Natt' } },
+  { id: 'season', name: 'Årstid', choices: { '': 'Spelets', summer: 'Sommar', autumn: 'Höst', winter: 'Vinter', spring: 'Vår' } },
+  { id: 'weather', name: 'Väder', choices: { '': 'Spelets', clear: 'Klart', partly: 'Halvklart', overcast: 'Mulet', mist: 'Dimma', rain: 'Regn', storm: 'Åska', snow: 'Snö' } },
+]
 // out on the map: gone to first, if need be
 export const MAP_TOOLS = [
   { id: 'roads', name: 'Vägbygge' },

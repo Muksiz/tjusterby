@@ -377,6 +377,11 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 .tiles button:hover{background:color-mix(in srgb,var(--fps) 32%,var(--base))}
 .tiles button:disabled{opacity:.45;background:none;cursor:default}
 #traffic{margin-top:14px}
+/* (the climate's rows, made in pause.js: the weather's choices are on two lines) */
+#climate{--choice:var(--fps);display:grid;gap:14px}
+#climate .row{display:grid;grid-template-columns:18% 1fr;align-items:center}
+#climate .choices{display:grid;grid-template-columns:repeat(5,1fr)}
+#climate .row:last-child .choices{grid-template-columns:repeat(4,1fr)}
 #toolError{margin-top:10px;font-size:14px;color:var(--warn)}
 #toolError:empty{display:none}
 .reset button{padding:9px 14px;background:color-mix(in srgb,var(--wash) 8%,transparent);border-radius:2px;font-size:15px}
@@ -391,7 +396,7 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 #eraseStory{margin-left:8px;color:var(--warn);background:color-mix(in srgb,var(--danger) 12%,transparent)}
 #settingsError:empty{display:none}
 @container (max-width:380px){
-  .settings fieldset{grid-template-columns:1fr;gap:6px}
+  .settings fieldset,#climate .row{grid-template-columns:1fr;gap:6px}
   #noGpu{left:0}
   .volume{grid-template-columns:auto 1fr auto;gap:14px}
 }

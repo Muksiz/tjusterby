@@ -3,7 +3,7 @@ import { junctionEditor, MAP_EDITS } from '../devtools/junctionedit.js'
 import { lessTaken } from '../world/taken.js'
 import TAKEN from '../world/taken.json'
 import { mapCheck } from '../devtools/mapcheck.js'
-import { PINNED, RUNNING, readClock } from '../climate.js'
+import { PINNED, heldOf, readClock, worldClimate } from '../climate.js'
 import { PREFS, prefsOf } from '../prefs.js'
 import { fairClouds } from '../world/cloudswitch.js'
 import { keyTyping, menuKey } from '../world/keys.js'
@@ -66,6 +66,9 @@ const SAVE = TYCOON_SAVE + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/devtools/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
 const CHECK_PAGE = DEV && new URLSearchParams(location.search).has('karta')
+// what developer mode's menu holds still of the hour, the season and the weather (climate.js), at once when it is changed there
+const heldNow = () => heldOf(DEV ? prefs : null)
+function holdClimate() { const c = worldClimate(CLOCK, heldNow()); world?.setTime(c.time); world?.setSeason(c.season); world?.setWeather(c.weather) }
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 // the endings reached over all games (src/tycoon/endings.js), kept when a new game replaces the save
@@ -826,7 +829,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa.' : 'Östbanan går hela vägen till Lovisa.') }
       },
-    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...(CLOCK ? { ...RUNNING, clock: CLOCK } : PINNED), ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...worldClimate(CLOCK, heldNow()), ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -843,7 +846,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) { outing = outside.goOutside(world, new URLSearchParams(location.search)); await outing.ready }
+  if (OUT) { outing = outside.goOutside(world, new URLSearchParams(location.search), () => !!heldNow().time); await outing.ready }
   renderLoad(loadState.finish())
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
@@ -1544,6 +1547,7 @@ if (OUT) {
     if (prefs.dynamicRes !== dynamicRes) world?.setDynamicRes(prefs.dynamicRes)
     if (prefs.autoFollow !== autoFollow) world?.setAutoFollow(prefs.autoFollow)
     fairClouds.on = prefs.clouds
+    if (DEV) holdClimate()
     if (prefs.debug !== debug || prefs.debugStress !== debugStress) setDebug()
     if (!paused) setVols()
   })

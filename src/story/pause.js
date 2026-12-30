@@ -140,13 +140,21 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
   $('#eraseStory').onclick = () => {
     try { reset() } catch { $('#settingsError').textContent = 'Spelet kunde inte återställas.' }
   }
-  // developer mode's tools (devtools.js): dev: { teleports, tools, storyTools, mapTools, trafficTools, go(id), does(id): whether there is anything for that story tool to do, do(id), use(id), open(tool): resolves to false if it isn't there }
+  // developer mode's tools (devtools.js): dev: { teleports, tools, climateRows (radio rows: settings and change have hold-<id>), storyTools, mapTools, trafficTools, go(id), does(id): whether there is anything for that story tool to do, do(id), use(id), open(tool): resolves to false if it isn't there }
   const jumps = [], stories = []
   if (dev) {
     const button = (box, name, onclick) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = onclick; $(box).append(b); return b }
     for (const t of dev.teleports) jumps.push([t.id, button('#teleports', t.name, () => { resume(); dev.go(t.id) })])
     for (const t of dev.tools) button('#tools', t.name, async () => { $('#toolError').textContent = await dev.open(t) ? '' : `${t.name} finns inte i den här versionen.` })
     for (const t of dev.storyTools) stories.push([t.id, button('#tools', t.name, () => { resume(); dev.do(t.id) })])
+    for (const { id, name, choices } of dev.climateRows) {
+      const row = el('div', 'row', el('span', '', name), el('div', 'choices', ...Object.entries(choices).map(([value, text]) => {
+        const radio = Object.assign(document.createElement('input'), { type: 'radio', name: `hold-${id}`, value })
+        return el('label', '', radio, el('span', '', text))
+      })))
+      row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', name)
+      $('#climate').append(row)
+    }
     for (const t of dev.mapTools) button('#tools', t.name, () => { resume(); dev.use(t.id) })
     for (const t of dev.trafficTools) button('#traffic', t.name, () => { resume(); dev.use(t.id) })
   }
