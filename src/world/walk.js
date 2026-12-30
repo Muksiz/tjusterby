@@ -629,6 +629,8 @@ export function carAccel(f, v, pedal = 1, spec = CAR) {
   return 0
 }
 
+// how far a quattro's slide has come, 0 to 1: until then its tyres (studded, in winter) bite better on what is loose
+const sliding = car => clamp((Math.abs(car.slip) - .1) / .16, 0, 1)
 const surfaceGrip = surface => surface === 'asphalt' ? 1 : surface === 'gravel' ? .78 : .66
 const leftTyre = { surface: 'asphalt' }, rightTyre = { surface: 'asphalt' }
 
@@ -653,7 +655,7 @@ export function driveStep(car, input, dt, env) {
   car.bump = clamp((right - left - car.crossfall) / dt, -2, 2)
   car.crossfall = right - left
   car.loose = Math.max(car.winter, base < .99 ? 1 : 0, car.wet * .3)
-  car.grip = base * slick * (1 - .26 * car.wet) * (1 - .38 * car.winter)
+  car.grip = base * slick * (1 - .26 * car.wet) * (1 - (C.quattro ? .29 + .09 * sliding(car) : .38) * car.winter)
   const totalSpeed = Math.hypot(car.v, Math.hypot(car.impVx, car.impVz))
   const n = Math.max(1, Math.ceil(60 * dt), Math.ceil(totalSpeed * dt / STRIDE))
   let hit = false
@@ -748,6 +750,8 @@ function driveLimit(car, demand, kmh, dt, C, launch, least = 0) {
   const available = launch * (C.awd
     ? 6.85 * car.grip * (1 - .11 * car.wet - .38 * car.winter)
     : 6.45 * car.grip * (1 - .15 * car.wet - .44 * car.winter))
+  // (quattro: how loose the ground is, and how much it goes straight on: the wheels spin less there than in a slide)
+  const ground = C.quattro ? clamp((car.loose - .3) / .5, 0, 1) : 1, straight = C.quattro ? ground * (1 - Math.max(sliding(car), clamp((b.corner - .25) / .4, 0, 1))) : 0
   const lateral = Math.min(.95, b.corner)
   const budget = available * Math.sqrt(1 - lateral * lateral)
   const rearLoad = (C.awd ? .51 : .53) + clamp(car.gSmooth * (C.awd ? .023 : .026), 0, .16)
@@ -762,7 +766,7 @@ function driveLimit(car, demand, kmh, dt, C, launch, least = 0) {
     unassisted = budget * Math.min(1, rearLoad * 1.24)
   }
   // (quattro: on asphalt, wet too, it holds what the engine gives; how loose the ground is decides how freely the wheels spin)
-  const ground = C.quattro ? clamp((car.loose - .3) / .5, 0, 1) : 1, freedom = car.launched || !b.dsc ? 0 : ground
+  const freedom = car.launched || !b.dsc ? 0 : ground * (1 - .45 * straight)
   // (and once all four slide on it they go on spinning on less, through a gear change too)
   if (C.quattro && ground && b.dsc && demand > 0) least = Math.max(least, .6 * ground * clamp((Math.abs(car.slip) - .16) / .12, 0, 1))
   const threshold = budget - freedom * (budget - unassisted)
@@ -776,7 +780,7 @@ function driveLimit(car, demand, kmh, dt, C, launch, least = 0) {
   return budget * (1 - (.32 + .32 * car.winter) * car.spin)
 }
 
-const wheelSlipKmh = car => car.spin * (52 + 28 * car.winter)
+const wheelSlipKmh = car => car.spin * (carSpec(car).quattro ? 16 + 10 * car.winter : 52 + 28 * car.winter)
 
 function moveStep(car, input, dt, env) {
   // the speed: gas, brakes, reverse, and rolling to a stop

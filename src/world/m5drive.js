@@ -38,9 +38,10 @@ export const SUPRA = {
 }
 
 // The Avant (B5 A4 2.8 V6 quattro): 193 horsepower without a turbo, five gears changed by hand's pace, and no stability
-// control at all (esp: false). 0–100 km/h in about 7.8 s, top speed 232
+// control at all (esp: false). slipShift: it changes up by how fast the wheels turn, spinning or not, and sooner when they spin, and
+// doesn't kick down for a while after. 0–100 km/h in about 7.8 s, top speed 232
 export const AVANT = {
-  id: 'avant', esp: false, hybrid: false, ratios: [3.5, 1.944, 1.3, 1.029, .8], shiftTimes: [.27, .25, .24, .23],
+  id: 'avant', esp: false, slipShift: true, hybrid: false, ratios: [3.5, 1.944, 1.3, 1.029, .8], shiftTimes: [.27, .25, .24, .23],
   shiftScale: 1, rise: 2.6, shiftBase: 2300, kickWait: .24, exhaustGain: .4,
   top: 232, final: 3.889, wheel: 1.985, idle: 780, redline: 6600, shiftUp: 6400, kickdown: 5200, downIdle: 1500,
   downBrake: 2300, launch: 4200, settle: .4, overrun: 1,
@@ -348,13 +349,15 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0, eage
       shift(b, S, g - 1)
     }
   } else if (!open && b.age >= Math.max(S.settle, b.duration)) {
-    const g = b.gear, rpm = rpmAt(kmh, g, S)
-    const up = S.shiftBase + (S.shiftUp - S.shiftBase) * Math.max(demand, b.pedal)
+    const spun = S.slipShift ? wheelSlipKmh : 0
+    b.slipAge = spun > 5 ? 0 : (b.slipAge ?? 9) + dt
+    const g = b.gear, rpm = rpmAt(kmh + spun, g, S)
+    const up = (spun > 5 ? .78 : 1) * ( S.shiftBase + (S.shiftUp - S.shiftBase) * Math.max(demand, b.pedal))
     const down = f < 0 ? S.downBrake : demand > .76 ? S.idle : S.downIdle
     const lower = rpmAt(kmh, g - 1, S)
     if (b.corner < .62 || rpm >= S.shiftUp || rpm < S.idle) {
       if (demand && rpm >= up && g < S.ratios.length) shift(b, S, g + 1)
-      else if (g > 1 && (rpm < down || b.kick > S.kickWait) &&
+      else if (g > 1 && (rpm < down || b.kick > S.kickWait && !(b.slipAge < 3)) &&
         lower < (demand ? up * .9 : S.kickdown)) shift(b, S, g - 1)
     }
   }

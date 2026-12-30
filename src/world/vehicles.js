@@ -2876,54 +2876,80 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     get obj() { return plane?.obj },
   }
 
-  // ----- the gravel run to Hax (go): one dump truck out along routes.hax and back in `dur` seconds, bouncing on the
-  // unpaved Hax road (obj: the truck); break(): it breaks down where it is (returns its position), smokes, and is towed away (hidden) after BROKEN seconds
-  const BROKEN = 20
-  const hx = { obj: null, P: infra.routes.hax, t0: 0, dur: 0, broke: 0, smoke: null, paved: false }
-  // where it breaks down: well along the Hax road itself, whatever the clock says
-  const brokeS = hx.P ? (() => { const i = hx.P.ids.indexOf(HAX_ROAD), s0 = i < 0 ? 0 : hx.P.s[i]; return s0 + (hx.P.len - s0) * .6 })() : 0
+  // ----- the gravel run to Hax (go): a dump truck out along routes.hax at the pace of the other trucks, a little quicker or slower
+  // so as to be there in about `dur` seconds, bouncing on the unpaved Hax road; it tips its load there and drives home. Each run
+  // has a truck of its own (runs): the one before may still be on its way home (obj: the latest).
+  // break(): it breaks down where it is (returns its position), smokes, and is towed away after BROKEN seconds
+  const BROKEN = 20, HAX_TIP = 5, HAX_V = 13
+  const hx = { runs: [], P: infra.routes.hax, now: null, paved: false }
+  const haxI = hx.P ? hx.P.ids.indexOf(HAX_ROAD) : -1
+  const haxGone = r => { if (r.smoke) emit.remove(r.smoke); Object.assign(r, { leg: null, smoke: null, broke: 0 }); r.obj.visible = false; r.obj.userData.gapHid = false }
   const hax = {
     go(dur) {
       if (!hx.P) return
-      if (!hx.obj) {
-        hx.obj = MODELS.dumper(); hx.obj.userData.setSponsor?.(false)
-        Object.assign(hx.obj.userData, { kind: 'dumper', born: -10 })
-        root.add(hx.obj); all.push(hx.obj)
+      let r = hx.runs.find(r => !r.leg)
+      if (!r) {
+        const obj = MODELS.dumper(); obj.userData.setSponsor?.(false)
+        Object.assign(obj.userData, { kind: 'dumper', born: -10 })
+        root.add(obj); all.push(obj); hx.runs.push(r = { obj })
       }
-      if (hx.smoke) { emit.remove(hx.smoke); hx.smoke = null }
-      hx.obj.visible = true; hx.obj.userData.gapHid = false; hx.t0 = performance.now() / 1000; hx.dur = dur; hx.broke = 0
+      Object.assign(r, { leg: 'out', s: 0, v: 0, left: dur, wait: 0, broke: 0, ghost: 0, slow: 0 })
+      r.obj.userData.load.visible = true; r.obj.userData.tipTo(0); r.obj.visible = true; r.obj.userData.gapHid = false
+      hx.now = r
     },
     break() {
-      if (!hx.obj || (!hx.obj.visible && !hx.obj.userData.gapHid) || hx.broke) return null
-      hx.broke = BROKEN
-      poseOnPath(hx.obj, hx.P, brokeS, hx.P.laneAt(brokeS), 6, 1)
-      const { x, y, z } = hx.obj.position
+      const r = hx.now, P = hx.P
+      if (!r || r.leg !== 'out' || r.broke) return null
+      r.broke = BROKEN
+      // (on the Hax road, wherever the traffic has let it get to)
+      r.s = Math.max(r.s, haxI < 0 ? 0 : lerp(P.s[haxI], P.len, .3))
+      poseOnPath(r.obj, P, r.s, P.laneAt(r.s), 6, 1)
+      const { x, y, z } = r.obj.position
       emit.burst(x, y + 1, z, 16, { color: 0x6a6158, size: 2, grow: 4, life: 1, rise: 4, speed: 8, alpha: .8 })
-      hx.smoke = emit.add({ x, y: y + 3, z, rate: 5, size: 2.4, grow: 9, life: 3, color: 0x57524c, rise: 4, drift: 1.5, alpha: .55, on: true })
-      hx.obj.rotation.z += .14; hx.obj.position.y -= .35
-      return hx.obj.position
+      r.smoke = emit.add({ x, y: y + 3, z, rate: 5, size: 2.4, grow: 9, life: 3, color: 0x57524c, rise: 4, drift: 1.5, alpha: .55, on: true })
+      r.obj.rotation.z += .14; r.obj.position.y -= .35
+      return r.obj.position
     },
     pave(on) { hx.paved = !!on },
-    update(t, dt, still) {
-      const o = hx.obj
-      if (!o || (!o.visible && !o.userData.gapHid)) return
-      if (hx.broke) {
-        if (!still && (hx.broke -= dt) <= 0) { emit.remove(hx.smoke); hx.smoke = null; o.visible = false; o.userData.gapHid = false; hx.broke = 0; hx.dur = 0 }
+    get runs() { return hx.runs },
+    update(t, dt, still) { for (const r of hx.runs) if (r.leg) this.step(r, t, dt, still) },
+    step(r, t, dt, still) {
+      const o = r.obj, P = hx.P, ud = o.userData, DH = BOX.hax[0]
+      if (r.broke) { if (!still && (r.broke -= dt) <= 0) haxGone(r); return }
+      if (still) return
+      r.left -= dt
+      if (r.leg === 'tip') {
+        const f = 1 - (r.wait -= dt) / HAX_TIP
+        ud.tipTo(Math.sin(Math.PI * clamp(f, 0, 1)))
+        if (f > .4 && ud.load.visible) { ud.load.visible = false; if (!calm) emit.burst(o.position.x, o.position.y + 1, o.position.z, 14, { color: 0x9a8a6a, size: 1.6, grow: 3, life: 1.1, rise: 3, speed: 6, alpha: .85 }) }
+        if (r.wait <= 0) { ud.tipTo(0); r.leg = 'home'; r.v = 0 }
         return
       }
-      // timed by the clock, like the job itself in game.js, so a slow frame rate doesn't leave it behind
-      const tt = performance.now() / 1000 - hx.t0
-      if (tt >= hx.dur) { o.visible = false; o.userData.gapHid = false; hx.dur = 0; return }
-      const half = hx.dur / 2, out = tt < half, u = out ? tt / half : (tt - half) / half
-      const s = hx.P.len * (out ? smooth(0, 1, u) : 1 - smooth(0, 1, u)), dir = out ? 1 : -1
-      if (out || !poseBack(o, hx.P, s)) poseOnPath(o, hx.P, s, hx.P.laneAt(s) * dir, 6, dir)
-      headlights(o, nightK, 0, 0, groundOf(hx.P, s, dir))
-      // the potholes
-      if (!hx.paved && hx.P.ids[hx.P.index(s)] === HAX_ROAD) {
-        o.position.y += Math.abs(Math.sin(t * 14)) * .4
-        o.rotation.z += Math.sin(t * 9) * .08; o.rotation.x += Math.sin(t * 11.5) * .05
+      const dir = r.leg === 'out' ? 1 : -1, ends = Math.min(r.s, P.len - r.s)
+      let follow = 1
+      if (r.ghost > 0) r.ghost -= dt; else follow = clamp((clearAhead(o, DH, r, 20) - 2) / 8, 0, 1)
+      for (const X of lights.onPath(P)) {
+        const d = (X.s - dir * (X.light.stop + DH) - r.s) * dir
+        if (d > -1 && d < 40 && lights.stop(X.light, X.phase(dir), d, r)) follow = Math.min(follow, clamp((d - .3) / 14, 0, 1))
       }
+      r.slow = follow < .05 ? r.slow + dt : 0
+      if (r.slow > PATIENT * 2) { r.ghost = 3; r.slow = 0 }
+      const a = P.dir(r.s, 3, _pd0), b = P.dir(clamp(r.s + dir * 10, 0, P.len), 3, _pd1), bend = Math.acos(clamp(a[0] * b[0] + a[1] * b[1], -1, 1))
+      const late = dir > 0 ? clamp((P.len - r.s) / Math.max(1, r.left) / HAX_V, .85, 1.2) : 1
+      const want = kmh(VEHICLE_MAX.dumper) * Math.min(1, pacedAt(P, r.s) * late) * Math.min(clamp(ends / 26, .3, 1), clamp(1 - bend * .5, .35, 1)) * follow
+      r.v = want > r.v ? Math.min(want, r.v + 3 * dt) : Math.max(want, r.v - 12 * dt)
+      r.s = clamp(r.s + dir * r.v * dt, 0, P.len)
+      if (dir > 0 || !poseBack(o, P, r.s)) poseOnPath(o, P, r.s, P.laneAt(r.s) * dir, 6, dir)
+      headlights(o, nightK, 0, 0, groundOf(P, r.s, dir))
+      // the potholes: the faster, the worse
+      if (!hx.paved && P.ids[P.index(r.s)] === HAX_ROAD) {
+        const k = Math.min(1, r.v / 9)
+        o.position.y += Math.abs(Math.sin(r.s * 1.1)) * .3 * k
+        o.rotation.z += Math.sin(r.s * .7) * .06 * k; o.rotation.x += Math.sin(r.s * .9) * .05 * k
+      }
+      if (dir > 0 && r.s >= P.len) { r.leg = 'tip'; r.wait = HAX_TIP } else if (dir < 0 && r.s <= 0) haxGone(r)
     },
+    get obj() { return hx.now?.obj ?? null },
   }
 
   // ----- Ville's taxi to Gupittaa (set(left, total): seconds left of his trip, null when he is home): out along
@@ -3463,7 +3489,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       for (const v of sopbil.list) mover(v.obj, BOX.sopbil, v)
       for (const F of summoned) for (const v of F.list) mover(v.obj, BOX[F.kind], v)
       for (const v of dumpers.list) mover(v.obj, BOX.dumper, v)
-      mover(hx.obj, BOX.hax, hx); mover(vl.obj, BOX.ville, vl)
+      for (const r of hx.runs) mover(r.obj, BOX.hax, r)
+      mover(vl.obj, BOX.ville, vl)
       for (const playerCar of playerCars) movers.push({
         x: playerCar.x, y: playerCar.y, z: playerCar.z,
         hx: Math.cos(playerCar.h), hz: -Math.sin(playerCar.h),

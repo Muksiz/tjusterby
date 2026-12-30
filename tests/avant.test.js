@@ -49,6 +49,11 @@ describe('the Avant', () => {
 })
 
 describe('quattro', () => {
+  test('on snow it gets away going straight on, and changes up out of first instead of spinning at the limiter', () => {
+    let at = 0, top = 0, first = 0
+    drive(0, 14, () => ({ f: 1 }), loose.snow, (c, t) => { if (!at && c.v * KMH >= 100) at = t; if (c.box.gear === 1) { first = t; top = Math.max(top, c.box.rpm) } })
+    expect(at).toBeGreaterThan(8.5); expect(at).toBeLessThan(12.5); expect(first).toBeLessThan(5); expect(top).toBeLessThan(6500)
+  })
   test('on asphalt, wet too, all the gas in a bend neither spins a wheel nor brings the tail out', () => {
     for (const on of [{}, { wet: 1 }]) for (const kmh of [50, 80]) { const m = most(kmh, on); expect(m.spin).toBeLessThan(.05); expect(m.slip).toBeLessThan(9) }
   })

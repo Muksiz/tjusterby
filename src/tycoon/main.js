@@ -27,7 +27,7 @@ import {
   visibleProjects, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt, gupiOnAir,
-  contractStep, acceptOffer, declineOffer, contractsOpen, busyTrains, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_ANG, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, villeCrash, VILLE_CRASH_INFL, CRUISE_ANG, CRUISE_MOOD, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
+  contractStep, acceptOffer, declineOffer, contractsOpen, busyTrains, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_ANG, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, villeCrash, VILLE_CRASH_INFL, CRUISE_ANG, CRUISE_MOOD, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_TRIP, gravelTrip, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
   lovisaOpen, lovisaRise, lfest, lfestCost, LFEST_ANG, albertStep, rioting, RIOT, ALBERT_T, klagStep, cleanUp, ignoreKlag, klagOpen, KLAG_OFFER, KLAG_CALM, KLAG_ANG,
   sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN,
 } from './game.js'
@@ -319,11 +319,12 @@ function structure() {
       <span class="pc"><span class="cost">${eur(p.m)}</span>${p.i ? `<span class="cost infl" data-i="${p.id}"></span>` : ''}${digChip(p)}</span></button>`).join('')
 
   // shop
-  const shown = BUILD.filter(b => unlocked(S, b.id))
+  // (what is sold no more isn't there)
+  const shown = BUILD.filter(b => unlocked(S, b.id) && !stopped(S, b.id))
   const next = BUILD.find(b => !b.route && !unlocked(S, b.id))
   $('#shop').innerHTML = shown.map(b => `<button class="row" data-b="${b.id}" type="button">
       <span class="ic">${ICONS[b.id]}</span>
-      <span class="rt"><b>${b.n}</b><span>${stopped(S, b.id) ? b.stopped : b.d}</span></span>
+      <span class="rt"><b>${b.n}</b><span>${b.d}</span></span>
       <span class="rc"><span class="cost${b.id === 'dc' ? ' infl' : ''}" id="c-${b.id}"></span><span class="own" id="o-${b.id}"></span></span></button>`).join('') +
     (next ? `<div class="row locked"><span class="ic">${ICONS[next.id]}</span><span class="rt"><b>${next.n}</b><span>Låses upp av ett projekt</span></span></div>` : '')
 
@@ -358,11 +359,11 @@ function update() {
   }
   if (S.gravel.job && $('#htext')) {
     const j = S.gravel.job
-    text($('#htext'), `${j.left > GRAVEL_TRIP / 2 ? 'På väg' : 'På väg hem'}. Tillbaka om ${Math.ceil(j.left)} s: +${eur(j.pay)}`)
-    $('#hbar').style.width = `${(1 - j.left / GRAVEL_TRIP) * 100}%`
+    text($('#htext'), j.place === 'hax' ? `På väg. Framme om ${Math.ceil(j.left)} s: +${eur(j.pay)}` : `${j.left > GRAVEL_TRIP / 2 ? 'På väg' : 'På väg hem'}. Tillbaka om ${Math.ceil(j.left)} s: +${eur(j.pay)}`)
+    $('#hbar').style.width = `${(1 - j.left / gravelTrip(j.place)) * 100}%`
   } else if (S.gravel.offer && $('#htext')) {
     const o = S.gravel.offer
-    text($('#htext'), `+${eur(o.pay)} när dumpern är tillbaka. ${o.place !== 'hax' ? 'Bra väg hela vägen.' : haxRisky(S) ? `Haxvägen är full av gropar: ${Math.round(HAX_BREAK * 100)} % risk att dumpern blir skrot.` : 'Haxvägen är nyasfalterad.'} Svara inom ${Math.ceil(o.left)} s.`)
+    text($('#htext'), `+${eur(o.pay)} när ${o.place === 'hax' ? 'gruset är framme' : 'dumpern är tillbaka'}. ${o.place !== 'hax' ? 'Bra väg hela vägen.' : haxRisky(S) ? `Haxvägen är full av gropar: ${Math.round(HAX_BREAK * 100)} % risk att dumpern blir skrot.` : 'Haxvägen är nyasfalterad.'} Svara inom ${Math.ceil(o.left)} s.`)
     $('#hbar').style.width = `${o.left / GRAVEL_OFFER * 100}%`
   }
   if (S.sop.job && $('#stext')) {
@@ -463,7 +464,7 @@ function update() {
   for (const b of BUILD) {
     const c = $(`#c-${b.id}`)
     if (!c) continue
-    text(c, b.id === 'dc' ? `${dcInfl(S)} inflytande` : stopped(S, b.id) ? 'Slut' : eur(buildCost(S, b.id)))
+    text(c, b.id === 'dc' ? `${dcInfl(S)} inflytande` : eur(buildCost(S, b.id)))
     text($(`#o-${b.id}`), `${S.own[b.id]} st · +${eur(unitRate(S, b.id))}/s`)
     disabled(c.closest('button'), !canBuy(S, b.id))
   }
@@ -926,7 +927,7 @@ $('#haxjob').addEventListener('click', e => {
   if (e.target.id === 'hyes' && acceptGravel(S)) {
     const j = S.gravel.job
     sfx('buy'); news(j.place === 'hax' ? (haxRisky(S) ? 'En dumper kör grus till Hax.' : 'En dumper kör grus till Hax, på ny asfalt.') : `En dumper kör grus till ${j.where}.`)
-    if (j.place === 'hax') world?.haxGo(GRAVEL_TRIP)
+    if (j.place === 'hax') world?.haxGo(HAX_TRIP)
     afterChange()
   }
   if (e.target.id === 'hno' && declineGravel(S)) { news('Du tackar nej.'); afterChange() }

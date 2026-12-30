@@ -6,9 +6,9 @@
 import { MAP_CAP } from './caps.js'
 
 export const BUILD = [
-  // stop: once this holds, no more are sold (the early buildings earn too little later on); stopped: why, for the panel
-  { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 20, rate: 0.5, ang: 0, stop: S => !!S.route, stopped: 'Inga fler' },
-  { id: 'lastbil', n: 'Lastbil', d: 'Kör Sköldvik–Borgå på E18', cost: 130, rate: 4, ang: 1.5, req: 'p_lastbil', stop: S => councilOn(S), stopped: 'Inga fler: nya fullmäktige ger inga fler åkeritillstånd' },
+  // stop: once this holds, no more are sold and it is gone from the panel's shop (the early buildings earn too little later on)
+  { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 20, rate: 0.5, ang: 0, stop: S => !!S.done.p_buss || !!S.route },
+  { id: 'lastbil', n: 'Lastbil', d: 'Kör Sköldvik–Borgå på E18', cost: 130, rate: 4, ang: 1.5, req: 'p_lastbil', stop: S => councilOn(S) },
   // the earth-moving company: opens with the haulage firm; the big projects need enough machines (dig, below)
   { id: 'grav', n: 'Grävmaskin', d: '', cost: 300, grow: 1.3, rate: 7, ang: 1, req: 'p_lastbil' },
   // dump trucks: they carry what the excavators dig, so the big projects need some of them too (haul, below).
@@ -38,7 +38,7 @@ export const PROJECTS = [
   { id: 'p_kuvert', n: 'Tjockare kuvert', d: 'Varje kuvert ger dubbelt inflytande', m: 1200, when: S => S.kuvert >= 3, fx: { kuvert: 2 } },
   { id: 'p_diesel', n: 'Billig diesel från Sköldvik', d: 'Lastbilar ger dubbelt', m: 2200, when: S => S.own.lastbil >= 5, fx: { mul: ['lastbil', 2] } },
   { id: 'p_hockey', n: 'Sponsra hockeylaget', d: '', m: 2500, when: S => S.ang >= 25, fx: { ang: -25 } },
-  { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => S.own.traktor >= 10, fx: { mul: ['traktor', 3] } },
+  { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => S.own.traktor >= (S.done.p_buss ? 5 : 10), fx: { mul: ['traktor', 3] } },
   { id: 'p_biltema', n: 'Biltema i Kungsporten', d: 'Dumperförarna får ett ställe att ta kaffe på.', m: 1500, when: S => S.own.dumper >= 1, fx: {} },
   { id: 'p_haxvag', n: 'Asfaltera Haxvägen', d: 'Ny asfalt på vägen till Hax.', m: 25000, i: 4, dig: 4, haul: 2, when: S => S.gravel.broke >= 1 || S.gravel.jobs >= 3, fx: { ang: -8 } },
   { id: 'p_ville', n: 'Ville', d: 'Ville körde taxi i Åbo i trettio år och känner styrelsen i Gupittaa. Skicka dit honom med en portfölj: mycket inflytande', m: 4000, useless: true, when: S => S.kuvert >= 4 && S.earned >= 20000, fx: {} },
@@ -514,9 +514,11 @@ export function benkkuStep(S, dt) {
 // ---------- gravel orders ----------
 // Once there are dump trucks, now and then someone orders gravel (S.gravel.offer, answer within GRAVEL_OFFER s): a resident
 // or a road association (väglag) in one of GRAVEL_PLACES. A job (S.gravel.job) takes GRAVEL_TRIP s and pays when the truck
-// is back. Hax pays HAX_PAY times as much, but its road is all potholes: half way the truck breaks its axle with HAX_BREAK
+// is back. Hax is far off: that job takes HAX_TRIP s, as long as the truck is on its way there on the map (vehicles.js hax),
+// and pays as it gets there, HAX_PAY times as much. But its road is all potholes: HAX_AT of the way the truck breaks its axle with HAX_BREAK
 // chance and is scrap (own.dumper down, no pay, HAX_ANG anger or mood). Asfaltera Haxvägen (p_haxvag) ends that.
-export const GRAVEL_OFFER = 30, GRAVEL_TRIP = 40, HAX_PAY = 3, HAX_BREAK = .3, HAX_ANG = 6
+export const GRAVEL_OFFER = 30, GRAVEL_TRIP = 40, HAX_TRIP = 200, HAX_AT = .85, HAX_PAY = 3, HAX_BREAK = .3, HAX_ANG = 6
+export const gravelTrip = place => place === 'hax' ? HAX_TRIP : GRAVEL_TRIP
 export const GRAVEL_PLACES = [
   { id: 'tjusterby', n: 'Tjusterby', pay: 1 }, { id: 'kullo', n: 'Kullo', pay: .9 }, { id: 'saxby', n: 'Saxby', pay: 1.2 },
   { id: 'hindhar', n: 'Hindhår', pay: 1.1 }, { id: 'box', n: 'Box', pay: .8 }, { id: 'hax', n: 'Hax', pay: HAX_PAY },
@@ -533,7 +535,7 @@ export function gravelStep(S, dt) {
   if (G.job) {
     const before = G.job.left
     G.job.left -= dt
-    if (G.job.place === 'hax' && haxRisky(S) && before > GRAVEL_TRIP / 2 && G.job.left <= GRAVEL_TRIP / 2 && luck(S, 'haxBreak', 10) < HAX_BREAK) {
+    if (G.job.place === 'hax' && haxRisky(S) && before > HAX_TRIP * (1 - HAX_AT) && G.job.left <= HAX_TRIP * (1 - HAX_AT) && luck(S, 'haxBreak', 10) < HAX_BREAK) {
       // the truck is scrap: the newest one goes (and with it a Jokerit sticker, if it had one)
       S.own.dumper--; S.jokIdx = S.jokIdx.filter(i => i < S.own.dumper)
       G.broke++
@@ -561,7 +563,7 @@ export function gravelStep(S, dt) {
 export function acceptGravel(S) {
   const G = S.gravel
   if (!G.offer || G.job || !gravelOpen(S)) return false
-  G.job = { place: G.offer.place, where: G.offer.where, from: G.offer.from, pay: G.offer.pay, left: GRAVEL_TRIP }
+  G.job = { place: G.offer.place, where: G.offer.where, from: G.offer.from, pay: G.offer.pay, left: gravelTrip(G.offer.place) }
   G.offer = null
   return true
 }
