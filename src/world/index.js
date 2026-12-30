@@ -45,7 +45,7 @@ import { planTown, dirtClear } from './townplan.js'
 import { SIGHTS, lotPads, lotBeds } from './sights.js'
 import { plantChunk, houseGrid } from './forest.js'
 import { createTrunks } from './trunks.js'
-import { CHURCH_WALLS, oldTownLanes } from './oldstreets.js'
+import { CHURCH_WALLS, churchSize, oldTownLanes } from './oldstreets.js'
 import { HALL_TURN } from './bathentry.js'
 import { laneList, laneIndex, squaresOf, KIND as LANE, KINDS as LANES } from './lanes.js'
 import { buildLanes } from './lanemesh.js'
@@ -440,7 +440,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const fastAt = motorwayY(N)
   // the one-offs as the map editor takes them: the sights and shops, the cathedral, and the places with roads of their own
   // (road: their roads and car park follow when the map is loaded again; keep: not to be taken away; fixed: one size)
-  const churchK = globalThis.__church ?? 1, church = places.sites?.cathedral && { id: 'cathedral', name: 'Borgå domkyrka', keep: true, x: places.sites.cathedral[0], z: places.sites.cathedral[1], a: places.sites.cathedral[2], w: 43 * churchK, d: 21 * churchK }
+  const churchK = globalThis.__church ?? 1, church = places.sites?.cathedral && { id: 'cathedral', name: 'Borgå domkyrka', keep: true, x: places.sites.cathedral[0], z: places.sites.cathedral[1], a: places.sites.cathedral[2], ...churchSize(churchK) }
   const placeOf = (id, name, at, a, w, d) => at && { id, name, x: at[0], z: at[1], a, w, d, keep: true, fixed: true, road: true }
   const ones = [...SIGHTS, church, placeOf('biltema', 'Biltema', SITES.biltema, SITES.biltemaA, 30, 32), placeOf('snigel', 'Snigel', SITES.snigel, SITES.snigelFace, 64 * (SITES.snigelK ?? 1), 30 * (SITES.snigelK ?? 1)),
     placeOf('kungsporten', 'Kungsportens butiker', places.sites?.kungsporten, places.sites?.kungsporten?.[2], 41, 28), placeOf('swim', 'Borgå simhall', SITES.swim, SITES.swimA ?? HALL_TURN, 24 * (SITES.swimK ?? 1), 16 * (SITES.swimK ?? 1))].filter(Boolean)
@@ -2416,7 +2416,7 @@ export async function createWorld(container, hooks, opts = {}) {
     goIn: () => goIn(doorPrompt),
     // make({ scene, emit, ground, renew, map }) → the guest (above): it holds the clock from now on, unless its tod is null. renew(): its solids have changed;
     // map(): the main map as it is, for the GPS in the car (story/gps.js)
-    host(make) { guest = make({ scene, emit, ground: drawnY, board: () => where, renew: () => fp.renew(), map: () => ({ cv, G, roads: L.roads, lanes, houses, garages, ways, motorway }) }); manualStart = null; fp.renew() },
+    host(make) { guest = make({ scene, emit, ground: drawnY, board: () => where, renew: () => fp.renew(), map: () => ({ cv, G, roads: L.roads, lanes, houses, garages, oldTown: oldPorvooHouses, church: places.sites?.cathedral, churchScale: globalThis.__church ?? 1, ways, motorway }) }); manualStart = null; fp.renew() },
     get guest() { return guest },
     // where the clock and the year have got to (climate.js)
     clock: () => ({ tod, year: yearT }),

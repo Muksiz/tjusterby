@@ -403,12 +403,13 @@ export async function addVehicleAudio(ctx, destination) {
     clunk.stop(snapAt + .22)
   }
 
-  // Snigel midnight refuel: Volvo 745 pulling away rolling coal.
+  // Steady drive past the Snigel pumps.
   const snig = byName('snigel')
   if (snig) {
     playBank(ctx, shelf, vanBuf, BANKS.van, snig.start, snig.end, {
-      rpm: u => 1200 + 1850 * u,
-      load: () => .85,
+      rpm: () => 1900,
+      pan: u => -.6 + .8 * u,
+      load: () => .48,
       gain: .125,
       pitch: 1.0,
       cutoff: 2000,

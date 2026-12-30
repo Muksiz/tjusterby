@@ -1,4 +1,4 @@
-// The four additional refinery minigames: Backprovet, Rörhoppet, Lunchbiljard and Truckkörkortet.
+// The three additional refinery minigames: Backprovet, Lunchbiljard and Truckkörkortet.
 // Tests pure rules (story/sidegames.js), refinery geometry & reachability (world/oil/oilside2.js),
 // and full headless playthroughs through createSideWorld (story/sideworld.js + sideworld2.js).
 import '../scripts/lib/canvas-stub.js'
@@ -7,34 +7,33 @@ import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { activitiesOf } from '../src/story/activities.js'
 import { freshSide, restoreSide, sideOf } from '../src/story/side.js'
-import { BACKERS, CONE_PENALTY, FORK_TIMES, PARKOUR_TIMES, POOL_BALLS, POOL_SCORES, backTable, createBackprov, createForklift, createParkour, createPool, forkTable, parkourTable, poolTable } from '../src/story/sidegames.js'
+import { BACKERS, CONE_PENALTY, FORK_TIMES, POOL_BALLS, POOL_SCORES, backTable, createBackprov, createForklift, createPool, forkTable, poolTable } from '../src/story/sidegames.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory } from '../src/story/state.js'
 import { cultGround } from '../src/world/oil/oilcult.js'
 import { KINDS, createRides } from '../src/world/oil/oildrive.js'
-import { ground } from '../src/world/oil/oilground.js'
 import { straight } from '../src/world/oil/oilhaul.js'
 import { buildPlan, indoorsAt } from '../src/world/oil/oilplan.js'
-import { BACK_BAY, BACK_CONES, BACK_LOT, BACK_START, FORK_BAYS, FORK_HOME, FORK_PALLETS, HURDLES, PARKOUR, POOL_TABLE, parkourY } from '../src/world/oil/oilside2.js'
+import { BACK_BAY, BACK_CONES, BACK_LOT, BACK_START, FORK_BAYS, FORK_HOME, FORK_PALLETS, POOL_TABLE } from '../src/world/oil/oilside2.js'
 import { STORY_RACK } from '../src/world/oil/oilstory.js'
 import { createTrucks } from '../src/world/oil/oiltrucks.js'
-import { createClimber, createEnv, stepClimber } from '../src/world/oil/oilwalk.js'
+import { createEnv } from '../src/world/oil/oilwalk.js'
 
 const { site } = buildPlan({ story: true })
 const env = createEnv(site, cultGround)
 
 describe('state and activities', () => {
-  test('all eight refinery minigames persist, sanitize and register in activities', () => {
-    const K = { ...freshSide(), back: 41.2, parkour: 52.8, pool: 6, fork: 48.5 }
+  test('all seven refinery minigames persist, sanitize and register in activities', () => {
+    const K = { ...freshSide(), back: 41.2, pool: 6, fork: 48.5 }
     expect(restoreSide(JSON.parse(JSON.stringify(K)))).toEqual(K)
-    expect(restoreSide({ back: -1, parkour: 'bad', pool: NaN, fork: Infinity })).toEqual(freshSide())
+    expect(restoreSide({ back: -1, pool: NaN, fork: Infinity })).toEqual(freshSide())
 
     const all = sideOf({ ...K, race: 90, ride: 29, clean: true, bowl: 60, tune: true })
-    expect(all).toHaveLength(8)
+    expect(all).toHaveLength(7)
     expect(all.every(g => g.met && g.done && g.title)).toBe(true)
 
     const S = freshStory(), acts = activitiesOf('raffinaderi', S)
-    for (const id of ['backprov', 'rorhopp', 'biljard', 'truckprov']) {
+    for (const id of ['backprov', 'biljard', 'truckprov']) {
       const a = acts.find(q => q.id === id)
       expect(a).toBeDefined()
       expect(a.kind).toBe('game')
@@ -45,7 +44,6 @@ describe('state and activities', () => {
 
   test('leaderboards rank player scores in the right direction', () => {
     expect(backTable(BACKERS[0].time - 1)[0].you).toBe(true)
-    expect(parkourTable(PARKOUR_TIMES[0].time - 1)[0].you).toBe(true)
     expect(poolTable(POOL_SCORES[0].shots - 1)[0].you).toBe(true)
     expect(forkTable(FORK_TIMES[0].time - 1)[0].you).toBe(true)
   })
@@ -57,6 +55,21 @@ describe('Backprovet', () => {
     straight(q, KINDS.truck.H)
     return q
   }
+
+  test('quitting in the start circle does not restart the test until the truck returns', () => {
+    const B = createBackprov(() => {})
+    const truck = makeTruck(BACK_START.x, BACK_START.z, Math.PI, 2)
+    B.step(.1, truck, truck)
+    expect(B.on).toBe(true)
+    B.stop()
+    B.step(.1, truck, truck)
+    expect(B.on).toBe(false)
+    truck.x += BACK_START.r + 1
+    B.step(.1, truck, truck)
+    truck.x = BACK_START.x
+    B.step(.1, truck, truck)
+    expect(B.on).toBe(true)
+  })
 
   test('starts at the start circle, penalizes clipped cones, and finishes when backed straight into the bay', () => {
     const events = []
@@ -113,51 +126,6 @@ describe('Backprovet', () => {
     // Verify a real drivable truck exists in the truck park right next to Backprovet
     const rides = createRides({ env, indoors: indoorsAt, racks: [STORY_RACK] })
     expect(rides.list.some(r => r.kind === 'truck' && Math.hypot(r.x - BACK_START.x, r.z - BACK_START.z) < 40)).toBe(true)
-  })
-})
-
-describe('Rörhoppet', () => {
-  test('starts at Gate 0, finishes after all gates, and cancels if the player drops to the ground', () => {
-    const events = []
-    const P = createParkour((w, t) => events.push([w, t]))
-    const startPos = { x: PARKOUR[0].x, y: parkourY(PARKOUR[0]), z: PARKOUR[0].z }
-    P.step(.1, startPos, false)
-    expect(P.on).toBe(true)
-    expect(P.next).toBe(1)
-
-    // Drop to ground -> cancels immediately
-    P.step(.1, { x: PARKOUR[1].x, y: ground(PARKOUR[1].x, PARKOUR[1].z) + .2, z: PARKOUR[1].z }, false)
-    expect(P.on).toBe(false)
-    expect(events.at(-1)[0]).toBe('fall')
-
-    // Run through every gate cleanly in sequence
-    P.step(.1, startPos, false)
-    for (let i = 1; i < PARKOUR.length; i++) {
-      P.step(2.5, { x: PARKOUR[i].x, y: parkourY(PARKOUR[i]), z: PARKOUR[i].z }, false)
-    }
-    expect(P.on).toBe(false)
-    expect(events.at(-1)[0]).toBe('mal')
-    expect(events.at(-1)[1]).toBeCloseTo((PARKOUR.length - 1) * 2.5, 4)
-  })
-
-  test('every hurdle on the pipe rack can be cleared by jumping or crouch-jumping', () => {
-    for (const h of HURDLES) {
-      const y = parkourY(h)
-      const alongZ = h.axis === 'x'
-      // Start 2.4 m before the hurdle, run + jump (and crouch in mid-air for tall hurdles)
-      const sx = alongZ ? h.x : h.x - 2.4, sz = alongZ ? h.z + 2.4 : h.z
-      const yaw = alongZ ? 0 : -Math.PI / 2 // 0 = north (-z), -PI/2 = east (+x)
-      const me = createClimber({ x: sx, y, z: sz, yaw })
-      for (let k = 0; k < 140; k++) {
-        const dist = alongZ ? me.z - h.z : h.x - me.x
-        const jump = dist < 1.35 && dist > -.4
-        const crouch = h.h > .85 && me.legs.up
-        stepClimber(me, { f: 1, s: 0, run: true, jump, crouch }, 1 / 60, env)
-      }
-      const past = alongZ ? h.z - me.z : me.x - h.x
-      expect([h.x, h.z, h.h, past > .8]).toEqual([h.x, h.z, h.h, true])
-      expect(me.y).toBeGreaterThan(ground(me.x, me.z) + 5)
-    }
   })
 })
 
@@ -271,7 +239,7 @@ describe('Truckkörkortet', () => {
 })
 
 describe('played in sideworld', () => {
-  test('all four new spots work end-to-end through createSideWorld with clean quit and zero speaker names', () => {
+  test('all three new spots work end-to-end through createSideWorld with clean quit and zero speaker names', () => {
     const said = [], heard = [], meters = []
     const K = freshSide()
     const me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, legs: {}, on: null, stride: 0 }
@@ -299,22 +267,15 @@ describe('played in sideworld', () => {
     stand(spot('backprov'))
     expect(w.use(spot('backprov'))).toBe(true)
 
-    // Rörhoppet start spot -> fall to ground cancels
-    stand(spot('rorhopp'))
-    expect(w.use(spot('rorhopp'))).toBe(true)
-    go(.1)
-    expect(meters.at(-1)?.text).toContain('portar kvar')
-    me.y = ground(me.x, me.z)
-    go(.1)
-    expect(meters.at(-1)).toBe(null)
-
     // Lunchbiljard start -> aim -> shoot -> quit
     stand(spot('biljard'))
     expect(w.use(spot('biljard'))).toBe(true)
     expect(w.busy?.prompt).toContain('Stöt')
+    expect(w.busy.prompt).toContain('X Avsluta')
     go(.4, { f: 0, s: .5 })
     w.press()
     go(.4)
+    expect(meters.at(-1)?.text).toContain('Lunchbiljard')
     expect(heard).toContain('poolHit')
     expect(w.quit()).toBe(true)
     expect(w.busy).toBe(null)
@@ -323,6 +284,7 @@ describe('played in sideworld', () => {
     stand(spot('truckprov'))
     expect(w.use(spot('truckprov'))).toBe(true)
     expect(w.busy?.prompt).toContain('WASD')
+    expect(w.busy.prompt).toContain('X Kliv av')
     go(.5, { f: 1, s: 0, jump: true })
     expect(heard).toContain('forklift')
     expect(w.quit()).toBe(true)

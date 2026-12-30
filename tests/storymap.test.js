@@ -3,6 +3,7 @@
 import '../scripts/lib/canvas-stub.js'
 import { expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
+import { cornersOf, townRoofs } from '../src/story/mapink.js'
 import { REGIONS, RECT, allDark, darkAt, darkness, regionAt } from '../src/story/regions.js'
 import { CASTER_LAYER, walkMatrices } from '../src/world/scenewalk.js'
 import { createTerrain } from '../src/world/terrain.js'
@@ -118,4 +119,16 @@ test('the house opens the map and the refinery returns to its door', () => {
   expect(entries).toHaveLength(0)
   goOutside(world, new URLSearchParams('at=hal'))
   expect(entries).toHaveLength(1)
+})
+
+test('the simple map keeps old houses and turns and scales the cathedral with its site', () => {
+  const old = [{ x: 4, z: 7 }]
+  const site = [25, 30, Math.PI / 2]
+  const [house, church] = townRoofs(old, site, .5)
+  expect(house).toEqual(old[0])
+  const full = townRoofs([], site, 1)[0]
+  const [[x, z]] = cornersOf(church.x, church.z, church.w, church.d, church.a)
+  expect(x).toBeCloseTo(site[0] - full.d / 4)
+  expect(z).toBeCloseTo(site[1] + full.w / 4)
+  expect(townRoofs(old, null)).toEqual(old)
 })

@@ -1,4 +1,5 @@
 // The opening shot and diesel sound from the small winter map. main.js takes over at the sign.
+import { DRIVE_IN, MUSIC } from './film/edit.js'
 import { createFilmWorld } from './film/world.js'
 import { filmScene } from './film/scene.js'
 import { renderSoundtrack } from './film/soundtrack.js'
@@ -37,18 +38,20 @@ export async function opening({ width, height }) {
     world.captureFrame(0)
     grab()
     // (the fade up from black, and the black at the end)
-    fade(now.fade)
+    const elapsed = t - DRIVE_IN
+    fade(Math.max(now.fade, 1 - elapsed * 30 / 16, 1 - (MUSIC - elapsed) * 30 / 18))
   }
   // (a still is drawn as it is asked for, a video's frames follow each other)
   const q = new URLSearchParams(location.search), fps = q.has('stills') || q.has('review') ? 0 : Number(q.get('fps'))
   return {
     px,
-    async frame(t) {
+    async frame(time) {
+      const t = time + DRIVE_IN
       // (a video's part: all before it gone through first, undrawn)
       if (last == null && t > 0 && fps) for (let i = 0; i < Math.round(t * fps); i++) { await step(i / fps, false); if (i % 20 === 0) { gl.finish(); await sleep(0) } }
       await step(t, true)
     },
-    // The engine recedes under the opening credit.
+    // mix.js trims the engine to the same section as the picture.
     audio: () => renderSoundtrack(scene, { seconds: scene.end, fps: 30, gain: .275 }),
   }
 }

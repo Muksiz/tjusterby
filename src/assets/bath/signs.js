@@ -1,5 +1,5 @@
-// The simhall's printed matter (issue #427), all on one sheet: signs over the doors, the prices, the café's board, the map
-// of the place, depths and lane numbers. Each is painted once and hung wherever the list below says.
+// The simhall's printed matter (issue #427), all on one sheet: signs over the doors, the prices, the café's board,
+// depths and lane numbers. Each is painted once and hung wherever the list below says.
 import * as THREE from 'three/webgpu'
 
 import { WIDE, HIGH, SHEET, HANG } from './signlist.js'

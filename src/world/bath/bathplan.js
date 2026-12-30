@@ -303,7 +303,6 @@ export function potOf({ x, z, s = 1, palm }) {
     const n = i % 2 ? 4 : 3
     for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + i; put('aula', 'chair', x + Math.sin(a) * .85, z + Math.cos(a) * .85, a + Math.PI) }
   }
-  put('aula', 'board', 15.6, 6.4, 0, { w: 2.6, d: .3 })
   put('aula', 'shop', 12.4, 23.4, HALF, { w: 3.4, d: .8 })
   put('aula', 'trophies', -5.7, 8, HALF, { w: 4.4, d: .5 })
   for (const [x, z, s] of [[-4.8, 11.2, 1.1], [-4.6, 21.8, .9], [12.4, 18, 1], [21.6, 26.4, 1.15], [12.6, 26.6, 1.15], [40.8, 1.8, 1], [-4.8, 1.8, 1.1], [20.4, 2, .9], [28.2, 19.4, .8]]) put('aula', 'pot', x, z, 0, { s })

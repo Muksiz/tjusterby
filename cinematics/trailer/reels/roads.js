@@ -51,7 +51,8 @@ export function roads(env, id) {
       }
     })
     if (id === 'eagleSkoldvik') {
-      const works = node(p, -160, 12, -125)
+      // Frame the tank farm and the striped stacks above the rail, with sky between them.
+      const works = node(p, -151, 13, -125)
       works.scale.setScalar(0.84)
       env.tick.push(skoldvik(works))
     } else port(env, p)

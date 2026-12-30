@@ -1,88 +1,87 @@
-// The cult leader presents the donation to the camera in council.js.
-import { batch } from '../../arkivet-lib/model.js'
-import { T, node, form, fit, oval, shot, finish, hoop } from '../../trailer/art/workshop.js'
+// The council's folded mantles and the leader's presentation tray for council.js.
+import { T, V, node, slab, shot, finish, brass, sin, cos, tau } from '../../trailer/art/workshop.js'
 import { robeMesh } from '../../under-the-refinery/cult.js'
 
 const smooth = T.MathUtils.smoothstep
-const V = (x, y, z) => new T.Vector3(x, y, z)
 
-// Gloved cult hand holding the edge of the banknote as it is offered forward.
-function grip(parent, mirror = 1) {
-  const hand = node(parent)
-  const colour = finish(0x3b3033, .64)
-  oval(hand, colour, 0, -.024, -.044, .055, .029, .067)
-  for (let i = 0; i < 4; i++) {
-    const x = (i - 1.5) * .023 * mirror
-    oval(hand, colour, x, -.015, .026, .013, .013, .054 - .004 * Math.abs(i - 1))
-  }
-  const thumb = oval(hand, colour, .038 * mirror, .016, .008, .018, .016, .058)
-  thumb.rotation.y = .48 * mirror
-  oval(hand, colour, .03 * mirror, 0, -.029, .024, .024, .031)
-  return hand
-}
+// The underside of the tray and the camera use the same path as the cloth.
+const trayY = reach => .389 - .144 * reach
+const trayZ = reach => -.315 + .32 * reach
+const tilt = reach => .34 - .04 * reach
 
-// Fit the sleeve along its local Y axis. The lining ends inside the flared cuff.
-function sleeve(parent, cuff) {
-  const part = node(parent)
-  const cloth = finish(0x22242a, .91, 0, { side: T.DoubleSide })
-  const geo = new T.CylinderGeometry(cuff ? .096 : .084, cuff ? .082 : .107, 1, 48, 16, true)
-  const pos = geo.attributes.position
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
-    const fold = 1 + .039 * Math.sin(8 * Math.atan2(x, z) + y) + .022 * Math.sin(26 * y + x * 14)
-    pos.setXYZ(i, x * fold, y, z * fold)
+// One sweep from shoulder to shoulder keeps the two bell cuffs closed at their seam.
+// The leader's two offering poses share the same rings so the cloth can follow the tray.
+function sleeves(reach) {
+  const offering = reach != null
+  const y = offering ? trayY(reach) - .105 : .18
+  const z = offering ? trayZ(reach) - .052 : -.43
+  const side = s => [
+    V(.16 * s, .52, -.80),
+    V(.219 * s, .41, -.769),
+    V(.274 * s, offering ? .215 : .149, offering ? -.62 + .18 * reach : -.634),
+    V(.212 * s, y - .035, z - .086),
+    V(.104 * s, y - .004, z - .012),
+  ]
+  const path = new T.CatmullRomCurve3([...side(-1), V(0, y, z), ...side(1).reverse()])
+  const rings = 128, sides = 48
+  const geo = new T.TubeGeometry(path, rings, 1, sides)
+  const pos = geo.attributes.position, colours = new T.BufferAttribute(new Float32Array(pos.count * 3), 3)
+  const wool = new T.Color(0x1e2024), hem = new T.Color(0x1e5838), seam = new T.Color(0x101715)
+  const centre = V(), offset = V()
+  for (let j = 0; j <= rings; j++) {
+    const d = Math.abs(j - rings / 2)
+    const flare = 1 - smooth(d, 1, 32)
+    const r = .09 + .041 * flare - .018 * smooth(d, 44, 64) - (d === 0 ? .009 : 0)
+    const dye = d === 0 ? seam : d <= 2 ? hem : wool
+    path.getPointAt(j / rings, centre)
+    for (let i = 0; i <= sides; i++) {
+      const k = j * (sides + 1) + i, a = tau * i / sides
+      const fold = .067 * sin(7 * a + d * .12) + .028 * cos(4 * a + d * .61)
+      offset.fromBufferAttribute(pos, k).sub(centre).multiplyScalar(r * (1 + fold))
+      if (offset.y < 0) offset.y *= 1 + .38 * flare
+      // The weight of the tray flattens the tops of the supporting cuffs.
+      let h = centre.y + offset.y
+      if (offering) h = Math.min(h, trayY(reach) - .025 - Math.tan(tilt(reach)) * (centre.z + offset.z - trayZ(reach)))
+      pos.setXYZ(k, centre.x + offset.x, .84 + Math.max(.005, h), .83 + centre.z + offset.z)
+      colours.setXYZ(k, dye.r, dye.g, dye.b)
+    }
   }
+  geo.setAttribute('color', colours)
   geo.computeVertexNormals()
-  form(part, geo, cloth)
-  if (cuff) {
-    hoop(part, 0x285941, 0, .48, 0, .096, .006, 'y')
-    form(part, new T.CylinderGeometry(.094, .081, .045, 40), 0x121319, 0, .27, 0)
-    oval(part, 0x382d30, 0, .45, 0, .041, .315, .041)
-  }
-  return part
+  return geo
 }
 
 export function family(scene, paper) {
   const group = node(scene)
   group.visible = false
+  const folded = sleeves(), raised = sleeves(0), extended = sleeves(1)
+  for (const key of ['position', 'normal']) raised.morphAttributes[key] = [extended.attributes[key]]
   const brothers = [-1, 0, 1].map(i => {
-    const robe = robeMesh()
-    robe.userData.sleeves.removeFromParent()
+    const robe = robeMesh({ joined: folded })
     group.add(robe)
     robe.position.set(.8 * i, -.84, -.83)
     robe.rotation.y = -.12 * i
     return robe
   })
-  batch(group)
-  const arms = []
-  for (const i of [-1, 0, 1]) for (const s of [-1, 1]) arms.push({
-    i, s, shoulder: V(.8 * i + .207 * s, .52, -.79),
-    upper: sleeve(group, false), fore: sleeve(group, true),
-    joint: oval(group, 0x22242a, 0, 0, 0, .086),
-    hand: grip(group, -s),
-  })
+  const rest = brothers[1].userData.sleeves
+  const carry = new T.Mesh(raised, rest.children[0].material)
+  brothers[1].add(carry)
+  // Narrow brass inlay around a dark, felt-lined wooden tray.
+  slab(paper, finish(0x432719, .41), 0, -.014, 0, .639, .024, .334, .011)
+  slab(paper, brass, 0, -.004, 0, .625, .006, .32, .003)
+  slab(paper, finish(0x15382e, .97), 0, -.002, 0, .614, .003, .309, .001)
+  paper.visible = false
+
   return (cam, id, u) => {
     group.visible = id === 'offer' || id === 'council'
     if (!group.visible) return
     const meeting = id === 'council'
+    rest.visible = meeting
+    carry.visible = !meeting
     const extend = meeting ? 0 : smooth(u, .12, .78)
-    paper.position.set(0, .38 - .135 * extend, -.305 + .31 * extend)
-    paper.rotation.x = .55 - .25 * extend
-    paper.updateMatrix()
-    for (const { i, s, shoulder, upper, fore, joint, hand } of arms) {
-      const offer = !meeting && !i
-      if (offer) {
-        hand.position.set(.175 * s, 0, -.125).applyMatrix4(paper.matrix)
-        hand.rotation.x = paper.rotation.x
-      } else {
-        hand.position.set(.8 * i + s * .105, .056 + .006 * (1 + s * i), -.345)
-        hand.rotation.set(.26, -.47 * s, .49 * s)
-      }
-      const elbow = joint.position
-      elbow.set(.8 * i + .295 * s, offer ? .27 + extend * .028 : .145, offer ? -.605 + .15 * extend : -.60)
-      fit(upper, shoulder, elbow)
-      fit(fore, elbow, V(0, 0, -.106).applyQuaternion(hand.quaternion).add(hand.position))
-    }
+    carry.morphTargetInfluences[0] = extend
+    paper.position.set(0, trayY(extend), trayZ(extend))
+    paper.rotation.x = tilt(extend)
     for (const [i, robe] of brothers.entries()) {
       robe.userData.hood.rotation.x = .08 + .22 * extend
       robe.userData.hood.rotation.y = (1 - i) * (meeting ? .62 * smooth(u, .19, .64) : .24)
@@ -90,8 +89,8 @@ export function family(scene, paper) {
     if (meeting) shot(cam, [-.62 + u, .35, 1.3 - .52 * u], [0, .51, -.8], 44)
     else {
       const push = smooth(u, .18, 1)
-      shot(cam, [0, .80 - .16 * push, .96 - .39 * push],
-        [0, paper.position.y + .225 * (1 - extend), paper.position.z - .13 * (1 - extend)], 49 - 8 * push)
+      shot(cam, [0, .738 - .098 * push, .96 - .39 * push],
+        [0, paper.position.y + .189 * (1 - extend), paper.position.z - .13 * (1 - extend)], 49 - 8 * push)
     }
   }
 }

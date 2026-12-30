@@ -138,7 +138,7 @@ function vestments(root, cloth, hem) {
 }
 
 // Returns a THREE.Group (feet at y=0, looking along +z, 1.85 m tall) with .userData.hood for head turns.
-export function robeMesh({ reaching = false, empty = false } = {}) {
+export function robeMesh({ reaching = false, empty = false, joined = null } = {}) {
   const root = new T.Group()
   const cloth = [30, 32, 36]
   const hem = [30, 88, 56]
@@ -176,7 +176,8 @@ export function robeMesh({ reaching = false, empty = false } = {}) {
 
   // Wide drooping bell sleeves
   const sleevesGroup = new T.Group()
-  for (const e of [-1, 1]) {
+  if (joined) sleevesGroup.add(new T.Mesh(joined, clothMat))
+  else for (const e of [-1, 1]) {
     if (reaching && e < 0) continue
     const path = empty
       ? [

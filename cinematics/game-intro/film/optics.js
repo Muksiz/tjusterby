@@ -121,8 +121,8 @@ function running(g) {
   g.restore()
 }
 
-// Finnish 3-aspect traffic signal silhouette for Jerry: Trafik, with cycling lamps.
-function signal(g, _t, u) {
+// Finnish 3-aspect traffic signal silhouette for Jerry: Trafik, with three unlit lenses.
+function signal(g) {
   path(g, 'M304 26 Q304 6 326 6 H474 Q496 6 496 26 V374 Q496 394 474 394 H424 V640 H376 V394 H326 Q304 394 304 374 Z', '#fff')
   // Side lamp visors giving an unmistakable traffic-light contour.
   for (const y of [82, 200, 318]) {
@@ -130,22 +130,14 @@ function signal(g, _t, u) {
     path(g, `M554 ${y - 34} Q524 ${y - 46} 492 ${y - 38} V${y + 24} Q524 ${y + 8} 548 ${y - 6} Z`, '#fff')
   }
   return () => {
-    // Two beats of red, red + amber, then green on the fourth beat.
-    const beat = 8 * u
     g.strokeStyle = '#ffecbaa8'
     g.lineWidth = 3
     g.strokeRect(316, 18, 168, 364)
-    for (const [y, rgb, on] of [[82, '255,103,84', beat < 3], [200, '255,205,97', beat >= 2 && beat < 3], [318, '84,240,172', beat >= 3]]) {
+    for (const [y, rgb] of [[82, '255,103,84'], [200, '255,205,97'], [318, '84,240,172']]) {
       circle(g, 400, y, 48, '#14152899')
       const glass = g.createRadialGradient(391, y - 12, 3, 400, y, 45)
-      for (const [stop, alpha] of [[0, .87], [.76, .68], [1, .14]]) glass.addColorStop(stop, 'rgba(' + rgb + ',' + alpha * (on ? 1 : .24) + ')')
+      for (const [stop, alpha] of [[0, .21], [.76, .16], [1, .034]]) glass.addColorStop(stop, 'rgba(' + rgb + ',' + alpha + ')')
       circle(g, 400, y, 43, glass)
-      if (on) {
-        const halo = g.createRadialGradient(400, y, 27, 400, y, 67)
-        halo.addColorStop(0, 'rgba(' + rgb + ',.34)')
-        halo.addColorStop(1, 'rgba(' + rgb + ',0)')
-        circle(g, 400, y, 67, halo)
-      }
     }
   }
 }
@@ -263,7 +255,8 @@ function tinted(frame, mid, light, t) {
   return plate.canvas
 }
 
-function portrait(g, frame, u, t, [mask, label, name, side, mid, light, { zoom = 1, x: dx = 0, y: dy = 0, text = 0 } = {}]) {
+export const WIPE = .15
+function portrait(g, frame, u, t, liveVillage, [mask, label, name, side, mid, light, { zoom = 1, x: dx = 0, y: dy = 0, text = 0 } = {}]) {
   stencil ??= Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }).getContext('2d')
   const sg = stencil
   sg.save()
@@ -281,7 +274,7 @@ function portrait(g, frame, u, t, [mask, label, name, side, mid, light, { zoom =
   sg.translate(-400, -250)
   // Punch the outline out of the backdrop and expose the footage behind it.
   sg.globalCompositeOperation = 'destination-out'
-  const detail = mask(sg, t, u)
+  const detail = mask(sg, t)
   sg.globalCompositeOperation = 'destination-over'
   // A zoomed stencil shows more of its field at the sides, so its footage reaches further out.
   const [wide, high] = zoom > 1 ? [1088, 612] : [952, 536]
@@ -298,10 +291,10 @@ function portrait(g, frame, u, t, [mask, label, name, side, mid, light, { zoom =
   sg.restore()
 
   // Live-shot-to-silhouette diagonal neon wipe during the opening 15% of each credit card!
-  if (u < .15 && frame) {
-    const p = ease(u / .15)
+  if (u < WIPE && frame) {
+    const p = ease(u / WIPE)
     const edge = -760 + p * 1580
-    g.drawImage(frame, -640, -360, 1280, 720)
+    if (!liveVillage) g.drawImage(frame, -640, -360, 1280, 720)
     g.save()
     g.beginPath()
     g.moveTo(-640, -360)
@@ -456,12 +449,12 @@ function geminiOverlay(g, u) {
 }
 
 export function compose(g, name, u, t, frame) {
-  if (portraits[name]) return portrait(g, frame, u, t, portraits[name])
+  if (portraits[name]) return portrait(g, frame, u, t, name === 'erik', portraits[name])
   if (frame) g.drawImage(frame, -640, -360, 1280, 720)
   if (name === 'credit') {
     g.fillStyle = '#000'
     g.fillRect(-640, -360, 1280, 720)
-    g.globalAlpha = ease(u * 5) * ease((1 - u) * 5)
+    g.globalAlpha = ease(u * 8) * ease((1 - u) * 8)
     g.font = '500 26.64px Inter'
     g.letterSpacing = '11.88px'
     g.textAlign = 'center'

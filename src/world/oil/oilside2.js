@@ -1,4 +1,4 @@
-// Sköldvik refinery from the inside: the four additional minigames (Backprovet, Rörhoppet, Lunchbiljard,
+// Sköldvik refinery from the inside: the three additional minigames (Backprovet, Lunchbiljard,
 // Truckkörkortet; rules in src/story/sidegames.js, 3D live state in src/story/sideworld2.js). Built by
 // oilside.js sideSite() when story: true. No DOM, no three.js (tests/side.test.js).
 import { NASTE_CSS } from '../refineryplan.js'
@@ -6,12 +6,11 @@ import { PAINT as C, paint } from './oilkit.js'
 import { HOUSES, LOTS, hill, lift } from './oilground.js'
 import { I, at0 } from './oilrooms.js'
 import { SHEDS, shedAt } from './oilsheds.js'
-import { WALK } from './oilunits.js'
 
 const { sin, cos, PI, hypot, max } = Math
 const CHALK = paint(0xe9e4d4, .1), DARKWOOD = paint(0x6b4a2e, .15), AMBER = paint(0xe2b526, .25)
 const RED = paint(0xc43c32, .25), BLUE = paint(0x2e6ba8, .25), GREEN = paint(0x3a8f52, .25)
-const NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }, YELLOW = { bg: '#e2b526', fg: '#16221d', glow: .4 }
+const NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }
 const ground = (x, z) => hill(x, z)
 
 // ---------- 1. Backprovet (articulated tanker reversing into lot 21) ----------
@@ -26,38 +25,7 @@ export const BACK_CONES = [
   { x: BACK_BAY.x - 1.4, z: BACK_BAY.z1 - .6 }, { x: BACK_BAY.x + 1.4, z: BACK_BAY.z1 - .6 },
 ]
 
-// ---------- 2. Rörhoppet (elevated pipe-rack parkour sprint) ----------
-// Runs north along RACK_PATHS[0] then east along RACK_PATHS[1] at height WALK above local lift(x, z).
-export const PARKOUR = [
-  { x: -88.8, z: -56, r: 2.2 },
-  { x: -88.8, z: -86, r: 2.2 },
-  { x: -88.8, z: -116, r: 2.2 },
-  { x: -88.8, z: -146, r: 2.2 },
-  { x: -88.8, z: -176, r: 2.2 },
-  { x: -88.8, z: -206, r: 2.2 },
-  { x: -88.8, z: -236.4, r: 2.4 },
-  { x: -54, z: -236.4, r: 2.2 },
-  { x: -16, z: -236.4, r: 2.2 },
-  { x: 22, z: -236.4, r: 2.2 },
-  { x: 36, z: -224.4, r: 2.4 },
-  { x: 84, z: -224.4, r: 2.4 },
-]
-// Jumpable and crouch-jumpable crossover pipe hurdles mounted across the rack walkway (all past Gate 0).
-export const HURDLES = [
-  { x: -88.8, z: -72, axis: 'x', h: .6 },
-  { x: -88.8, z: -102, axis: 'x', h: .82 },
-  { x: -88.8, z: -132, axis: 'x', h: .6 },
-  { x: -88.8, z: -162, axis: 'x', h: 1.05 },
-  { x: -88.8, z: -192, axis: 'x', h: .65 },
-  { x: -88.8, z: -222, axis: 'x', h: .82 },
-  { x: -36, z: -236.4, axis: 'z', h: .7 },
-  { x: 4, z: -236.4, axis: 'z', h: 1.05 },
-  { x: 60, z: -224.4, axis: 'z', h: .75 },
-]
-export const PARKOUR_BOARD = { x: -87.4, z: -53.2 }
-export const parkourY = ({ x, z }) => lift(x, z) + WALK
-
-// ---------- 3. Lunchbiljard (upstairs in Matsalen / Lunchgalleriet) ----------
+// ---------- 2. Lunchbiljard (upstairs in Matsalen / Lunchgalleriet) ----------
 const CANTEEN = HOUSES.canteen
 export const POOL_TABLE = {
   x: CANTEEN.x + 7.9, z: CANTEEN.z - 6, floor: at0(1),
@@ -69,7 +37,7 @@ export const POOL_AT = { x: CANTEEN.x + 6.4, z: CANTEEN.z - 6 }
 export const POOL_BOARD = { x: CANTEEN.x + 10.2, z: CANTEEN.z - 6 }
 export const poolFloorY = () => lift(CANTEEN.x, CANTEEN.z) + POOL_TABLE.floor
 
-// ---------- 4. Truckkörkortet (forklift pallet stacking inside Utrustningsförrådet) ----------
+// ---------- 3. Truckkörkortet (forklift pallet stacking inside Utrustningsförrådet) ----------
 export const FORK_STORE = SHEDS.find(s => s.i === 8)
 const toWorld = (lx, lz) => { const [x, z] = shedAt(FORK_STORE, lx, lz); return { x, z } }
 // Forklift heading convention matches oildrive.js: forward = (cos(h), -sin(h)). h = PI faces world -x (down the aisle).
@@ -130,34 +98,6 @@ function buildBackprov(s) {
   s.spot('backprov', bx, y, bz - 1.3, 'Backprovet', 2.2)
 }
 
-function buildParkour(s) {
-  s.chunk('parkour', { near: 260 })
-  const y = WALK
-  // Start sign and scoreboard frame at top of Rack 0 south landing
-  const { x: bx, z: bz } = PARKOUR_BOARD
-  for (const e of [-.85, .85]) s.bar(bx, y, bz + e, bx, y + 2.1, bz + e, .07, C.steel)
-  s.box(bx, y + .7, bz, .07, 1.3, 1.8, DARKWOOD)
-  s.sign('RÖRHOPPET', bx - .08, y + 2.2, bz, 1.8, .38, -PI / 2, { ...YELLOW, double: true })
-  s.spot('rorhopp', PARKOUR[0].x, y, PARKOUR[0].z, 'Starta Rörhoppet', 1.8)
-  // Yellow-and-black crossover pipe hurdles along the walkway
-  for (const h of HURDLES) {
-    const alongX = h.axis === 'x', w = alongX ? 1.46 : .34, d = alongX ? .34 : 1.46
-    s.box(h.x, y, h.z, w, h.h, d, C.dark)
-    // Hazard stripes on the hurdle top and faces
-    const stripes = 5
-    for (let k = 0; k < stripes; k++) {
-      const off = -.55 + k * .275
-      if (alongX) s.box(h.x + off, y + h.h - .12, h.z, .13, .13, d + .03, k % 2 ? C.black : AMBER)
-      else s.box(h.x, y + h.h - .12, h.z + off, w + .03, .13, .13, k % 2 ? C.black : AMBER)
-    }
-    s.wall(h.x, h.z, w, d, y, y + h.h)
-  }
-  // Finish banner frame at the final checkpoint
-  const fin = PARKOUR.at(-1)
-  for (const e of [-.75, .75]) s.bar(fin.x, y, fin.z + e, fin.x, y + 2.6, fin.z + e, .07, AMBER)
-  s.sign('MÅL', fin.x, y + 2.45, fin.z, 1.5, .42, -PI / 2, { ...NASTE, double: true })
-}
-
 function buildPool(s) {
   s.chunk('poolside', { near: 75 })
   const y = POOL_TABLE.floor, bx = POOL_BOARD.x, bz = POOL_BOARD.z
@@ -189,7 +129,6 @@ function buildForklift(s) {
 
 export function sideSite2(s) {
   buildBackprov(s)
-  buildParkour(s)
   buildPool(s)
   buildForklift(s)
 }

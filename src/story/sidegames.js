@@ -1,11 +1,10 @@
-// Pure rules for the four additional refinery minigames (places: world/oil/oilside2.js, 3D presentation:
-// story/sideworld2.js): Backprovet (articulated tanker reversing), Rörhoppet (pipe-rack parkour sprint),
+// Pure rules for the three additional refinery minigames (places: world/oil/oilside2.js, 3D presentation:
+// story/sideworld2.js): Backprovet (articulated tanker reversing),
 // Lunchbiljard (canteen pool table), and Truckkörkortet (warehouse forklift pallet stacking).
 // No DOM, no three.js (tests/side.test.js).
-import { BACK_BAY, BACK_CONES, BACK_START, FORK_BAYS, FORK_BOUNDS, FORK_HOME, FORK_PALLETS, PARKOUR, POOL_TABLE, parkourY } from '../world/oil/oilside2.js'
+import { BACK_BAY, BACK_CONES, BACK_START, FORK_BAYS, FORK_BOUNDS, FORK_HOME, FORK_PALLETS, POOL_TABLE } from '../world/oil/oilside2.js'
 import { behind, wrap } from '../world/oil/oilhaul.js'
 import { KINDS, outOf } from '../world/oil/oildrive.js'
-import { ground } from '../world/oil/oilground.js'
 
 const { sin, cos, abs, hypot, min, max, exp, atan2, PI } = Math
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -26,18 +25,20 @@ const CONE_R = .32
 export function createBackprov(on) {
   const _p = { x: 0, z: 0 }
   const cones = BACK_CONES.map(c => ({ x: c.x, z: c.z, down: false, dir: 0, tip: 0 }))
+  let cancelled = false
   const S = {
     on: false, t: 0, hits: 0, hold: 0, off: 0, aligned: false, cones,
     get total() { return S.t + S.hits * CONE_PENALTY },
     resetCones() { for (const c of cones) { c.down = false; c.dir = 0; c.tip = 0 } },
     start() { S.resetCones(); Object.assign(S, { on: true, t: 0, hits: 0, hold: 0, off: 0, aligned: false }); on('start') },
-    stop(why = 'av') { if (!S.on) return; S.on = false; S.hold = 0; S.aligned = false; on(why) },
+    stop(why = 'av') { if (!S.on) return; cancelled = true; S.on = false; S.hold = 0; S.aligned = false; on(why) },
     // ride: currently driven ride (oildrive.js) or null; me: walker/driver { x, z }
     step(dt, ride, me) {
       for (const c of cones) if (c.down && c.tip < 1) c.tip = min(1, c.tip + dt * 4.5)
       const truck = ride && ride.kind === 'truck' ? ride : null
       if (!S.on) {
-        if (truck && hypot(truck.x - BACK_START.x, truck.z - BACK_START.z) < BACK_START.r && abs(truck.v) > .35) S.start()
+        if (!truck || hypot(truck.x - BACK_START.x, truck.z - BACK_START.z) >= BACK_START.r) cancelled = false
+        else if (!cancelled && abs(truck.v) > .35) S.start()
         return
       }
       S.t += dt
@@ -88,48 +89,7 @@ export function createBackprov(on) {
 }
 
 // ============================================================================
-// 2. Rörhoppet — Pipe-Rack Parkour Sprint (Don't Touch the Ground)
-// ============================================================================
-export const PARKOUR_TIMES = [
-  { name: 'Siv', time: 44 },
-  { name: 'Göran', time: 56.5 },
-  { name: 'Kaj', time: 82 },
-]
-export const parkourTable = best => [...PARKOUR_TIMES, ...(best ? [{ name: 'Du', time: best, you: true }] : [])].sort((a, b) => a.time - b.time)
-
-export function createParkour(on) {
-  let at = -1, t = 0
-  const gateY = PARKOUR.map(parkourY)
-  const P = {
-    get on() { return at >= 0 },
-    get time() { return t },
-    get next() { return at < 0 ? null : at },
-    get left() { return at < 0 ? 0 : PARKOUR.length - at },
-    start() { at = 1; t = 0; on('start') },
-    stop(why = 'fall') { if (at < 0) return; at = -1; on(why) },
-    // me: { x, y, z }; riding: true if on a vehicle (must be on foot)
-    step(dt, me, riding = false) {
-      if (at < 0) {
-        if (!riding && hypot(me.x - PARKOUR[0].x, me.z - PARKOUR[0].z) < PARKOUR[0].r && abs(me.y - gateY[0]) < 2.5) P.start()
-        return
-      }
-      t += dt
-      if (riding) return P.stop('fall')
-      if (t > 300) return P.stop('sent')
-      // Falling down near ground level cancels the run (racks sit ~12.6 m above ground)
-      if (me.y < ground(me.x, me.z) + 4) return P.stop('fall')
-      const g = PARKOUR[at]
-      if (hypot(me.x - g.x, me.z - g.z) < g.r && abs(me.y - gateY[at]) < 3.2) {
-        at++
-        if (at >= PARKOUR.length) { at = -1; on('mal', t) } else on('port', t)
-      }
-    },
-  }
-  return P
-}
-
-// ============================================================================
-// 3. Lunchbiljard — Playable Pool Table in Matsalen
+// 2. Lunchbiljard — Playable Pool Table in Matsalen
 // ============================================================================
 export const POOL_SCORES = [
   { name: 'Siv', shots: 5 },
@@ -282,7 +242,7 @@ export function createPool(on) {
 }
 
 // ============================================================================
-// 4. Truckkörkortet — Forklift Pallet Stacking inside Utrustningsförrådet
+// 3. Truckkörkortet — Forklift Pallet Stacking inside Utrustningsförrådet
 // ============================================================================
 export const FORK_TIMES = [
   { name: 'Siv', time: 42 },

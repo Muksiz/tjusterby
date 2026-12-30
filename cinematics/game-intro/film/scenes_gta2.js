@@ -418,6 +418,7 @@ export function kervoPrison(scene, ctx) {
   })
 
   // Two prison guards: one patrolling along the fence walkway, one standing watch near the security gate
+  const feet = [[-.105, 0, 0], [.105, 0, 0]]
   const guardPatrol = player(scene, 0, 'suit', { glasses: false })
   dressActor(guardPatrol, { shirt: 0x1d283b, pants: 0x182030, cap: 0x1a2232, badge: true })
   const guardGate = player(scene, 3, 'suit', { glasses: false })
@@ -442,7 +443,7 @@ export function kervoPrison(scene, ctx) {
     slab(scene, wood, px, 9.1, -32, 1.8, .12, .12)
   }
 
-  const waveFlag = flagPole(scene, { x: 12.2, y: 0, z: -13.5, h: 10.5, w: 2.1, fh: 1.25 })
+  const waveFlag = flagPole(scene, { x: 12.2, y: 0, z: -13.5, h: 10.5, w: 2.34, fh: 1.43, gusts: true })
   const updateBirds = flock(scene, { count: 9, center: [4, 21, -42], spread: [34, 5, 18], color: 0x26242a, scale: .55, speed: 1.1 })
   // Boiler chimney steam rising in the golden evening air
   const steam = range(18, () => mist(scene, 0xffe4c4, -28.5, 17.6, -23, 2.2, 2.2, .32))
@@ -495,13 +496,28 @@ export function kervoPrison(scene, ctx) {
       }
     })
 
-    // Patrolling guard walks calmly from right to left along the fence walkway
-    const gx = mix(2.2, -3.4, u)
+    // Moonwalk left while facing right. The flat shoe slides back under
+    // the body while the other pivots on its planted toe for one beat.
+    const steps = 5 * u + .25, length = .56, hip = .957
+    const ankle = .091, toe = .176 // Sole depth and toe reach in tailor.js.
+    for (let i = 0; i < 2; i++) {
+      const phase = (steps + i) % 2, support = phase < 1
+      const lift = support ? .86 * sin(PI * phase) ** 2 : 0
+      const foot = feet[i]
+      foot[1] = .02 - hip + ankle * cos(lift) + toe * sin(lift)
+      foot[2] = length * (.5 - Math.abs(phase - 1)) + ankle * sin(lift) + toe * (1 - cos(lift))
+      guardPatrol.legs[i].end.rotation.x = lift
+    }
     guardPatrol.pose(t, {
-      at: [gx, .96, -8.3],
-      turn: -PI / 2,
-      stride: sin(t * 4.6) * .75,
-      yaw: -.35 + .2 * sin(t * 1.5),
+      at: [-.2 - length * steps, hip, -8.3],
+      feet,
+      turn: PI / 2,
+      stride: .38 * cos(PI * steps),
+      twist: .075 * cos(PI * steps),
+      sway: .055 * sin(PI * steps),
+      lean: .13,
+      pitch: .12,
+      yaw: .18 + .12 * sin(t * 1.5),
     })
     guardGate.pose(t, {
       at: [6.8, .96, -7.8],
