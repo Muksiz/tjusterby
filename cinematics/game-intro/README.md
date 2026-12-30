@@ -50,8 +50,8 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   1.25 times the output dimensions to smooth fine moving edges before the compositor draws the credits.
 - `film/cast.js` brings back Bensa from *Bensas dag* (with backlit gauges and a night refinery vista) and the abyss and
   award trophy from *Under raffinaderiet*. Both auditorium shots share a stage, lectern, curtains and projection screen.
-  In `film/council.js` and `film/family.js` a single camera move follows the 103 € note from the leader's
-  gloved hands toward the lens. `film/supper.js` sets out the lobster and silverware for a diner on the far side of the table.
+  In `film/council.js` and `film/family.js` the three figures keep their hands inside joined sleeves.
+  The leader brings the 103 € note toward the lens on a brass-edged tray. `film/supper.js` sets out the lobster and silverware for a diner on the far side of the table.
   After dinner, anonymous cult members turn in the auditorium as
   the camera comes down the aisle. It cuts to *Årets företagare* before the camera would swing round to face them.
   `film/cast.js` supplies the robed audience to `aulan`. Trailer 2 keeps its original workers.
@@ -69,8 +69,9 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   Sköldvik across the strait in clear daylight. `film/home.js` films the player's own home (`src/world/home/homeworld.js`, with
   `dogSleep: true`) at sunrise for `homeDawn`. `main.js` builds each guest world for its shot only and disposes of it
   afterwards.
-- For Eagle S, `main.js` loads Nightfall with a lowered shoreline, tracks up from the bow and renders its `plant` camera range directly
-  from `../nightfall/plan.js`. It releases the refinery after Jani's credit. The intro uses its own sound mix.
+- For Eagle S, `eagleSkoldvik` in `../trailer/reels/roads.js` uses the trailer's low side view of the passing ship
+  with the game's tank farm and stacks on the far shore (`../trailer/art/skoldvik.js`). On the cut to the aerial,
+  `main.js` loads Nightfall and renders its `plant` camera range from `../nightfall/plan.js`. It releases the refinery after Jani's credit. The intro uses its own sound mix.
 - `film/mix.js` and `film/vehiclesound.js` mix the winter diesel, the local Journey recording (or `film/negative.mp3`),
   and subtle background engine audio reused from `public/audio/` (Supra exterior bank with shift pops, Volvo D24 van/truck
   diesel, BMW M5 V8) plus synthesised hatch, train, twin-prop and jet takeoff cues.

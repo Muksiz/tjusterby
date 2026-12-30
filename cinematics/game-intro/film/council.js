@@ -204,7 +204,7 @@ export function townHall(p, ctx) {
     dinner.visible = id === 'dinner'
     paper.visible = id === 'offer'
     lights.forEach(c => c.burn(t))
-    candleLights.forEach((l, i) => { l.intensity = 1.65 + .35 * sin(t * 11 + i * 2.4) + .18 * cos(t * 19 + i) })
+    candleLights.forEach((l, i) => { l.intensity = (dinner.visible ? 1.65 : .68) * (1 + .19 * sin(t * 11 + i * 2.4) + .09 * cos(t * 19 + i)) })
     dust(t)
     handoff(cam, id, u)
     if (dinner.visible) {
