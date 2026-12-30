@@ -789,11 +789,11 @@ export function createFirstPerson(o) {
     return left === right ? car.lean < 0 ? -1 : 1 : left ? 1 : -1
   }
   function saddle(dt) {
-    if (keys.jump) input.f = car.v > .15 ? -1 : 0
+    if (input.handbrake) input.f = car.v > .15 ? -1 : 0
     if (falling(car)) input.f = input.s = 0
     pedal = input.f
-    stepWheelie(car, input.handbrake, input.f < 0, dt, fallSide, _land)
-    input.handbrake = false
+    stepWheelie(car, input.clutch, input.f < 0, dt, fallSide, _land)
+    input.handbrake = input.clutch = false
     if (_land.fell) { car.v *= .3; o.hooks.onImpact?.({ speed: 14, severity: .12, fatal: false }) }
   }
 
@@ -834,7 +834,8 @@ export function createFirstPerson(o) {
       euler.set(me.pitch, me.yaw, 0)
       camera.quaternion.setFromEuler(euler)
     } else if (mode === 'drive') {
-      input.handbrake = keys.fast
+      // (Space the handbrake, Shift the clutch: on the bicycle the brakes and the wheelie, saddle())
+      input.handbrake = keys.jump; input.clutch = keys.fast
       if (carSpec(car).leans) saddle(dt)
       if (recovering || (carMove.dir === 'in' && !carMove.now.inside)) input.f = input.s = 0
       env.wet = o.weather.wet

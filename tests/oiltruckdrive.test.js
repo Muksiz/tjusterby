@@ -55,7 +55,7 @@ describe('at the wheel', () => {
     const van = run('van'), truck = run('truck')
     expect(truck.v).toBeLessThan(van.v * .6); expect(truck.v).toBeGreaterThan(4); expect(truck.stop).toBeGreaterThan(van.stop * 1.4); expect(truck.turn).toBeGreaterThan(van.turn * 1.3)
   })
-  test('it gets up to speed through its gears, revving like a truck, and Shift is its handbrake', () => {
+  test('it gets up to speed through its gears, revving like a truck, and Space is its handbrake', () => {
     // (the avenue, over and over, with nothing on it)
     const R = make({ env: { ...env, pushWide: (x, z, a, b, o) => { o.x = x; o.z = z; return o }, floorAt: () => 0, ground: () => 0 }, indoors: () => false }), q = at(R, -140, Z0, 0), gears = new Set()
     let top = 0, low = 1e9
@@ -64,7 +64,7 @@ describe('at the wheel', () => {
     expect(low).toBeGreaterThan(500); expect(top).toBeLessThan(2000)
     // (heard as the recording at twice its revs, played at half its pace)
     const m = motorOf(q, true); expect(m.rpm * m.pitch).toBeCloseTo(revsOf(q), 6); expect(m.outside).toBe(true)
-    go(R, { f: 1, run: true }, 7); expect(q.v).toBeLessThan(.2); expect(q.brake).toBe(true)
+    go(R, { f: 1, jump: true }, 7); expect(q.v).toBeLessThan(.2); expect(q.brake).toBe(true)
   })
   test('the trailer comes after it and cuts the corner, and straightens out behind it', () => {
     const R = make(), q = at(R, -150, Z0, 0), p = { x: 0, z: 0 }

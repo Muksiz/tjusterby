@@ -623,7 +623,7 @@ export function carAccel(f, v, pedal = 1, spec = CAR) {
 const surfaceGrip = surface => surface === 'asphalt' ? 1 : surface === 'gravel' ? .78 : .66
 const leftTyre = { surface: 'asphalt' }, rightTyre = { surface: 'asphalt' }
 
-// one frame: input { f (W 1, S -1), brake (S held as well as W), s (A -1, D 1: the walker's sign, right positive) }. Returns whether it hit something
+// one frame: input { f (W 1, S -1), brake (S held as well as W), handbrake, clutch (held down), s (A -1, D 1: the walker's sign, right positive) }. Returns whether it hit something
 // (at speed in several short steps, so a thin wall is never jumped over between two frames)
 export function driveStep(car, input, dt, env) {
   car.impact = null
@@ -756,7 +756,8 @@ function driveLimit(car, demand, kmh, dt, C, launch, least = 0) {
   const target = Math.max(least, freedom * Math.min(1, excess / (threshold * (C.awd ? .44 : .36))))
   if (target > .1 && car.spin < .01) car.chirp = .12
   else car.chirp = Math.max(0, car.chirp - dt)
-  car.spin += clamp(target - car.spin, -dt * 6, dt * 3)
+  // (a clutch let up breaks them loose at once)
+  car.spin += clamp(target - car.spin, -dt * 6, dt * (b.dump > .1 ? 16 : 3))
   b.cut = excess ? (1 - freedom) * excess / demand : 0
   return budget * (1 - (.32 + .32 * car.winter) * car.spin)
 }
@@ -782,7 +783,8 @@ function moveStep(car, input, dt, env) {
   // still and a slide kept alive while it slows; with stability control on the brakes win. wild: the rear wheels spin or slide on the
   // gas; spun: they do while the car goes backwards, after half a turn
   const both = !crashed && fIn > 0 && !!input.brake && !C.rolls, free = !!b.dsc && !C.rolls
-  const wild = free && fIn > 0 && (both || Math.abs(car.slip) > .14), spun = free && fIn > 0 && v < -1.5
+  b.clutch = !crashed && !!input.clutch && !C.rolls
+  const wild = free && fIn > 0 && (both || b.dump > .1 || Math.abs(car.slip) > .14), spun = free && fIn > 0 && v < -1.5
   // Actual road speed drives shift decisions even when the tyres are spinning (in a slide on the gas it may change down).
   b.corner = wild ? .3 : corner
   boxStep(b, spun ? 0 : v * KMH, pedal, dt, hand, wheelSlipKmh(car) * (both && kmh < 30 ? 1.9 : 1), wild || spun)
@@ -794,7 +796,7 @@ function moveStep(car, input, dt, env) {
   const dmgPull = !crashed && car.damage.total > .35 ? 1 - .25 * (car.damage.total - .35) : 1
   const demand = crashed ? 0 : carAccel(pedal, spun ? 0 : v, b.drive * launch * dmgPull, C)
   const braking = both ? v > 0 : pedal * v < 0 && !spun
-  const traction = driveLimit(car, !braking && !hand ? demand : 0, kmh, dt, C, launch, hand ? 0 : spun ? 1 : both && free ? clamp(1.5 - kmh / 110, 0, 1) * b.pedal : 0)
+  const traction = driveLimit(car, !braking && !hand ? demand : 0, kmh, dt, C, launch, hand ? 0 : spun ? 1 : both && free ? clamp(1.5 - kmh / 110, 0, 1) * b.pedal : free && fIn > 0 ? b.dump : 0)
   // Fit average braking to measured stops (Car and Driver 70 & 100 mph).
   // Hold the fitted force beyond the measured range.
   const brake = C.brake - C.brakeFade * Math.min(45, Math.abs(v) * KMH / 3.6) ** 2 * 3.6 / KMH
@@ -822,7 +824,7 @@ function moveStep(car, input, dt, env) {
   if (both) v = Math.max(0, v + a * dt)
   else if (a || (!hand && pedal > 0)) v += a * dt
   else {
-    const engineBrake = !crashed && !hand && v > 0 && b.gear > 0 ? .8 * b.rpm / D.redline / Math.sqrt(b.gear) : 0
+    const engineBrake = !crashed && !hand && !b.clutch && v > 0 && b.gear > 0 ? .8 * b.rpm / D.redline / Math.sqrt(b.gear) : 0
     const slow = (C.coast * (crashed ? 2.6 : .55) + b.regen + engineBrake + C.drag * v * v + (hand ? 2.8 * car.grip : 0)) * dt
     v = Math.abs(v) <= slow ? 0 : v - Math.sign(v) * slow
   }
@@ -843,7 +845,7 @@ function moveStep(car, input, dt, env) {
   car.v = v
   // (a burnout standing still: the tail swings round the front wheels, the way they are turned)
   const pinned = both && free && Math.abs(v) < .7
-  const side = pinned ? 0 : tyreStep(car, C, dt, { grip: crashed ? grip * .5 : grip, a: braking || pedal * v > 0 ? a : 0, hand, spin: car.spin, dsc: !b.dsc, front: frontBite, loose: car.loose, knock: yaw, gain: !braking && !hand ? a * dt : 0, push: fIn > 0 && !hand && !crashed ? carAccel(1, Math.max(0, v), b.drive, C) * (both ? .55 : 1) : 0 })
+  const side = pinned ? 0 : tyreStep(car, C, dt, { grip: crashed ? grip * .5 : grip, a: braking || pedal * v > 0 ? a : 0, hand, spin: car.spin, dsc: !b.dsc, front: frontBite, snap: b.dsc ? b.dump : 0, loose: car.loose, knock: yaw, gain: !braking && !hand ? a * dt : 0, push: fIn > 0 && !hand && !crashed ? carAccel(1, Math.max(0, v), b.drive, C) * (both ? .55 : 1) : 0 })
   v = car.v
   if (pinned) { v = car.v = car.beta = car.slip = 0; car.turning += (-sIn * 1.5 * car.spin - car.turning) * (1 - Math.exp(-dt * 2.5)) }
   car.latG += ((crashed ? 0 : side) - car.latG) * (1 - Math.exp(-dt * 8))

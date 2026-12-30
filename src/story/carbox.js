@@ -15,6 +15,7 @@ export function carKeys(kind = CAR, touch = false) {
         [['Gas'], 'Gasa'],
         [['Broms'], 'Bromsa och backa'],
         [['Handbroms'], 'Handbroms'],
+        [['Koppling'], 'Trampa ner, gasa och släpp: bakhjulen släpper'],
         [['Handbroms', 'Gas'], 'Snabbstart: håll båda när bilen står still och släpp sedan handbromsen'],
       ]],
       ['Övrigt', [
@@ -31,9 +32,11 @@ export function carKeys(kind = CAR, touch = false) {
         [['W', '↑'], 'Gasa'],
         [['S', '↓'], 'Bromsa och backa'],
         [['A', 'D', '←', '→'], 'Styr'],
-        [['Shift'], 'Handbroms'],
+        [['Mellanslag'], 'Handbroms'],
+        [['Shift'], 'Koppling: håll ner, gasa och släpp, så släpper bakhjulen'],
         [['V'], `Antisladd (${supra ? 'VSC' : 'DSC'}) av och på`],
-        [['Shift', 'W'], 'Snabbstart: håll båda när bilen står still och släpp sedan Shift'],
+        [['W', 'S'], 'Gas och broms samtidigt: bränn gummi (med antisladden av)'],
+        [['Mellanslag', 'W'], 'Snabbstart: håll båda när bilen står still och släpp sedan mellanslag'],
       ]],
       ['Växellåda', [
         [['R'], 'Automat eller manuell'],

@@ -35,8 +35,9 @@ export const castor = slip => { const s = Math.abs(slip); return s < .1 ? 0 : -M
 // hand: the rear wheels locked. spin: 0 to 1, how much the driven wheels spin. dsc: whether stability control helps.
 // front: how much better than usual the front tyres bite. loose: 0 asphalt, 1 snow or gravel. knock: turning from outside.
 // push: what the engine would give the rear wheels if they held (units/s²), for when they slide.
+// snap: the clutch let up on an engine at full revs, 0 to 1: the rear tyres torn loose for a moment.
 // gain: the speed the engine has just given it (in car.v already, but it is given along the nose, not the way it slides)
-export function tyreStep(car, C, dt, { grip, a = 0, hand = false, spin = 0, dsc = true, front = 1, loose = 0, knock = 0, gain = 0, push = 0 }) {
+export function tyreStep(car, C, dt, { grip, a = 0, hand = false, spin = 0, dsc = true, front = 1, loose = 0, knock = 0, gain = 0, push = 0, snap = 0 }) {
   const lf = C.wheels[0], lb = -C.wheels[1], L = lf + lb, k2 = lf * lb * 1.35
   const peak = TYRE.peak[0] + (TYRE.peak[1] - TYRE.peak[0]) * loose, left = TYRE.left[0] + (TYRE.left[1] - TYRE.left[0]) * loose
   const move = clamp(car.gSmooth * SHIFT, -.24, .12), Nf = lb / L - move, Nr = lf / L + move
@@ -60,7 +61,7 @@ export function tyreStep(car, C, dt, { grip, a = 0, hand = false, spin = 0, dsc 
       Fr = -F * yr / q; Fx = -F * u / q
     } else {
       const held = Math.sqrt(Math.max(.25, 1 - (pullR / (grip * Nr)) ** 2)), turning = Math.abs(yr) / Math.hypot(yr, SPIN * spin + .01)
-      Fr = -grip * Nr * (C.rear ?? 1) * bite(ar, peak, left) * (held + (Math.max(.4, turning) - held) * spin * (C.awd ? .8 : 1))
+      Fr = -grip * Nr * (C.rear ?? 1) * bite(ar, peak, left) * (held + (Math.max(.4, turning) - held) * spin * (C.awd ? .8 : 1)) * (1 - .3 * snap)
       // (spinning in a slide they still push: along the nose, with what the slide leaves of them. The straight run's pull, a, is
       // what the car's times are fitted to; this takes over from it as the tail goes out)
       const wild = smooth(.1, .32, Math.abs(ar)) * (dsc ? 0 : 1)

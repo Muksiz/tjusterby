@@ -257,8 +257,8 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
         q.glide = { dx: way.ux * d, dz: way.uz * d, left: secs }
       }
     },
-    // one frame of the one that is ridden. input: { f, s, run, jump, pull: what else turns the wheel, as s (a cat) }: Shift (run) is a van's and a truck's handbrake, as in the
-    // player's own car; on a bicycle it lifts the front wheel (oilwheelie.js), and Space (jump) brakes. Returns { hit: how hard it struck,
+    // one frame of the one that is ridden. input: { f, s, run, jump, pull: what else turns the wheel, as s (a cat) }: Space (jump) is a van's and a truck's handbrake, as in the
+    // player's own car, and brakes a bicycle; Shift (run) lifts that one's front wheel (oilwheelie.js). Returns { hit: how hard it struck,
     // gate: true at the way out, folds: true where a truck backs its trailer so far round that it goes no further, land: how hard a lifted front wheel came down, fell: true as the bicycle falls over }
     drive(input, dt) {
       const q = rides.on, K = q.K, van = q.kind !== 'bike', H = K.H, event = { hit: 0, gate: false, land: 0, fell: false }, down = !van && falling(q)
@@ -268,7 +268,7 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
       dt = Math.min(dt, .1)
       const f = down ? 0 : input.f || 0, off = pave(q.x, q.z) > .6 && Math.abs(q.y - env.ground(q.x, q.z)) < .3, slope = Math.sin(q.pitch)
       const top = K.top * (off ? K.rough : 1) * (van || slope <= 0 ? 1 : clamp(1 - slope * 3.4, .3, 1)), v0 = q.v
-      const stop = (van ? input.run : input.jump) ? K.brake * (van ? .85 : 1) : 0, slide = down ? 7 : stop
+      const stop = input.jump ? K.brake * (van ? .85 : 1) : 0, slide = down ? 7 : stop
       let a = 0
       // (a truck pulls nothing while it changes gear)
       if (f > 0) a = q.v < -.2 ? K.brake : q.v < top ? K.power * (1 - .72 * clamp(q.v / top, 0, 1)) * (H ? 1 - q.slack : 1) : -2.2

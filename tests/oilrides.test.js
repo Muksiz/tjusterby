@@ -80,11 +80,11 @@ describe('at the wheel', () => {
     go(R, { f: -1 }, 1.5)
     expect(q.v).toBeLessThan(-1)
   })
-  test('Shift is a van\'s handbrake, also against the throttle; Space does nothing in it', () => {
+  test('Space is a van\'s handbrake, also against the throttle; Shift does nothing in it', () => {
     const R = createRides({ env }), q = van(R, -140, Z0, 0)
     go(R, { f: 1 }, 2); const v = q.v
-    go(R, { f: 0, jump: true }, .1); expect(q.v).toBeGreaterThan(v - .5); expect(q.brake).toBe(false)
-    go(R, { f: 1, run: true }, 2); expect(q.v).toBeLessThan(.2); expect(q.brake).toBe(true)
+    go(R, { f: 0, run: true }, .1); expect(q.v).toBeGreaterThan(v - .5); expect(q.brake).toBe(false)
+    go(R, { f: 1, jump: true }, 2); expect(q.v).toBeLessThan(.2); expect(q.brake).toBe(true)
     const b = bike(R, -140, Z0, 0)
     go(R, { f: 1 }, 3); go(R, { jump: true }, 2); expect(b.v).toBeLessThan(.2)
   })

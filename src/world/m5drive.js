@@ -213,7 +213,7 @@ export const createBox = (rnd = Math.random, spec = 'm5') => {
     gear: 1, age: 1, rpm: S.idle, pedal: 0, load: 0, drive: 0, steadyDrive: 0, launch: false,
     duration: 0, fromRpm: S.idle, down: false, shiftLoad: 0, torque: 1, blip: 0,
     heat: .25, history: 0, gas: false, overrun: 0, wait: 0, cluster: 0, fuel: 0,
-    limT: 0, limPopWait: 0,
+    limT: 0, limPopWait: 0, clutch: false, dump: 0,
     bangs: 0, bangAge: 1, intensity: 0, thump: false, rnd,
     lights: false, honks: 0,
   }
@@ -293,7 +293,14 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0, eage
   const staging = S.launch > 0 && handbrake && kmh >= 0 && kmh < .5 && demand > .9 && b.gear === 1
   // Rate-limit the first part of a keyboard start, easing into full power.
   // (eager: the wheels spin already, in a slide or a burnout: the whole of the pedal at once)
-  const slow = !back && !staging && !eager && demand > .5 ? unit(1 - kmh / 40) : 0
+  // The clutch (b.clutch, held down by whoever drives): nothing reaches the wheels and the engine turns as it likes. Let up with the
+  // engine faster than the gearbox, all it has turned itself up to goes into the wheels at once: b.dump, 0 to 1, a moment long
+  const open = b.clutch && !S.direct, road = rpmAt(kmh, b.gear || 1, S)
+  if (b.wasOpen && !open) b.dump = Math.max(b.dump, unit((b.rpm - Math.max(road, S.idle * 1.3)) / (S.redline * .32)) * (back ? 0 : 1))
+  else b.dump = open || b.dump < .02 ? 0 : b.dump * Math.exp(-dt / .38)
+  b.wasOpen = open
+  const slow = !back && !staging && !eager && !open && demand > .5 ? unit(1 - kmh / 40) : 0
+  const was = b.rpm
   const step = (demand - b.pedal) * (1 - Math.exp(-dt / (demand > b.pedal ? .145 : .06)))
   b.pedal += Math.min(step, dt * (S.rise + (1 - slow) ** 2 * 6))
   b.kick = demand > .76 ? b.kick + dt : 0
@@ -328,7 +335,7 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0, eage
     } else if (g > 1 && rpm < S.idle * .92 && b.age >= Math.max(S.settle, b.duration) && !(g === 2 && demand > 0)) {
       shift(b, S, g - 1)
     }
-  } else if (b.age >= Math.max(S.settle, b.duration)) {
+  } else if (!open && b.age >= Math.max(S.settle, b.duration)) {
     const g = b.gear, rpm = rpmAt(kmh, g, S)
     const up = S.shiftBase + (S.shiftUp - S.shiftBase) * Math.max(demand, b.pedal)
     const down = f < 0 ? S.downBrake : demand > .76 ? S.idle : S.downIdle
@@ -375,6 +382,7 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0, eage
     b.limT = 0
     b.limPopWait = Math.max(0, b.limPopWait - dt)
   }
+  const off = handbrake || open
   const limiter = b.gear > 0 ? unit((S.redline - rpm) / 80) : 1
   if (S.hybrid) {
     const iceW = .78 * iceTorque(effRpm, S) / S.rpmBase
@@ -384,14 +392,14 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0, eage
     const assist = unit((b.charge - .02) / .03)
     const motor = b.pedal * motShare * assist * gearEff * limiter
     const engine = b.pedal * iceShare * (.72 + .28 * b.boost) * gearEff * limiter
-    b.motor = handbrake || !demand ? 0 : motor
-    b.drive = handbrake || !demand ? 0 : engine * b.torque + motor
-    b.steadyDrive = handbrake || !demand ? 0 : engine + motor
+    b.motor = off || !demand ? 0 : motor
+    b.drive = off || !demand ? 0 : engine * b.torque + motor
+    b.steadyDrive = off || !demand ? 0 : engine + motor
   } else {
     b.motor = 0
     const engine = b.pedal * (.66 + .34 * b.boost) * gearEff * limiter
-    b.drive = handbrake || !demand ? 0 : engine * b.torque
-    b.steadyDrive = handbrake || !demand ? 0 : engine
+    b.drive = off || !demand ? 0 : engine * b.torque
+    b.steadyDrive = off || !demand ? 0 : engine
   }
   const limLoad = onLimiter ? (.3 + .65 * (.5 + .5 * limWave)) : 1
   b.load = unit(b.pedal * b.torque * limLoad + b.blip)
@@ -406,6 +414,13 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0, eage
     const tau = onLimiter ? .012 : staging ? .17 : kmh < 14 ? .11 : .04
     b.rpm += (coupled - b.rpm) * (1 - Math.exp(-dt / tau))
   }
+  if (open) {
+    // (freely up against its limiter, where the fuel is cut and it falls back a little; down slower than up)
+    const free = S.idle + b.pedal * (S.redline * 1.06 - S.idle)
+    b.rpm = was + (free - was) * (1 - Math.exp(-dt / (free > was ? .2 : .42)))
+    if (b.rpm > S.redline - 40) b.rpm = S.redline - 380
+    b.load = unit(b.pedal * .55 + b.blip)
+  } else if (b.dump) b.rpm = was + (b.rpm - was) * (1 - Math.exp(-dt / .09))
   b.rpm = Math.max(S.idle, Math.min(S.redline, b.rpm))
   if (b.rpm < S.idle + .5) b.rpm = S.idle
   exhaust(b, S, !back && demand > 0, kmh, dt)

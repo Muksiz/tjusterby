@@ -97,3 +97,23 @@ describe('on the gas', () => {
     expect(c.v).toBeLessThan(v); expect(c.slip).toBeGreaterThan(.12)
   })
 })
+
+describe('the clutch', () => {
+  test('held down the engine revs by itself and the car only rolls; let up it goes, the wheels spinning', () => {
+    for (const kind of ['m5', 'supra']) {
+      const c = drive(car(kind, 0, 1), 1, () => ({ f: 1, clutch: true }))
+      expect(c.v).toBe(0); expect(c.spin).toBe(0); expect(c.box.rpm).toBeGreaterThan(6000)
+      let spin = 0; drive(c, .4, () => ({ f: 1 }), {}, () => { spin = Math.max(spin, c.spin) })
+      expect(spin).toBeGreaterThan(.6); expect(c.v).toBeGreaterThan(.5)
+      expect(drive(car(kind, 80, 1), 1, () => ({ f: 1, clutch: true })).v * KMH).toBeLessThan(80)
+    }
+  })
+  test('a kick of it in a bend breaks the tail loose where the gas alone does not, and stability control stops that', () => {
+    const tail = (kind, dsc, kick) => { let m = 0; const c = car(kind, 100, dsc); c.box.gear = 4; drive(c, 2, t => ({ f: t < 1 ? .35 : 1, s: -1, clutch: kick && t > 1 && t < 1.25 }), {}, () => { m = Math.max(m, c.slip) }); return m }
+    for (const kind of ['m5', 'supra']) {
+      expect(tail(kind, 1, false)).toBeLessThan(.12)
+      expect(tail(kind, 1, true)).toBeGreaterThan(.25)
+      expect(tail(kind, 0, true)).toBeLessThan(.15)
+    }
+  })
+})

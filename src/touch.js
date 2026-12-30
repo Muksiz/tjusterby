@@ -56,7 +56,7 @@ const PEDALS = [['brake', 'KeyS', 'Broms'], ['gas', 'KeyW', 'Gas']]
 const MODES = {
   walk: { stick: 'Gå', buttons: [['crouch', 'KeyC', 'Ducka'], USE, ['jump', 'Space', 'Hoppa']] },
   camera: { stick: 'Gå', buttons: [ZOOM, ['crouch', 'KeyC', 'Ducka'], USE, ['jump', 'Space', 'Hoppa']] },
-  drive: { stick: 'Styr', steer: true, buttons: [VIEW, ['handbrake', 'ShiftLeft', 'Hand\u00adbroms'], ...PEDALS] },
+  drive: { stick: 'Styr', steer: true, buttons: [VIEW, ['clutch', 'ShiftLeft', 'Kopp\u00adling'], ['handbrake', 'Space', 'Hand\u00adbroms'], ...PEDALS] },
   van: { stick: 'Styr', steer: true, buttons: [VIEW, ['lights', 'KeyE', 'Ljus'], ...PEDALS] },
   ride: { stick: 'Styr', steer: true, buttons: [['lights', 'KeyE', 'Ljus'], ...PEDALS] },
   above: { buttons: [] },
