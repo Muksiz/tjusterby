@@ -75,20 +75,25 @@ const blind = finish(0xcfc5ae, 0.9),
   checked = finish(0x8a3f38, 0.95),
   lace = finish(0xe9e4d8, 0.95),
   china = finish(0x47688a, 0.4)
-function pane(p, x, y, z, on = false, w = 1.35, h = 1.25, style = 0) {
+function pane(p, x, y, z, on = false, w = 1.35, h = 1.25, design = 0) {
   const q = node(p, x, y, z),
-    side = style % 2 ? -1 : 1
+    style = design % 6, variant = Math.floor(design / 6),
+    side = (style + variant) % 2 ? -1 : 1
+  const rand = rng(design * 731 + 17)
+  const divider = side * w * (.12 + .18 * rand())
   slab(q, trim, 0, 0, 0, w + 0.2, h + 0.2, 0.06)
   slab(q, on ? warm : dark, 0, 0, 0.025, w, h, 0.03).name = 'window'
-  slab(q, trim, side * w * 0.2, 0, 0.045, 0.06, h, 0.03)
+  slab(q, trim, divider, 0, 0.045, 0.06, h, 0.03)
   slab(q, trim, 0, -h / 2 - 0.12, 0.06, w + 0.26, 0.04, 0.16)
-  if (style !== 2) slab(q, trim, -side * w * 0.15, h * 0.18, 0.044, w * 0.7, 0.04, 0.02)
+  if (style !== 2) slab(q, trim, (divider - side * w / 2) / 2, h * (.02 + .27 * rand()), .044, w / 2 + Math.abs(divider), .04, .02)
+  if (variant % 3 === 1) slab(q, trim, -divider, 0, .046, .044, h, .024)
   slab(q, trim, 0, h / 2 + 0.14, 0.05, w + 0.34, 0.07, 0.1)
   q.name = 'pane'
   q.userData.bare = q.children.length
   if (w <= 0.8) return q
-  const cloth = on ? curtainLit : [curtain, lace, blind, checked, curtain, lace][style]
+  const cloth = on ? curtainLit : [curtain, lace, blind, checked, curtain, lace][(style + variant) % 6]
   const drape = (s, folds) => {
+    folds += Math.floor(rand() * 4)
     for (let k = 0; k < folds; k++)
       slab(q, cloth, s * (w / 2 - 0.05 - k * 0.055), Math.min(k, 3) * 0.05, 0.042 + (k % 2) * 0.004, 0.05, h - 0.04 - Math.min(k, 3) * 0.11, 0.012)
   }
@@ -108,9 +113,10 @@ function pane(p, x, y, z, on = false, w = 1.35, h = 1.25, style = 0) {
     for (let k = 0; k < 14; k++) slab(q, cloth, ((k + 0.5) / 14 - 0.5) * (w - 0.04), -h * 0.24, 0.042 + (k % 2) * 0.005, w / 15, h * 0.5, 0.012)
     slab(q, cloth, 0, h / 2 - 0.07, 0.047, w - 0.04, 0.1, 0.012)
   } else if (style === 2) {
-    // a blind drawn a good way down
-    slab(q, cloth, 0, h * 0.22, 0.042, w - 0.04, h * 0.54, 0.01)
-    slab(q, trim, 0, -h * 0.055, 0.05, w - 0.04, 0.03, 0.02)
+    // A blind at a different height in each room.
+    const drop = .26 + rand() * .52
+    slab(q, cloth, 0, h * (1 - drop) / 2, 0.042, w - 0.04, h * drop, 0.01)
+    slab(q, trim, 0, h * (.5 - drop), 0.05, w - 0.04, 0.03, 0.02)
   } else if (style === 3) {
     // a heavy curtain pulled to one side and a lamp
     drape(1, 9)
@@ -183,7 +189,7 @@ export function chimney(p, x, y, z, h = 1.5) {
 }
 
 // The frontmannahus: nearly square, one and a half storeys, entrance porch on the long side.
-export function house(p, x, z, i = 0, on = false) {
+export function house(p, x, z, i = 0, on = false, plot = i) {
   const h = node(p, x, 0, z)
   const w = 7.2,
     d = 8,
@@ -200,20 +206,21 @@ export function house(p, x, z, i = 0, on = false) {
   fittings(h, w, d, eave, rise)
   chimney(h, 0.2, eave + rise - 0.6, -0.5)
   // no two windows on a wall alike, nor the same wall on the house next door
-  const style = (k) => (i * 2 + k) % 6
+  let room = 0
+  const style = () => plot * 13 + room++
   for (const f of [-1, 1]) {
     const end = node(h)
     end.rotation.y = f > 0 ? 0 : PI
-    for (const s of [-1, 1]) pane(end, s * 1.75, 2.15, d / 2 + 0.03, on && s === 1 && f === 1, 1.35, 1.25, style(f + s + 2))
-    pane(end, 0, 5, d / 2 + 0.03, on && f === 1, 1.2, 1.15, style(f + 2))
-    pane(end, -1.7, 0.42, d / 2, false, 0.6, 0.26)
+    for (const s of [-1, 1]) pane(end, s * 1.75, 2.15, d / 2 + 0.03, on && s === 1 && f === 1, 1.35, 1.25, style())
+    pane(end, 0, 5, d / 2 + 0.03, on && f === 1, 1.2, 1.15, style())
+    pane(end, -1.7, 0.42, d / 2, false, 0.6, 0.26, style())
     slab(end, trim, 0, eave - 0.02, d / 2 + 0.03, w, 0.1, 0.04)
   }
   for (const s of [-1, 1]) {
     const side = node(h, s * (w / 2 + 0.03), 0, 0)
     side.rotation.y = (s * PI) / 2
-    pane(side, s > 0 ? -2.3 : 1.9, 2.15, 0, on && s > 0, 1.35, 1.25, style(s + 4))
-    pane(side, s > 0 ? 2.6 : -1.6, 2.15, 0, false, 1.35, 1.25, style(s + 2))
+    pane(side, s > 0 ? -2.3 : 1.9, 2.15, 0, on && s > 0, 1.35, 1.25, style())
+    pane(side, s > 0 ? 2.6 : -1.6, 2.15, 0, false, 1.35, 1.25, style())
   }
   // the porch: half glazed, with its own small roof and two concrete steps
   const porch = node(h, w / 2 + 0.95, 0, 0.35)

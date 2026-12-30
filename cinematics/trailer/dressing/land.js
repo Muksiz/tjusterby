@@ -43,6 +43,7 @@ import {
   form,
   lit,
   finish,
+  bitmap,
   surfaceMat,
   instances,
   mist,
@@ -379,24 +380,27 @@ function snigel(p) {
 }
 
 function googol(p, env) {
-  // the company's approach: signs, a visitors' car park and the elk warning
+  // the company's approach: signs, a visitors' car park and a priority road sign
   const sign = node(p, -14, 0, -9)
   for (const s of [-1.6, 1.6]) drum(sign, steel, s, 1, 0, 0.07, 2)
   slab(sign, 0xf1f2ee, 0, 2.3, 0, 4.2, 1.3, 0.1, 0.03)
   type(sign, 'GOOGOL DATACENTER', 3.9, 0.55, 0, 2.55, 0.06, '#1a73e8', '#f1f2ee')
   type(sign, 'Obehöriga äga ej tillträde', 3.6, 0.42, 0, 1.98, 0.06, '#3a3d40', '#f1f2ee')
-  const warn = node(p, 34, 0, -5.6)
-  drum(warn, steel, 0, 0.9, 0, 0.05, 1.8)
-  const tri = new T.Shape()
-  tri.moveTo(-0.62, 0)
-  tri.lineTo(0.62, 0)
-  tri.lineTo(0, 1.07)
-  // (a plate 3 cm thick, red, its yellow face on the front only and its back plain grey, as a road sign's: two
-  // double-sided faces a few millimetres apart flickered through each other from behind)
-  form(warn, new T.ExtrudeGeometry(tri, { depth: 0.03, bevelEnabled: false }), finish(0xb4261a, 0.6), 0, 1.6, -0.03)
-  form(warn, new T.ShapeGeometry(tri), finish(0xe8b81c, 0.6, 0, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 1.76, 0.002).scale.setScalar(0.68)
-  form(warn, new T.ShapeGeometry(tri), finish(0x8d9093, 0.7, 0.3, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0, 1.6, -0.032).rotation.y = PI
-  warn.rotation.y = -PI / 2
+  // Facing approaching +X traffic on the right shoulder, before the camera cuts inside.
+  const priority = node(p, -15, 0, 5.4)
+  priority.rotation.y = -PI / 2
+  drum(priority, steel, 0, 1, -.065, .045, 2)
+  const plate = node(priority, 0, 2.15, 0)
+  plate.rotation.z = PI / 4
+  slab(plate, steel, 0, 0, 0, .88, .88, .03)
+  const map = bitmap(256, 256, g => {
+    for (const [inset, colour] of [[0, '#101417'], [8, '#fff'], [31, '#101417'], [35, '#ffcf00']]) {
+      g.fillStyle = colour
+      g.fillRect(inset, inset, 256 - 2 * inset, 256 - 2 * inset)
+    }
+  })
+  // (well clear of the plate: at a distance the depth buffer cannot tell millimetres apart)
+  form(plate, new T.PlaneGeometry(.9, .9), finish(0xffffff, .7, 0, { map, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), 0, 0, .055)
   for (let i = 0; i < 18; i++) {
     const x = -50 + i * 3 + (i > 8 ? 30 : 0)
     const { car } = auto(p, i, i % 4 === 3 ? 'golf' : 'saloon')
@@ -495,7 +499,7 @@ function homestead(p, env) {
   for (const s of [-0.3, 0.3]) rod(p, steel, 0.012, [24 + s, 2.5, -4], [24 + s, 0.65, -4])
   slab(p, oak, 24, 0.63, -4, 0.75, 0.05, 0.24)
   env.tick.push(flock(p, [-2, 13, -24], 9, { radius: 13, size: 0.4 }))
-  env.tick.push(ducks(p, [1, 0, -43], 7))
+  if (!env.dry) env.tick.push(ducks(p, [1, 0, -43], 7))
 }
 
 // The model town is built at a fiftieth, so the gulls over it are too.

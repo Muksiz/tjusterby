@@ -224,7 +224,7 @@ function dash(p) {
   slab(p, leather, 0.674, 0.813, 0, 0.311, 0.221, 1.461, 0.047)
   slab(p, trim, 0.521, 0.836, 0, 0.024, 0.15, 1.388)
   for (let i = -1; i <= 1; i++) {
-    const z = 0.366 + i * 0.13
+    const z = -0.366 + i * 0.13
     drum(p, black, 0.501, 0.841, z, 0.055, 0.021, 'x')
     hoop(p, steel, 0.489, 0.841, z, 0.055, 0.004, 'x')
     for (let j = 0; j < 20; j++) {
@@ -254,7 +254,7 @@ function dash(p) {
   slab(p, leather, 0.119, 0.52, 0, 0.721, 0.184, 0.146, 0.039)
   rod(p, steel, 0.013, [0.191, 0.571, 0], [0.122, 0.763, 0])
   oval(p, trim, 0.122, 0.763, 0, 0.037)
-  const steering = node(p, 0.337, 0.963, 0.388)
+  const steering = node(p, 0.337, 0.963, -0.388)
   hoop(steering, trim, 0, 0, 0, 0.169, 0.017, 'x')
   hoop(steering, steel, 0, 0, 0, 0.149, 0.003, 'x')
   drum(steering, iron, 0, 0, 0, 0.043, 0.035, 'x')
@@ -273,7 +273,7 @@ export function cabriolet(p) {
   seats(body)
   const steering = dash(body)
   const driver = buildDriver({ env: null, plainCollar: true, hands: driverHand, grip: GRIP })
-  driver.position.set(0.39, 0.15, 0.768)
+  driver.position.set(0.39, 0.15, -0.008)
   driver.userData.phone.visible = false
   body.add(driver)
   const steerPivot = node(steering)

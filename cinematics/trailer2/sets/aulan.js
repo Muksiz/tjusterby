@@ -11,7 +11,7 @@ const rowZ = (j) => FRONT + j * PITCH, floor = (j) => Math.max(0, j) * STEP
 const seatX = (i) => (i < SIDE ? -1 : 1) * (0.98 + 0.64 * (i % SIDE))
 const free = 0
 
-function hall(p) {
+function hall(p, dressStage) {
   const back = rowZ(ROWS) + 1.5, wide = 5.6
   const step = skin({ color: 0x39302a, rough: 0.92, high: 'float high(vec3 p,vec2 q){return .0012*vn(p*300.);}', fine: 0.003, paint: 'c*=.7+.5*vn(p*160.)*(.7+.5*fb(p*3.));' })
   for (let j = 0; j <= ROWS; j++) slab(p, step, 0, floor(j) - 0.4, rowZ(j) + (j === ROWS ? 0.9 : 0), 2 * wide, 0.8, j === ROWS ? 2.9 : PITCH + 0.001)
@@ -35,6 +35,7 @@ function hall(p) {
   slab(p, board2, 0, 3, back, 2 * wide, 7, 0.1)
   slab(p, finish(0x2c2622, 0.95), 0, 5.7, 0, 2 * wide, 0.1, 24)
   for (let z = -7; z < back; z += 1.5) slab(p, wood(0x6b4424, { along: 'x', across: 'y' }), 0, 5.5, z, 2 * wide, 0.36, 0.09)
+  if (dressStage) return dressStage(p)
   // the stage: a lectern, a screen
   const sz = FRONT - 3.2
   slab(p, wood(0x7a4e2a, { along: 'x', across: 'z', width: 0.14, rough: 0.35 }), 0, 0.17, sz - 0.2, 7.6, 0.34, 2.4)
@@ -69,19 +70,7 @@ const seat = mould((g) => {
   }
 })
 
-export function aulan() {
-  const set = stage(0x1a130e, 0.012)
-  const { world: p } = set
-  Object.assign(set, { middle: V(0, 2.6, 0), ambient: 0.85, exposure: 1.25, bloom: 0.16, corners: 1, live: true })
-  hall(p)
-  const seats = range(ROWS * SIDE * 2, (i) => [i % (SIDE * 2), Math.floor(i / (SIDE * 2))])
-  seat(p, seats.length, (o, n) => {
-    const [i, j] = seats[n]
-    o.position.set(seatX(i), floor(j), rowZ(j))
-  })
-  // everybody but one
-  const folk = seats.filter(([i, j]) => !(j === 0 && i === free)), rand = rng(7)
-  const each = folk.map(() => [rand(), rand(), rand(), rand()])
+function workers(p, count) {
   const skinTone = finish(0xb08a72, 0.7), white = finish(0xf2eee4, 0.25), pupil = finish(0x0c0908, 0.15), band = finish(0xd9d6a0, 0.35, 0.1)
   const bodies = mould((g) => {
     const t = lathe(g, overall, 0, 0, 0, [[0.17, 0.46], [0.19, 0.6], [0.18, 0.8], [0.215, 0.98], [0.205, 1.08], [0.13, 1.16], [0.066, 1.2]], 36)
@@ -89,7 +78,7 @@ export function aulan() {
     lathe(g, band, 0, 0, 0, [[0.196, 0.83], [0.2, 0.88]], 36).scale.z = 0.64
     drum(g, skinTone, 0, 1.22, 0, 0.055, 0.1)
     for (const s of [-1, 1]) tube(g, overall, 0.055, [s * 0.2, 1.08, 0], [s * 0.255, 0.86, -0.02], [s * 0.2, 0.7, -0.14], [s * 0.1, 0.64, -0.24])
-  })(p, folk.length, () => {})
+  })(p, count, () => {})
   // (a head looks along -z; under the helmet there is a face, but no more than that)
   const heads = mould((g) => {
     oval(g, skinTone, 0, 0.09, 0, 0.078, 0.112, 0.092)
@@ -104,7 +93,24 @@ export function aulan() {
     const hat = form(g, crown, shell(0xeeece2, 0.12), 0, 0.158, -0.002)
     hat.rotation.y = PI
     hat.scale.setScalar(0.95)
-  })(p, folk.length, () => {})
+  })(p, count, () => {})
+  return { bodies, heads }
+}
+
+export function aulan(audience = workers, dressStage) {
+  const set = stage(0x1a130e, 0.012)
+  const { world: p } = set
+  Object.assign(set, { middle: V(0, 2.6, 0), ambient: 0.85, exposure: 1.25, bloom: 0.16, corners: 1, live: true })
+  hall(p, dressStage)
+  const seats = range(ROWS * SIDE * 2, (i) => [i % (SIDE * 2), Math.floor(i / (SIDE * 2))])
+  seat(p, seats.length, (o, n) => {
+    const [i, j] = seats[n]
+    o.position.set(seatX(i), floor(j), rowZ(j))
+  })
+  // everybody but one
+  const folk = seats.filter(([i, j]) => !(j === 0 && i === free)), rand = rng(7)
+  const each = folk.map(() => [rand(), rand(), rand(), rand()])
+  const { bodies, heads } = audience(p, folk.length)
 
   // the free seat: a helmet waits on it, a sign, and the glass on the arm
   const fx = seatX(free), fz = rowZ(0)

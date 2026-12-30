@@ -1,4 +1,5 @@
 // Draw the sky dome after opaque geometry. Cloud radiance and coverage are baked by scripts/clouds.js, the moon's face by scripts/moon.js.
+import { fairClouds } from './cloudswitch.js'
 import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, positionGeometry, texture, uv, vec2, vec3, mix, smoothstep, max, pow, float, dot, exp, varying } from 'three/tsl'
 import { smooth, rng } from './geo.js'
@@ -38,8 +39,9 @@ function lightning() {
 // The panoramas only cover the horizon. Before reaching their last row, blend
 // to a stereographic view of a patch of the same layer. Its scale is uniform
 // in both axes (4096 × 384 texels) and all longitudes meet at one texel overhead.
-function cloudLayer(map, dir, u, wind, scale, explicitLevel = false) {
-  const h = max(0, dir.y)
+// lift: how high over the horizon (as dir.y) the layer begins
+function cloudLayer(map, dir, u, wind, scale, explicitLevel = false, lift = 0) {
+  const h = max(0, dir.y.sub(lift))
   const sky = dir.xz.mul(.38).div(h.add(1))
   const sample = coords => {
     const t = texture(map, coords)
@@ -51,8 +53,8 @@ function cloudLayer(map, dir, u, wind, scale, explicitLevel = false) {
 }
 
 // rise: how fast the pale horizon gives way to the blue above; zenith: that blue on a clear day. The map's camera sees
-// only the lowest strip of the sky, a walker in the garden all of it.
-export function atmosphere(map, deckMap, moonMap, bg, { rise = 13, zenith = 0x0d56a6 } = {}) {
+// only the lowest strip of the sky, a walker in the garden all of it. lift: how high over the horizon the fair-weather clouds begin.
+export function atmosphere(map, deckMap, moonMap, bg, { rise = 13, zenith = 0x0d56a6, lift = 0 } = {}) {
   const horizon = U(bg), upper = colour(), sunward = colour(), glow = colour(), top = colour(), base = colour()
   const cumulus = U(1), sun = U(new THREE.Vector3()), storm = U(0), rainy = U(0), light = U(0), drift = U(0), flash = U(0), pulse = U(new THREE.Vector3())
   const dir = varying(positionGeometry).normalize()
@@ -75,10 +77,10 @@ export function atmosphere(map, deckMap, moonMap, bg, { rise = 13, zenith = 0x0d
   const disc = float(1).sub(smoothstep(.000095, .000125, near))
   const clear = mix(gradient.add(glow.mul(halo.add(disc.mul(8)))).add(halo2.mul(moonHalo)), face, cover)
   // Two wind speeds, with the smaller, further clouds moving more slowly.
-  const fairLayer = (ray, u, explicitLevel) => cloudLayer(map, ray, u, drift.mul(.5), 3.43, explicitLevel)
+  const fairLayer = (ray, u, explicitLevel) => cloudLayer(map, ray, u, drift.mul(.5), 3.43, explicitLevel, lift)
   const clouds = fairLayer(dir, uv().x)
   const deck = cloudLayer(deckMap, dir, uv().x, drift.add(.18), 2.92).r
-  const depth = smoothstep(.015, .08, h)
+  const depth = smoothstep(.015 + lift, .08 + lift, h)
   const shade = mix(base, top, pow(clouds.g, 1.65))
   const lining = glow.mul(halo).add(halo2.mul(moonHalo)).mul(clouds.g.mul(.72).add(.23))
   const fair = mix(clear, shade.add(lining), clouds.r.mul(depth).mul(cumulus))
@@ -96,7 +98,7 @@ export function atmosphere(map, deckMap, moonMap, bg, { rise = 13, zenith = 0x0d
   mesh.renderOrder = 100
   const bolt = lightning()
   mesh.add(bolt)
-  const shown = openSky({ fairLayer, cumulus, storm, moon, lit, radius: MOON_RADIUS })
+  const shown = openSky({ fairLayer, cumulus, storm, moon, lit, radius: MOON_RADIUS, lift })
   const lights = aurora(shown), shower = meteors(shown)
   mesh.add(lights.mesh, shower.mesh)
   const tmp = new THREE.Color()
@@ -140,7 +142,7 @@ export function atmosphere(map, deckMap, moonMap, bg, { rise = 13, zenith = 0x0d
     sun.value.set(s.dir[0], 0, s.dir[2]).normalize().setY(altitude).normalize()
     glow.value.multiplyScalar(smooth(-.065, .035, s.sinE))
     drift.value = (clock * .00068) % 2
-    cumulus.value = weather.mode === 'clear' ? 0 : weather.mode === 'partly' ? .98 : .98 * (1 - night)
+    cumulus.value = weather.mode === 'clear' || !fairClouds.on ? 0 : weather.mode === 'partly' ? .98 : .98 * (1 - night)
     if (weather.mode === 'partly') {
       top.value.add(tmp.set(0x40567c).multiplyScalar(night))
       base.value.add(tmp.set(0x1d2b46).multiplyScalar(night))

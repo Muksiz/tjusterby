@@ -214,7 +214,8 @@ function driveBy(env) {
     fore = V()
   return (cam, u, t) => {
     const x = -62 + 126 * u
-    const z = -1.85
+    // Finnish right-hand traffic: +X is forward, so +Z is the right-hand lane.
+    const z = 1.85
     for (const [i, f] of fans.entries()) f.rotation.y = t * 9 + i
     steam.forEach((m, i) => {
       const a = (i / 40 + t * 0.09) % 1
@@ -275,7 +276,7 @@ function driveBy(env) {
       rel([1.5 - 0.2 * k, 1.44, -0.25 - 0.2 * k], [-0.6, 1.62, -2], 45)
     } else {
       const k = E(u, 0.75, 1)
-      shot(cam, [72, 1.9 + 0.7 * k, 4.6], [mix(34, 50, k), 4.8 - 2.7 * k, -12 + 8 * k], 38)
+      shot(cam, [72, 1.9 + 0.7 * k, 6.4], [mix(34, 50, k), 4.8 - 2.7 * k, -10 + 8 * k], 38)
     }
   }
 }

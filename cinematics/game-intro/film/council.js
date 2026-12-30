@@ -1,29 +1,22 @@
-// The starting gift buys exactly four tractors. Later a lobster and an envelope
-// find their way onto the same desk. The seal is the town's, from the summer film.
+// The family offers its donation and later meets for dinner at the same table (reel.js).
+// Rich candlelit Nordic manor chamber with recessed oak wall panelling, gilded heritage painting,
+// brass sconces, dripping candle wax, polished walnut table grain, shadows, dust motes & bounced env light.
 import { family } from './family.js'
-import { IMPACT, fleetStart } from './edit.js'
-import { T, PI, sin, cos, node, range, lit, form, slab, finish, bitmap, shot, walnut, brass, drum } from '../../trailer/art/workshop.js'
-import { candle, throne, supper, cutlery, glassware, stamp, seal } from '../../trailer/art/table.js'
+import { lobster } from './supper.js'
+import { T, PI, node, form, slab, drum, oval, finish, lit, mist, motes, light, bitmap, shot, surfaceMat, sin, cos } from '../../trailer/art/workshop.js'
+import { candle, throne, glassware } from '../../trailer/art/table.js'
 import { folder, cup, pencil, spectacles } from '../../trailer/art/props.js'
 import { DONATION } from '../../../src/tycoon/game.js'
-import * as machine from '../../../src/assets/vehicles/traktor.js'
 import { contact } from './shadow.js'
+import { setupInteriorCinema } from './setkit.js'
 
-export function tractor(p) {
-  const q = node(p)
-  form(q, machine.rest, finish(0xffffff, .52, .12, { vertexColors: true }))
-  form(q, machine.front, lit(0xffedb5))
-  form(q, machine.rear, lit(0xff361b))
-  form(q, machine.blink, lit(0xfd8c11))
-  contact(q, 0, .012, 0, 7.3, 4)
-  return q
-}
 function printed(p, w, h, draw) {
   const map = bitmap(1536, Math.round(1536 * h / w), draw)
   const sheet = form(p, new T.PlaneGeometry(w, h), finish(0xffffff, .85, 0, { map }))
   sheet.rotation.x = -PI / 2
   return sheet
 }
+
 function receipt(g, w, h) {
   g.fillStyle = '#e5eed1'
   g.fillRect(0, 0, w, h)
@@ -50,18 +43,138 @@ function receipt(g, w, h) {
   g.font = '800 48px Inter'
   g.fillText('EN LITEN DONATION', w / 2, h - 91)
 }
-export function townHall(p, { key, rim, sky }) {
-  key.color.setHex(0xffdfbb)
-  key.intensity = 1.7
-  rim.color.setHex(0xffad6c)
-  sky.intensity = .94
-  p.background = new T.Color(0x190f1a)
-  slab(p, 0x423139, 0, .35, -1.6, 6, 3.2, .08)
-  for (let i = -10; i <= 10; i++) slab(p, walnut, i * .25, .48, -1.53, .032, 2, .06)
-  slab(p, walnut, 0, -.055, 0, 2.45, .11, 1.18, .043)
+
+// Dark brooding oil seascape painting in a gilded frame for the manor council chamber wall.
+function manorPainting(parent, x, y, z) {
+  const g = node(parent, x, y, z)
+  const gold = finish(0xc49a42, .34, .76)
+  slab(g, gold, 0, 0, -.02, 1.56, 1.04, .06)
+  slab(g, finish(0x7c5a22, .45, .65), 0, 0, .005, 1.44, .92, .03)
+  const tex = bitmap(512, 320, (c, w, h) => {
+    const gr = c.createLinearGradient(0, 0, 0, h)
+    gr.addColorStop(0, '#141926'); gr.addColorStop(.48, '#38303c'); gr.addColorStop(.62, '#7c4c38'); gr.addColorStop(1, '#121822')
+    c.fillStyle = gr; c.fillRect(0, 0, w, h)
+    // Moody silhouetted refinery & archipelago horizon in old-master chiaroscuro
+    c.fillStyle = '#0c1018'
+    c.fillRect(0, h * .58, w, h * .42)
+    for (const [sx, sh] of [[120, 62], [150, 48], [320, 74], [355, 52]]) c.fillRect(sx, h * .58 - sh, 10, sh)
+    c.fillStyle = 'rgba(255,155,72,0.55)'
+    c.beginPath(); c.arc(325, h * .58 - 82, 16, 0, PI * 2); c.fill()
+  })
+  form(g, new T.PlaneGeometry(1.36, .84), finish(0xffffff, .68, .05, { map: tex }), 0, 0, .025)
+  return g
+}
+
+// Melted dripping wax collar & teardrops pooling around a brass candlestick base.
+function waxDrips(parent, x, z) {
+  const wax = finish(0xefe4cc, .52, 0)
+  oval(parent, wax, x, .006, z, .072, .01, .068)
+  oval(parent, wax, x + .036, .005, z + .032, .026, .007, .024)
+  oval(parent, wax, x - .032, .005, z + .036, .022, .006, .02)
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.65 + .4
+    oval(parent, wax, x + cos(a) * .018, .125 + (i % 2) * .016, z + sin(a) * .018, .006, .022 + (i % 3) * .006, .006)
+  }
+}
+
+// Pleated heavy burgundy velvet drapery hanging along the chamber side walls.
+function drape(parent, x, y, z, w, h, ry = 0) {
+  const geo = new T.PlaneGeometry(w, h, 28, 12)
+  const pos = geo.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i), py = pos.getY(i)
+    pos.setZ(i, .09 * sin(px * 11) + .035 * cos(px * 23 + py * 1.2))
+  }
+  geo.computeVertexNormals()
+  const mat = surfaceMat(0x4a1620, 'linen', 3, .92, .004)
+  mat.side = T.DoubleSide
+  const m = form(parent, geo, mat, x, y, z)
+  m.rotation.y = ry
+  return m
+}
+
+export function townHall(p, ctx) {
+  const { key, rim, sky } = ctx
+  const interior = setupInteriorCinema(p, ctx, {
+    exposure: 1.06,
+    envIntensity: .55,
+    far: 40,
+    middle: new T.Vector3(0, .65, -.2),
+  })
+  p.background = new T.Color(0x140c16)
+  p.fog = new T.FogExp2(0x140c16, .085)
+
+  // Warm overhead chandelier key with soft shadows + cool velvet rim
+  key.color.setHex(0xffd7a4)
+  key.intensity = 2.0
+  key.position.set(1.2, 3.6, 1.8)
+  key.castShadow = true
+  key.shadow.mapSize.set(2048, 2048)
+  Object.assign(key.shadow.camera, { left: -2.4, right: 2.4, top: 2.4, bottom: -2.4, near: .3, far: 12 })
+  key.shadow.bias = -.0003
+  key.shadow.normalBias = .012
+  key.shadow.camera.updateProjectionMatrix()
+  rim.color.setHex(0xffa460)
+  rim.intensity = .75
+  rim.position.set(-2.4, 2.2, -1.2)
+  sky.color.setHex(0x523b4a)
+  sky.groundColor.setHex(0x281814)
+  sky.intensity = .55
+
+  // ---------- 1. Rich Dark Oak Panelled Manor Chamber (Wainscoting, Recessed Panels, Painting, Sconces, Drapes) ----------
+  const darkWalnut = surfaceMat(0x3a2219, 'oak', 2, .38, .012)
+  const trimWood = surfaceMat(0x2a1711, 'oak', 2, .45, .01)
+  const plasterWall = surfaceMat(0x3b2c33, 'stucco', 3, .88, .014)
+  const brassMat = finish(0xd4a84c, .26, .84)
+
+  // Back & side walls with dark wallpaper/plaster above oak wainscoting + crown & chair rail mouldings
+  slab(p, plasterWall, 0, .85, -1.68, 6.8, 3.8, .1)
+  for (const s of [-1, 1]) slab(p, plasterWall, s * 3.1, .85, 0, .1, 3.8, 4.8)
+  // Dark oak wainscoting dado & recessed moulded panels across back wall
+  slab(p, darkWalnut, 0, -.32, -1.61, 6.4, 1.35, .06)
+  slab(p, trimWood, 0, .38, -1.58, 6.4, .09, .12) // chair rail
+  slab(p, trimWood, 0, 2.15, -1.58, 6.4, .14, .14) // crown moulding
+  for (let i = -3; i <= 3; i++) {
+    const px = i * .82
+    slab(p, trimWood, px, .92, -1.6, .085, 2.65, .09) // pilaster
+    if (i < 3) {
+      const mx = px + .41
+      // Recessed upper framed panel borders
+      slab(p, trimWood, mx, 1.82, -1.62, .64, .045, .05)
+      slab(p, trimWood, mx, .54, -1.62, .64, .045, .05)
+      slab(p, trimWood, mx - .3, 1.18, -1.62, .045, 1.28, .05)
+      slab(p, trimWood, mx + .3, 1.18, -1.62, .045, 1.28, .05)
+    }
+  }
+  // Gilded painting & antique brass wall sconces with warm glowing shades flanking the council!
+  manorPainting(p, 0, 1.25, -1.56)
+  for (const sx of [-1.25, 1.25]) {
+    drum(p, brassMat, sx, 1.15, -1.58, .055, .18)
+    slab(p, brassMat, sx, 1.12, -1.5, .03, .03, .16)
+    drum(p, lit(0xffcf7a, 2.6), sx, 1.25, -1.43, .055, .16)
+    const sh = mist(p, 0xffaa4c, sx, 1.26, -1.4, .85, .75, .42)
+    sh.material.blending = T.AdditiveBlending
+    light(p, 0xffb25a, 2.2, sx, 1.25, -1.25)
+  }
+  // Heavy burgundy velvet drapery framing the far left and right edges of the room
+  drape(p, -2.55, .9, -1.35, 1.1, 3.4, .18)
+  drape(p, 2.55, .9, -1.35, 1.1, 3.4, -.18)
+
+  // ---------- 2. Polished Beveled Walnut Council Table with Wood Grain, Brass Trim & Wax Drips ----------
+  const tableTop = surfaceMat(0x522e20, 'oak', 1.4, .19, .006)
+  slab(p, tableTop, 0, -.05, 0, 2.52, .10, 1.24, .038)
+  slab(p, trimWood, 0, -.12, 0, 2.38, .09, 1.08) // table apron under bevel
+  slab(p, brassMat, 0, -.002, .57, 2.36, .004, .012) // subtle brass inlay strip along front edge
+  slab(p, brassMat, 0, -.002, -.57, 2.36, .004, .012)
   for (let i = -1; i < 2; i++) throne(p, i * .8, -.86)
   for (const x of [-.79, .79]) throne(p, x, 1.15, PI)
-  const lights = [-.52, .52].map(x => candle(p, x, -.29, false))
+
+  const lights = [-.52, .52].map(x => {
+    waxDrips(p, x, -.29)
+    return candle(p, x, -.29, false)
+  })
+  // Warm candle glow sprites & subtle flickering point lights right above the candle flames
+  const candleLights = [-.52, .52].map(x => light(p, 0xff9f44, 1.8, x, .36, -.29))
   for (const x of [-.79, .79]) {
     folder(p, x, 0, -.12, x * .2)
     contact(p, x, .001, -.12, .48, .54)
@@ -73,127 +186,29 @@ export function townHall(p, { key, rim, sky }) {
   const paper = node(p, 0, .003, 0)
   printed(paper, .56, .26, receipt)
   const handoff = family(p, paper)
-  const gift = node(p), dinner = node(p)
-  const fleet = range(4, i => {
-    const m = tractor(gift)
-    m.rotation.y = -1.02
-    m.position.x = (i - 1.5) * .158
-    return m
-  })
-  const coins = range(32, i => {
-    const c = node(gift)
-    drum(c, brass, 0, 0, 0, .015, .003)
-    drum(c, 0xffca49, 0, 0, 0, .012, .0032)
-    slab(c, brass, 0, .0016, 0, .0028, .0004, .014)
-    c.position.set((.31 + .12 * sin(i * 42)) * (i % 2 ? 1 : -1), 0, cos(i * 14) * .27)
-    return c
-  })
-  const food = supper(dinner)
-  cutlery(food.dish, 0, 0)
-  contact(food.dish, 0, .001, 0, .54, .48)
-  const pen = stamp(dinner), mark = seal(dinner)
-  mark.position.set(.13, .004, .015)
-  const under = node(dinner, 0, .01, 0)
-  const vote = printed(dinner, .48, .25, (g, w, h) => {
-    g.fillStyle = '#fff6db'
-    g.fillRect(0, 0, w, h)
-    g.fillStyle = '#252d45'
-    g.font = '800 105px Inter'
-    g.fillText('FULLMÄKTIGE', 76, 158)
-    g.fillRect(78, 201, w - 156, 8)
-    g.font = '500 74px Inter'
-    g.fillText('Röstning', 78, 348)
-    g.font = '800 101px Inter'
-    g.fillText('3 JA     2 NEJ', 78, 501)
-    g.fillRect(78, h - 126, w - 156, 5)
-  })
-  vote.position.y = .003
-  for (let i = 0; i < 5; i++) slab(under, 0xe9ae6b, 0, .003 * i, 0, .18, .003, .095).rotation.y = .12 * i
-  const flap = printed(under, .181, .093, (g, w, h) => {
-    g.fillStyle = '#ffcb81'
-    g.fillRect(0, 0, w, h)
-    g.fillStyle = '#d29340'
-    g.beginPath()
-    g.moveTo(0, 0); g.lineTo(w / 2, h * .65); g.lineTo(w, 0)
-    g.fill()
-    g.fillStyle = '#a72b15'
-    g.beginPath()
-    g.arc(w / 2, h * .6, 90, 0, PI * 2); g.fill()
-  })
-  flap.position.y = .014
-  return (cam, id, u, t) => {
-    const before = ['offer', 'gift', 'fleet', 'council'].includes(id)
-    gift.visible = id === 'fleet'
-    dinner.visible = !before
-    paper.visible = before && id !== 'council'
-    under.visible = id === 'envelope'
-    vote.visible = id !== 'dinner'
-    under.position.x = -.35 + .84 * u
-    under.rotation.y = u * .58 - .25
-    lights.forEach(c => c.burn(t))
-    food.dish.visible = id === 'dinner'
-    food.stir(t * 2)
-    mark.visible = t >= IMPACT
-    pen.position.set(.13, .004 + Math.min(.38, 4 * (t - IMPACT) ** 2), .015)
-    pen.visible = id === 'approved'
-    handoff(cam, id, u)
-    if (id === 'fleet') {
-      shot(cam, [.31 - .58 * u, .17 + .14 * u, .59 + .16 * u], [0, .07, 0], 37, -.045)
-    } else if (id === 'dinner') {
-      shot(cam, [.3 - .5 * u, .41 - .22 * u, .42 + .08 * u], [0, .045, 0], 37)
-    } else if (!before) {
-      const x = id === 'approved' ? .015 : 0
-      shot(cam, [x + .02, .45 - .055 * u, .13 - u * .08], [x, 0, .016], 39, -.14)
-    }
-    fleet.forEach((m, i) => {
-      const dt = t - fleetStart - .5 * i
-      m.visible = dt >= 0
-      m.scale.setScalar(.032 * Math.min(1, Math.max(0, dt * 7)))
-      m.position.y = .003 + Math.max(0, .16 - 2.9 * dt ** 2) + (dt > .235 ? .012 * Math.max(0, sin((dt - .235) * 24)) * Math.exp(-7 * (dt - .235)) : 0)
-      m.position.z = .04 * Math.max(0, dt - .3)
-    })
-    coins.forEach((c, i) => {
-      const dt = t - fleetStart - i * .063
-      c.visible = dt > 0
-      c.rotation.x = Math.min(1, Math.max(0, dt * 1.88)) * PI * 6
-      c.position.y = .005 + Math.max(0, 2.5 * dt * (.53 - dt))
-    })
-  }
-}
+  const dinner = node(p)
+  lobster(dinner)
+  contact(dinner, 0, .001, 0, .54, .48)
 
-// A freshly typeset front page spins off the press. The lower half flies past
-// the lens as the story cuts to the actual blockade.
-export function frontPage(p, { random }) {
-  const daily = printed(p, 1, 1.32, (g, w, h) => {
-    g.fillStyle = '#f1ead4'
-    g.fillRect(0, 0, w, h)
-    g.fillStyle = '#161e2a'
-    g.textAlign = 'center'
-    g.font = '400 159px "Alfa Slab One"'
-    g.fillText('Borgåbladet', w / 2, 205)
-    g.fillRect(56, 246, w - 112, 11)
-    g.fillRect(56, 340, w - 112, 4)
-    g.font = '800 45px Inter'
-    g.fillText('ÖSTRA NYLAND      •      EXTRAUPPLAGA      •      NR 745', w / 2, 317)
-    g.fillStyle = '#b12b1c'
-    g.font = '800 157px Inter'
-    g.fillText('STOPP PÅ E18', w / 2, 549)
-    g.fillStyle = '#161e2a'
-    g.font = '800 65px Inter'
-    g.fillText('Traktorer blockerar motorvägen', w / 2, 662)
-    g.fillRect(56, 720, w - 112, 5)
-    for (let i = 0; i < 4; i++) for (let y = 770; y < h; y += 26) {
-      for (let x = 0; x < 280;) {
-        const word = 17 + 50 * random()
-        g.fillRect(61 + i * 360 + x, y, word, 13)
-        x += word + 7
-      }
+  // Floating golden dust motes drifting lazily through the warm candlelit chamber air
+  const dust = motes(p, 0xffdfa8, .014, 110, (i, t) => [
+    sin(i * 3.7 + t * .18) * 1.4,
+    .2 + ((i * .29 + t * .045) % 1.45),
+    -.9 + cos(i * 2.3 + t * .15) * .9,
+  ])
+
+  // Bake self-bounced indoor environment reflections once the room is furnished!
+  interior.bakeEnv()
+
+  return (cam, id, u, t) => {
+    dinner.visible = id === 'dinner'
+    paper.visible = id === 'offer'
+    lights.forEach(c => c.burn(t))
+    candleLights.forEach((l, i) => { l.intensity = 1.65 + .35 * sin(t * 11 + i * 2.4) + .18 * cos(t * 19 + i) })
+    dust(t)
+    handoff(cam, id, u)
+    if (dinner.visible) {
+      shot(cam, [.23 - .38 * u, .51 - .25 * u, .52 + .005 * u], [0, .045, 0], 37)
     }
-  })
-  return (cam, id, u) => {
-    const k = (1 - u) ** 9
-    daily.rotation.order = 'YXZ'
-    daily.rotation.y = k * 5 + .11 - .16 * u
-    shot(cam, [0, 1.12 + 1.3 * k - u * .32, -.36 + .13 * u], [0, 0, -.37], 38)
   }
 }

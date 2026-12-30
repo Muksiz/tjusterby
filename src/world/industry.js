@@ -39,7 +39,7 @@ export const YARDS = [
   { id: 'langmalm', name: 'Krossus täkt i Långmalm', tip: 'Ett berg som blev mindre',
     x: 2745, z: 2014, a: 0, box: [-24, 34, -26, 28] },
 ]
-// the halls along Nybyvägen, and the hamburger place by Tolkisvägen, each on a lot of its own as Borgå's (citydraft.js LOTS)
+// the halls along Nybyvägen, the hamburger place by Tolkisvägen and the swimming hall's car park, each on a lot of its own as Borgå's (citydraft.js LOTS)
 export const NYBY = [
   { sign: 'NYBY PLÅT', x: 515, z: 1361, a: -1.44, w: 19, d: 14, type: 'ind', col: 0x2f63a6 },
   { sign: 'KRANCENTRALEN', x: 506.4, z: 1332, a: -1.45, w: 15, d: 13, type: 'ind', col: 0xd9861f },
@@ -49,6 +49,7 @@ export const NYBY = [
   { sign: 'KULLO RÖR', x: 554.2, z: 1420.6, a: -2.83, w: 18, d: 13, type: 'ind', col: 0x23282f },
   { sign: null, x: 583, z: 1417.6, a: Math.PI, w: 16, d: 13, type: 'ind', col: 0x8a5f38 },
   { sign: 'BURGARBORGEN', x: 1627.8, z: 391.4, a: .41, w: 15, d: 16, type: 'burgare', col: 0x2f6b45 },
+  { sign: null, x: 1834.66, z: 410.24, a: 2.0233, w: 13, d: 19, type: 'parkering', by: 'swim' },
 ]
 
 // a point of a yard's frame on the map, and one on the map in its frame
