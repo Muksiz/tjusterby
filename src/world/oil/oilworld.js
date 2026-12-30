@@ -31,6 +31,7 @@ import { smooth } from '../geo.js'
 import { oilWalk } from './oilway.js'
 import { UP } from '../carride.js'
 import { PARKED, TRUCK, createTrucks } from './oiltrucks.js'
+import { BACK_LOT } from './oilside2.js'
 import { createRides, gearOf, motorOf } from './oildrive.js'
 import { behind } from './oilhaul.js'
 import { CHASE_FOV, createVanChase } from './oilchase.js'
@@ -173,8 +174,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     const near = o.filter(p => p[0] < GATE_AT.x - 18); return near.length > 2 ? [...near, [GATE_AT.x - 12, GATE_AT.z]] : undefined
   }
   const occupied = mission?.parked ?? PARKED
-  // (the parked ones are there to be taken: createRides below)
-  const trucks = createTrucks({ road: streetIn(), parked: occupied, still: [], count: low ? 4 : 6 }), movers = trucks.list.map(() => { const r = tankers.driving(); scene.add(r.g); return r })
+  // (the parked ones are there to be taken: createRides below; Backprovet keeps its lot free of AI trucks)
+  const trucks = createTrucks({ road: streetIn(), parked: occupied, still: [], reserve: mission ? [BACK_LOT] : [], count: low ? 4 : 6 }), movers = trucks.list.map(() => { const r = tankers.driving(); scene.add(r.g); return r })
   const beams = buildPoints(air, trucks.list.length * 4); scene.add(beams.mesh)
   const socks = buildSocks(site.socks, air.solid); scene.add(socks.group)
   const armGeo = gateArm(), arms = BARS.map(b => { const m = new THREE.Mesh(armGeo, air.solid); m.position.set(b.x, 1, b.z + b.side * 5.2); m.rotation.order = 'YXZ'; m.rotation.y = b.side > 0 ? Math.PI : 0; scene.add(m); return m })
@@ -589,7 +590,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     scene.clear()
   }
   // (a seat's place is given in the building's frame)
-  mission?.start({ scene, air, site, reduce, rides, way, sound: emit })
+  mission?.start({ scene, air, site, env, reduce, rides, way, sound: emit })
   for (const s of site.spots) if (s.sit) s.at = s.seat ? [s.x + s.sit[0], s.y + s.sit[1], s.z + s.sit[2]] : [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
   say(true)
   return {

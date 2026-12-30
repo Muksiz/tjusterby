@@ -7,6 +7,7 @@ import { PAINT as C, paint } from './oilkit.js'
 import { FLARES, TANKS, NASTE_CSS } from '../refineryplan.js'
 import { X, Z, hill, lift } from './oilground.js'
 import { HEAP_LAMP, buildRide, inRideWay } from './oiltub.js'
+import { sideSite2 } from './oilside2.js'
 
 const { sin, cos, PI, hypot, max, min } = Math, TAU = PI * 2
 const CHALK = paint(0xe9e4d4, .1), WOOD = paint(0x9a7248, .15), DARKWOOD = paint(0x6b4a2e, .15), CONE = paint(0xe8622a, .3)
@@ -107,6 +108,6 @@ export function sideSite(s) {
   RACE.forEach((a, i) => { const b = RACE[(i + 1) % RACE.length], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2); for (let k = 0; k < n; k++) { const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n; s.bare.push([x - 1.5, x + 1.5, z - 1.5, z + 1.5]) } })
   // (nor any tree where the drum swings)
   s.noTree = inRideWay
-  tower(s); race(s); shortcut(s); bowling(s); drums(s)
+  tower(s); race(s); shortcut(s); bowling(s); drums(s); sideSite2(s)
 }
 export { CONE }

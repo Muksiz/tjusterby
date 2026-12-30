@@ -628,6 +628,35 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, pinkBuf, brownBuf, 
       noise({ buf: brownBuf, t, a: .004, d: .22, vol: .2, type: 'lowpass', f: 360, out })
     },
 
+    // Lunchbiljard (Canteen pool table)
+    poolHit(k = .7) {
+      const t = now(), s = clamp(k, .15, 1.1), out = route(0, spaceWet(.18), 1), lp = filterNode('lowpass', 3200, .7, out)
+      noise({ t, a: .002, d: .022, vol: .11 * s, f: 1650, q: 1.5, out: lp })
+      tone(420, { t, a: .002, d: .048, vol: .08 * s, to: 210, out: lp })
+      tone(1520, { t, a: .002, d: .035, vol: .045 * s, to: 1180, out: lp })
+    },
+
+    poolClack(k = .7) {
+      const t = now(), s = clamp(k, .12, 1.1), out = route(rand(-.2, .2), spaceWet(.18), 1), lp = filterNode('lowpass', 3600, .7, out)
+      tone(2280, { t, a: .001, d: .028, vol: .085 * s, to: 1850, out: lp })
+      tone(3180, { t, a: .001, d: .02, vol: .045 * s, out: lp })
+      noise({ t, a: .001, d: .014, vol: .09 * s, f: 2400, q: 2.0, out: lp })
+    },
+
+    poolPocket() {
+      const t = now(), out = route(rand(-.25, .25), spaceWet(.2), 1)
+      tone(135, { t, a: .004, d: .12, vol: .14, to: 72, out })
+      noise({ buf: brownBuf, t: t + .015, a: .006, d: .14, vol: .14, type: 'lowpass', f: 420, out })
+      tone(260, { t: t + .09, a: .003, d: .07, vol: .06, to: 165, out })
+    },
+
+    // Truckkörkortet (Forklift hydraulic lift / drop)
+    forkLift(up = true) {
+      const t = now(), out = route(0, spaceWet(.22), 1), bp = filterNode('bandpass', 480, 1.1, out)
+      tone(up ? 145 : 190, { type: W.warm, t, a: .04, d: .32, vol: .065, to: up ? 210 : 125, glide: .28, out: bp })
+      noise({ t: t + .02, a: .03, d: .24, vol: .05, f: up ? 1050 : 820, q: 1.4, out })
+    },
+
     // Cisternerna (Musical Storage Tanks)
     tank(f = 130, loudness = 1, opts = null) {
       const out = place(opts, .58)

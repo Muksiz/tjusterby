@@ -366,6 +366,7 @@ describe('oilsound natural engine, pink noise, reverb bank, SFX library, and cle
       ['liftStart'], ['liftArrive'], ['raceStart'], ['raceGate'], ['win'],
       ['tubLaunch'], ['tubValveHit', 175], ['tubWhoosh', .9], ['tubSeam', .3], ['tubOffPipe'], ['sulphurLand'],
       ['rollBarrel', 9], ['pins', .8], ['gutter'], ['backWall'],
+      ['poolHit', .8], ['poolClack', .7], ['poolPocket'], ['forkLift', true], ['forkLift', false],
       ['tank', 130, 1, { x: SPAWN.x + 12, y: 4, z: SPAWN.z }],
       ['speaker', 262, { x: SPAWN.x - 10, y: 4, z: SPAWN.z }],
       ['tankWrong'],

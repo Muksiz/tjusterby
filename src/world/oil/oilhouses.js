@@ -10,8 +10,8 @@ import {
 } from './oilrooms.js'
 
 
-export function houses(s, rnd) {
-  const { office, canteen, hall, lab } = HOUSES, put = (h, name, fn) => { s.chunk(name); s.at(h.x, 0, h.z, 0, () => fn(s, h, rnd)) }
+export function houses(s, rnd, story = false) {
+  const { office, canteen, hall, lab } = HOUSES, put = (h, name, fn) => { s.chunk(name); s.at(h.x, 0, h.z, 0, () => fn(s, h, rnd, story)) }
   put(office, 'office', headOffice); put(canteen, 'canteen', dining); put(hall, 'aula', lecture); put(lab, 'lab', research)
   s.chunk('glassway')
   glassway(s, office.z + office.d / 2 - .3, canteen.z - canteen.d / 2 + .3); glassway(s, canteen.z + canteen.d / 2 - .3, hall.z - hall.d / 2 + .3)
