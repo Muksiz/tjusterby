@@ -1311,6 +1311,8 @@ export async function createWorld(container, hooks, opts = {}) {
       if (fp.driven && !mods(e) && !typing(e) && driveKey(fp.driven.box, e.code, e.repeat)) { e.preventDefault(); return }
       if (e.code === 'KeyC' && fp.mode === 'drive' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
       if (e.code === 'KeyF' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
+      // (B, bärga: the car back on the nearest road)
+      if (e.code === 'KeyB' && (fp.mode === 'drive' || fp.mode === 'crash') && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.recover(); return }
       // (and at the wheel Space is the handbrake)
       if ((fp.mode === 'walk' || fp.mode === 'drive') && keys.legs(e, typing(e))) { e.preventDefault(); return }
       if (e.code === 'Space' && !typing(e)) { e.preventDefault(); if (!e.repeat && fp.mode === 'crash') fp.skipCrash(); return }

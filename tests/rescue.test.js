@@ -4,7 +4,7 @@ import '../scripts/lib/canvas-stub.js'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { createFirstPerson } from '../src/world/firstperson.js'
-import { STUCK, createStuck, roadSpot } from '../src/world/rescue.js'
+import { RECOVER, STUCK, createStuck, recoverFrom, roadSpot } from '../src/world/rescue.js'
 import { CRASH, KMH, createCar, createSurface, driveStep, solidGrid } from '../src/world/walk.js'
 
 const DT = 1 / 60
@@ -147,4 +147,23 @@ describe('the player and their cars', () => {
     held.clear(); held.add('back'); run(3)
     expect(fp.state().car.z).toBeGreaterThan(15); expect(fp.mode).toBe('drive')
   })
+
+  test('at a key press it stands on the nearest road, also out of the water, but not at speed nor on foot', () => {
+    const { fp, held, run } = setup({ water: (x, z) => z < -8, level: (x, z) => z < -8 ? -.2 : -Infinity })
+    fp.setCars({ m5: { x: 0, z: 0, h: 0 }, supra: null }); fp.drive('m5', true)
+    fp.driven.v = (RECOVER.kmh + 20) / KMH; expect(fp.recover()).toBe(false)
+    fp.driven.v = 0; expect(fp.recover()).toBe(true)
+    const c = fp.state().car
+    expect(c.z).toBeCloseTo(21.5, 5); expect(c.v).toBe(0); expect(fp.mode).toBe('drive')
+    // (and once more without having got away: further on)
+    expect(fp.recover()).toBe(true); const d = fp.state().car; expect(Math.hypot(d.x - c.x, d.z - c.z)).toBeGreaterThan(RECOVER.near)
+    Object.assign(fp.driven, { x: 0, z: -14 }); run(.5); expect(fp.state().car.sunk).toBe(true)
+    expect(fp.recover()).toBe(true); expect(fp.state().car).toMatchObject({ sunk: false, z: 21.5 })
+    held.add('fwd'); const x = fp.state().car.x; run(1); expect(fp.state().car.x).toBeGreaterThan(x)
+    held.clear(); fp.driven.v = 0; fp.toggleCar(); expect(fp.recover()).toBe(false)
+  })
+})
+
+test('pressed again where it was just put, it goes further off; from anywhere else, to the nearest', () => {
+  expect(recoverFrom({ x: 0, z: 0 }, null)).toBe(0); expect(recoverFrom({ x: 1, z: 1 }, { x: 0, z: 0 })).toBe(RECOVER.further); expect(recoverFrom({ x: 50, z: 0 }, { x: 0, z: 0 })).toBe(0)
 })

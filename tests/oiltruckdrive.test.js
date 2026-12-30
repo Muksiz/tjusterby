@@ -85,6 +85,13 @@ describe('at the wheel', () => {
     const R = make(), q = at(R, 0, Z0, 0); go(R, { f: -1 }, 8)
     expect(q.x).toBeLessThan(-12); expect(Math.abs(angleOf(q))).toBeLessThan(.02)
   })
+  test('folded up, it is put back along the way it came, straight enough and free, and drives on', () => {
+    const R = make(), q = at(R, 0, Z0, 0); go(R, { f: 1 }, 5); go(R, { f: -1, s: 1 }, 16); const x = q.x, z = q.z
+    expect(Math.abs(angleOf(q))).toBeGreaterThan(H.most * .8)
+    R.recover()
+    expect(R.on).toBe(q); expect(q.v).toBe(0); expect(Math.hypot(q.x - x, q.z - z)).toBeGreaterThan(4); expect(Math.abs(angleOf(q))).toBeLessThan(.8); expect(caught(R, q)).toBeNull()
+    const u = q.x, w = q.z; go(R, { f: 1 }, 4); expect(Math.hypot(q.x - u, q.z - w)).toBeGreaterThan(5)
+  })
   test('the trailer is stopped by what stands behind it', () => {
     const R = make(), van = R.list[0]; van.home = { x: -40, z: Z0, h: 0 }; R.park(van)
     const q = at(R, 0, Z0, 0); const { hit } = go(R, { f: -1 }, 12), end = behind(q, H, H.tail, 0, { x: 0, z: 0 })

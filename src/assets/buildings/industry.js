@@ -9,7 +9,7 @@ import { CITY, LOTS } from '../../world/citydraft.js'
 import { MODELS } from './sights.js'
 import { BAY } from './citymodels.js'
 import { crane as harbourCrane } from '../lovisa/harbourCrane.js'
-import { stenkrossTo } from '../machines/stenkross.js'
+import { ROCKS, stenkrossTo } from '../machines/stenkross.js'
 import { ship } from '../lovisa/ship.js'
 import { frameParts, columnParts, pipeParts, rackParts, railing, flareStack } from './refinery.js'
 import { excavatorStatic } from '../vehicles/excavator.js'
@@ -85,8 +85,8 @@ function lumps(K, x, z, r, h, colors, { y = 0, n = 26, size = .7, slab = false, 
 }
 // a crusher at (x, z), turned a, its belt out over a heap `reach` from its front
 const CRUSHER = .8
-function crusher(K, x, z, a, { y = 0, color, reach = 7.5 } = {}) {
-  const L = 2.4 + reach, hx = x + L * Math.cos(a), hz = z - L * Math.sin(a), o = stenkrossTo(hx, hz, a, CRUSHER, color)
+function crusher(K, x, z, a, { y = 0, color, stones, reach = 7.5 } = {}) {
+  const L = 2.4 + reach, hx = x + L * Math.cos(a), hz = z - L * Math.sin(a), o = stenkrossTo(hx, hz, a, CRUSHER, color, stones)
   o.position.y = y; K.own.add(o)
   // (what it has crushed since the heap was last fetched)
   K.add(cone(2.3, 1.7, 9), color ? 0x46474a : 0xa3a19a, { x: hx, y: y - .05, z: hz, ry: a })
@@ -184,7 +184,7 @@ function norrsken() {
 }
 
 // ---------- stone, sand and gravel ----------
-const ROCK = 0x8d8b88, ROCKS = [0x9a9794, 0x7f7d7a, 0xa39c93, 0x8b7f78], SAND = 0xcdb286, SANDY = 0xbfa06f, STONE = 0xa5a39e, FINE = 0x77787a
+const ROCK = 0x8d8b88, SAND = 0xcdb286, SANDY = 0xbfa06f, STONE = 0xa5a39e, FINE = 0x77787a
 function krossus() {
   const K = yardKit('krossus'), Y = PAVED
   K.patch(K.y.poly, GRAVEL, Y, 4)
@@ -215,7 +215,7 @@ function asfalt() {
   heap(K, 10, -4, 9.4, 7, 0x3d3e40, { seed: 11 }); lumps(K, 10, -4, 9.4, 7, SLABS, { n: 110, size: 1.35, slab: true, seed: 11 })
   heap(K, 10, -27, 9.6, 7.4, 0x46474a, { seed: 12, long: 1.1 }); heap(K, -9, -20.6, 5.6, 4.6, 0x333436, { seed: 13 }); heap(K, -30, 7, 5, 4, STONE, { seed: 14 })
   heap(K, -14, 11.6, 6, 4.4, 0x4a4b4d, { seed: 15 }); lumps(K, -14, 11.6, 6, 4.4, SLABS, { n: 46, size: 1.1, slab: true, seed: 15 })
-  crusher(K, -3, -8.2, Math.PI * .72, { y: Y, color: 0xd8632b, reach: 6.4 })
+  crusher(K, -3, -8.2, Math.PI * .72, { y: Y, color: 0xd8632b, stones: SLABS, reach: 6.4 })
   digger(K, -3.4, 2.4, .5)
   hut(K, 20, 40, -.17 - Math.PI / 2, 0xe4ded0)
   sign(K, 'ASFALTRETUR', 2.4, 42.4, -.2, 6.6, '#2f3336')

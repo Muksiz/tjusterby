@@ -204,3 +204,13 @@ describe('in and out', () => {
     expect(q.x).toBe(VANS[0].x)
   })
 })
+
+test('one that is stuck is put back a bit of the way it came, or with no way behind it where it belongs', () => {
+  const R = createRides({ env }), q = van(R, 0, GATE_AT.z, 0)
+  go(R, { f: 1 }, 4); const x = q.x
+  R.recover()
+  expect(R.on).toBe(q); expect(q.v).toBe(0); expect(q.x).toBeLessThan(x - 4); expect(q.x).toBeGreaterThan(x - 12); expect(Math.abs(q.z - GATE_AT.z)).toBeLessThan(.5)
+  for (let i = 0; i < 12; i++) R.recover()
+  expect([q.x, q.z, q.moved]).toEqual([q.home.x, q.home.z, true])
+  expect(go(R, { f: 1 }, 2).hit).toBe(0); expect(q.x).toBeGreaterThan(3)
+})

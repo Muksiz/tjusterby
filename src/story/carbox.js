@@ -21,6 +21,7 @@ export function carKeys(kind = CAR, touch = false) {
       ['Övrigt', [
         [['Dra'], 'Se dig omkring'],
         [['Vy'], 'Byt kameravy'],
+        [['Bärga'], 'Sitter du fast: tillbaka till närmaste väg'],
         [['Kliv ur'], 'Uppe till höger'],
       ]],
     ],
@@ -45,6 +46,7 @@ export function carKeys(kind = CAR, touch = false) {
       ]],
       ['Övrigt', [
         [['C'], 'Byt kameravy'],
+        [['B'], 'Bärga: sitter du fast ställs bilen på närmaste väg'],
         [['F'], 'Kliv ur'],
         [['Esc'], 'Paus'],
       ]],

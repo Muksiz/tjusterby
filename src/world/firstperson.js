@@ -22,7 +22,7 @@ import { supraCar } from '../assets/vehicles/supra.js'
 import { createDebris } from './debris.js'
 import { createSkidMarks } from './skidmarks.js'
 import { createSnowTracks } from './snowtracks.js'
-import { createStuck, roadSpot } from './rescue.js'
+import { RECOVER, createStuck, recoverFrom, roadSpot } from './rescue.js'
 import { inWater, shoreSpot, sink, sinkAll, sinkStep, sunken } from './sink.js'
 import { createWindscreen } from '../assets/vehicles/windscreen.js'
 import { brakeReflection, headlights } from '../assets/vehicles/lights.js'
@@ -111,7 +111,7 @@ export function createFirstPerson(o) {
   // the cars there are, each with the board it stands on; car: the one driven, or last driven
   const KINDS = Object.keys(CAR_SPECS), none = () => Object.fromEntries(KINDS.map(k => [k, null])), own = none(), board = () => o.board?.() ?? 'main'
   const stuck = createStuck()
-  let near = null, recovering = false
+  let near = null, recovering = false, put = null
   const out = [], drawn = []
   const models = none(), interiors = none()
   let env = null, envRoads = null, me = null, car = null, carModel = null, chase = null, crashCam = null, debris = null, skids = null, tracks = null, lookAt = new THREE.Vector3()
@@ -576,7 +576,7 @@ export function createFirstPerson(o) {
       const back = inside || seat
       if (inside) toggleView()
       seat = false
-      putOnRoad(min)
+      putOnRoad(min); put = { x: car.x, z: car.z }
       chase = createChase()
       stuck.reset(car)
       blend.t = 1
@@ -1050,6 +1050,12 @@ export function createFirstPerson(o) {
     // a scene that is gone, with what was left lying in it
     forget(scene) { left.delete(scene) },
     renew,
+    // the player's own key for it: from the wheel or the wreck, not at speed. Whether it did
+    recover() {
+      if (!on || recovering || mode !== 'crash' && (mode !== 'drive' || carMove.dir || Math.abs(car.v) * KMH > RECOVER.kmh)) return false
+      recover(mode === 'drive' ? recoverFrom(car, put) : 0)
+      return true
+    },
     skipCrash() { if (on && mode === 'crash' && crashCam && crashCam.t >= CRASH.skipAfter) recover() },
     enter,
     leave,
