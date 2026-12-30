@@ -4,7 +4,7 @@
 // said here. No DOM, no three.js (tests/wayfind.test.js).
 import { GATE_AT } from '../world/oil/oilground.js'
 import { LANE, RACE } from '../world/oil/oilside.js'
-import { BACK_BOARD, FORK_AT, PARKOUR, POOL_AT, parkourY, poolFloorY } from '../world/oil/oilside2.js'
+import { BACK_BOARD, FORK_AT, POOL_AT, poolFloorY } from '../world/oil/oilside2.js'
 import { CLOTHES, GUARD, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { spotGoals } from '../world/oil/oilway.js'
@@ -52,7 +52,6 @@ const SIDE = {
   bowling: () => [{ spot: 'bowla', by: LANE }],
   cisternerna: (K, a) => [K.heard || K.tune ? { spot: 'cistern', by: a.at } : { spot: 'hogtalare' }],
   backprov: () => [near({ x: BACK_BOARD.x, z: BACK_BOARD.z - 1.3 }, 2)],
-  rorhopp: () => [near(PARKOUR[0], 1.8, parkourY(PARKOUR[0]))],
   biljard: () => [near(POOL_AT, 1.6, poolFloorY())],
   truckprov: () => [near(FORK_AT, 1.8, .15)],
 }

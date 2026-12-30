@@ -4,8 +4,9 @@
 //
 // It must cost next to nothing: the ground, roads and roofs are drawn once into squares (tiles), at most one a frame, and
 // after that a picture is a few of those turned into place, 30 times a second and only when the car has moved.
+import { KINDS } from '../world/lanes.js'
 import { createGuide } from '../world/gpsroute.js'
-import { LANE, ROADS, WATER, cornersOf, kindOf, leastOf, roofColor } from './mapink.js'
+import { ROADS, WATER, cornersOf, drawRefinery, kindOf, laneColor, leastOf, roadMarkings, roofColor, townRoofs } from './mapink.js'
 
 const { abs, ceil, cos, floor, hypot, max, min, sin } = Math
 // TILE: a square's side (the map's units); KEEP: how many are kept; RATE: pictures a second; LOW: how far down the car is;
@@ -23,7 +24,7 @@ export function tilesFor(cx, cz, r) {
   return out.sort((a, b) => a[2] - b[2])
 }
 // the map in pieces with the box each lies in, so that a square only draws its own. map: index.js host's map()
-function inkOf({ roads, lanes, houses, garages }) {
+function inkOf({ roads, lanes, houses, garages, oldTown, church, churchScale }) {
   const cut = (pts, w, more) => {
     const out = []
     for (let i = 0; i < pts.length - 1; i += PIECE) { const p = pts.slice(i, i + PIECE + 1); out.push({ ...more, w, p, ...boxOf(p, w / 2 + 2) }) }
@@ -31,8 +32,8 @@ function inkOf({ roads, lanes, houses, garages }) {
   }
   return {
     roads: ROADS.map(([kind, edge, fill]) => ({ kind, edge, fill, list: roads.filter(r => kindOf(r) === kind).flatMap(r => cut(r.line, r.w)) })),
-    lanes: lanes.flatMap(l => cut(l.pts, l.w)),
-    roofs: [...houses, ...garages].map(h => { const p = cornersOf(h.x, h.z, h.w ?? 4, h.d ?? 5, h.a ?? 0); return { p, color: roofColor(h.roof ?? 0x6b5a4e), ...boxOf(p, 0) } }),
+    lanes: [false, true].map(gravel => ({ color: laneColor(gravel), list: lanes.filter(l => (KINDS[l.kind].tex === 1) === gravel).flatMap(l => cut(l.pts, l.w)) })),
+    roofs: [...houses, ...garages, ...townRoofs(oldTown, church, churchScale)].map(h => { const p = cornersOf(h.x, h.z, h.w ?? 4, h.d ?? 5, h.a ?? 0); return { p, color: roofColor(h.roof ?? 0x6b5a4e), ...boxOf(p, 0) } }),
   }
 }
 function boxOf(p, m) {
@@ -62,10 +63,13 @@ export function createGps(root, map) {
     const a = max(G.x0, x0 - 1), b = max(G.z0, z0 - 1), w = min(G.x0 + G.w, x0 + TILE + 1) - a, h = min(G.z0 + G.h, z0 + TILE + 1) - b
     if (w > 0 && h > 0) g.drawImage(map.cv, a - G.x0, b - G.z0, w, h, a, b, w, h)
     const stroke = (list, color, wide) => { g.strokeStyle = color; for (const q of list) { g.lineWidth = wide(q); g.beginPath(); q.p.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke() } }
-    stroke(ink.lanes.filter(inside), LANE, q => max(q.w, 1.3))
+    drawRefinery(g)
+    for (const l of ink.lanes) stroke(l.list.filter(inside), l.color, q => max(q.w, 1.3))
     const roads = ink.roads.map(r => ({ ...r, list: r.list.filter(inside) }))
     for (const edge of [1, 0]) for (const r of roads) stroke(r.list, edge ? r.edge : r.fill, q => max(q.w, leastOf(r.kind) / FAR) + (edge ? 1.6 : 0))
-    for (const q of ink.roofs) if (inside(q)) { g.fillStyle = q.color; g.beginPath(); q.p.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.fill() }
+    roadMarkings(g, kind => stroke(roads.find(r => r.kind === kind).list, g.strokeStyle, () => g.lineWidth))
+    g.strokeStyle = '#272c29'; g.lineWidth = .5
+    for (const q of ink.roofs) if (inside(q)) { g.fillStyle = q.color; g.beginPath(); q.p.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.stroke(); g.fill() }
     return c
   }
   // the squares round there; one that is missing is made, the nearest first. Whether any still is

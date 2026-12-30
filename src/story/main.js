@@ -595,6 +595,7 @@ addEventListener('keydown', e => {
   if (!p || p.frame || pc.open || busy || menuUp() || dialogUp()) return
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote() && !swimHud.asking) p.interact(); return }
+  if (e.code === 'KeyX' && p.quitGame && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) p.quitGame(); return }
   // (into a car, van or bicycle, as E; out of it only F)
   if (e.code === 'KeyF' && p.getInOut && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) p.getInOut(); return }
   // (in a van: seen from inside or outside, as the player's own car)

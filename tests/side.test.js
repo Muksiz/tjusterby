@@ -146,6 +146,17 @@ describe('the places', () => {
     expect(got.at(-1)[0]).toBe('mal'); expect(got.length).toBe(RACE.length + 1); expect(got.at(-1)[1]).toBeLessThan(RIDERS[2].time)
     const o = {}; paceAt(0, 88, o); expect(Math.hypot(o.x - RACE[0].x, o.z - RACE[0].z)).toBeLessThan(.01)
   })
+  test('quitting inside the start gate allows a new race only after leaving it', () => {
+    const r = createRace(() => {})
+    r.step(.1, RACE[0], true, 3)
+    expect(r.on).toBe(true)
+    r.stop('quit')
+    r.step(.1, RACE[0], true, 3)
+    expect(r.on).toBe(false)
+    r.step(.1, RACE[1], true, 3)
+    r.step(.1, RACE[0], true, 3)
+    expect(r.on).toBe(true)
+  })
   test('off the bicycle for long, and the race is over', () => { const got = [], r = createRace(w => got.push(w)); r.step(.1, RACE[0], true, 3); for (let t = 0; t < 6; t += .1) r.step(.1, RACE[0], false, 0); expect(got).toEqual(['start', 'av']) })
 })
 
@@ -166,6 +177,15 @@ describe('played', () => {
     use('hiss'); go(1); expect(site.cage.y).toBe(site.cage.y0); expect(said.at(-1)).toContain('låst')
     topped = true; const s = spot('hiss'); stand(s); me.x = LIFT.x; me.z = LIFT.z; w.use(s); go(20); expect(site.cage.y).toBe(site.cage.y1)
     const top = site.spots.find(q => q.id === 'hiss' && q.up); stand(top); expect(w.off(top)).toBe(false); me.x = LIFT.x; me.z = LIFT.z; w.use(top); go(20); expect(site.cage.y).toBe(site.cage.y0)
+  })
+  test('quitting a drum ride returns to the platform without scoring', () => {
+    use('rutsch'); go(4)
+    expect(w.tub.active).toBe(true)
+    expect(w.quit()).toBe(true)
+    expect(w.busy).toBe(null)
+    expect(me).toMatchObject({ x: spot('rutsch').x, y: spot('rutsch').y, z: spot('rutsch').z })
+    expect(K.ride).toBe(0)
+    go(40)
   })
   test('the shortcut: down in the drum, the look one\'s own, into the heap, and the drum back up by itself', () => {
     use('rutsch'); expect(w.busy).toEqual({ prompt: null }); go(3); expect(Math.hypot(me.x - LIFT.x, me.z - LIFT.z)).toBeGreaterThan(3)
@@ -190,9 +210,15 @@ describe('played', () => {
     expect(eyes.distanceTo(position)).toBeLessThan(.001)
     expect(w.quit()).toBe(true)
   })
-  test('the bowling: rolled with E, left with S or Escape', () => {
+  test('the bowling: rolled with E, left with S or X', () => {
     use('bowla'); expect(w.busy.prompt).toBeTruthy(); for (let k = 0; k < ROUNDS * 2 && w.busy; k++) { go(1.05); w.press(); go(14, { until: () => !w.busy || w.busy.prompt }) } expect(w.busy).toBe(null); expect(K.bowl).toBeGreaterThan(5); expect(Math.abs(env.floorAt(me.x, me.z, me.y + .3) - me.y)).toBeLessThan(.15)
     use('bowla'); go(.2, { keys: { back: true } }); expect(w.busy).toBe(null); expect(w.quit()).toBe(false)
+  })
+  test('cancelling a partial sequence lets the player begin again', () => {
+    use('cistern', TUNE[0])
+    expect(w.quit()).toBe(true)
+    expect(w.quit()).toBe(false)
+    expect(K.tune).toBe(false)
   })
   test('the tanks: the loudspeaker first, then the tune', () => { use('hogtalare'); go(9); for (const n of TUNE) use('cistern', n); go(12); expect(K.tune).toBe(true) })
   test('only those who can speak get a name over their words: no lift, board or tank', () => {

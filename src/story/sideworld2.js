@@ -1,5 +1,5 @@
-// 3D presentation, live controls, scoreboards and beacons for the four additional refinery minigames:
-// Backprovet, Rörhoppet, Lunchbiljard and Truckkörkortet (rules: sidegames.js, static places: oilside2.js).
+// 3D presentation, live controls, scoreboards and beacons for the three additional refinery minigames:
+// Backprovet, Lunchbiljard and Truckkörkortet (rules: sidegames.js, static places: oilside2.js).
 // Mounted by sideworld.js and shares its hooks, scene and sound emitter. No per-frame allocations.
 import * as THREE from 'three/webgpu'
 import { buildPoints } from '../assets/oil/glows.js'
@@ -7,10 +7,10 @@ import { part } from '../assets/oil/animals.js'
 import { PAINT as C, paint } from '../world/oil/oilkit.js'
 import { I } from '../world/oil/oilrooms.js'
 import { CONE } from '../world/oil/oilside.js'
-import { BACK_BAY, BACK_BOARD, BACK_CONES, FORK_AT, FORK_BAYS, FORK_BOARD, FORK_HOME, FORK_PALLETS, PARKOUR, PARKOUR_BOARD, POOL_AT, POOL_BOARD, POOL_TABLE, parkourY, poolFloorY } from '../world/oil/oilside2.js'
+import { BACK_BAY, BACK_BOARD, BACK_CONES, FORK_AT, FORK_BAYS, FORK_BOARD, FORK_HOME, FORK_PALLETS, POOL_AT, POOL_BOARD, POOL_TABLE, poolFloorY } from '../world/oil/oilside2.js'
 import { wrap } from '../world/oil/oilhaul.js'
 import { clock } from './side.js'
-import { CONE_PENALTY, backTable, createBackprov, createForklift, createParkour, createPool, forkTable, parkourTable, poolTable } from './sidegames.js'
+import { CONE_PENALTY, backTable, createBackprov, createForklift, createPool, forkTable, poolTable } from './sidegames.js'
 import { drawBoard } from './papers.js'
 
 const { sin, cos, PI, hypot, atan2, max, abs } = Math
@@ -24,7 +24,6 @@ export function createSideWorld2(K, api) {
   let ctx = null, me = null, eye = null, points = null
   const boards = {}, busy = { prompt: null }
   const meterObj = { bowling: false, text: '', k: 0, low: false }
-  const gateY = PARKOUR.map(parkourY)
   const poolY = poolFloorY()
   const clothY = poolY + POOL_TABLE.cloth
   const forkY0 = FORK_HOME.floor
@@ -34,7 +33,7 @@ export function createSideWorld2(K, api) {
   const backCones = []
   const backBoard = c => drawBoard(c, 'BACKPROVET', backTable(K.back).map(r => [r.name, clock(r.time), r.you]), 'Kör tankbil till startcirkeln.')
   const back = createBackprov((what, a, b) => {
-    if (what === 'start') { api.sound('raceStart'); api.tell('Backprovet! Backa in hela tankbilen i rutan.', 5) }
+    if (what === 'start') { api.sound('raceStart'); api.tell('Backprovet! Backa in hela tankbilen i rutan. X avbryter.', 5) }
     else if (what === 'kona') { api.sound('pins', .6); api.tell(`Kona! +${CONE_PENALTY} s (${a} ${a === 1 ? 'kona' : 'koner'})`, 3) }
     else if (what === 'klar') {
       const best = !K.back || a < K.back
@@ -47,22 +46,7 @@ export function createSideWorld2(K, api) {
     else if (what === 'sent') api.tell('Kaj hann före.', 4)
   })
 
-  // ---------- 2. Rörhoppet ----------
-  const parkourBoard = c => drawBoard(c, 'RÖRHOPPET', parkourTable(K.parkour).map(r => [r.name, clock(r.time), r.you]), 'Nudda inte marken.')
-  const parkour = createParkour((what, t) => {
-    if (what === 'start') { api.sound('raceStart'); api.tell('Rörhoppet! Hoppa över rören — nudda inte marken.', 5) }
-    else if (what === 'port') api.sound('raceGate')
-    else if (what === 'mal') {
-      const best = !K.parkour || t < K.parkour
-      if (best) { K.parkour = Math.round(t * 10) / 10; api.kept(); boards.parkour.again(parkourBoard) }
-      api.sound(best ? 'win' : 'chime')
-      const n = parkourTable(K.parkour).findIndex(r => r.you) + 1
-      api.tell(`${clock(t)}. ${best ? `Plats ${n} på tavlan.` : `Ditt bästa är ${clock(K.parkour)}.`}`, 7)
-    } else if (what === 'fall') { api.sound('bump', .45); api.tell('Ner på marken! Klättra upp och försök igen.', 4) }
-    else if (what === 'sent') api.tell('Kaj var snabbare.', 4)
-  })
-
-  // ---------- 3. Lunchbiljard ----------
+  // ---------- 2. Lunchbiljard ----------
   const poolBalls = [], poolVis = { cue: null, guide: null, target: null, ghost: null }
   let poolPrevYaw = 0, poolHigh = false
   const poolBoard = c => drawBoard(c, 'LUNCHBILJARD', poolTable(K.pool).map(r => [r.name, `${r.shots} slag`, r.you]), 'Sänk alla 6 kulor.')
@@ -86,7 +70,7 @@ export function createSideWorld2(K, api) {
     me.x = POOL_AT.x; me.z = POOL_AT.z; me.y = poolY; me.yaw = -PI / 2; me.pitch = -.15
   }
 
-  // ---------- 4. Truckkörkortet ----------
+  // ---------- 3. Truckkörkortet ----------
   const forkVis = { root: null, carriage: null, pallets: [] }
   let forkPrevH = FORK_HOME.h
   const forkBoard = c => drawBoard(c, 'TRUCKKÖRKORTET', forkTable(K.fork).map(r => [r.name, clock(r.time), r.you]), 'Ställ röd, blå & grön pall i rätt ruta.')
@@ -120,9 +104,9 @@ export function createSideWorld2(K, api) {
   // ---------- 3D asset builders ----------
   function start(c) {
     ctx = c
-    points = buildPoints(c.air, 36)
+    points = buildPoints(c.air, 16)
     c.scene.add(points.mesh)
-    points.off = () => { for (let i = 0; i < 36; i++) points.set(i, 0, -50, 0, 0, 0, 0, 0); points.send() }
+    points.off = () => { for (let i = 0; i < 16; i++) points.set(i, 0, -50, 0, 0, 0, 0, 0); points.send() }
     points.off()
 
     // 1. Backprovet board & 10 knockable bay cones
@@ -137,10 +121,7 @@ export function createSideWorld2(K, api) {
       backCones.push(api.put(g, p.x, api.y0(p.x, p.z), p.z))
     })
 
-    // 2. Rörhoppet board
-    { const { x, z } = PARKOUR_BOARD; boards.parkour = api.board(1.65, 1.15, parkourBoard, x - .045, parkourY(PARKOUR_BOARD) + 1.35, z, -PI / 2) }
-
-    // 3. Lunchbiljard board, 7 balls, cue stick, dashed aim guide & ghost ball
+    // 2. Lunchbiljard board, 7 balls, cue stick, dashed aim guide & ghost ball
     boards.pool = api.board(1.42, .94, poolBoard, POOL_BOARD.x - .04, poolY + 1.38, POOL_BOARD.z, -PI / 2)
     for (let i = 0; i < BALL_PAINTS.length; i++) {
       const r = POOL_TABLE.r
@@ -168,7 +149,7 @@ export function createSideWorld2(K, api) {
     })), POOL_TABLE.x, -50, POOL_TABLE.z)
     poolVis.ghost.visible = false
 
-    // 4. Truckkörkortet board, drivable yellow forklift (body + hydraulic fork carriage), and 3 coloured cargo pallets
+    // 3. Truckkörkortet board, drivable yellow forklift (body + hydraulic fork carriage), and 3 coloured cargo pallets
     boards.fork = api.board(2.05, 1.28, forkBoard, FORK_BOARD.x, forkY0 + 1.75, FORK_BOARD.z + .04, 0)
     // Forklift faces +x in local coordinates (matching oildrive.js heading convention: forward = (cos h, -sin h))
     const fkRoot = new THREE.Group()
@@ -216,17 +197,12 @@ export function createSideWorld2(K, api) {
   function off(s) {
     if (s.id === 'biljard') return !!api.full?.() || pool.playing
     if (s.id === 'truckprov') return !!api.full?.() || fork.on
-    if (s.id === 'rorhopp') return parkour.on
     return false
   }
 
   function use(s) {
     if (s.id === 'backprov') {
       api.tell(back.on ? 'Backa in hela ekipaget i rutan utan att riva koner.' : 'Ta en tankbil här intill och kör fram till startcirkeln.', 6)
-      return true
-    }
-    if (s.id === 'rorhopp') {
-      parkour.start()
       return true
     }
     if (s.id === 'biljard') {
@@ -285,12 +261,12 @@ export function createSideWorld2(K, api) {
 
   function getBusy() {
     if (pool.playing) {
-      busy.prompt = pool.phase === 'sikta' ? 'Stöt · A/D & Mus Sikta · W/S Vy · Esc Avsluta' : null
+      busy.prompt = pool.phase === 'sikta' ? 'Stöt · A/D & Mus Sikta · W/S Vy · X Avsluta' : null
       return busy
     }
     if (fork.on) {
       const nearP = fork.carried >= 0 ? 'Sätt ner pall' : fork.nearPallet() ? 'Lyft pall' : null
-      busy.prompt = `${nearP ? `${nearP} · ` : ''}WASD Kör · Space/C Gafflar · Esc Kliv av`
+      busy.prompt = `${nearP ? `${nearP} · ` : ''}WASD Kör · Space/C Gafflar · X Kliv av`
       return busy
     }
     return null
@@ -305,6 +281,7 @@ export function createSideWorld2(K, api) {
   function quit() {
     if (pool.playing) { pool.stop(); leavePoolPos(); return true }
     if (fork.on) { fork.stop(); return true }
+    if (back.on) { back.stop(); return true }
     return false
   }
 
@@ -324,10 +301,7 @@ export function createSideWorld2(K, api) {
       g.rotation.set(sin(c.dir) * q, 0, -cos(c.dir) * q, 'XYZ')
     }
 
-    // 2. Rörhoppet update
-    parkour.step(dt, me, !!ride)
-
-    // 3. Lunchbiljard visuals (visible when upstairs in Matsalen)
+    // 2. Lunchbiljard visuals (visible when upstairs in Matsalen)
     const byPool = api.near(POOL_TABLE.x, POOL_TABLE.z, 55) && abs(eye.y - poolY) < 4.5
     for (let i = 0; i < poolBalls.length; i++) {
       const b = pool.balls[i], m = poolBalls[i]
@@ -360,7 +334,7 @@ export function createSideWorld2(K, api) {
       }
     }
 
-    // 4. Truckkörkortet visuals (visible when near Utrustningsförrådet)
+    // 3. Truckkörkortet visuals (visible when near Utrustningsförrådet)
     const byFork = api.near(FORK_HOME.x - 10, FORK_HOME.z, 95)
     forkVis.root.visible = byFork
     if (byFork) {
@@ -376,10 +350,10 @@ export function createSideWorld2(K, api) {
       m.rotation.y = p.h
     }
 
-    // Shared glow beacons (36 points: 0..11 Backprovet, 12..23 Rörhoppet, 24..35 Truckkörkortet)
+    // Shared glow beacons (16 points: 0..3 Backprovet, 4..15 Truckkörkortet)
     let send = false
-    if (back.on || parkour.on || fork.on) {
-      for (let i = 0; i < 36; i++) points.set(i, 0, -50, 0, 0, 0, 0, 0)
+    if (back.on || fork.on) {
+      for (let i = 0; i < 16; i++) points.set(i, 0, -50, 0, 0, 0, 0, 0)
       if (back.on) {
         const ok = back.aligned, r = ok ? .6 : 2.2, g = ok ? 2.4 : 1.5, b = ok ? 1.1 : .4
         const corners = [
@@ -392,20 +366,13 @@ export function createSideWorld2(K, api) {
           points.set(i, cx, y, cz, 1.3, r, g, b)
         })
       }
-      if (parkour.on) {
-        const g = PARKOUR[parkour.next], y = gateY[parkour.next]
-        for (let k = 0; k < 12; k++) {
-          const a = k / 12 * PI * 2 + t * 1.1, rad = g.r * .65
-          points.set(12 + k, g.x + cos(a) * rad, y + .7 + (k % 3) * .55 + sin(t * 3.2 + k) * .1, g.z + sin(a) * rad, .85, .7, 2.3, 1.9)
-        }
-      }
       if (fork.on) {
         const target = fork.carried >= 0 ? FORK_BAYS[fork.carried] : fork.pallets.find(p => !p.done)
         if (target) {
           const cols = [[2.3, .6, .5], [.6, 1.4, 2.4], [.6, 2.3, 1.0]][target.id]
           for (let k = 0; k < 12; k++) {
             const a = k / 12 * PI * 2 + t * 1.2, rad = fork.carried >= 0 ? .95 : .75
-            points.set(24 + k, target.x + cos(a) * rad, forkY0 + .55 + (k % 2) * .6 + sin(t * 3 + k) * .1, target.z + sin(a) * rad, .7, cols[0], cols[1], cols[2])
+            points.set(4 + k, target.x + cos(a) * rad, forkY0 + .55 + (k % 2) * .6 + sin(t * 3 + k) * .1, target.z + sin(a) * rad, .7, cols[0], cols[1], cols[2])
           }
         }
       }
@@ -422,13 +389,6 @@ export function createSideWorld2(K, api) {
         : `${clock(back.total)} · Backa in i rutan · ${back.hits} koner`
       meterObj.k = back.aligned ? clamp(back.hold / .5, .15, 1) : 0
       meterObj.low = back.hits > 0
-      return meterObj
-    }
-    if (parkour.on) {
-      meterObj.bowling = false
-      meterObj.text = `${clock(parkour.time)} · ${parkour.left} portar kvar`
-      meterObj.k = 1 - parkour.left / PARKOUR.length
-      meterObj.low = false
       return meterObj
     }
     if (pool.playing) {
@@ -454,6 +414,6 @@ export function createSideWorld2(K, api) {
     start, off, use, control, press, quit, update, meter,
     get busy() { return getBusy() },
     get active() { return pool.playing || fork.on },
-    back, parkour, pool, fork,
+    back, pool, fork,
   }
 }

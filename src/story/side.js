@@ -1,16 +1,16 @@
-// What there is to do in the refinery besides the first mission (docs/story-mode.md, Minigames): the rules of all
+// What there is to do in the refinery besides the first mission (docs/story-mode.md, Minigames): the rules of the first
 // four, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
 // things stand is world/oil/oilside.js; sideworld.js draws and plays them. No DOM, no three.js (tests/side.test.js).
 import { LANE, RACE } from '../world/oil/oilside.js'
 import { BUMPS, HEAP, JOINT, LEAN, PUSH, TUB, TUB_START, gather, rideCurve } from '../world/oil/oiltub.js'
 import { hill, lift } from '../world/oil/oilground.js'
-import { BACKERS, FORK_TIMES, PARKOUR_TIMES, POOL_SCORES } from './sidegames.js'
+import { BACKERS, FORK_TIMES, POOL_SCORES } from './sidegames.js'
 
 const { sin, cos, tan, abs, hypot, min, max, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 export const freshSide = () => ({
   race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
-  back: 0, parkour: 0, pool: 0, fork: 0,
+  back: 0, pool: 0, fork: 0,
 })
 const num = v => Number.isFinite(+v) && +v > 0 ? +v : 0
 // a kept one made whole (what an old save has of side missions that are no more is dropped: the films of Arkivet 1975 and the boxes of papers before them, the coffee, the flare's valves, the birds, the sauna in cistern 35, the safety violations)
@@ -19,7 +19,7 @@ export function restoreSide(o) {
   return {
     race: num(o.race), ride: num(o.ride), clean: !!o.clean, bowl: num(o.bowl),
     tune: !!o.tune, heard: !!o.heard,
-    back: num(o.back), parkour: num(o.parkour), pool: num(o.pool), fork: num(o.fork),
+    back: num(o.back), pool: num(o.pool), fork: num(o.fork),
   }
 }
 export const clock = t => { const c = Math.round(t * 10); return `${floor(c / 600)}:${String(floor(c / 10) % 60).padStart(2, '0')},${c % 10}` }
@@ -55,14 +55,18 @@ export const raceTable = best => [...RIDERS, ...(best ? [{ name: 'Du', time: bes
 const LEGS = (() => { let l = 0; const d = RACE.map((g, i) => { const n = RACE[(i + 1) % RACE.length], q = { at: l, l: hypot(n.x - g.x, n.z - g.z), a: g, b: n }; l += q.l; return q }); return { d, l } })()
 export function paceAt(t, time, o) { const s = clamp(t / time, 0, .99999) * LEGS.l; let k = 0; while (k < LEGS.d.length - 1 && LEGS.d[k + 1].at <= s) k++; const g = LEGS.d[k], f = (s - g.at) / g.l; o.x = g.a.x + (g.b.x - g.a.x) * f; o.z = g.a.z + (g.b.z - g.a.z) * f; return o }
 export function createRace(on) {
-  let at = -1, t = 0, off = 0
+  let at = -1, t = 0, off = 0, cancelled = false
   const R = {
     get on() { return at >= 0 }, get time() { return t }, get next() { return at < 0 ? null : at % RACE.length }, get left() { return at < 0 ? 0 : RACE.length + 1 - at },
-    stop(why = 'av') { if (at < 0) return; at = -1; on(why) },
+    stop(why = 'av') { if (at < 0) return; cancelled = true; at = -1; on(why) },
     // me: where the player is; bike: on one; v: its speed
     step(dt, me, bike, v) {
       const near = g => hypot(me.x - g.x, me.z - g.z) < g.r
-      if (at < 0) { if (bike && v > 1.2 && near(RACE[0])) { at = 1; t = off = 0; on('start') } return }
+      if (at < 0) {
+        if (!bike || !near(RACE[0])) cancelled = false
+        else if (!cancelled && v > 1.2) { at = 1; t = off = 0; on('start') }
+        return
+      }
       t += dt; off = bike ? 0 : off + dt
       if (off > 5) return R.stop()
       if (t > 420) return R.stop('sent')
@@ -244,6 +248,7 @@ export function createDrums(on) {
   let k = 0
   return {
     get at() { return k },
+    reset() { k = 0 },
     // a tank struck: wrong, and one is back at the beginning of the line
     hit(i) {
       if (TUNE[k] === i) { k++; if (k === TUNE.length) { k = 0; on('spelad') } else on('ton', k); return true }
@@ -253,7 +258,7 @@ export function createDrums(on) {
 }
 
 // ---------- the list of them ----------
-// all eight, each { id, met: whether the player has come across it, title, text: where to go next, done: completed once, for
+// all seven, each { id, met: whether the player has come across it, title, text: where to go next, done: completed once, for
 // good: a game played to its end, however it went (the best score changes nothing) }
 export function sideOf(K) {
   const o = [], add = (id, met, title, text, done) => o.push({ id, met: !!met, title, text, done: !!done })
@@ -262,7 +267,6 @@ export function sideOf(K) {
   add('bowling', K.bowl, 'Nattskiftets bowling', `Bäst ${K.bowl} poäng. Siv har ${BOWLERS[0].points}`, K.bowl)
   add('cisternerna', K.heard || K.tune, 'Cisternerna', K.tune ? '' : 'Spela högtalarens melodi på de sex cisternerna', K.tune)
   add('backprov', K.back, 'Backprovet', `Bästa tid ${clock(K.back)}. Siv har ${clock(BACKERS[0].time)}`, K.back)
-  add('rorhopp', K.parkour, 'Rörhoppet', `Bästa tid ${clock(K.parkour)}. Siv har ${clock(PARKOUR_TIMES[0].time)}`, K.parkour)
   add('biljard', K.pool, 'Lunchbiljard', `Bäst ${K.pool} slag. Siv har ${POOL_SCORES[0].shots}`, K.pool)
   add('truckprov', K.fork, 'Truckkörkortet', `Bästa tid ${clock(K.fork)}. Siv har ${clock(FORK_TIMES[0].time)}`, K.fork)
   return o
