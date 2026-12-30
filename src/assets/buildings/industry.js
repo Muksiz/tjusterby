@@ -185,7 +185,7 @@ function krossus() {
   heap(K, 14, -17, 7.6, 6.4, ROCK, { seed: 2 }); lumps(K, 14, -17, 7.6, 6.4, ROCKS, { n: 60, size: 1.3, seed: 2 })
   heap(K, -20, -13, 6, 5, STONE, { seed: 3 }); heap(K, -4, -26.5, 5, 3.6, SAND, { seed: 4, long: 1.35 })
   crusher(K, 13, -5.6, Math.PI * .93, { y: Y, reach: 5.4 })
-  digger(K, [14, -17, 7.6, 6.4], -.64)
+  digger(K, [14, -17, 7.6, 6.4], -.7, PAVED, 2.4)
   hut(K, -16.4, 3.4, .1, 0xd8cfb8)
   sign(K, 'KROSSUS', -9.6, 7.4, .3, 6, '#2b3a55')
   return K.done()

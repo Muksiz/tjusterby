@@ -276,13 +276,26 @@ function haikkospa() {
 }
 // Tolkis: the mill by the water: the long saw hall and the boiler house with its chimney, sheds, timber in stacks
 function tolkisbruk() {
-  const { add, b, win, done } = kit(), R = 0x8c3a2c, PLATE = 0x9aa5a8
+  const { add, b, win, done, glass } = kit(), R = 0x8c3a2c, R2 = 0x7a3125, PLATE = 0x9aa5a8, PLATE2 = 0x87939a, SEAM = 0x272b2e, TOP = 1.9, a = Math.atan2(TOP, 3.6), Z = -5
   b(0x9d998f, 0, -SK, 0, 27, SK + .12, 19)
-  b(R, -4, .1, -5, 17, 5.4, 6.6); add(gable(17.6, 7.2, 1.9), DARK, { x: -4, y: 5.5, z: -5 }); b(PLATE, 8.4, .1, -4.4, 7, 8.2, 7.6); b(DARK, 8.4, 8.3, -4.4, 7.4, .35, 8)
-  add(cyl(.75, 1.15, 23, 14), 0xa8543f, { x: 11, y: 0, z: 1.6 }); add(cyl(.86, .86, 1.2, 14), 0xf1efe8, { x: 11, y: 19.4, z: 1.6 })
-  b(PLATE, 1.6, 5.8, -4.6, 9, 1.3, 1.3, { rz: .2 })
-  for (let i = 0; i < 6; i++) win(-11 + i * 2.7, 1.8, -1.68, 1.5, 2, 0, { frame: WHITE })
-  b(0x5c5f61, 8.4, .1, -.56, 3.2, 3.6, .1)
+  // the saw hall: standing boards, white corners, big sliding doors, windows both ways, a lantern along its roof
+  b(0x8b8880, -4, .1, Z, 17.2, .5, 6.8); b(R, -4, .1, Z, 17, 5.4, 6.6)
+  for (let x = -12.3; x < 4.4; x += .45) for (const s of [-1, 1]) b(R2, x, .6, Z + s * 3.3, .06, 4.9, .06)
+  for (const x of [-12.5, 4.5]) for (const s of [-1, 1]) b(WHITE, x, .6, Z + s * 3.3, .36, 4.9, .36); b(WHITE, -4, 5.2, Z, 17.2, .26, 6.8)
+  add(gable(17.6, 7.2, TOP), DARK, { x: -4, y: 5.5, z: Z }); for (const s of [-1, 1]) for (let x = -12.6; x < 4.8; x += .9) add(box(.09, .06, 4), SEAM, { x, y: 5.5 + TOP / 2, z: Z + s * 1.8, rx: s * a })
+  b(R, -5, 6.7, Z, 9, 1.2, 1.9); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) glass.push(part(box(1.1, .6, .06), 0xffffff, { x: -8.7 + i * 1.48, y: 7.05, z: Z + s * .96 })); add(gable(9.4, 2.4, .6), DARK, { x: -5, y: 7.9, z: Z })
+  for (const x of [-9.6, -1.4]) { b(WHITE, x, .3, -1.66, 3, 3.6, .1); b(0x6d4a30, x, .3, -1.62, 2.7, 3.35, .1); for (const d of [-.68, .68]) for (const k of [-1, 1]) b(WHITE, x + d, 1.95, -1.55, .1, 3.3, .05, { rz: k * .36, y: .32 }); b(SEAM, x - 1, 3.95, -1.56, 5, .1, .14) }
+  for (const x of [-12, -6.7, -5, 1.4, 3]) win(x, 1.9, -1.7, 1, 1.7, 0, { frame: WHITE }); for (let i = 0; i < 7; i++) win(4 - 7.3 + i * 2.4, 1.9, 8.3, 1.1, 1.7, Math.PI, { frame: WHITE })
+  // the boiler house in plate, its louvres, door and stairs, the chimney on its foot with iron rings and a ladder
+  b(PLATE, 8.4, .1, -4.4, 7, 8.2, 7.6); for (let u = -3.2; u <= 3.3; u += .5) for (const s of [-1, 1]) b(PLATE2, 8.4 + u, .1, -4.4 + s * 3.8, .1, 8.1, .06); for (let u = -3.5; u <= 3.6; u += .5) for (const s of [-1, 1]) b(PLATE2, 8.4 + s * 3.5, .1, -4.4 + u, .06, 8.1, .1)
+  b(DARK, 8.4, 8.3, -4.4, 7.4, .35, 8); for (const x of [6.8, 10]) { add(cyl(.5, .5, 1.1, 12), 0xaab0b2, { x, y: 8.6, z: -5.6 }); add(cone(.75, .45, 12), 0xaab0b2, { x, y: 9.75, z: -5.6 }) }
+  b(0x5c5f61, 8.4, .1, -.56, 3.2, 3.6, .1); for (let y = .5; y < 3.6; y += .5) b(0x4d5052, 8.4, y, -.5, 3.2, .05, .06); for (const x of [6.3, 8.4, 10.5]) { b(DARK, x, 5.6, -.56, 1.5, 1.5, .1); for (let k = 0; k < 5; k++) b(0x5c666b, x, 5.72 + k * .28, -.5, 1.4, .08, .12, { rx: .6 }) }
+  add(cyl(1.45, 1.6, 2.2, 14), 0x8f8c84, { x: 11, y: 0, z: 1.6 }); add(cyl(.75, 1.15, 21, 14), 0xa8543f, { x: 11, y: 2, z: 1.6 }); add(cyl(.86, .86, 1.2, 14), 0xf1efe8, { x: 11, y: 19.4, z: 1.6 }); add(cyl(.92, .8, .7, 14), 0x7d3b2c, { x: 11, y: 22.6, z: 1.6 }); for (const y of [6, 10, 14, 17.6]) add(cyl(1.12 - y * .019, 1.12 - y * .019, .14, 14), DARK, { x: 11, y, z: 1.6 })
+  for (const d of [-.18, .18]) add(cyl(.025, .025, 20.6, 5), DARK, { x: 11 + d, y: 2.2, z: 2.62, rx: -.017 }); for (let y = 2.6; y < 22.4; y += .6) b(DARK, 11, y, 2.62 - (y - 2.2) * .017, .36, .03, .03)
+  // the chips' conveyor from the hall up to the boiler house, on its trestles
+  b(PLATE, 1.2, 6.9, -4.6, 9, 1, 1.2, { rz: .2 }); b(DARK, 1.12, 7.88, -4.6, 9.1, .1, 1.35, { rz: .2 }); for (const x of [-1.4, 1.6]) for (const s of [-1, 1]) add(cyl(.06, .06, 1.9, 6), DARK, { x, y: 5.7, z: -4.6 + s * .8 })
+  // a crane beam before the hall's doors with its trolley
+  for (const x of [-12.6, 4]) { b(0xe3a72c, x, .1, 1.6, .3, 5.2, .3); b(0xe3a72c, x, .1, 1.6, .8, .2, .8) } b(0xe3a72c, -4.3, 5.2, 1.6, 17.2, .45, .35); b(DARK, -7, 4.7, 1.6, .9, .5, .7); add(cyl(.02, .02, 2, 5), DARK, { x: -7, y: 2.7, z: 1.6 }); b(0xe3a72c, -7, 2.5, 1.6, .25, .3, .2)
   // (logs, and sawn timber under its little roofs)
   for (const [x, z] of [[-10, 5.4], [-5.4, 5.4]]) for (let r = 0; r < 4; r++) for (let i = 0; i < 7 - r; i++) add(cyl(.32, .34, 4, 8), [0xa67c4e, 0x94693f, 0xb98f5e][(i + r) % 3], { x: x - 1.9 + i * .64 + r * .32, y: .42 + r * .55, z: z + 2, rx: Math.PI / 2 })
   for (let i = 0; i < 6; i++) { const x = 1 + (i % 3) * 2.7, z = 4.2 + (i > 2 ? 3 : 0); b([0xd9b679, 0xcfa968, 0xe2c188][i % 3], x, .15, z, 2.1, 1.5 + (i % 2) * .5, 1.6) }

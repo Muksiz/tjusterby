@@ -88,17 +88,23 @@ export function msruneberg() {
 
 // An old sailing ship len long and wide wide, laid up and serving guests on deck. sheer: how much her deck rises to [the bow,
 // the stern]; paint: { hull, strake, boot }; masts: each [x, height, how far back its boom goes, whether it has a gaff too]; houses: the deckhouses, each { x, w (along her), h, wall, roof, windows }; tables: [x0,
-// x1], where the guests sit, awning: under one or in the open, round a low skylight; board: what is painted along her side, and at which x
-function sailer({ len, wide, sheer: [lift, aft], paint, masts, houses = [], tables, awning = false, board, look }) {
+// x1], where the guests sit, awning: under one or in the open, round a low skylight; board: what is painted along her side, and at which x. bare: no
+// sails and no bowsprit, only the mast, its boom and a wire each from the masthead to the bow and to the boom's end
+function sailer({ len, wide, sheer: [lift, aft], paint, masts, houses = [], tables, awning = false, bare = false, board, look }) {
   const { put, b, add, win, done, glass } = kit(), { hull: HULL, strake: BAND, boot: BOOT } = paint, E = len / 2, L = lines(len, wide, { bow: 1.7, lift, aft, tuck: .3 })
   // the hull with its strake, and a clipper bow under the bowsprit
   const low = L(-.9, { w: .5, stern: 1.6, stem: 2.1, sheer: 0 }), water = L(.02, { w: .92, stern: .7, stem: 1.25, sheer: 0 }), boot = L(.18, { w: .94, stern: .6, stem: 1.1, sheer: 0 }), mid = L(.98, { w: 1, stern: .1, stem: .36, sheer: .85 }), strake = L(1.1, { w: 1.01, stern: .05, stem: .28, sheer: .9 }), edge = L(1.35), W = wide / 2 - .3
   put(...shell([low, water, boot, mid, strake, edge], [BOOT, BOOT, HULL, BAND, HULL]), deck(up(edge, -.02), PLANK), ...bulwark(edge, .42, HULL, WHITE, SPAR), ...portholes(edge, round(-E + 2.7, E - 4, 0, 0, 1.25).map(q => q[0]).filter(x => Math.abs(x - board.x) > .1), .72))
   const [by] = on(edge, E - .3), tip = [E + 2.4, by + 1.35, 0]
-  put(rod([E - 1.4, by + .25, 0], tip, .1, SPAR), rod([E - .05, by - .5, 0], tip, .02, IRON), part(ball(.17, 2), BUFF, { x: E - .05, y: by + .05, sx: 1.5 }))
+  if (!bare) put(rod([E - 1.4, by + .25, 0], tip, .1, SPAR), rod([E - .05, by - .5, 0], tip, .02, IRON), part(ball(.17, 2), BUFF, { x: E - .05, y: by + .05, sx: 1.5 }))
   // the masts with their topmasts, and what they carry: a gaff and a boom each, the sail furled between them
   for (const [x, h, back, gaff] of masts) {
     const [y] = on(edge, x), at = v => y + v, head = [x, at(h), 0]
+    if (bare) {
+      const end = [x - back, at(2.5), 0]
+      put(rod([x, y, 0], head, .11, SPAR), rod([x, at(2.35), 0], end, .085, SPAR), rod(head, [E - .12, by + .42, 0], .016, IRON), rod(head, end, .016, IRON))
+      continue
+    }
     put(rod([x, y, 0], [x, at(h * .68), 0], .12, SPAR), rod([x + .1, at(h * .6), 0], head, .07, SPAR), part(ball(.1, 1), WHITE, { x, y: at(h) }), part(box(.5, .06, .7), SPAR, { x: x + .05, y: at(h * .62) }))
     put(rod([x - .1, at(2.75), 0], [x - back, at(2.95), 0], .075, SPAR))
     if (gaff) put(rod([x - .1, at(3.35), 0], [x - back * .8, at(3.7), 0], .06, SPAR), rod([x, at(h * .66), 0], [x - back * .8, at(3.7), 0], .014, IRON))
@@ -111,8 +117,8 @@ function sailer({ len, wide, sheer: [lift, aft], paint, masts, houses = [], tabl
       for (let k = 1; k < 9; k++) { const t = k / 10, p = feet.map(f => f.map((v, j) => lerp(v, hound[j], t))); put(rod(p[0], p[2], .011, ROPE)) }
     }
   }
-  const [[fx, fh], [mx, mh] = [-E + .3, .9]] = masts, fore = on(edge, fx)[0], main = on(edge, mx)[0]
-  put(rod([fx, fore + fh - .2, 0], tip, .016, IRON), rod([fx, fore + fh * .63, 0], [E + 1.1, by + .95, 0], .016, IRON), rod([fx, fore + fh - .2, 0], [mx, main + mh - .4, 0], .012, IRON), part(cyl(.12, .16, 3, 8), CANVAS, { x: E + .9, y: by + 1, rz: 1.05 }))
+  const [[fx, fh], [mx, mh] = []] = masts, fore = on(edge, fx)[0], main = mx === undefined ? 0 : on(edge, mx)[0]
+  if (!bare) put(rod([fx, fore + fh - .2, 0], tip, .016, IRON), rod([fx, fore + fh * .63, 0], [E + 1.1, by + .95, 0], .016, IRON), rod([fx, fore + fh - .2, 0], [mx, main + mh - .4, 0], .012, IRON), part(cyl(.12, .16, 3, 8), CANVAS, { x: E + .9, y: by + 1, rz: 1.05 }))
   // the deckhouses, a door forward in each
   for (const { x, w, h, wall, roof, windows } of houses) {
     const [y] = on(edge, x), d = Math.min(W * 2 - .9, 2.1)
@@ -130,11 +136,8 @@ function sailer({ len, wide, sheer: [lift, aft], paint, masts, houses = [], tabl
   }
   if (awning) for (let i = 0; i < n; i++) for (const s of [-1, 1]) glass.push(part(ball(.055, 1), 0xffffff, { x: a0 + (i + .5) * al / n, y: A - .12, z: s * (W - .04) }))
   else {
-    // (in the open: the skylight between the tables, the stairs down aft, and lamps on a line from the mast to the stern)
+    // (in the open, round the skylight)
     b(TEAK, am, ay, 0, al * .42, .42, .8); for (const s of [-1, 1]) glass.push(part(box(al * .38, .03, .3), 0xffffff, { x: am, y: ay + .44, z: s * .2 })); b(TEAK_DARK, am, ay + .42, 0, al * .43, .05, .06)
-    const top = [fx, fore + 3.9], end = [-E + .3, on(edge, -E + .3)[0] + 1.7]
-    put(rod([...end.slice(0, 1), end[1] - 1.7, 0], [...end, 0], .035, SPAR))
-    for (let i = 0; i < 12; i++) { const q = k => [lerp(top[0], end[0], k), lerp(top[1], end[1], k) - 1.2 * 4 * k * (1 - k) * .35, .5 * Math.sin(k * 3.14)], a = q(i / 12), c = q((i + 1) / 12); put(rod(a, c, .01, ROPE)); if (i) glass.push(part(ball(.06, 1), 0xffffff, { x: a[0], y: a[1] - .08, z: a[2] })) }
   }
   // the wheel, the capstan, a coiled rope, a ring on each side
   const [hy] = on(edge, -E + .8)
@@ -152,8 +155,9 @@ export const gluckauf = () => sailer({
   len: 17, wide: 3.9, sheer: [.95, .45], paint: { hull: WHITE, strake: 0x2c5a86, boot: 0x2c5a86 }, masts: [[4, 9.4, 4.6, true], [-2.9, 10.2, 4, true]], tables: [-2.1, 3.3], awning: true, board: { text: 'GLÜCKAUF', x: -.4, w: 2.2 },
   houses: [{ x: -5.2, w: 3.8, h: 1.55, wall: TEAK, roof: WHITE, windows: 5 }, { x: 5.4, w: 1.1, h: 1.15, wall: TEAK, roof: WHITE, windows: 1 }], look: { bg: '#f6f2e8', fg: '#2c5a86', font: '700 60px Rubik, sans-serif' },
 })
-// and the coffee roastery's boat, black: one mast far forward with a long boom, her deck flat and open
+// and the coffee roastery's boat, black: one bare mast far forward with a long boom, her deck flat, a cabin aft
 export const rosteribaten = () => sailer({
-  len: 13, wide: 3.4, sheer: [.28, .08], paint: { hull: 0x22303b, strake: WHITE, boot: RED }, masts: [[2.9, 8.8, 7]], tables: [-4.6, 1.6], board: { text: 'ROSTERIET', x: -.9, w: 2 },
+  len: 13, wide: 3.4, sheer: [.28, .08], paint: { hull: 0x22303b, strake: WHITE, boot: RED }, bare: true, masts: [[2.9, 8.8, 7]], tables: [-2.2, 2.2], board: { text: 'ROSTERIET', x: -.9, w: 2 },
+  houses: [{ x: -4, w: 2.9, h: 1.5, wall: TEAK, roof: 0x3a3f43, windows: 3 }],
   look: { bg: '#22303b', fg: '#e2b23a', font: '700 60px Rubik, sans-serif' },
 })

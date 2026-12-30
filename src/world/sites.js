@@ -10,7 +10,7 @@ import { wornAsphalt } from './roadmesh.js'
 import { TYPES } from './roadgraph.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
-import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh, asphaltLot } from './kit.js'
+import { part, merge, box, cyl, cone, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh, asphaltLot } from './kit.js'
 import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { HALL_TURN } from './bathentry.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
@@ -32,6 +32,8 @@ import { busStop } from '../assets/buildings/busStop.js'
 import { busTerminal, busCanopy, busBikeShelter } from '../assets/buildings/busStation.js'
 import { crane } from '../assets/machines/crane.js'
 import { stenkrossTo } from '../assets/machines/stenkross.js'
+import { dam, dieselPump, fenceParts, garage, gupiStudio, pipeStack, siteOffice, toolStore } from '../assets/buildings/works.js'
+import { stationHouse } from '../assets/buildings/railstation.js'
 import { heapGeo } from '../assets/nature/heap.js'
 import { digPose, excavatorStatic, excavatorLoader } from '../assets/vehicles/excavator.js'
 import { headlights } from '../assets/vehicles/lights.js'
@@ -181,13 +183,6 @@ export function station(L, rail, site, name, wall) {
     // footbridge
     part(box(3, .6, 22), 0x9aa0a3, { x: 22, y: 8.4 }), part(box(3.2, 1.2, .2), 0x9aa0a3, { x: 22, y: 9, z: 11 }),
     part(box(3, 9, 3), 0xbdb8ac, { x: 22, y: 0, z: 9.8 }), part(box(3, 9, 3), 0xbdb8ac, { x: 22, y: 0, z: -9.8 }),
-    // station building on the south side
-    part(box(16, 5.5, 8), wall, { y: 0, z: 13.5 }),
-    part(box(.5, 5.5, 8.2), 0xfbf8ef, { x: -8, y: 0, z: 13.5 }), part(box(.5, 5.5, 8.2), 0xfbf8ef, { x: 8, y: 0, z: 13.5 }),
-    part(gable(16, 8, 3.6, .8), 0x7a2f2a, { y: 5.5, z: 13.5 }),
-    part(box(3, 3, 3), wall, { y: 8, z: 13.5 }), part(cone(2.4, 3.2, 4), 0x7a2f2a, { y: 11, z: 13.5, ry: Math.PI / 4 }),
-    ...[-5, -1.8, 1.8, 5].map(x => part(box(1.4, 2.2, .2), 0x3b4a55, { x, y: 1.6, z: 9.4 })),
-    part(box(2, 3, .2), 0x6a5040, { x: 0, y: 0, z: 17.6 }),
   ]
   // The straight platforms overhang the sloping rail bank. Carry each end,
   // both stair towers and the station house down to the local terrain.
@@ -204,15 +199,15 @@ export function station(L, rail, site, name, wall) {
     for (let x = -26; x <= 26; x += 4) base(x, side * 5.7, 4, 2.8)
     base(22, side * 9.8, 2.95, 2.95)
   }
-  base(0, 13.5, 16.4, 8.1)
+  base(0, 13.5, 16.4, 8.4)
   g.add(mesh(merge(parts)))
-  const clock = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), standardMat({ map: signTexture('🕓', { w: 64, h: 64, bg: '#fff', font: '48px sans-serif' }) }))
-  clock.position.set(0, 9.6, 11.95)
+  // (the house, on the side of the line the site is on)
+  const low = v => g.position.y - L.height(p.x + sn * v, p.z + c * v), house = stationHouse(wall, Math.max(0, low(low(20) > 1.5 ? 24 : 20))); house.position.z = 13.5; g.add(house)
   const s1 = signMesh(name, 10, 1.6, { w: 512, h: 80, bg: '#1d5fa8', fg: '#fff', font: '700 52px Rubik, sans-serif', double: true })
-  s1.position.set(0, 7, 9.35)
+  s1.position.set(-5, 5.3, 9.3)
   const s2 = s1.clone(); s2.position.set(-14, 3.2, -6.2)
   const s3 = s1.clone(); s3.position.set(-14, 3.2, 6.2)
-  g.add(clock, s1, s2, s3)
+  g.add(s1, s2, s3)
   return { group: g, s }
 }
 
@@ -306,8 +301,6 @@ function depot(L) {
       ...[a + 2.4, a - 2.4].map(b => part(box(1.4, .05, .4), LINE, { x: tx + Math.cos(b) * .6, y: .21, z: tz - Math.sin(b) * .6, ry: b }))]
   }
   g.add(mesh(merge([
-    part(box(26, 8, 15), 0x2f6fb3), part(gable(26, 15, 2.4, .4), 0x5d6468, { y: 8 }),
-    ...[-8, 0, 8].map(x => part(box(6, 5.6, .2), 0x9aa3a8, { x, y: 0, z: 7.55 })),
     // the lot (on its pad, level with the shed), the forecourt in front of the doors and the driveway down to the road:
     // the lot flat on its pad, the rest laid on the ground as it is, up to the roads' edges and level with them there
     drape(L, D.slab, ASPH, .5, .2, undefined, null, true),
@@ -318,13 +311,11 @@ function depot(L) {
     ...D.x.map(x => part(box(.2, .05, D.bays * D.w), LINE, { x, y: .21, z: D.z0 + D.w / 2 - D.bays * D.w / 2 })),
     // one way round: up the rear aisle, out along the front one and back along the south
     ...arrow(D.rear, 12, Math.PI / 2), ...arrow(D.rear, -14, Math.PI / 2), ...arrow(D.front, -14, -Math.PI / 2), ...arrow(D.front, 12, -Math.PI / 2), ...arrow(28, D.south, Math.PI),
-    // the diesel pump by the way out, and the lamp posts
-    part(box(1.4, .3, 3), 0x9aa3a8, { x: D.front + 2.6, y: .2, z: 16 }), part(box(.9, 2.2, 1.4), 0xe4b45c, { x: D.front + 2.6, y: .5, z: 16 }),
+    // the lamp posts
     ...[[x0 + .6, z0 + .6], [x1 - .6, z0 + .6], [x1 - .6, z1 - .6], [x0 + .6, -2]].flatMap(([x, z]) => [part(box(.3, 7, .3), 0x777777, { x, z }), part(box(1.4, .3, .5), 0x777777, { x, y: 7, z })]),
   ])))
-  const sign = signMesh('KULLO ÅKERI', 12, 2, { w: 512, h: 80, bg: '#fff', fg: '#2f6fb3', font: '800 56px Rubik, sans-serif' })
-  sign.position.set(0, 9.2, 7.65)
-  g.add(sign)
+  // the garage, and the diesel pump by the way out
+  const pump = dieselPump(); pump.position.set(D.front + 2.6, .2, 15); g.add(garage(), pump)
   // (the workers' cars, on the apron in front of the doors, along its far edge, nosed in towards the building)
   g.add(staffCars(L, [-11.2, -8.6, -6, -3.4].map(x => [x, 16.6, Math.PI / 2]), [depotAt, SITES.depot], 11))
   return g
@@ -422,25 +413,26 @@ const SCHAKT_MAX = 6
 // low-loader carries
 const LOADER_SIZE = BIG_SIZE
 function schakt(L) {
-  const g = new THREE.Group(), Y = SCHAKT_YARD, [x0, x1, z0, z1] = Y.slab, GRAV = 0xb59a6a, FENCE = 0xd9573f
+  const g = new THREE.Group(), Y = SCHAKT_YARD, [x0, x1, z0, z1] = Y.slab, GRAV = 0xb59a6a
   const fr = [schaktAt, SITES.schakt], y0 = L.height(...SITES.schakt), gy = (x, z) => L.height(...schaktAt(x, z)) - y0
-  const bz = Array.from({ length: Y.bays }, (_, i) => Y.z0 - i * Y.w), heap = h => part(cone(h.r, h.h, h.n), h.color, { x: h.x, z: h.z })
-  const fence = (ax, az, bx, bz_) => { const l = Math.hypot(bx - ax, bz_ - az); return part(box(l, 1.4, .3), FENCE, { x: (ax + bx) / 2, y: gy((ax + bx) / 2, (az + bz_) / 2), z: (az + bz_) / 2, ry: -Math.atan2(bz_ - az, bx - ax) }) }
+  const bz = Array.from({ length: Y.bays }, (_, i) => Y.z0 - i * Y.w), heap = (h, i) => part(heapGeo(h.r, h.h, { seed: 21 + i, sink: 1 }), h.color, { x: h.x, y: gy(h.x, h.z), z: h.z })
+  const fence = (ax, az, bx, bz_) => { const l = Math.hypot(bx - ax, bz_ - az); return merge(fenceParts(l)).rotateY(-Math.atan2(bz_ - az, bx - ax)).translate((ax + bx) / 2, gy((ax + bx) / 2, (az + bz_) / 2), (az + bz_) / 2) }
   g.add(mesh(merge([
     // the gravel, and the drive out to r0 (both on the ground, clear of the road)
     drape(L, Y.slab, GRAV, .5, .12, fr), drape(L, [Y.gate - 4.5, Y.gate + 4.5, z1 - .5, 34], GRAV, .5, .12, fr),
-    // heaps, the site hut by the gate and the fence round the yard, open at the gate
-    ...SCHAKT_HEAPS.filter(h => !h.kross).map(heap),
-    part(box(7, 3, 3.4), 0xf2b630, { x: -11, z: 17 }), part(box(7.4, .3, 3.8), 0x5d6468, { x: -11, y: 3, z: 17 }),
+    // the fence round the yard, open at the gate
     fence(x0, z0, x1, z0), fence(x0, z0, x0, z1), fence(x1, z0, x1, z1), fence(x0, z1, Y.gate - 5, z1), fence(Y.gate + 5, z1, x1, z1),
     // the parking bays: a concrete strip with a white line between each two
     part(box(x1 - Y.aisle - 2.5, .1, Y.w * Y.bays), 0x9c9a92, { x: (Y.aisle + 2 + x1 - .5) / 2, y: gy(Y.bayX, 4) + .1, z: Y.z0 + Y.w / 2 - Y.w * Y.bays / 2 }),
     ...[...bz.map(z => z + Y.w / 2), bz.at(-1) - Y.w / 2].map(z => part(box(x1 - Y.aisle - 3, .05, .25), 0xeeeeee, { x: (Y.aisle + 2.5 + x1 - .5) / 2, y: gy(Y.bayX, z) + .2, z })),
   ])))
+  // heaps, the site office by the gate, the tools and the fuel along the west fence, pipes in the far corner
+  g.add(mesh(merge(SCHAKT_HEAPS.filter(h => !h.kross).map(heap)), MAT.vcFlat))
+  for (const [o, x, z, a] of [[siteOffice(), -11, 17.4, 0], [toolStore(), -15.6, 8.6, -Math.PI / 2], [pipeStack(), 14.6, -12, 0]]) { o.position.set(x, gy(x, z) + .12, z); o.rotation.y = a; g.add(o) }
   // (the workers' cars, inside the fence between the hut and the gate, nosed in towards the fence)
   g.add(staffCars(L, [[-6.2, 19.6, -Math.PI / 2], [-3.8, 19.6, -Math.PI / 2]], fr, 12))
   const sign = signMesh('BOX SCHAKT', 10, 1.7, { w: 512, h: 80, bg: '#f2b630', fg: '#2b2b2b', font: '800 54px Rubik, sans-serif', double: true })
-  sign.position.set(-11, 4.6, 18.8)
+  sign.position.set(-11, 6.9, 18.6)
   g.add(sign)
   const ld = excavatorLoader(LOADER_SIZE); ld.g.position.set(Y.loader[0], gy(...Y.loader) + .1, Y.loader[1]); g.add(ld.g)
   const machines = [ld.g, ...SCHAKT_MACHINES.map(([x, z, a, p]) => {
@@ -450,7 +442,7 @@ function schakt(L) {
   let shown = 0, away = false
   // (its belt out over the heap at the back, SCHAKT_CRUSHER round the machine; and another heap it has made)
   const crusher = new THREE.Group(), kr = stenkrossTo(-4.4, -9, Math.PI, BIG_SIZE)
-  kr.position.y = gy(kr.position.x, kr.position.z) + .12; crusher.add(kr, mesh(merge(SCHAKT_HEAPS.filter(h => h.kross).map(heap))))
+  kr.position.y = gy(kr.position.x, kr.position.z) + .12; crusher.add(kr, mesh(merge(SCHAKT_HEAPS.filter(h => h.kross).map((h, i) => heap(h, i + 5))), MAT.vcFlat))
   crusher.visible = false
   g.add(crusher)
   const mine = SCHAKT_HEAPS.find(q => q.x === Y.heap[0] && q.z === Y.heap[1]), arm = loaderArm(ld, [Y.heap[0] - Y.loader[0], Y.heap[1] - Y.loader[1]], mine.r, mine.h)
@@ -707,14 +699,7 @@ function haxGarage(L) {
 function gupiHut(L, at) {
   const g = new THREE.Group(), [hx, hz] = SITES.gupiHut, a = SITES.gupiHutA, hy = L.height(hx, hz)
   const hut = new THREE.Group()
-  hut.add(mesh(merge([
-    part(box(9.4, .4, 6), 0xa9a69c, { y: -.2 }),
-    part(box(7.6, 3, 4), 0xf3f1ea), part(box(8, .3, 4.4), 0x4d5357, { y: 3 }), part(box(1.2, 2.1, .1), 0x2f6fb3, { x: -1.8, z: 2.05 }),
-    // where the cable comes in: a box on the roof at the back
-    part(box(.6, .5, .6), 0x6b7074, { x: 3, y: 3.3, z: -1.4 }),
-  ])))
-  const sign = signMesh('RADIO GUPI', 5.2, 1, { w: 512, h: 98, bg: '#d23b2c', fg: '#fff', font: '800 60px Rubik, sans-serif', double: true })
-  sign.position.set(0, 3.75, 2.25); hut.add(sign)
+  hut.add(gupiStudio())
   hut.position.set(hx, hy, hz); hut.rotation.y = a; g.add(hut)
   // the cable: from the roof box, over two poles, to the mast
   const c = Math.cos(a), sn = Math.sin(a), start = [hx + 3 * c - 1.4 * sn, hy + 3.6, hz - 3 * sn - 1.4 * c]
@@ -989,9 +974,16 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const salmon = emit.add({ x: SITES.damm[0] + 2, y: .2, z: SITES.damm[1] + 6, rate: 2.5, size: .9, grow: 0, life: .55, color: 0xe9b8a8, rise: 9, speed: 2.5, alpha: 1, on: false })
   // Googol's dam across Borgå å (p_damm), and Saxby protesting beside it
   const damm = new THREE.Group()
-  damm.add(mesh(merge([part(box(26, 7, 3.4), 0xa7a7a0, { y: -3 }), part(box(26.4, .5, 3.8), 0x8a8a84, { y: 4 }), part(box(3, 9, 4.4), 0x95958e, { x: 0, y: -3 })])))
+  damm.add(dam())
   const protest = new THREE.Group()
-  for (let k = 0; k < 6; k++) { const p = person(k + 4, true); p.position.set(18 + (k % 3) * 2.4, 0, -6 + Math.floor(k / 3) * 2.6); p.rotation.y = -Math.PI / 2 + (k - 2.5) * .15; protest.add(p) }
+  {
+    // (on dry land by it, off the road: the nearest such place to its middle)
+    const [dx, dz] = SITES.damm, y0 = L.height(dx, dz), spots = Array.from({ length: 6 }, (_, k) => [(k % 3 - 1) * 2.4, Math.floor(k / 3) * 2.6]), dry = (u, v) => spots.every(([a, b]) => [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([i, j]) => !L.isWater(dx + u + a + i, dz + v + b + j)) && L.roadD(dx + u + a, dz + v + b) > 2)
+    let at = null
+    for (let r = 10; r < 40 && !at; r += 2) for (let k = 0; k < 24 && !at; k++) { const u = Math.cos(k / 12 * Math.PI) * r, v = Math.sin(k / 12 * Math.PI) * r; if (dry(u, v)) at = [u, v] }
+    const [u, v] = at ?? [18, -6]
+    spots.forEach(([a, b], k) => { const p = person(k + 4, true), x = u + a, z = v + b; p.position.set(x, L.height(dx + x, dz + z) - y0, z); p.rotation.y = Math.atan2(-x, -z) + (k - 2.5) * .12; protest.add(p) })
+  }
   damm.add(protest)
   at(damm, ...SITES.damm, 0, 0); damm.visible = false
   const swimObj = at(swimHall(), ...SITES.swim, SITES.swimA ?? HALL_TURN) // (always there; it steams once the waste heat warms it: S.swim)
