@@ -69,7 +69,7 @@ import { buildOverlay } from './overlay.js'
 import { debugMode } from './debugmode.js'
 import { KIND } from './paint.js'
 import { levelPlot, visitPlot, onPlot, plotPoly, flatPlot, cutPlot, FLAT, PLOT } from './airport.js'
-import { cutOut, cutEnds, sinks } from './cuts.js'
+import { cutEnds, cutHammars, inHammars, HAMMARS_AT, HAMMARS_R } from './cuts.js'
 import { tunnelOn, tunnelY } from './tunnel.js'
 import { ALPHA } from '../map/style.js'
 import { placeHamari, hamariAt, SCREEN_X, PIER_X } from './hamari.js'
@@ -124,7 +124,7 @@ import { buildPlayerHomeExterior } from '../assets/buildings/playerHomeExterior.
 import { gateWays, gatesOf } from './gateways.js'
 import { SPURS, haxPads, ringNear, layRingArm, layAll, parksOn, onLots, tuckRingArms } from './lots.js'
 import { kungsportenLot } from './towns.js'
-import { buildFlood, HAMMARS } from './flood.js'
+import { buildFlood } from './flood.js'
 import { RAIL, KREPPELBY, AIR, SIGNS, MAP_SIGNS } from './data.js'
 import { sampleCurve } from './geo.js'
 import { fromOld } from './scale.js'
@@ -327,12 +327,12 @@ export async function createWorld(container, hooks, opts = {}) {
   let natural = refLevel.height
   // (the streets across it stay until its earthworks start, then are cut off, cuts.js: each piece on the plot a street
   // of its own, as the board's Borgnäsvägen; and the ones Hammars' flood takes, where the board's road to the bar is)
-  const hamC = oldAt(...HAMMARS), oldK = Math.hypot(oldAt(100, 0)[0] - oldAt(0, 0)[0], oldAt(100, 0)[1] - oldAt(0, 0)[1]) / 100
+  const hamC = HAMMARS_AT, hamR = HAMMARS_R, oldK = Math.hypot(oldAt(100, 0)[0] - oldAt(0, 0)[0], oldAt(100, 0)[1] - oldAt(0, 0)[1]) / 100
   // (Fallasvägen up to the plot stays: the road to the airport, its own cones by the plot until the car park is there)
   const { way: airWay, cut: plotCut } = cutPlot(N, (x, z) => plot.height(x, z) + ROAD_UP)
   const cuts = {
     plot: plotCut,
-    flood: cutOut(N, sinks(hamC, 58 * oldK), 'under vattnet'),
+    flood: cutHammars(N),
   }
   for (const c of Object.values(cuts)) c.ends = cutEnds(N, c.ids)
   const atAir = e => airWay.node && Math.hypot(e.x - airWay.node.x, e.z - airWay.node.z) < 2, airEnds = cuts.plot.ends.filter(atAir)
@@ -416,7 +416,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // lowers the ground, and its depth is read again as it does)
   const waterLook = dressWater(terrain.water.material, S, (x, z) => {
     const lev = waterY(x, z)
-    if (ground0(x, z) - lev > 2 && !(flood && Math.hypot(x - hamC[0], z - hamC[1]) < 58 * oldK + 40)) return 0
+    if (ground0(x, z) - lev > 2 && !(flood && Math.hypot(x - hamC[0], z - hamC[1]) < hamR + 40)) return 0
     return lev - drawnY(x, z)
   })
   const groundAt = (x, z) => Math.max(0, L.height(x, z))
@@ -463,7 +463,7 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const h of [...allHouses, ...SIGHTS.filter(s => !s.yard)]) beds.house(h)
   for (const l of lanes) beds.lane(l)
   L.height = L.groundY = beds.height
-  let lotY = null, aprons = null, apronMesh = null, underAprons = null
+  let lotY = null, aprons = null, apronMesh = null, underAprons = null, meltLots = null // (those that go under with Hammars, once its flood is built: below)
   // Borgå's lots and yards levelled over the ground h0, by the roads as they are now (N): the ground with them in it. Asked
   // again whenever the ground is made anew (a road edited: infra.refresh)
   const cityGround = (h0, N) => {
@@ -485,6 +485,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!apronMesh) return
     scene.remove(apronMesh); apronMesh.traverse(m => m.geometry?.dispose())
     apronMesh = drawAprons(scene, aprons)
+    meltLots?.()
   }
   L.height = L.groundY = cityGround(L.height, N)
   // (the ground already drawn, made again where the lots level it)
@@ -717,12 +718,12 @@ export async function createWorld(container, hooks, opts = {}) {
   const port = harbour(L.sdf, oldAt(368, 548), ROUTE.slice(2).map(p => oldAt(...p)))
   if (port) stands.add(rectAt(port.pier.x, port.pier.z, port.pier.a, JETTY))
   // (the bathing beaches; none in Hammars, which the sea takes)
-  const beaches = (places.beaches ?? []).filter(b => Math.hypot(b.x - hamC[0], b.z - hamC[1]) > 58 * oldK + 30)
+  const beaches = (places.beaches ?? []).filter(b => Math.hypot(b.x - hamC[0], b.z - hamC[1]) > hamR + 30)
   // boulders along the shores and in the woods (props.js planRocks), off the roads, fields and places, and out of Hammars
   // (the sea takes it); planned before the trees, which keep off them
   const rocks = planRocks(S, {
     sdf: L.sdf, roadD: L.roadD, railD: L.railD, field: farm,
-    free: (x, z) => hg.free(x, z, 3) && L.laneD(x, z) > 2 && !L.keepOut(x, z, 3) && !L.nearSite(x, z, 3) && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10 && beaches.every(b => Math.hypot(b.x - x, b.z - z) > b.half + 4),
+    free: (x, z) => hg.free(x, z, 3) && L.laneD(x, z) > 2 && !L.keepOut(x, z, 3) && !L.nearSite(x, z, 3) && Math.hypot(x - hamC[0], z - hamC[1]) > hamR + 10 && beaches.every(b => Math.hypot(b.x - x, b.z - z) > b.half + 4),
   })
   boulders.add(...rockShapes(rocks))
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
@@ -750,19 +751,16 @@ export async function createWorld(container, hooks, opts = {}) {
     juts: h => houseMesh.juts(h),
     free: (x, z) => clearOfWays(x, z, .5, 3) && notHouses.free(x, z, .5) && stands.free(x, z, .5) && boulders.free(x, z, .5) && !L.keepOut(x, z, 1) && !L.nearSite(x, z, .5) && canPlant(x, z),
   })
-  // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there. On this map it is
-  // where the board has it, as far round as there (in this map's units) and up to a little under its hills; every road
-  // keeps its ground
-  // (oldK: how many of this map's units to one of the old board's: hamC and oldK above)
+  // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there
   flood = buildFlood(L, scene, {
-    groundCanvas: cv, groundTex: terrain.texture, texScale: 1, board: { x0: G.x0, z0: G.z0 }, emit, at: hamC, R: 58 * oldK, H: 6, sunk: cuts.flood.streets,
+    groundCanvas: cv, groundTex: terrain.texture, texScale: 1, board: { x0: G.x0, z0: G.z0 }, emit, at: hamC, R: hamR, inside: inHammars,
     chunks: { refresh: (...b) => { terrain.refresh(...b); forest.refresh(...b); plants?.refresh(...b); yards?.refresh(...b); waterLook.refresh(...b); laneMesh.refresh(...b) } },
   })
   // (its roads go under with it: a copy of each, which the flood sinks, shown in place of the road while the sea is in)
   const sunkRoads = new THREE.Group()
   sunkRoads.visible = false
   scene.add(sunkRoads)
-  for (const id of cuts.flood.streets) { const g = roads.copyOf(id); sunkRoads.add(g); flood.add(g) }
+  { const g = roads.copyOf(cuts.flood.streets); sunkRoads.add(g); flood.add(g) }
   // the roads and their markings stop at a car park's edge and inside a roundabout's ring (kit.js clipUnderLots): every
   // material on them drawn with an offset. The baked squares share the road layer's materials, so a square baked again
   // later is clipped too
@@ -788,7 +786,15 @@ export async function createWorld(container, hooks, opts = {}) {
     if (box[0] < box[2]) { terrain.refresh(...box); forest.refresh(...box); plants?.refresh(...box); yards?.refresh(...box); laneMesh.refresh(...box) }
     snowifyScene(scene)
   }
-  for (const o of [sites.bar, sites.gupiLow]) if (o) flood.add(o)
+  // (the bar, the sights there, the car parks' slabs)
+  flood.add(sites.bar)
+  for (const m of landmarks.sights) if (inHammars(m.position.x, m.position.z) > 0) flood.add(m)
+  meltLots = () => {
+    const lots = aprons ? [...aprons.list, ...aprons.yards].filter(o => inHammars(o.s.x, o.s.z) > 0) : []
+    // (a lot, its kerbs and the way in at its front)
+    if (lots.length) flood.melt(apronMesh, (x, z) => lots.some(({ s }) => { const dx = x - s.x, dz = z - s.z, u = dx * Math.cos(s.a) - dz * Math.sin(s.a), t = dx * Math.sin(s.a) + dz * Math.cos(s.a); return Math.abs(u) < s.w / 2 + 1 && t > -s.d / 2 - 1 && t < s.d / 2 + 10 }))
+  }
+  meltLots()
   // the hay bales on the fields nearest Tjusterby (world/towns.js), as far round as on the board
   const bales = buildBales(Object.assign(Object.create(L), { height: drawnY }), scene, { reach: 170 * oldK, taken: (x, z) => onTended(L.tended, x, z, 2) })
   baled.add(...baleShapes(bales.spots))
@@ -803,7 +809,6 @@ export async function createWorld(container, hooks, opts = {}) {
   const hindhar = hindharForest(S)
   const watchLand = Object.assign(Object.create(L), { height: drawnY, inField: (x, z) => farm(x, z), builtUp: (x, z) => !hg.free(x, z, 12) })
   const hindharMan = buildWatcher(watchLand, scene, treesIn(hindhar, localTrees), hindhar)
-  if (sites.gupiObj) flood.island(sites.gupiObj, 0)
   // ---------- the sea (sea.js): the tanker at Sköldvik, the boats, the gulls and the fishing spot ----------
   let tanker = null, jetty = null
   if (port) {
@@ -822,7 +827,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const globe = buildSnowGlobe(scene, globeAt, { quality: curQuality, reduce })
   const boats = buildBoats(L, scene, { z0: oldAt(0, 200)[1], n: 16 })
   // canoes on the smaller lakes and rivers, off the roads and the railway, and out of Hammars (the sea takes it)
-  const canoes = buildCanoes(L, scene, { water, waterY, free: (x, z) => L.roadD(x, z) > 3 && L.railD(x, z) > 3 && Math.hypot(x - hamC[0], z - hamC[1]) > 58 * oldK + 10 })
+  const canoes = buildCanoes(L, scene, { water, waterY, free: (x, z) => L.roadD(x, z) > 3 && L.railD(x, z) > 3 && Math.hypot(x - hamC[0], z - hamC[1]) > hamR + 10 })
   const gulls = buildGulls(scene, oldAt, L.height)
   // the lights' streaks on the water at night (waterlights.js): the houses by the shore, the bridge lamps, Hammars'
   // screen, restaurant and pier, the refinery's flare and the tanker's lamps

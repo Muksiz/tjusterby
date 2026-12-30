@@ -3,7 +3,7 @@
 // this map they are pieces of longer streets, so each piece is made a street of its own first (cutOut), which the map
 // can hide and close to traffic alone, with cones and a barrier across its way in from the streets that stay
 // (cutEnds). No DOM, no three.js.
-import { TYPES } from './roadgraph.js'
+import { TYPES, splitSeg } from './roadgraph.js'
 
 // N: the road network (before its streets are read from it); take(seg): whether a segment goes; tag: what the pieces
 // are called after their streets' names. Each segment taken gets a street name of its own (its street's, and the
@@ -39,9 +39,38 @@ export function cutEnds(N, ids) {
   return out
 }
 
-// The segments of N in Hammars that go under with it (world/flood.js, at [x, z], R): those with at least `share` of
-// their points well inside it (within `core` of R), where the sea comes over the road.
-export const sinks = (at, R, { core = .6, share = .4 } = {}) => s => {
-  const n = s.pts.filter(p => Math.hypot(p[0] - at[0], p[1] - at[1]) < R * core).length
-  return n > 0 && n >= s.pts.length * share
+// What of Hammars goes under (world/flood.js), drawn by hand round the houses by the shore: a line on land from the west of Hamari round to
+// the shore in the east, and out in the sea between the two. AT: about its middle, R: how far from there it reaches
+export const HAMMARS = [[1574, 872], [1569, 862], [1566, 850], [1568, 840], [1578, 832], [1587, 823], [1588, 816], [1586, 805], [1587, 793], [1580, 784], [1570, 776], [1559, 772], [1549, 764], [1545, 756], [1547, 749], [1554, 744],
+  [1559, 739], [1564, 730], [1569, 721], [1575, 715], [1583, 711], [1590, 707], [1599, 707], [1606, 716], [1612, 724], [1620, 729], [1630, 732], [1641, 735], [1636, 752], [1630, 775], [1626, 800], [1628, 825], [1626, 842], [1616, 860], [1600, 880]]
+export const HAMMARS_AT = [1594, 794], HAMMARS_R = 92
+// how far inside that line (x, z) is (less than 0: outside it)
+export function inHammars(x, z, P = HAMMARS) {
+  let d = Infinity, inn = false
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [ax, az] = P[j], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+    d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t))
+    if (az > z !== bz > z && x < ax + dx * (z - az) / dz) inn = !inn
+  }
+  return inn ? d : -d
+}
+// The streets of N that go under with it, each cut where it crosses the line: cutOut's { ids, names }
+export function cutHammars(N) {
+  const isIn = p => inHammars(p[0], p[1]) > 0
+  for (const id of Object.keys(N.segs)) {
+    let s = N.segs[id]
+    if (!s.pts.some(p => Math.hypot(p[0] - HAMMARS_AT[0], p[1] - HAMMARS_AT[1]) < HAMMARS_R + 20)) continue
+    for (let n = 0; n < 6 && s; n++) {
+      const k = s.pts.findIndex((p, i) => i && isIn(p) !== isIn(s.pts[i - 1]))
+      if (k < 1) break
+      // (halved down to the line; none so near an end that a stump of a street is left)
+      let a = s.pts[k - 1], b = s.pts[k]
+      const was = isIn(a)
+      for (let i = 0; i < 12; i++) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (isIn(m) === was) a = m; else b = m }
+      if (Math.min(...[s.pts[0], s.pts.at(-1)].map(p => Math.hypot(p[0] - b[0], p[1] - b[1]))) < 5) break
+      const node = splitSeg(N, s.id, [b[0], b[1]])
+      s = Object.values(N.segs).find(q => q.a === node.id)
+    }
+  }
+  return cutOut(N, s => s.pts.length > 1 && s.pts.filter(isIn).length > s.pts.length / 2, 'under vattnet')
 }

@@ -1161,8 +1161,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       if (!S.animate || !bilWant) setBiltema(bilWant)
       benkkuObj.visible = !!S.benkku; statue.set(S.benkku === 'down', false)
       gupiObj.visible = !!S.gupi; gupi.mast.visible = S.gupi === 'mast'
-      // (the hut down the hill goes under with Hammars: flood.js hides it once it has)
-      if (!S.flood) gupiLow.visible = !!S.gupi
+      gupiLow.visible = !!S.gupi
       salmon.on = !!S.lax && !S.damm
       damm.visible = !!S.damm
       schaktObj.visible = S.grav > 0; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)

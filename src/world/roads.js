@@ -117,7 +117,7 @@ export function* bakeSteps(group, only = null) {
 }
 
 // N: the network; ground: { at(x, z) natural ground }, water(x, z). Returns { L, group, layer, refresh(change),
-// setQuality(low), setVisible(street, on), copyOf(street) }: refresh redraws what a change to the network touched (roadgraph.js's change: the road layer's own
+// setQuality(low), setVisible(street, on), copyOf(streets) }: refresh redraws what a change to the network touched (roadgraph.js's change: the road layer's own
 // update) and bakes the squares it lies in again; setQuality(low) hides pebbles and guardrail posts on low quality
 export function buildRoads(scene, N, opts) { return finish(buildRoadsSteps(scene, N, opts)) }
 // (the same a piece at a time: slices.js)
@@ -160,17 +160,21 @@ export function* buildRoadsSteps(scene, N, { natural, water, wet, low = false, c
   }
   // a street shown or hidden (a road the game cuts off, cuts.js; Biltema's road before Biltema): the layer's meshes
   // of it, and the squares they lie in baked again (bake leaves out what is hidden)
+  const cutAway = new Set()
   function setVisible(street, on) {
-    const sqs = new Set()
+    const sqs = new Set(), nodes = layer.nodesOf(new Set([...cutAway, street])).map(layer.nodeGroup)
+    if (on) cutAway.delete(street); else cutAway.add(street)
+    for (const g of nodes) g.traverse(o => { if (o.isMesh) sqs.add(squareOf(o)) })
     for (const g of layer.meshesOf(street)) { if (g.visible === !!on) continue; g.updateMatrixWorld(true); g.traverse(o => { if (o.isMesh) sqs.add(squareOf(o)) }) }
     layer.setVisible(street, on)
     rebake(sqs)
   }
-  // a copy of a street's meshes as they are drawn, for something else to move (Hammars' flood sinks it)
-  function copyOf(street) {
+  // a copy of some streets' meshes as they are drawn (and the junctions of only those), for something else to move
+  // (Hammars' flood sinks it)
+  function copyOf(names) {
     const g = new THREE.Group()
     tmp.updateMatrixWorld(true)
-    for (const m of layer.meshesOf(street)) { const c = m.clone(); m.matrixWorld.decompose(c.position, c.quaternion, c.scale); g.add(c) }
+    for (const m of [...names.flatMap(s => layer.meshesOf(s)), ...layer.nodesOf(new Set(names)).map(layer.nodeGroup)]) { const c = m.clone(); m.matrixWorld.decompose(c.position, c.quaternion, c.scale); g.add(c) }
     return g
   }
   function setQuality(q) {
