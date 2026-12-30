@@ -65,8 +65,8 @@ export function mirrorCamera(cam, from, y) {
   return cam
 }
 
-// mission: the story's (story/swimworld.js), which puts things in here, has spots of its own and may take the eyes over
-export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, surroundings = null, mission = null, progress = () => {}, onExit, onState, onSound }) {
+// route: the changing doors (story/swimroute.js). The earlier swimworld.js mission can still be mounted separately.
+export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, surroundings = null, mission = null, route = null, progress = () => {}, onExit, onState, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   progress('Fyller bassängerna…')
   await breathe()
@@ -409,12 +409,19 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       eyes.copy(seat)
     }
     else {
-      const x0 = me.x, z0 = me.z, event = stepBather(me, input, dt, env)
+      const x0 = me.x, z0 = me.z, y0 = me.y, event = stepBather(me, input, dt, env)
+      const arrival = route?.cross(x0, z0, y0, me)
+      if (arrival) {
+        const { x, z, y, yaw } = arrival
+        Object.assign(me, createBather({ x, z, y: floorAt(x, z, y), yaw, pitch: me.pitch }))
+        if (waterAt(x, z, me.y)) stepBather(me, {}, 1, env)
+        effects.dry()
+      }
       if (mission?.blocked(me.x, me.z, me.y)) { me.x = x0; me.z = z0 }
       if (event === 'splash') { onSound?.('splash'); ripples.drop(me.x, me.z, .9, .3) }
       if (event === 'land') onSound?.('wetstep')
       if (event === 'exit' && !exiting) { exiting = true; onExit?.() }
-      const speed = Math.hypot(me.x - x0, me.z - z0) / Math.max(dt, .001)
+      const speed = arrival ? 0 : Math.hypot(me.x - x0, me.z - z0) / Math.max(dt, .001)
       if (me.pool && me.wade > .15) {
         // strokes and strides send rings; a swimmer rises and falls with them
         stroke += dt * (speed > .2 ? 1 + speed * .5 : .55)
@@ -545,7 +552,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   // (a camera handed back to the map sees what it saw)
   say(true)
   return {
-    scene, town, way, fov: BATH_FOV, update, hear, interact, standUp,
+    scene, town, way: route ? null : way, fov: BATH_FOV, update, hear, interact, standUp,
     leave(camera) { camera.layers.disable(FLOORS); camera.layers.disable(WATERS) },
     setQuality(q) { quality = q; lastSun = null; if (renderer) renderer.shadowMap.enabled = true; sky.setQuality(q); shadowBase = q === 'low' ? 2048 : 4096; mirrorShare = q === 'low' ? .3 : .5; sizeShadow() },
     setBudget(b) { shadowScale = b.shadowSize < 4096 ? .5 : 1; mirrorShare = (low() ? .3 : .5) * (b.shadowSize < 4096 ? .7 : 1); sizeShadow() },
@@ -564,7 +571,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     keep: () => ({
       x: anim.kind === 'climb' ? anim.to.x : me.x, y: anim.kind === 'climb' ? anim.to.y : me.y, z: anim.kind === 'climb' ? anim.to.z : me.z,
       yaw: me.yaw, pitch: me.pitch, dive: me.dive, sitting: sitting?.id ?? null,
-      slide: slide ? { ...slide } : anim.kind === 'launch' ? { s: 0, v: 1.6 } : null, mission: mission?.keep?.() ?? null,
+      slide: slide ? { ...slide } : anim.kind === 'launch' ? { s: 0, v: 1.6 } : null, mission: mission?.keep?.() ?? null, route: route?.keep(),
     }),
     back(k) {
       this.look(k.x, k.z, k.yaw, k.pitch, k.y)
@@ -573,6 +580,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       if (s) { sitDown(s, true); me.yaw = k.yaw; me.pitch = k.pitch }
       slide = k.slide
       if (k.mission) mission?.back?.(k.mission)
+      if (k.route) route?.back(k.route)
       say(true)
     },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!(slide || anim.kind === 'launch') || !!mission?.driving, air: me.legs.up, room: roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: choice.on ? choice.level : null, lost: !!mission?.lost }),

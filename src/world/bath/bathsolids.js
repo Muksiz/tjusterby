@@ -29,7 +29,7 @@ export const PARTS = {
   sofa: ({ w, d }) => [[0, 0, w, d, .56], [0, -d / 2 + .15, w, .3, .84]],
   lowtable: whole(.4), glasscase: whole(1.48), viewbench: whole(.5), table: () => [{ x: 0, z: 0, r: .42, top: .775 }],
   chair: () => [{ x: 0, z: 0, r: .22, top: .46 }, [0, -.2, .34, .08, .88]], bin: () => [{ x: 0, z: 0, r: .2, top: .64 }],
-  deskback: whole(SHUT), totem: whole(SHUT), board: whole(SHUT), shop: whole(SHUT), trophies: whole(SHUT),
+  deskback: whole(SHUT), totem: whole(SHUT), shop: whole(SHUT), trophies: whole(SHUT),
   // (the rim of a pot is stood on; a tree in it has a trunk)
   pot: it => { const { R, H, kind } = potOf(it); return [{ x: 0, z: 0, r: R * 1.05, top: H }, ...kind === 'palm' || kind === 'fig' ? [{ x: 0, z: 0, r: .1, top: SHUT }] : []] },
   bed: whole(.5),
