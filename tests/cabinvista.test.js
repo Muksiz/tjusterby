@@ -68,3 +68,13 @@ test('the sea mirrors woods only at the foot of a shore', () => {
   const d = Math.hypot(k.x, k.z), t = 1 - (k.w * .5 + 8) / d
   expect(at(k.x * t, k.z * t)).toBeGreaterThan(.2)
 })
+
+test('each vista uses its own skerries for both terrain and planting', () => {
+  const island = { x: 0, z: -98, w: 18, h: 4 }
+  const withIsland = createVista(null, [island]), channel = createVista(null, [])
+  expect(withIsland.y(0, -98)).toBeGreaterThan(WATER)
+  expect(channel.y(0, -98)).toBeLessThan(WATER)
+  const onIsland = p => withIsland.onSkerry(p.x, p.z)
+  expect(woods(withIsland).some(onIsland)).toBe(true)
+  expect(woods(channel).some(onIsland)).toBe(false)
+})
