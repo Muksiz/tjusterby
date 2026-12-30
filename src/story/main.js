@@ -431,7 +431,7 @@ function frame(now) {
   p.update(clock, dt, camera, conditions(dt))
   steps?.update(dt, renderer.toneMappingExposure)
   // (api.noRender: scripts/look.js waiting, the place updating without being drawn)
-  if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, camera); frames++ }
+  if (!api.noRender) { walkMatrices(p.scene); renderer.render(p.scene, p.renderCamera ?? camera); frames++ }
   if (shot) { photo(shot.id, shot.dark); shot = null }
   if (settling && --settling.n <= 0) { settling.done(); settling = null }
   if (!HELD && budget.frame(gone * 1000, performance.now() - t0)) { const b = budget.settings; if (b.res !== res) { res = b.res; size() } p.setBudget?.(b) }

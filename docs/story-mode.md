@@ -111,7 +111,9 @@ Not decided: what the player does here, what GEM-1 wants, and the outside.
 
 Take the swimming bag at home the morning after the refinery and drive to Borgå simhall. Walk in through either changing room and its showers. There are no maps or guiding footprints. The entrance works normally until the first crossing into Stora hallen.
 
-*Hitta ut ur simhallen.* Walking back through either set of showers and lockers still feels familiar. At the threshold of the corridor one steps into an unexpected room. A door can lead somewhere different even when retracing one's steps. After four to seven new rooms one comes back to the main hall from a different direction. The route draws from rooms still unseen on the way out, including the saunas, Rosa porten and Lanternan.
+*Hitta ut ur simhallen.* Each door opens onto a room already joined to it. This includes the two ways back towards the lockers. One can stop in the doorway, turn and walk backwards through the same opening. Once clear, the panels close behind and even that doorway can lead somewhere new.
+
+After four to seven new rooms the route returns to Stora hallen from a different direction. The route favours rooms still unseen on the way out. Lanternan is still up the spiral stair, and the inner pool of Rosa porten is reached by swimming through its passage. Both count towards the tour.
 
 For now, after all rooms and one more return, any poolside door in Stora hallen leads to the lobby. The locker rooms still loop back. Leave through the front door. A new visit starts fresh. The earlier swim pass, tasks and minigames are set aside. The story ending is undecided.
 

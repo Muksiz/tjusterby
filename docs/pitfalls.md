@@ -20,6 +20,9 @@ in [optimisations_tricks.md](optimisations_tricks.md).
   bowling's `stopped`, the feet and the lift in `standAt()`). Try: start, leave in the middle, start again.
 - **After an `await` the world has moved on.** The player may have left, closed the page or begun something else. Check
   again before opening, playing or moving anything, and let a failure release what was locked.
+- **A partly rendered picture.** If the view resets during a six-face reflection update, reset the pending room and
+  face index along with the completed picture. Otherwise the next full capture can start in the middle and run past
+  the last cube camera (`bathworld.js`, `look`).
 
 ## Things nobody lets go of
 

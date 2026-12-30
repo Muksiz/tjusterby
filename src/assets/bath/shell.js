@@ -446,7 +446,7 @@ function buildDeck(m, d, K) {
 }
 
 // ---------- all of it ----------
-export function buildShell(m, id) {
+export function buildShell(m, id, fixed = m) {
   const r = ROOMS[id], K = ROOM_SKINS[id], [x0, x1, z0, z1] = r.box, y = r.y, own = portalsOf(id)
   // the floor, open where the pools are
   const holes = POOLS.filter(p => p.room === id && p.y === y).map(p => tuck(p.outline, r.box)), covered = POOLS.some(p => p.id === 'spiral' && p.room === id) || id === 'rosa'
@@ -479,8 +479,8 @@ export function buildShell(m, id) {
     const trim = p.see ? { c: 0xd2a56f, surf: 'wood', r: .5 } : K.trim.surf && !B.trim.surf ? B.trim : K.trim
     if (p.wet) { const w = POOLS.find(q => q.id === 'rosa'); m.pool = w; reveal(m, p.at, p.lo, p.hi, { ...o, y1: w.level }, SKINS.rose.basin, { sill: SKINS.rose.basin, lintel: false }); m.pool = null; reveal(m, p.at, p.lo, p.hi, { ...o, y0: w.level }, B.trim, { sill: null }) }
     else {
-      reveal(m, p.at, p.lo, p.hi, o, trim, { sill: p.see ? trim : null })
-      if (!p.see) m.flat(rect(...p.box), p.y, K.floor.surf || !B.floor.surf && p.high !== 'hall' ? B.floor : K.floor)
+      reveal(p.see ? m : fixed, p.at, p.lo, p.hi, o, trim, { sill: p.see ? trim : null })
+      if (!p.see) fixed.flat(rect(...p.box), p.y, K.floor.surf || !B.floor.surf && p.high !== 'hall' ? B.floor : K.floor)
     }
     if (p.see) glaze(m, p.at, (p.lo + p.hi) / 2, { ...o, panes: p.glass, bars: p.a === 'aula' ? 1 : 2 }, { color: 0xd2a56f, surf: 'wood', bar: .1, deep: .24 })
   }
