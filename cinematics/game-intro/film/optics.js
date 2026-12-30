@@ -255,7 +255,8 @@ function tinted(frame, mid, light, t) {
   return plate.canvas
 }
 
-function portrait(g, frame, u, t, [mask, label, name, side, mid, light, { zoom = 1, x: dx = 0, y: dy = 0, text = 0 } = {}]) {
+export const WIPE = .15
+function portrait(g, frame, u, t, liveVillage, [mask, label, name, side, mid, light, { zoom = 1, x: dx = 0, y: dy = 0, text = 0 } = {}]) {
   stencil ??= Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }).getContext('2d')
   const sg = stencil
   sg.save()
@@ -290,10 +291,10 @@ function portrait(g, frame, u, t, [mask, label, name, side, mid, light, { zoom =
   sg.restore()
 
   // Live-shot-to-silhouette diagonal neon wipe during the opening 15% of each credit card!
-  if (u < .15 && frame) {
-    const p = ease(u / .15)
+  if (u < WIPE && frame) {
+    const p = ease(u / WIPE)
     const edge = -760 + p * 1580
-    g.drawImage(frame, -640, -360, 1280, 720)
+    if (!liveVillage) g.drawImage(frame, -640, -360, 1280, 720)
     g.save()
     g.beginPath()
     g.moveTo(-640, -360)
@@ -448,7 +449,7 @@ function geminiOverlay(g, u) {
 }
 
 export function compose(g, name, u, t, frame) {
-  if (portraits[name]) return portrait(g, frame, u, t, portraits[name])
+  if (portraits[name]) return portrait(g, frame, u, t, name === 'erik', portraits[name])
   if (frame) g.drawImage(frame, -640, -360, 1280, 720)
   if (name === 'credit') {
     g.fillStyle = '#000'

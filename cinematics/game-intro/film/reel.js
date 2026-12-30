@@ -2,6 +2,7 @@
 // storyboard, a single shot and a render of the whole roll use the same cameras.
 import { e18 } from './e18.js'
 import { summerSign } from './finale.js'
+import { platform } from './platform.js'
 import { sequence } from '../../trailer/reels/index.js'
 import { bensa, winner, auditorium, abyss, congregation } from './cast.js'
 import { T, rng } from '../../trailer/art/workshop.js'
@@ -79,7 +80,7 @@ export function createReel(width, height) {
   // Oversample railings, foliage and moving vehicle trim before the final 2D composite.
   renderer.setSize(Math.round(width * 1.25), Math.round(height * 1.25), false)
   const camera = new T.PerspectiveCamera(39, width / height, .012, 550)
-  let current, scene, pose, location, t2, t2Env
+  let village, current, scene, pose, location, t2, t2Env
   const cleanups = []
   function drop() {
     while (cleanups.length) cleanups.pop()()
@@ -90,7 +91,29 @@ export function createReel(width, height) {
     t2 = null
     renderer.toneMappingExposure = 1
   }
+  // Keep the outgoing camera moving while the map wipes across the village.
+  function drawVillage(u, t) {
+    village ??= sequence({ id: 'homestead' })
+    return drawLocation(village, u, t)
+  }
+  function drawLocation(set, u, t) {
+    camera.far = set.far ?? 460
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = T.PCFShadowMap
+    renderer.toneMapping = T.ACESFilmicToneMapping
+    set.animate(camera, u, t, t * 2)
+    for (const tick of set.tick) tick(t, camera, u)
+    renderer.render(set.scene, camera)
+    return renderer.domElement
+  }
   function draw(name, u, t) {
+    if (village && name !== 'diorama') {
+      release(village.scene)
+      village = null
+    }
+    // At Sköldvik the hull is metres away. Preserve enough depth precision for
+    // the 3 cm aircraft markings on the stacks across the harbour.
+    camera.near = name === 'eagle' ? 1 : .012
     if (trailer2Sets[name]) {
       const [build, dur, start = 0, end = dur] = trailer2Sets[name]
       if (current !== 't2:' + name) {
@@ -117,15 +140,9 @@ export function createReel(width, height) {
         current = 'tr:' + id
         location = id === 'titles' ? summerSign() : sequence({ id })
         scene = location.scene
-        camera.far = location.far ?? 460
-        renderer.shadowMap.enabled = true
-        renderer.shadowMap.type = T.PCFShadowMap
-        renderer.toneMapping = T.ACESFilmicToneMapping
+        if (id === 'station') platform(scene)
       }
-      location.animate(camera, u, t, t * 2)
-      for (const tick of location.tick) tick(t, camera, u)
-      renderer.render(scene, camera)
-      return renderer.domElement
+      return drawLocation(location, u, t)
     }
     const make = sets.get(name)
     if (!make) throw Error('Missing set for ' + name)
@@ -152,5 +169,5 @@ export function createReel(width, height) {
     renderer.render(scene, camera)
     return renderer.domElement
   }
-  return { draw }
+  return { draw, drawVillage }
 }

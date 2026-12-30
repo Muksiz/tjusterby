@@ -19,14 +19,15 @@ export async function mix(drive, song) {
     source.start(at, offset)
     source.stop(at + length)
   }
-  play(engine, 0, MUSIC, 1, DRIVE_IN, .385, 1, .28)
+  // Leave two silent frames before the first note.
+  play(engine, 0, MUSIC - 2 / 30, 1, DRIVE_IN, .32, 1, .28)
   if (song) {
-    // Skip 16 beats at normal speed. Finish the crossfade just before the drum attack.
-    const first = .51 + 1 / 150, overlap = 2600 / ctx.sampleRate
-    const join = REPRISE - .005 - 700 / ctx.sampleRate
-    play(music, MUSIC, join - MUSIC, .66, first, overlap, 1, overlap)
-    const resume = join - overlap
-    play(music, resume, END - resume, .66, first + resume - MUSIC + SKIP, 1.8, 1, overlap)
+    // Align the two kick transients (75 samples apart at 48 kHz). Blend over
+    // their matching first cycle, where both recordings have the same level.
+    const first = .51 + 1 / 150, overlap = .016
+    const resume = REPRISE + .0065
+    play(music, MUSIC, resume + overlap - MUSIC, .66, first, overlap, 1, .054)
+    play(music, resume, END - resume, .66, first + resume - MUSIC + SKIP - 75 / 48000, 1.8, 1, overlap)
   } else {
     // Fit two passes of the bundled score to the montage.
     const half = (END - MUSIC) / 2

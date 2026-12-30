@@ -100,6 +100,23 @@ export function auditorium(p, award = false) {
   slab(room, steel, 0, 2.76, -1.25, 5.98, 2.65, .12)
   form(room, new T.PlaneGeometry(5.82, 2.53), new T.MeshBasicMaterial({ map: screen }), 0, 2.76, -1.17)
   light(room, 0xabcfff, 6, 0, 2.35, -.96)
+  // Oak acoustic battens under the screen, with a recessed brass picture light.
+  for (let j = -34; j <= 34; j++) {
+    const x = j * .084
+    slab(room, oak, x, .71, -1.285, .055, 1.42, .075 + .018 * cos(j * .76))
+  }
+  for (const y of [1.435, 4.085]) slab(room, gold, 0, y, -1.176, 5.86, .018, .033)
+  slab(room, lit(0xffcf82, 1.25), 0, 1.416, -1.193, 5.67, .009, .018)
+  for (const side of [-1, 1]) {
+    const x = 1.42 * side
+    const wash = light(room, 0xffac56, 1.3, x, 1.28, -.99)
+    wash.distance = 1.5
+    for (let j = 0; j < 3; j++) {
+      const rail = node(room, side * (2.56 + j * .068), 2.57, -.8)
+      drum(rail, gold, 0, 0, 0, .012, 4.72)
+      for (let k = 0; k < 10; k++) drum(rail, lit(0xffcd86, 1.7), 0, k * .46 - 2.07, 0, .013, .055)
+    }
+  }
   // Microphones and water glasses for three absent panelists.
   const table = node(room, -3.2, 0, -.06)
   slab(table, oak, 0, .76, 0, 2.6, .06, .82)
@@ -118,9 +135,30 @@ export function auditorium(p, award = false) {
   slab(lectern, oak, 0, 1.12, 0, 1.06, .043, .62)
   tube(lectern, steel, .012, [-.34, 1.11, .13], [-.34, 1.35, .08], [-.15, 1.46, -.2])
   oval(lectern, 0x101419, -.15, 1.46, -.2, .037, .033, .064)
+  for (const side of [-1, 1]) {
+    slab(lectern, gold, side * .453, .542, .258, .011, 1.01, .022)
+    slab(lectern, oak, side * .49, .55, 0, .05, 1.07, .54, .012)
+  }
+  drum(lectern, steel, -.34, 1.15, .13, .047, .023)
+  for (let i = 0; i < 4; i++) drum(lectern, i === 3 ? gold : steel, -.34, 1.166 + i * .009, .125, .024 - .002 * i, .007)
+  for (let j = 0; j < 4; j++) slab(lectern, 0xe7dfc8, -.06, 1.146 + .002 * j, .02, .285, .002, .22).rotation.y = j * .055
+  const tumbler = finish(0xbde4ec, .15, .2, { transparent: true, opacity: .38 })
+  drum(lectern, tumbler, .36, 1.215, .02, .039, .14)
+  for (const y of [1.15, 1.23, 1.285]) hoop(lectern, tumbler, .36, y, .02, .039, .003, 'y')
   if (!award) return
   const winner = builder(room), arm = winner.arms[1], cup = node(arm, 0, -.6, 0)
   trophyCup(cup)
+  // Rolled rim, beaded foot and chased flutes on the gold bowl.
+  for (const [y, r] of [[-.105, .104], [-.08, .104], [.078, .032], [.106, .034], [.346, .143]]) hoop(cup, gold, 0, y, 0, r, .005, 'y')
+  for (let i = 0; i < 24; i++) {
+    const a = i * PI / 12
+    rod(cup, gold, .003, [.092 * sin(a), .183, .092 * cos(a)], [.128 * sin(a), .266, .128 * cos(a)])
+  }
+  for (const side of [-1, 1]) {
+    slab(winner.g, 0x462e29, .065 * side, 1.262, .11, .038, .196, .016).rotation.z = -.32 * side
+    drum(winner.arms[side > 0 ? 1 : 0], 0xf6e6ce, 0, -.54, 0, .049, .024)
+  }
+  drum(winner.g, gold, .08, 1.31, .128, .013, .008, 'z')
   batch(room)
   return u => {
     arm.rotation.z = .76 + T.MathUtils.smoothstep(u, .02, .6) * 1.56
@@ -266,6 +304,32 @@ export function bensa(scene, ctx) {
     }
   }
 
+  // Knurled selectors, pointer caps and graduated scales on the front bank.
+  const graphite = finish(0x192331, .48, .32)
+  for (let i = -4; i <= 4; i++) {
+    const x = i * .34
+    const knob = node(scene, x + .125, .824, .314)
+    knob.rotation.y = 2.8 * sin(i * 4.3)
+    drum(knob, steel, 0, -.024, 0, .03, .006)
+    for (let j = 0; j < 16; j++) {
+      const a = j * PI / 8
+      drum(knob, graphite, .023 * cos(a), 0, .023 * sin(a), .002, .051)
+    }
+    slab(knob, 0xffefbb, 0, .036, .01, .004, .002, .02)
+    for (let j = -5; j <= 5; j++) slab(scene, 0xe8ebde, x + j * .019, .795, .353, .002, .002, j % 5 ? .008 : .015)
+    const tab = node(scene, x + .077 * sin(i * 2.45), .807, .314)
+    slab(tab, graphite, 0, 0, 0, .028, .021, .056)
+    slab(tab, steel, 0, .011, 0, .023, .004, .052)
+    slab(tab, 0xf6d68d, 0, .014, 0, .004, .002, .048)
+  }
+  // Dark switch surrounds and raised key tops follow the rake of the desk.
+  for (let row = 0; row < 4; row++) for (let col = -10; col <= 10; col++) {
+    const keycap = node(scene, col * .135, .855 - row * .025, -.24 + row * .16)
+    keycap.rotation.x = .16
+    slab(keycap, graphite, 0, .008, 0, .068, .011, .064)
+    slab(keycap, col % 5 ? steel : 0xb2472c, 0, .018, 0, .047, .012, .044)
+    slab(keycap, 0xfbf0de, 0, .025, .009, .021, .001, .003)
+  }
   // Night refinery vista outside the control-room window (replaces flat blue window pane with atmospheric night depth!)
   const vistaTex = bitmap(1024, 256, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h)
@@ -297,6 +361,10 @@ export function bensa(scene, ctx) {
   drum(scene, finish(0x2c1a10, .2), .72, .922, .12, .036, .01)
   slab(scene, finish(0x6e4a2c, .75), -.68, .85, .18, .22, .014, .3)
   slab(scene, finish(0xf4efe4, .85), -.68, .86, .18, .19, .005, .26)
+  hoop(scene, mugMat, .72, .928, .12, .04, .003, 'y')
+  slab(scene, steel, -.68, .87, .069, .091, .009, .025)
+  for (let i = 0; i < 9; i++) slab(scene, 0x696b69, -.69, .863, .1 + i * .017, .11 + .022 * sin(i * 3.4), .001, .002)
+  drum(scene, 0x24486b, -.62, .869, .168, .005, .153, 'z')
   const redWash = light(scene, 0xff281c, 3.2, -.45, 1.55, -.25)
   const alarmHalo = mist(scene, 0xff3020, -.42, 1.38, -.46, 1.25, 1.25, .65)
   alarmHalo.material.blending = T.AdditiveBlending

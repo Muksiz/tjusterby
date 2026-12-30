@@ -8,7 +8,7 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
 - `opening.js` runs the turn on the saved winter map. See [the route notes](../../docs/architecture/films.md)
   before changing it. The picture and diesel start 48 frames into the turn and fade out by frame 191.
 - `film/edit.js` stores each cut as a frame number at 30 fps. `film.js` supplies the shot ranges and storyboard.
-  Just before Erik’s credit at 20.9 seconds, the mix skips 16 repeated instrumental beats with a short crossfade. The vocals and chorus stay at their original tempo.
+  At Erik’s credit (20.9 seconds), the mix skips 16 repeated instrumental beats with a 16 ms crossfade aligned to the kick drum. The vocals and chorus stay at their original tempo.
 - The montage runs in six parts: the drive in (Supra, Claude, Googol), Tjusterby by road and rail (the village,
   the snowplough, Borgå, Snigel, the convoy, Hax and Box Schakt), out to sea (up to Eagle S), the night (Nightfall, Bensa's alarm), the
   family's business (from the 103 € note through the award and the jetty on Emsalö to Kervo prison) and the escape (Ville's
@@ -40,10 +40,12 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   Bensa and Ville appear uncredited.
 - Edvin's and Jani's credits go on with the shot before them, so only the wipe moves: `depot` and `edvin` are one shot of
   the convoy (`film/projects.js`), `plant` and `jani` one flight over Nightfall's refinery (`nightfall` in `main.js`).
+  Erik's map wipes over the moving homestead. The two sets share a renderer during the wipe.
   Render each pair in one go when splicing.
 - `film/reel.js` switches sets on each cut and passes `{ renderer, camera, onDrop }` to custom sets so they can use
   shadows, tone mapping and environment reflections (`film/setkit.js`) and dispose of them on release. The summer trailer
-  supplies the Googol exterior, homestead, diorama, station, boardroom, feast and traffic. The village uses a different
+  supplies the Googol exterior, homestead, diorama, station, boardroom, feast and traffic.
+  `film/platform.js` adds the platform lighting, ceiling ribs, column signs and clock details. The village uses a different
   seed for each room to vary its mullions, curtains and blinds. Trailer 2
   supplies the ring of helmets and the auditorium camera. Its sets can play a selected time range. The reel renders at
   1.25 times the output dimensions to smooth fine moving edges before the compositor draws the credits.
@@ -57,7 +59,7 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
 - In `film/projects.js` Ville passes the tankers and jumps the tractor blockade
   on the divided motorway. The jump, the traffic across the median and the engine follow `jumpClock` in `film/edit.js`,
   which slows to about a third in the air. The Radio Gupi mast rises over flooded Hammars. `film/scenes_road.js` adds the winter snowplough, the wheel coming off at
-  Hax (the Golf on `src/world/gravel.js`) and the autumn morning refuel at Snigel. `film/quarry.js` follows the game's
+  Hax (the Golf on `src/world/gravel.js`) and the autumn morning drive past Snigel. `film/quarry.js` follows the game's
   excavator through six beats at Box Schakt. The bucket swings over the camera and empties into a Skaanja.
   `film/scenes_gta.js` stages the harbour flyby with
   Valkom's cranes (`src/assets/vehicles/hamnkran-*.js`) and coaster (`src/assets/lovisa/ship.js`). `film/scenes_gta2.js`
