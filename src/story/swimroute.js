@@ -1,6 +1,5 @@
 // The changing floor plan of Borgå simhall. A room has a rigid placement in the player's continuous walking space.
 // Its original coordinates still serve its collision grid, water, furniture and baked light (bathworld.js).
-import { lastSwimmer } from './lastswimmer.js'
 import { BATHER, PORTALS, ROOM_IDS, SPIRAL, TOP, floorAt } from '../world/bath/bathplan.js'
 
 const half = Math.PI / 2
@@ -38,8 +37,7 @@ function attach(base, id, p, next, q) {
   return to
 }
 
-export function createSwimRoute(rnd = Math.random, line) {
-  const story = line && lastSwimmer(line)
+export function createSwimRoute(rnd = Math.random) {
   let here = null, base = frame(), link = null, left = 0, last = null, finished = false
   const unseen = new Set(tour), pick = a => a[Math.floor(rnd() * a.length)]
   // The walker is never moved by a change of rooms. Only the local axes used by stepBather change.
@@ -54,20 +52,13 @@ export function createSwimRoute(rnd = Math.random, line) {
     })
   }
   function visit(id) {
-    story?.visit(id)
     here = id
     if (id === 'hall') left = 4 + Math.floor(rnd() * 4)
     else if (unseen.delete(id)) left--
   }
   function destination(p) {
-    // While the builder waits, the pool doors still offer the rest of the tour, one room at a time.
-    if (story && !story.done) {
-      if (story.phase !== 3 || here !== 'hall') return story.next(pick)
-      const rest = tour.filter(id => entries[id].length && (unseen.has(id) || unseen.has(wings[id])))
-      return rest.length ? pick(rest) : 'dom'
-    }
-    if (here === 'hall' && (story?.done || !unseen.size)) return p.y ? pick(['dOmk', 'hOmk']) : 'aula'
-    if (here !== 'hall' && (story?.done || left <= 0 || !unseen.size)) return 'hall'
+    if (here === 'hall' && !unseen.size) return p.y ? pick(['dOmk', 'hOmk']) : 'aula'
+    if (here !== 'hall' && (left <= 0 || !unseen.size)) return 'hall'
     const choices = tour.filter(id => id !== here && entries[id].length && (unseen.has(id) || unseen.has(wings[id])))
     // Prefer a different neighbour from the one in the original plan.
     const other = choices.filter(id => id !== p.low && id !== p.high)
@@ -156,7 +147,7 @@ export function createSwimRoute(rnd = Math.random, line) {
     return env
   }
   return {
-    local, approach, walking, walked, story,
+    local, approach, walking, walked,
     // At the seam both rooms use their baked light. Ease directional shadows and reflections back in
     // over the first two metres. The distance is identical on either side, including wide doorways.
     daylight(me) {
@@ -169,19 +160,17 @@ export function createSwimRoute(rnd = Math.random, line) {
     get goal() {
       if (finished || here === 'aula') return 'Lämna simhallen'
       if (!here) return 'Gå till stora hallen'
-      if (story) return story.goal
       if (here === 'spiral' && unseen.has('lykta')) return 'Gå upp till Lanternan'
       if (here === 'neon' && unseen.has('rosa')) return 'Simma till den inre bassängen'
       return unseen.size ? 'Hitta ut ur simhallen' : 'Gå ut genom en dörr vid bassängerna i stora hallen'
     },
-    keep: () => ({ story: story?.keep(), here, base, finished, left, last: last?.i, unseen: [...unseen], link: link && { ...link, p: link.p.i, q: link.q.i } }),
+    keep: () => ({ here, base, finished, left, last: last?.i, unseen: [...unseen], link: link && { ...link, p: link.p.i, q: link.q.i } }),
     back(k) {
       const valid = f => f && [f.x, f.y, f.z].every(Number.isFinite) && Number.isInteger(f.turns)
       if (!Array.isArray(k?.unseen) || !ROOM_IDS.includes(k.here) || !valid(k.base)) return
       const a = k.link
       if (a && (!valid(a.other) || !exits[k.here].includes(PORTALS[a.p]) || !exits[a.id]?.includes(PORTALS[a.q]) || !Number.isFinite(a.open))) return
       here = k.here; finished = !!k.finished; base = frame(k.base.x, k.base.y, k.base.z, k.base.turns); left = Number.isInteger(k.left) ? k.left : 0; last = PORTALS[k.last]
-      story?.back(here, k.story)
       unseen.clear()
       for (const id of k.unseen) if (tour.includes(id)) unseen.add(id)
       link = a && { ...a, p: PORTALS[a.p], q: PORTALS[a.q], other: frame(a.other.x, a.other.y, a.other.z, a.other.turns) }

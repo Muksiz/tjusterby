@@ -12,7 +12,7 @@ import { createBathSurfaces, FLOORS, WATERS } from '../../assets/bath/surfaces.j
 import { createWater } from '../../assets/bath/water.js'
 import { buildModel } from '../../assets/bath/model.js'
 import { buildOutside } from '../../assets/bath/outside.js'
-import { swimmers } from '../../assets/bath/swimmers.js'
+import { pontoons } from '../../assets/bath/pontoons.js'
 import { townSteps } from '../../assets/bath/town.js'
 import { buildEffects } from '../../assets/bath/effects.js'
 import { buildSpray } from '../../assets/bath/spray.js'
@@ -68,7 +68,7 @@ export function mirrorCamera(cam, from, y) {
 }
 
 // route: the changing doors (story/swimroute.js). The earlier swimworld.js mission can still be mounted separately.
-export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, surroundings = null, mission = null, route = null, progress = () => {}, onExit, onState, onSound }) {
+export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, surroundings = null, mission = null, route = null, parkour = null, progress = () => {}, onExit, onState, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   progress('Fyller bassängerna…')
   await breathe()
@@ -120,8 +120,6 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     if (r.meshes.card) { const m = new THREE.Mesh(r.meshes.card.geometry, cutter); m.castShadow = true; m.layers.set(CASTER_LAYER); m.matrixAutoUpdate = false; casters.add(m) }
   }
   scene.add(casters)
-  const story = route?.story, visitors = story && swimmers(scene, rooms, story)
-  let space = false
   const shift = route && shiftingHall(route, rooms)
   progress('Tänder i manetlamporna…')
   await breathe()
@@ -149,6 +147,9 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   // ---------- the bather ----------
   const env = createBathEnv(), walker = createBather(), me = route ? route.local(walker) : walker, input = { f: 0, s: 0, run: false, jump: false, crouch: false }, out = {}
   route?.walking(env, me)
+  parkour?.attach(me)
+  const course = parkour && pontoons(scene, parkour)
+  let space = false
   const exposure0 = renderer?.toneMappingExposure ?? 1
   let sitting = null, saved = null, slide = null, exiting = false, hintKey = '', drag = null, showering = 0, loyly = 0, settled = false, stroke = 0
   // (the way on foot to somewhere: footway.js)
@@ -211,10 +212,18 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     }
     say(true)
   }
+  function leaveRace() {
+    if (!exiting) { exiting = true; onExit?.() }
+  }
   function interact() {
+    if (parkour) {
+      if (parkour.advance()) leaveRace()
+      say()
+      return true
+    }
     if (exiting || slide || (anim.kind && anim.kind !== 'sit')) return false
     if (sitting) return standUp()
-    const own = (story?.spot(me) ?? mission?.spot())
+    const own = mission?.spot()
     if (own) { own.use(); say(true); return true }
     if (mission?.driving) return false
     const up = wayOut(me, out)
@@ -247,8 +256,14 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     return true
   }
   function say(force = false) {
+    if (parkour) {
+      const prompt = parkour.action
+      if (force || hintKey !== prompt) onState?.({ prompt })
+      hintKey = prompt
+      return
+    }
     const busy = !!slide || (anim.kind && anim.kind !== 'sit')
-    const free = !sitting && !busy, own = free && (story?.spot(me) ?? mission?.spot()), away = own || mission?.driving, near = free ? own || (away ? null : nearestSpot(me, me.y + me.legs.h)) : null, edge = free && !away && wayOut(me, out)
+    const free = !sitting && !busy, own = free && mission?.spot(), away = own || mission?.driving, near = free ? own || (away ? null : nearestSpot(me, me.y + me.legs.h)) : null, edge = free && !away && wayOut(me, out)
     const key = `${sitting?.id ?? ''}|${edge ? 'up' : near?.id ?? ''}|${near?.label ?? ''}|${busy}`
     if (!force && key === hintKey) return
     hintKey = key
@@ -379,7 +394,13 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     const wasDeep = me.wade, settling = anim.kind === 'sit'
     let bob = 0, roll = 0
     const driven = !slide && !sitting && !anim.kind && !!mission?.drive(dt, input, eyes)
-    if (driven) { /* (the story has the eyes) */ } else if (anim.kind === 'climb') {
+    if (parkour) {
+      const sound = parkour.tick(dt, input, env)
+      if (sound) onSound?.(sound)
+      if (sound === 'splash') ripples.drop(me.x, me.z, .9, .3)
+      eyes.set(me.x, me.y + BATHER.eye, me.z)
+      space = course.update()
+    } else if (driven) { /* (the story has the eyes) */ } else if (anim.kind === 'climb') {
       const prevPitch = anim.now.pitch
       climbOut(anim.t += dt, anim.from, anim.to, anim.side, anim.now)
       me.pitch = clamp(me.pitch + (anim.now.pitch - prevPitch), -PITCH_MAX, PITCH_MAX)
@@ -448,10 +469,6 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       if (!anim.kind && !driven && !slide && !sitting) eyes.y += backF.now.dy + backF.now.bob
       roll += backF.now.roll
     }
-    if (story) {
-      story.tick(dt, me, input, !!slide)
-      space = visitors.update(me, route.room, reduce ? 0 : clock)
-    }
     if (mission) { mission.tick(dt, input, eyes, roomAt(eyes.x, eyes.z, eyes.y - 1)?.id ?? null, sitting?.id ?? null, settling); roll += mission.roll }
     camera.position.copy(eyes)
     euler.set(me.pitch, me.yaw, roll, 'YXZ'); camera.quaternion.setFromEuler(euler)
@@ -468,7 +485,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     // (carried through a wall one sees what one saw)
     shift?.layout(seen, rects)
     // The old outer skin crosses the interiors of rooms fitted to a new opening.
-    outside.group.visible = !route?.room
+    outside.group.visible = !space && !route?.room
     if (mission?.alone) seen.clear(); else if (!route?.room && (!driven || !settled || roomAt(eyes.x, eyes.z, eyes.y - 1))) roomsSeen(camera.position, all.elements, seen, rects)
     // (a diver sees the room overhead through the water's round window, and no other)
     if (!driven && me.under && me.pool) { seen.clear(); seen.add(me.pool.room); fillRect(rects[me.pool.room]) }
@@ -542,7 +559,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   const falls = [['hall', -41, -26.8, 11], ['hall', -43.4, -49.4, 3.4], ['djungel', -105, -87.6, 3.4]]
 
   function dispose() {
-    visitors?.dispose()
+    course?.dispose()
     mission?.dispose()
     el.removeEventListener('pointerdown', onDown)
     for (const [k, f] of [['pointerup', onUp], ['pointermove', onMove], ['blur', onBlur]]) removeEventListener(k, f)
@@ -572,7 +589,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   // (a camera handed back to the map sees what it saw)
   say(true)
   return {
-    scene, town, renderCamera: shift?.view, way: route ? null : way, fov: BATH_FOV, update, hear, interact, standUp,
+    scene, town, renderCamera: shift?.view, way: route || parkour ? null : way, quitGame: parkour ? leaveRace : null, fov: BATH_FOV, update, hear, interact, standUp,
     leave(camera) { camera.layers.disable(FLOORS); camera.layers.disable(WATERS) },
     setQuality(q) { quality = q; lastSun = null; if (renderer) renderer.shadowMap.enabled = true; sky.setQuality(q); shadowBase = q === 'low' ? 2048 : 4096; mirrorShare = q === 'low' ? .3 : .5; sizeShadow() },
     setBudget(b) { shadowScale = b.shadowSize < 4096 ? .5 : 1; mirrorShare = (low() ? .3 : .5) * (b.shadowSize < 4096 ? .7 : 1); sizeShadow() },
@@ -591,9 +608,10 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     keep: () => ({
       x: anim.kind === 'climb' ? anim.to.x : me.x, y: anim.kind === 'climb' ? anim.to.y : me.y, z: anim.kind === 'climb' ? anim.to.z : me.z,
       yaw: me.yaw, pitch: me.pitch, dive: me.dive, sitting: sitting?.id ?? null,
-      slide: slide ? { ...slide } : anim.kind === 'launch' ? { s: 0, v: 1.6 } : null, mission: mission?.keep?.() ?? null, route: route?.keep(),
+      slide: slide ? { ...slide } : anim.kind === 'launch' ? { s: 0, v: 1.6 } : null, mission: mission?.keep?.() ?? null, route: route?.keep(), parkour: parkour?.keep(),
     }),
     back(k) {
+      if (parkour) { parkour.back(k.parkour); say(true); return }
       if (k.route) route?.back(k.route)
       this.look(k.x, k.z, k.yaw, k.pitch, k.y)
       if (k.dive && me.pool) { me.dive = k.dive; stepBather(me, {}, .05, env) }

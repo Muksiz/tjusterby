@@ -1,4 +1,4 @@
-// Sista simmaren (docs/story-mode.md): the morning swim played from the entrance into the dream, and every room's game won
+// Earlier simhall mechanics (swim.js): the morning swim played from the entrance into the dream, and every room's game won
 // by a player who has nothing but the keys and the eyes, walking and swimming on the hall's own floors (world/bath/bathplan.js).
 import { afterAll, describe, expect, test } from 'bun:test'
 import { BATHER, ROOMS, ROOM_IDS, SPAWN, SPIRAL, SPOTS, UP, createBather, depthIn, POOL, floorAt, nearestSpot, roomAt, stepBather, wayOut } from '../src/world/bath/bathplan.js'
@@ -122,7 +122,7 @@ describe('the save', () => {
   test('it is a mission from when the bag is taken, not before, and an older save gets it fresh', () => {
     const S = freshStory(); expect(missionsOf(S).map(m => m.id)).not.toContain('simmaren')
     S.missions.naste.done = S.missions.naste.slept = true; expect(missionsOf(S).map(m => m.id)).not.toContain('simmaren')
-    S.missions.simmaren.out = true; expect(missionsOf(S).map(m => m.id)).toContain('simmaren'); expect(MISSIONS.simmaren.title).toBe('Sista simmaren')
+    S.missions.simmaren.out = true; expect(missionsOf(S).map(m => m.id)).toContain('simmaren'); expect(MISSIONS.simmaren.title).toBe('Simhallsparkour')
     const old = JSON.parse(JSON.stringify(S)); delete old.missions.simmaren
     expect(restoreStory(old).missions.simmaren.step).toBe('byt')
   })

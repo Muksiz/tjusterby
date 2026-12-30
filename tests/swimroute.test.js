@@ -12,8 +12,8 @@ function atDoor(p, room, distance, u = 0) {
   return { x: p.at === 'x' ? d : p.c + u, z: p.at === 'x' ? p.c + u : d, y: p.y, yaw: (p.at === 'x' ? -Math.PI / 2 : Math.PI) + (high ? Math.PI : 0), pitch: -.08 }
 }
 const exits = room => PORTALS.filter(p => !p.see && !p.wet && [p.low, p.high].includes(room))
-function setup(seed, side = 'h', line) {
-  const route = createSwimRoute(mulberry(seed), line), walker = createBather({ x: side === 'h' ? -42.5 : -14, z: 1, y: UP, yaw: 0, pitch: 0 })
+function setup(seed, side = 'h') {
+  const route = createSwimRoute(mulberry(seed)), walker = createBather({ x: side === 'h' ? -42.5 : -14, z: 1, y: UP, yaw: 0, pitch: 0 })
   const me = route.local(walker)
   const walk = route.walking({ ...env }, me)
   function step(input) {
@@ -134,49 +134,4 @@ test('the spiral landing and inner pool require taking their real connections', 
   route.walked({ x: 20, y: -1.1, z: 25 })
   expect(route.keep().unseen).not.toContain('rosa')
   expect(route.room).toBe('neon')
-})
-
-test('three short circuits without side games, then the builder and the lobby', () => {
-  const lines = [], g = setup(19, 'h', l => lines.push(l)), { route, me, step } = g
-  function cross() {
-    const from = route.room, link = approach(g, exits(from).find(p => !p.y))
-    for (let i = 0; i < 160 && route.room === from; i++) step({ f: 1 })
-    expect(route.room).toBe(link.id)
-    for (let i = 0; i < 45 && route.room; i++) step({ f: 1 })
-    return link.id
-  }
-  for (let phase = 1; phase <= 3; phase++) {
-    const a = cross(), b = cross()
-    expect(a).not.toBe(b)
-    expect(cross()).toBe('hall')
-    expect(route.story.phase).toBe(phase)
-  }
-  expect(route.story.keep().won).toEqual([])
-  expect(lines.at(-1)[1]).toContain('Byggmästaren')
-  expect(cross()).not.toBe('aula')
-  expect(cross()).toBe('hall')
-  Object.assign(me, createBather({ x: 21, z: -46, y: 0, yaw: 0, pitch: 0 }))
-  const swim = (n, crouch) => {
-    const input = { crouch }
-    for (let i = 0; i < n; i++) { step(input); route.story.tick(dt, me, input, false) }
-  }
-  swim(90, false)
-  const use = () => route.story.spot(me).use()
-  use()
-  expect(lines.at(-1)[1]).toContain('§ 7')
-  use(); use()
-  swim(140, true)
-  expect(me.under).toBe(true)
-  expect(route.story.actor.sink).toBeGreaterThan(0)
-  swim(2, false)
-  expect(route.story.actor.sink).toBe(0)
-  const copy = createSwimRoute(mulberry(2), () => {})
-  copy.back(JSON.parse(JSON.stringify(route.keep())))
-  expect(copy.goal).toBe(route.goal)
-  swim(160, true)
-  expect(route.story.done).toBe(false)
-  swim(25, true)
-  expect(route.story.done).toBe(true)
-  expect(lines.at(-1)[1]).toContain('Nummer åtta')
-  expect(cross()).toBe('aula')
 })

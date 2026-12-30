@@ -141,7 +141,7 @@ function conditions(dt = 0) {
     if (skyOf?.weather !== c.weather) weather.setMode(c.weather)
     skyOf = { id, set: S.tod, ...c }
   }
-  const tod = api.hour ?? swim?.story.tod ?? clock?.tod ?? skyOf.tod
+  const tod = api.hour ?? swim?.tod ?? clock?.tod ?? skyOf.tod
   if (tod !== sky.tod || !sky.sun) { const d = daylight(tod); Object.assign(sky, { tod, night: d.night, twilight: d.twilight, sun: d.dir }) }
   weather.update(dt, tod, skyOf.season, reduce)
   return sky
@@ -170,7 +170,7 @@ const switcher = createPlaceSwitch(PLACES, {
     if (id === 'ute') { film = walking = false; atWheel = null; await pc.turnOff(); save(); return made({ box: $('#view'), S, kept: backTo?.at, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${backTo ? 'Laddar om…' : PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
     if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
-    if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), route: await buildSwim(), onExit: leaveSwim })
+    if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), parkour: await buildSwim(), onExit: leaveSwim })
     // (by day once that first night is over)
     const day = byDay(S)
     S.tod = day ? hourOf(S) ?? climateOf('ute').tod : climateOf('raffinaderi').tod
@@ -219,6 +219,13 @@ function drawTodo() {
   $('#todo').hidden = !next
   if (!next) return
   text($('#todot'), next)
+  $('#race').hidden = !swim
+  if (swim) {
+    text($('#raceScore'), swim.score)
+    text($('#raceHint'), !swim.at && swim.index < 2 && document.body.classList.contains('touching') ? 'Håll in Hoppa och styr framåt' : swim.hint)
+    $('#raceArrow').hidden = swim.cleared
+    $('#raceArrow').style.rotate = swim.bearing + 'rad'
+  }
   if (id === 'raffinaderi' && steps && !S.wayTold && $('#waytip').hidden) { $('#waytip').hidden = false; wayFor = timers.after(wayKnown, WAY_FOR * 1000) }
 }
 $('#waytip').addEventListener('click', e => { e.currentTarget.blur(); showWay() })
@@ -288,20 +295,19 @@ function arrived(to) {
   }
 }
 
-// ---------- the morning swim (swimroute.js) ----------
+// ---------- simhall time trials (parkour.js) ----------
 // The bag by the door taken: from now on the way in the car leads to the hall, and its doors are open (drive.js). The player
 // stays where they are, and walks out to the car
 function takeBag() { S.missions.simmaren.out = true; save() }
 async function buildSwim() {
-  const { createSwimRoute } = await import('./swimroute.js')
+  const { createParkour } = await import('./parkour.js')
   S.tod = climateOf('simmaren').tod
   S.missions.simmaren.begun = true
-  swim = createSwimRoute(Math.random, line)
+  swim = createParkour(S.missions.simmaren, save, reduce)
   save()
   return swim
 }
 function leaveSwim() {
-  if (swim?.story.done) S.missions.simmaren.done = true
   save(); leaveFor('ute', 'simhall')
 }
 // The film in which night falls (nightfall.js): the map is left behind it, and the refinery loaded, in through the hole
@@ -460,7 +466,7 @@ setInterval(() => {
   else if (atWheel === CAR && !S.carTold) tellCar()
   if (!p || still() || filming()) return
   timers.step(dt * 1000)
-  if ((todoIn -= dt) <= 0) { todoIn = .4; drawTodo() }
+  if ((todoIn -= dt) <= 0) { todoIn = swim ? .1 : .4; drawTodo() }
   if (switcher.id === 'home' && !document.hidden) {
     const came = tickStory(S, dt, switcher.place.state().sitting === 'bed')
     if (came.length) { save(); pc.arrived(); switcher.place.refreshScreen?.(); if (S.t > 2) sfx('mail') }
@@ -589,6 +595,14 @@ const typing = e => keyTyping(e, document.activeElement, !!document.activeElemen
 addEventListener('keydown', e => {
   const p = switcher.place
   if (!p || p.frame || pc.open || busy || menuUp() || dialogUp()) return
+  if (swim && ['KeyR', 'KeyQ', 'KeyF'].includes(e.code) && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault()
+    if (!e.repeat) {
+      if (e.code === 'KeyR') swim.restart()
+      else swim.choose(e.code === 'KeyQ' ? -1 : 1)
+    }
+    return
+  }
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }
   if (e.code === 'KeyE' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat && !closeNote()) p.interact(); return }
   if (e.code === 'KeyX' && p.quitGame && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) p.quitGame(); return }
@@ -620,7 +634,7 @@ function touchMode() {
   const p = switcher.place
   if (!p || p.frame || busy || pc.open || still() || filming() || dialogUp() || veil.classList.contains('on')) return null
   if (!$('#prompt').hidden && $('#prompt').classList.contains('ride')) return p.motor ? 'van' : 'ride'
-  return switcher.id === 'raffinaderi' ? 'camera' : 'walk'
+  return swim ? 'parkour' : switcher.id === 'raffinaderi' ? 'camera' : 'walk'
 }
 
 // ---------- the start ----------
