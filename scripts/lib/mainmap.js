@@ -13,11 +13,11 @@
 // - restoreMap(): puts back the shared tables these change (call it in afterAll).
 //
 // Water is the ground under sea level here: the game reads it from the ground picture, which needs a canvas. There
-// are no fields (the ground picture too), and Östbanan's line is there but not its tunnel.
+// are no fields (the ground picture too).
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import * as THREE from 'three'
-import { MAPS, fromOld } from '../../src/world/scale.js'
+import { MAPS } from '../../src/world/scale.js'
 import { makeGrid, unpackHeights } from '../../src/world/ground.js'
 import { placeHamari } from '../../src/world/hamari.js'
 import { useGamePlaces } from '../../src/world/game.js'
@@ -38,9 +38,10 @@ import { pickLights } from '../../src/world/junctions.js'
 import { SITES, DC_SPOTS, TJ, OLD_AT, oldAt, TIPS, HAULS, sitePads, siteGround, snigelLevel } from '../../src/world/land.js'
 import { seaSdf, fishSpot } from '../../src/world/sea.js'
 import { FISH_SPOT } from '../../src/world/fishspot.js'
-import { AIR, KREPPELBY, RAIL } from '../../src/world/data.js'
-import { setBoard, BOARD, clipToBoard, sampleCurve } from '../../src/world/geo.js'
-import { roadSurface, railOn, waterOf } from '../../src/world/board.js'
+import { AIR, KREPPELBY } from '../../src/world/data.js'
+import { setBoard, BOARD, clipToBoard } from '../../src/world/geo.js'
+import { railway, placeStations, isStation } from '../../src/world/railway.js'
+import { roadSurface, waterOf } from '../../src/world/board.js'
 import { routeKit } from '../../src/world/infra.js'
 import { faceStreets, placeDirt, fleetRoutes, junctionRoutes } from '../../src/world/fleet.js'
 import { placeStop, busRoutes } from '../../src/world/buses.js'
@@ -73,6 +74,7 @@ export function buildMain({ actions = [] } = {}) {
   const places = file(meta.places, f => {
     const p = JSON.parse(readFileSync(f, 'utf8'))
     placeHamari(p.game)
+    placeStations(p.game)
     if (p.game.cathedral) {
       p.sites.cathedral = [...CATHEDRAL_HILL]
       p.game.cathedral = CATHEDRAL_HILL.slice(0, 2)
@@ -106,8 +108,11 @@ export function buildMain({ actions = [] } = {}) {
   closeRefineryRoad(N)
   tuckRingArms(N)
   // (as index.js: fitted on a copy first, the ground levelled under the places where they stand, then laid for real)
+  // (as index.js: Östbanan's bed in the ground, railway.js)
+  const line = railway({ ground: natural, wetAt: pictureWater(meta) })
+  natural = line.height(natural)
   const fitted = layAll(cloneNet(N), { rect: S, natural, water, game: places.game })
-  natural = levelPads(natural, [...padsOf(places.game, places.rooms), ...homesteadPads(N, ROAD_UP), ...playerHomePads(N, ROAD_UP), ...lotPads()], { water }).height
+  natural = levelPads(natural, [...padsOf(places.game, places.rooms).filter(p => !isStation(p.key)), ...homesteadPads(N, ROAD_UP), ...playerHomePads(N, ROAD_UP), ...lotPads()], { water }).height
   // (Snigel's lot levelled where the lots put it, before its road is laid on the ground: land.js siteGround, at its
   // roundabout's height)
   const snigelY = snigelLevel(fitted, N)
@@ -127,11 +132,9 @@ export function buildMain({ actions = [] } = {}) {
   // (as roads.js buildRoads: every junction levelled before the streets are read)
   levelJunctions(N)
   const L = roadLand(N, streets(N), { natural, water })
-  // Östbanan's line where the game lays it (index.js; its tunnel left out: the line on the ground all the way), what a
-  // road can't be built across
-  L.map.RAIL = RAIL.map(([x, z]) => fromOld(S, x, z))
-  L.railLine = clipToBoard(sampleCurve(L.map.RAIL, 1.5), 0)
-  railOn(L, N, L.railLine, water)
+  // Östbanan's line where the game lays it (index.js), what a road can't be built across but over its tunnels
+  L.railLine = clipToBoard(line.line, 0)
+  L.railY = line.railY; L.railD = line.railD
   L.net.env = { ...env, rail: (x, z) => L.railD(x, z) }
   const { parks, meets } = parksOn(L.roads, laid)
   Object.assign(L.map, { parks, meets, works: [], lights: pickLights(L.net.graph, N, L.roads), home: TJ, carEvery: 360, haxRoad: 'Haxvägen' })

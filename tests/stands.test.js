@@ -56,9 +56,9 @@ test('on the map no tree or grass has room on Kullo åkeri\'s lot, in Box Schakt
   for (const s of [SITES.station, SITES.borgaSt, SITES.krepSt]) {
     const p = line.reduce((a, b) => Math.hypot(b[0] - s[0], b[1] - s[1]) < Math.hypot(a[0] - s[0], a[1] - s[1]) ? b : a)
     expect(g.free(p[0], p[1], 0)).toBe(false)
-    // (the station house, 13.5 out from the line on the side the place is on)
+    // (the station house, 9.6 out from the line on the side the place is on)
     const d = Math.hypot(s[0] - p[0], s[1] - p[1])
-    if (d > 5) expect(g.free(p[0] + (s[0] - p[0]) / d * 13.5, p[1] + (s[1] - p[1]) / d * 13.5, 0)).toBe(false)
+    if (d > 5) expect(g.free(p[0] + (s[0] - p[0]) / d * 9.6, p[1] + (s[1] - p[1]) / d * 9.6, 0)).toBe(false)
   }
   // a forest all over: none of it in the lot
   const [cx, cz] = depotAt(26, -2), C = 128, houses = { free: (x, z, r) => g.free(x, z, r) }

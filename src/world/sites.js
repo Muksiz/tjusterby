@@ -34,6 +34,8 @@ import { busTerminal, busCanopy, busBikeShelter } from '../assets/buildings/busS
 import { crane } from '../assets/machines/crane.js'
 import { stenkrossTo } from '../assets/machines/stenkross.js'
 import { dam, dieselPump, fenceParts, garage, gupiStudio, pipeStack, siteOffice, toolStore } from '../assets/buildings/works.js'
+import { RAIL_K as K } from './rail.js'
+import { STATIONS, STATION_LOT } from './railway.js'
 import { stationHouse } from '../assets/buildings/railstation.js'
 import { heapGeo } from '../assets/nature/heap.js'
 import { digPose, excavatorStatic, excavatorLoader } from '../assets/vehicles/excavator.js'
@@ -61,24 +63,28 @@ function updateRisers(list, dt) {
 }
 
 // ---------- stations on Östbanan (Tjusterby C, Borgå) ----------
-export function station(L, rail, site, name, wall) {
+const HOUSE_K = .8, HOUSE_Z = 9.6 // (the house beside the smaller trains, and how far from the line its middle is)
+// lot: with a car park behind the house (railway.js STATION_LOT), this far along the platforms
+export function station(L, rail, site, name, wall, lot = null) {
   // nearest point on the rail line
   let best = 0, bd = 1e9
   rail.S.forEach((p, i) => { const d = Math.hypot(p.x - site[0], p.z - site[1]); if (d < bd) { bd = d; best = i } })
   const p = rail.S[best], s = p.s
   const g = new THREE.Group()
-  g.position.set(p.x, p.y - .55, p.z)
+  g.position.set(p.x, p.y - .55 * K, p.z)
   // the building (local +z) goes on the side of the line the site is on
   const flip = (site[0] - p.x) * p.rx + (site[1] - p.z) * p.rz < 0 ? Math.PI : 0
   g.rotation.y = -Math.atan2(-p.rx, p.rz) + flip
+  // (at the railway's scale, across the line and in height; as long as the trains need)
+  const slab = (w, h, d, c, o) => part(box(w, h * K, d * K), c, { x: o.x ?? 0, y: (o.y ?? 0) * K, z: (o.z ?? 0) * K })
   const parts = [
-    part(box(56, 1.1, 3), 0xbdb8ac, { y: 0, z: 5.7 }), part(box(56, 1.1, 3), 0xbdb8ac, { y: 0, z: -5.7 }),
-    part(box(56, .12, .35), 0xf2d64a, { y: 1.1, z: 4.4 }), part(box(56, .12, .35), 0xf2d64a, { y: 1.1, z: -4.4 }),
+    slab(56, 1.1, 3, 0xbdb8ac, { z: 5.7 }), slab(56, 1.1, 3, 0xbdb8ac, { z: -5.7 }),
+    slab(56, .12, .35, 0xf2d64a, { y: 1.1, z: 4.4 }), slab(56, .12, .35, 0xf2d64a, { y: 1.1, z: -4.4 }),
     // canopies
-    ...[-1, 1].flatMap(sd => [part(box(30, .4, 3.6), 0x7a2f2a, { y: 4.6, z: sd * 5.9 }), ...[-12, -4, 4, 12].map(x => part(box(.3, 3.6, .3), 0x5d6468, { x, y: 1.1, z: sd * 6.2 }))]),
+    ...[-1, 1].flatMap(sd => [slab(30, .4, 3.6, 0x7a2f2a, { y: 4.6, z: sd * 5.9 }), ...[-12, -4, 4, 12].map(x => slab(.22, 3.6, .3, 0x5d6468, { x, y: 1.1, z: sd * 6.2 }))]),
     // footbridge
-    part(box(3, .6, 22), 0x9aa0a3, { x: 22, y: 8.4 }), part(box(3.2, 1.2, .2), 0x9aa0a3, { x: 22, y: 9, z: 11 }),
-    part(box(3, 9, 3), 0xbdb8ac, { x: 22, y: 0, z: 9.8 }), part(box(3, 9, 3), 0xbdb8ac, { x: 22, y: 0, z: -9.8 }),
+    slab(2.2, .6, 22, 0x9aa0a3, { x: 22, y: 8.4 }), slab(2.4, 1.2, .2, 0x9aa0a3, { x: 22, y: 9, z: 11 }),
+    slab(2.2, 9, 3, 0xbdb8ac, { x: 22, z: 9.8 }), slab(2.2, 9, 3, 0xbdb8ac, { x: 22, z: -9.8 }),
   ]
   // The straight platforms overhang the sloping rail bank. Carry each end,
   // both stair towers and the station house down to the local terrain.
@@ -92,18 +98,29 @@ export function station(L, rail, site, name, wall) {
     if (bottom < 0) parts.push(part(box(w, -bottom + .04, d), 0x99958c, { x, y: bottom, z }))
   }
   for (const side of [-1, 1]) {
-    for (let x = -26; x <= 26; x += 4) base(x, side * 5.7, 4, 2.8)
-    base(22, side * 9.8, 2.95, 2.95)
+    for (let x = -26; x <= 26; x += 4) base(x, side * 5.7 * K, 4, 2.8 * K)
+    base(22, side * 9.8 * K, 2.15, 2.95 * K)
   }
-  base(0, 13.5, 16.4, 8.4)
+  base(0, HOUSE_Z, 16.4 * HOUSE_K, 8.4 * HOUSE_K)
   g.add(mesh(merge(parts)))
   // (the house, on the side of the line the site is on)
-  const low = v => g.position.y - L.height(p.x + sn * v, p.z + c * v), house = stationHouse(wall, Math.max(0, low(low(20) > 1.5 ? 24 : 20))); house.position.z = 13.5; g.add(house)
+  const low = v => g.position.y - L.height(p.x + sn * v, p.z + c * v), house = stationHouse(wall, Math.max(0, low(low(14) > 1.5 ? 18 : 14)) / HOUSE_K); house.scale.setScalar(HOUSE_K); house.position.set(0, 1.1 * (K - HOUSE_K), HOUSE_Z); g.add(house)
   const s1 = signMesh(name, 10, 1.6, { w: 512, h: 80, bg: '#1d5fa8', fg: '#fff', font: '700 52px Rubik, sans-serif', double: true })
-  s1.position.set(-5, 5.3, 9.3)
-  const s2 = s1.clone(); s2.position.set(-14, 3.2, -6.2)
-  const s3 = s1.clone(); s3.position.set(-14, 3.2, 6.2)
+  s1.scale.setScalar(K); s1.position.set(-3.6, 4.1, HOUSE_Z - 4.2 * HOUSE_K)
+  const s2 = s1.clone(); s2.position.set(-14, 3.2 * K, -6.2 * K)
+  const s3 = s1.clone(); s3.position.set(-14, 3.2 * K, 6.2 * K)
   g.add(s1, s2, s3)
+  if (lot != null) {
+    const { slab: [x0, x1, z0, z1], rows, x, w } = STATION_LOT, M = [], P = [], Y = L.height(p.x + c * lot + sn * 25, p.z - sn * lot + c * 25) - g.position.y, zm = (rows[0][1] + rows[1][0]) / 2
+    // (its way in towards the nearer road)
+    const road = e => L.roadD(p.x + c * (lot + e * 25) + sn * zm, p.z - sn * (lot + e * 25) + c * zm)
+    const cars = carPark(M, P, { slab: [x0 + lot, x1 + lot, z0, z1], rows, x: x.map(v => v + lot), w, gate: [zm, 3.1], gateAt: road(1) <= road(-1) ? 1 : -1, seed: Math.round(p.x) })
+    // the path from the house's steps
+    const walk = (a, b, d, e) => M.push(part(box(b - a, 1.2, e - d), 0xb7b2a6, { x: (a + b) / 2, y: .16 - 1.2, z: (d + e) / 2 }))
+    walk(-1.3, 1.3, 14, lot ? 19 : z0); if (lot) walk(1.3, x0 + lot, z0, 19)
+    const park = new THREE.Group()
+    park.position.y = Y; park.add(mesh(merge(M), MAT.lot, { shadow: false }), mesh(merge(P)), carParts(cars)); g.add(park)
+  }
   return { group: g, s }
 }
 
@@ -349,11 +366,30 @@ function schakt(L) {
   }
 }
 
+// A car park of rows of bays (Kreppelby's and the stations'): its asphalt and lines into M (a mesh whose top is walked and driven on, lotfloor.js: only
+// its grey takes the asphalt's picture), its kerb and lamps into P; returns the cars on it. slab: [x0, x1, z0, z1]; rows: each [z0, z1]; x: where
+// the bays run from and to, w wide; gate: [z, half] the way in, on its x1 side (or x0's: gateAt -1); way(x, row): kept clear
+function carPark(M, P, { slab, rows, x: [b0, b1], w, gate, gateAt = 1, way = () => false, seed = 47 }) {
+  const LINE = 0xeeeeee, KERB = 0xaaa79d, [x0, x1, z0, z1] = slab, cx = (x0 + x1) / 2
+  M.push(part(box(x1 - x0, 1.2, z1 - z0), 0x55595c, { x: cx, y: .18 - 1.2, z: (z0 + z1) / 2 }))
+  const n = Math.round((b1 - b0) / w), r = rng(seed), cars = []
+  for (const [k, [a, b]] of rows.entries()) {
+    for (let i = 0; i <= n; i++) if (!way(b0 + (i - .5) * w, k)) M.push(part(box(.12, .01, b - a), LINE, { x: b0 + i * w, y: .18, z: (a + b) / 2 }))
+    for (let i = 0; i < n; i++) if (r() < .75 && !way(b0 + (i + .5) * w, k)) cars.push({ x: b0 + (i + .5) * w + r.range(-.1, .1), y: .18, z: (a + b) / 2 + r.range(-.2, .2), ry: (k ? -1 : 1) * Math.PI / 2 * (r() < .8 ? 1 : -1) + r.range(-.03, .03), s: CAR_SIZE, color: STAFF_COLORS[Math.floor(r() * STAFF_COLORS.length)] })
+  }
+  // the kerb round it, but across its drive
+  const kerb = (a, b, c, d) => P.push(part(box(b - a, .32, d - c), KERB, { x: (a + b) / 2, y: 0, z: (c + d) / 2 }))
+  kerb(x0, x1, z0, z0 + .25); kerb(x0, x1, z1 - .25, z1)
+  for (const [e, a, b] of [[-1, x0, x0 + .25], [1, x1 - .25, x1]]) if (e === gateAt) { kerb(a, b, z0, gate[0] - gate[1]); kerb(a, b, gate[0] + gate[1], z1) } else kerb(a, b, z0, z1)
+  for (const [x, z] of [[x0 + .6, z0 + .6], [x1 - .6, z0 + .6], [x0 + .6, z1 - .6], [x1 - .6, z1 - .6]]) P.push(part(cyl(.1, .14, 6, 6), 0x777777, { x, z }), part(box(1.3, .14, .4), 0x777777, { x: x - Math.sign(x - cx) * .5, y: 6, z }))
+  return cars
+}
+
 // The ground of the metropolis in Kreppelby (KREP in land.js: levelled, index.js), in its towers' frame: the concrete they stand on, its slabs'
 // joints and its kerb, and the car park beside it (its drive down to the road: cityaprons.js). More cars with the first tower
 // (userData.more)
 function krepGround(L) {
-  const { slab, rows, x: [b0, b1], w, gate, path } = KREP.lot, g = new THREE.Group(), LINE = 0xeeeeee, KERB = 0xaaa79d, CONC = 0xb7b2a6, JOINT = 0xa19c90
+  const { x: [, b1], w, path } = KREP.lot, g = new THREE.Group(), CONC = 0xb7b2a6, JOINT = 0xa19c90
   g.position.set(KREPPELBY[0], L.height(...KREPPELBY), KREPPELBY[1]); g.rotation.y = KREP.a
   // (a slab's side of it, down into the ground)
   const P = [], M = [], side = (x0, x1, z0, z1, top, color, h = 1.2) => part(box(x1 - x0, h, z1 - z0), color, { x: (x0 + x1) / 2, y: top - h, z: (z0 + z1) / 2 }), T = .2, S = 3.2
@@ -362,18 +398,9 @@ function krepGround(L) {
     for (let x = Math.ceil((x0 + .5) / S) * S; x < x1 - .5; x += S) P.push(part(box(.07, .01, z1 - z0), JOINT, { x, y: T, z: (z0 + z1) / 2 }))
     for (let z = Math.ceil((z0 + .5) / S) * S; z < z1 - .5; z += S) P.push(part(box(x1 - x0, .01, .07), JOINT, { x: (x0 + x1) / 2, y: T, z }))
   }
-  // (in the car park's mesh, whose top is walked and driven on, lotfloor.js: only its grey takes the asphalt's picture)
-  M.push(side(...path, .17, CONC), side(...slab, .18, 0x55595c))
-  const n = Math.round((b1 - b0) / w), r = rng(47), cars = [], way = (x, k) => k && x > b1 - w * 1.1
-  for (const [k, [a, b]] of rows.entries()) {
-    for (let i = 0; i <= n; i++) if (!way(b0 + (i - .5) * w, k)) M.push(part(box(.12, .01, b - a), LINE, { x: b0 + i * w, y: .18, z: (a + b) / 2 }))
-    for (let i = 0; i < n; i++) if (r() < .75 && !way(b0 + (i + .5) * w, k)) cars.push({ x: b0 + (i + .5) * w + r.range(-.1, .1), y: .18, z: (a + b) / 2 + r.range(-.2, .2), ry: (k ? -1 : 1) * Math.PI / 2 * (r() < .8 ? 1 : -1) + r.range(-.03, .03), s: CAR_SIZE, color: STAFF_COLORS[Math.floor(r() * STAFF_COLORS.length)] })
-  }
+  M.push(side(...path, .17, CONC))
+  const cars = carPark(M, P, { ...KREP.lot, way: (x, k) => k && x > b1 - w * 1.1 })
   g.add(mesh(merge(M), MAT.lot, { shadow: false }))
-  // the kerb round the car park, but across its drive
-  const [x0, x1, z0, z1] = slab, kerb = (a, b, c, d) => P.push(part(box(b - a, .32, d - c), KERB, { x: (a + b) / 2, y: 0, z: (c + d) / 2 }))
-  kerb(x0, x1, z0, z0 + .25); kerb(x0, x1, z1 - .25, z1); kerb(x0, x0 + .25, z0, z1); kerb(x1 - .25, x1, z0, gate[0] - gate[1]); kerb(x1 - .25, x1, gate[0] + gate[1], z1)
-  for (const [x, z] of [[x0 + .6, z0 + .6], [x1 - .6, z0 + .6], [x0 + .6, z1 - .6], [x1 - .6, z1 - .6]]) P.push(part(cyl(.1, .14, 6, 6), 0x777777, { x, z }), part(box(1.3, .14, .4), 0x777777, { x: x - Math.sign(x - (x0 + x1) / 2) * .5, y: 6, z }))
   g.add(mesh(merge(P)))
   const some = cars.filter((_, i) => i % 3 === 0), more = carParts(cars.filter((_, i) => i % 3)); more.visible = false
   g.add(carParts(some), more); g.userData.more = more
@@ -799,14 +826,14 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   let airBuild = null, airLevel = 0
 
   // Tjusterby C is bought; Borgå station comes with the line
-  const st = station(L, rail, SITES.station, 'TJUSTERBY C', 0xe5b94e)
+  const st = station(L, rail, SITES.station, 'TJUSTERBY C', 0xe5b94e, STATIONS.station.lot)
   st.group.visible = false
   scene.add(st.group)
-  const bst = station(L, rail, SITES.borgaSt, 'BORGÅ', 0xc96f4a)
+  const bst = station(L, rail, SITES.borgaSt, 'BORGÅ', 0xc96f4a, STATIONS.borgaSt.lot)
   bst.group.visible = false
   scene.add(bst.group)
   // Kreppelby station: a side quest on Östbanan
-  const kst = station(L, rail, SITES.krepSt, 'KREPPELBY', 0x8fa9bf)
+  const kst = station(L, rail, SITES.krepSt, 'KREPPELBY', 0x8fa9bf, STATIONS.krepSt.lot)
   kst.group.visible = false
   scene.add(kst.group)
 

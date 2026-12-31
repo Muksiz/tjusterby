@@ -3,6 +3,7 @@
 // No DOM, no three.js.
 import { gameFootprints } from './game.js'
 import { KREPPELBY } from './data.js'
+import { STATIONS, STATION_LOT } from './railway.js'
 import { SITES, DC_SPOTS, DEPOT_LOT, KREP, RINK, RINK_A, depotAt, SCHAKT_YARD, TIPS, HAULS, TIP_R, tipEnd, haulEnd } from './land.js'
 
 // how far (x, z) is from shape s: a circle { x, z, r }, or a rectangle { x, z, w, d, a } turned as a house is
@@ -46,19 +47,21 @@ export function standsGrid(shapes = []) {
 // The game's places whose ground reaches further than the room the import left round them (game.js gameFootprints), or
 // that stand elsewhere: Kullo åkeri's lot and Box Schakt's yard with its way in, the data centres, Googol's dam, the
 // hockey rink, the patches of bare earth at the ends of the dirt roads (infra.js dirtRoad), and the stations, which go to the nearest point of the railway line (sites.js station). Read after they have their places
-const DC = [-24, 24, -18, 14], DAM = [26.4, 4.4], PLATFORMS = [-28, 28, -11.3, 18]
+const DC = [-24, 24, -18, 14], DAM = [26.4, 4.4], PLATFORMS = [-28, 28, -8.3, 15.5]
 // (the jetty at Sköldvik, refinerysite.js jettyModel, on the pier sea.js harbour finds: its trestle starts on land)
 export const JETTY = [-32, 30, -7, 4.2]
 export function siteShapes(railLine) {
   const [dx, dz] = SITES.depot, [sx, sz] = SITES.schakt, Y = SCHAKT_YARD
-  const station = ([x, z]) => {
+  const station = id => {
+    const [x, z] = SITES[id], { lot } = STATIONS[id]
     let k = 0, best = Infinity
     railLine.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - z); if (d < best) { best = d; k = i } })
     const p = railLine[k], a = railLine[Math.max(0, k - 1)], b = railLine[Math.min(railLine.length - 1, k + 1)]
     // (its front, local +z, to the side of the line the place is on)
     let t = -Math.atan2(b[1] - a[1], b[0] - a[0])
     if ((x - p[0]) * Math.sin(t) + (z - p[1]) * Math.cos(t) < 0) t += Math.PI
-    return rectAt(p[0], p[1], t, PLATFORMS)
+    const [x0, x1, z0, z1] = STATION_LOT.slab
+    return [rectAt(p[0], p[1], t, PLATFORMS), rectAt(p[0], p[1], t, [x0 + lot, x1 + lot, z0, z1])]
   }
   return [
     rectAt(dx, dz, SITES.depotA, DEPOT_LOT.slab),
@@ -68,7 +71,7 @@ export function siteShapes(railLine) {
     rectAt(...SITES.rink, RINK_A, RINK),
     ...[...KREP.plaza, KREP.lot.slab].map(q => rectAt(...KREPPELBY, KREP.a, q)),
     ...[...Object.values(TIPS).map(tipEnd), ...Object.values(HAULS).map(haulEnd)].map(([x, z]) => ({ x, z, r: TIP_R * 1.12 })),
-    ...(railLine.length > 1 ? [SITES.station, SITES.borgaSt, SITES.krepSt].map(station) : []),
+    ...(railLine.length > 1 ? Object.keys(STATIONS).flatMap(station) : []),
   ]
 }
 

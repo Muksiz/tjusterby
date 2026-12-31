@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import { join } from 'node:path'
 import { decodeTile } from '../src/map/tilefmt.js'
-import { MAPS, fromOld } from '../src/world/scale.js'
+import { MAPS } from '../src/world/scale.js'
 import { setBoard, clipToBoard, sampleCurve } from '../src/world/geo.js'
 import { makeGrid, unpackHeights, smoothShoreHeights } from '../src/world/ground.js'
 import { TYPES, cloneNet } from '../src/world/roadgraph.js'
@@ -18,7 +18,7 @@ import { onPlot, levelPlot } from '../src/world/airport.js'
 import { CATHEDRAL_HILL, OLD_PORVOO_ZONE, cathedralClearances, onMarket, localToWorld } from '../src/world/props.js'
 import { levelPads, padsOf } from '../src/world/level.js'
 import { siteGround, SITES, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIPS, HAULS } from '../src/world/land.js'
-import { RAIL } from '../src/world/data.js'
+import { LINE } from '../src/world/railway.js'
 import { pointGrid } from '../src/world/rail.js'
 import { KINDS, laneList } from '../src/world/lanes.js'
 import { SIGHTS } from '../src/world/sights.js'
@@ -126,7 +126,7 @@ export function rehouse(dir = MAIN) {
     ...DIRT_SITES.flatMap(([a, b, r]) => resample([a, b], 4).map(p => ({ x: p[0], z: p[1], r: Math.hypot(p[0] - b[0], p[1] - b[1]) < r ? r : 6, houses: true }))),
   ]
   const lots = lotPoints().map(p => ({ x: p.x, z: p.z, r: Math.hypot(p.w, p.d) / 2 }))
-  const rail = clipToBoard(sampleCurve(RAIL.map(([x, z]) => fromOld(S, x, z)), 1.5), 0), nearRail = pointGrid(rail, 20)
+  const rail = clipToBoard(sampleCurve(LINE, 1.5), 0), nearRail = pointGrid(rail, 20)
   const all = [...circles, ...lots], cells = new Map(), C = 64, key = (i, j) => i * 100003 + j
   for (const c of all) for (let i = Math.floor((c.x - c.r) / C); i <= Math.floor((c.x + c.r) / C); i++) for (let j = Math.floor((c.z - c.r) / C); j <= Math.floor((c.z + c.r) / C); j++) {
     if (!cells.has(key(i, j))) cells.set(key(i, j), [])

@@ -28,10 +28,6 @@ export const HINDHAR_FOREST = [
 ]
 // Kreppelby, by Jackarbyvägen: where the skyscrapers of the metropolis go (the side quest)
 export const KREPPELBY = [972, -42]
-// Östbanan (planned, not built): from Helsingfors past Tjusterby, under the E18, through Borgå, then north of the
-// bay along Jackarbyvägen past Kreppelby, on to Kotka
-export const RAIL = [[-95, 236], [0, 242], [100, 248], [200, 249], [270, 245], [320, 240], [372, 234], [420, 229], [470, 222],
-  [520, 206], [566, 186], [610, 170], [650, 162], [700, 158], [760, 151], [805, 148], [845, 156], [877, 151], [897, 135], [912, 113], [922, 92], [930, 72], [938, 53], [950, 33], [966, 17], [985, 9], [1010, 8], [1040, 11], [1075, 15], [1110, 21], [1135, 24]]
 export const AIR = { x: 190, y: 12, len: 190, a: 0 }
 // road signs by the roads: [text, x, z, facing (radians), kind]; kind 'smallE18' is the green motorway shield
 export const SIGNS = [

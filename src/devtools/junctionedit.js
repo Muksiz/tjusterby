@@ -40,9 +40,9 @@ export function newRoadRow(world, say) {
   const done = button('Klar', 'done'), back = button('Ta bort punkt', 'back'), stop = button('Avbryt', 'stop')
   const row = el('div', { className: 'jerow', hidden: true }, kind, done, back, stop)
   kind.addEventListener('change', () => world()?.mapNewKind?.(kind.value))
-  const drawn = ({ n, error = null, built = false, over = false }) => {
+  const drawn = ({ n, error = null, built = false }) => {
     done.disabled = n < 2; back.disabled = stop.disabled = !n
-    say(error ?? (built ? over ? 'Vägen är byggd. Östbanan går över den på en bro (syns när kartan laddats om).' : 'Vägen är byggd.' : ''))
+    say(error ?? (built ? 'Vägen är byggd.' : ''))
   }
   return { row, drawn, show(on) { row.hidden = !on; drawn({ n: 0 }); if (on) world()?.mapNewKind?.(kind.value) } }
 }

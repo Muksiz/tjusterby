@@ -1,8 +1,7 @@
-// Östbanan on the map (issue #144), with no three.js, for the tests. The board shapes its ground round the
-// railway (roads climb over it, cuttings and a tunnel: world/land.js); this map's ground is the elevation model as it
-// is, so the line rides over it instead: its height eased along it, never under the ground, up on a viaduct over the
-// big roads it crosses and over the water, ramping up to it and down again no steeper than a railway climbs, and level
-// with the small streets, which cross it on the level.
+// The railway through Lovisa (issue #144), and what the two maps' share (the main map's: railway.js), with no three.js, for the tests. The ground
+// is the elevation model as it is, and the line rides over it: its height eased along it, never under the ground, up on a viaduct over
+// the big roads it crosses and over the water, ramping up to it and down again no steeper than a railway climbs, and level with the
+// small streets, which cross it on the level.
 
 // A lookup of points by where they are: near(x, z, r) calls f(i) for each point index within about r (cell C)
 export function pointGrid(pts, C = 8) {
@@ -35,6 +34,8 @@ export const RAIL_BANK = 7 // the highest an embankment stands over the ground: 
 // The track's heights over its base (the line's y): the rails' tops, and the contact wire over them at the height the
 // trains' pantographs reach, 51 mm in Tinkercad over the rails at the models' scale (0.0994 units a mm); the masts'
 // arms a little over it
+// (all of it drawn at RAIL_K of these, the track, the masts and the trains: infra.js, vehicles.js, sites.js station)
+export const RAIL_K = .7, TRACK = 2.4 * RAIL_K // (TRACK: how far each track's middle is from the line's)
 export const RAIL_TOP = .5, WIRE = RAIL_TOP + 51 * .09940694393520395, WIRE_ARM = WIRE + 1.25
 export function railProfile(line, { ground, roadAt = () => null, water = () => false, smoothR = 30, sea = 0 }) {
   const n = line.length, s = new Float64Array(n), g = new Float64Array(n)

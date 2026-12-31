@@ -32,8 +32,8 @@ import { fromOld } from './scale.js'
 import { ALPHA } from '../map/style.js'
 import { actionsOf, replay, keepWhole, streetNet } from './roadgraph.js'
 import { routeKit, railSteps, buildTrack } from './infra.js'
-import { vehicleSteps, MODELS, poseOnPath, bogiesOn, addModel } from './vehicles.js'
-import { carOffsets } from '../assets/vehicles/train.js'
+import { vehicleSteps, MODELS, poseOnPath, bogiesOn, trainOffsets, addModel } from './vehicles.js'
+import { RAIL_K } from './rail.js'
 import { sopbil } from '../assets/vehicles/rubbishTruck.js'
 import { headlights } from '../assets/vehicles/lights.js'
 import { station, turnLoop } from './sites.js'
@@ -287,7 +287,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
   // a freight train on the old line now and then: down from the board's north edge to the harbour, a while at the
   // quay, and back north; a DV12 diesel pulling freight wagons (train.js), each between its bogies, coupled at their
   // pins (carOffsets: each car's middle back from the train's front)
-  const GOODS = ['dv12', 'godsvagn', 'godsvagn', 'godsvagn', 'godsvagn'], goodsAt = carOffsets(GOODS)
+  const GOODS = ['dv12', 'godsvagn', 'godsvagn', 'godsvagn', 'godsvagn'], goodsAt = trainOffsets(GOODS)
   const goods = GOODS.map((kind, k) => {
     const o = MODELS.tagCar(kind, k === 0)
     o.userData.kind = 'lovisaGods'
@@ -306,7 +306,7 @@ export async function buildLovisa(container, { quality, reduce, winter, progress
     goods.forEach((o, k) => {
       const sc = s - goodsAt[k]
       o.visible = sc > 6 && sc < GP.len
-      if (o.visible) { poseOnPath(o, GP, sc, 0, 2 * o.userData.half, 1); bogiesOn(o, GP, sc, 0, 1) }
+      if (o.visible) { poseOnPath(o, GP, sc, 0, 2 * o.userData.half * RAIL_K, 1); bogiesOn(o, GP, sc, 0, 1) }
       if (k === 0) headlights(o, night, 0)
     })
   }

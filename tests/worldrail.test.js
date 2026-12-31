@@ -1,9 +1,9 @@
-// Östbanan on the map (issue #144): the line's height over this map's ground as it is (src/world/rail.js),
+// The railway through Lovisa (issue #144): the line's height over this map's ground as it is (src/world/rail.js),
 // up on a viaduct over the big roads and the water, level with the small streets, and on an embankment elsewhere.
 import { test, expect, describe } from 'bun:test'
 import { railProfile, pointGrid, RAIL_CLEAR, RAIL_GRADE } from '../src/world/rail.js'
 import { railOn } from '../src/world/board.js'
-import { underRail } from '../src/world/mapedit.js'
+import { acrossRail } from '../src/world/mapedit.js'
 
 // a straight line west to east, 1.5 apart, 600 long
 const line = Array.from({ length: 401 }, (_, i) => [i * 1.5, 0])
@@ -105,11 +105,11 @@ describe('what is drawn across it in the map editor', () => {
     expect(R.bankAt(200, 0)).not.toBe(null)
     expect(over(lay([], {}, lane([300, 5], [300, 30])).L)).toBeLessThan(1)
   })
-  test('may lie under it, but not along it or in a cutting', () => {
-    const railD = (x, z) => Math.abs(z)
-    expect(underRail([[0, -30], [0, 30]], 2.2, { railD })).toEqual({ over: true, error: null })
-    expect(underRail([[0, 20], [90, 20]], 2.2, { railD })).toEqual({ over: false, error: null })
-    expect(underRail([[0, 0], [90, 0]], 2.2, { railD }).error).toContain('för långt')
-    expect(underRail([[0, -30], [0, 30]], 2.2, { railD, dug: () => true }).error).toContain('skärning')
-  })
+})
+
+test('a road drawn in the editor may go over a tunnel, not across the open line', () => {
+  const railD = (x, z) => x > 100 ? 99 : Math.abs(z)
+  expect(acrossRail([[0, -30], [0, 30]], 2.2, railD)).toContain('tunnlarna')
+  expect(acrossRail([[0, 20], [90, 20]], 2.2, railD)).toBe(null)
+  expect(acrossRail([[120, -30], [120, 30]], 2.2, railD)).toBe(null)
 })
