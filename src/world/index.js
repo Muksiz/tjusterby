@@ -22,7 +22,7 @@ import { clearOfMotorway, reroute, strandedLanes } from './roadclear.js'
 import { easeKinks, followRoads } from './roadkinks.js'
 import { nameNodes } from '../devtools/debuglog.js'
 import { plotSvg, tightCorners } from './junctionplot.js'
-import { bends } from './roadgeom.js'
+import { bends, segShape } from './roadgeom.js'
 import { setBoard, easeInOut } from './geo.js'
 import { MAPS, project } from './scale.js'
 import { ROAD_UP } from './ground.js'
@@ -335,8 +335,7 @@ export async function createWorld(container, hooks, opts = {}) {
     plot: plotCut,
     flood: cutHammars(N),
   }
-  for (const c of Object.values(cuts)) c.ends = cutEnds(N, c.ids)
-  const atAir = e => airWay.node && Math.hypot(e.x - airWay.node.x, e.z - airWay.node.z) < 2, airEnds = cuts.plot.ends.filter(atAir)
+  const atAir = e => airWay.node && Math.hypot(e.x - airWay.node.x, e.z - airWay.node.z) < 2
   // (Hamnvägen ends at the refinery's gate: no car drives in, refinery.js)
   closeRefineryRoad(N, refLevel.refH + ROAD_UP)
   // Replace the brook with meadow on the airport plot.
@@ -647,8 +646,9 @@ export async function createWorld(container, hooks, opts = {}) {
   const close = (id, on) => { if (on === closed.has(id)) return; if (on) closed.add(id); else closed.delete(id); closed.gen++ }
   // cones and a barrier across each cut road's way in (places.js buildCones), shown while it is cut
   // (their ways in as the streets are now: the map editor's late changes took some away)
-  for (const c of Object.values(cuts)) c.cones = buildCones(scene, cutEnds(N, c.ids).filter(e => !atAir(e)), L.height)
-  const airCones = buildCones(scene, airEnds, L.height)
+  const cutLine = { edge: e => { const S = segShape(N, e.seg, L.net.shapes).S; return (e.end ? S.at(-1) : S[0]).row }, topAt: (x, z, y) => { const t = roads.layer.floor.top(x, z, y + 1); return t > y - 1.5 ? t : y } }
+  for (const c of Object.values(cuts)) c.cones = buildCones(scene, cutEnds(N, c.ids).filter(e => !atAir(e)), cutLine)
+  const airCones = buildCones(scene, cutEnds(N, cuts.plot.ids).filter(atAir), cutLine)
   const cutNow = {}, shownNow = {}
   const paved = {}
   const infra = {

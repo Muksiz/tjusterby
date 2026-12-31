@@ -311,32 +311,40 @@ const objOf = o => o.obj ?? o
 const barrierUp = (arm, trucks) => trucks.some(t => { const o = objOf(t); return o.visible !== false && Math.abs(o.position.z - arm.z) < 2.2 && Math.abs(o.position.x - arm.x) < BAR_NEAR })
 const atBay = (bay, trucks) => trucks.some(t => { const o = objOf(t); return o.visible !== false && Math.abs(o.position.z - bay.z) < 1.5 && Math.abs(o.position.x - BAY_X) < 6 })
 
-// Traffic cones and a red and white barrier across each way into a cut road (cuts.js cutEnds): on the street that is left
-// there, just before where it ends, with a face down that end; at a junction a little way into the cut piece, as the board
-// closes its (world/infra.js). One group, hidden until the road is cut.
-export function buildCones(scene, ends, yAt) {
+// What closes each way into a cut road (cuts.js cutEnds): the asphalt that is left there, the street's or a junction's mouth, ended
+// square with a side down into the ground, and on it, back from that end, cones and a red and white barrier before them. edge(e):
+// the line across it where the cut piece began, its two ends [x, y, z]; topAt(x, z, y): how high the road lies there, about y.
+// One group, hidden until the road is cut.
+const END_LIP = .34
+export function buildCones(scene, ends, { edge, topAt }) {
   const grp = new THREE.Group()
   grp.name = 'cones'
   const coneGeo = merge([part(cone(.45, 1.1, 10), 0xff6a1a), part(cyl(.21, .29, .2, 10), 0xf4f4f2, { y: .45 }), part(box(1.1, .12, 1.1), 0x222222)])
   const items = []
   for (const e of ends) {
-    // (d back along the street that stays, across it: on its top)
-    const onRoad = (d, across) => {
-      let i = 1, s = 0, l = 1
-      for (; i < e.on.length; i++, s += l) { l = Math.hypot(e.on[i][0] - e.on[i - 1][0], e.on[i][1] - e.on[i - 1][1]) || 1e-6; if (s + l >= d || i === e.on.length - 1) break }
-      const [ax, az, ay] = e.on[i - 1], [bx, bz, by] = e.on[i], t = (d - s) / l, ux = (ax - bx) / l, uz = (az - bz) / l
-      return { x: ax + (bx - ax) * t - uz * across, y: ay + (by - ay) * t, z: az + (bz - az) * t + ux * across, ux, uz }
+    const [a, b] = edge(e), wide = Math.hypot(b[0] - a[0], b[2] - a[2]), ax = (b[0] - a[0]) / wide, az = (b[2] - a[2]) / wide
+    // (out: away from the road that is left)
+    const s = Math.sign(-az * e.dx + ax * e.dz) || 1, ox = -az * s, oz = ax * s, mid = a.map((v, i) => (v + b[i]) / 2)
+    // (d back from the end, u across it)
+    const at = (d, u) => { const x = mid[0] + ax * u - ox * d, z = mid[2] + az * u - oz * d; return { x, y: topAt(x, z, mid[1]), z } }
+    const ry = -Math.atan2(az, ax), half = Math.min(wide, e.w + 1) / 2
+    if (!e.bare) {
+      // (on past the sides' own skirts, its corners at the road's: each its own height)
+      const P = [], v = (q, o, down = 0) => [q[0] + ox * o, q[1] - down, q[2] + oz * o], quad = (p, q, r, t) => { const up = (q[0] - p[0]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[0] - p[0]); P.push(...(up > 0 ? [p, r, q, p, t, r] : [p, q, r, p, r, t]).flat()) }
+      const flat = [], S = P
+      quad(v(a, -.05), v(b, -.05), v(b, END_LIP), v(a, END_LIP)); flat.push(...S.splice(0))
+      // (its sides seen from either way: drawn both ways round)
+      for (const [p, o, q, r] of [[a, END_LIP, b, END_LIP], [a, -.05, a, END_LIP], [b, -.05, b, END_LIP]]) { const [k, l, m, n] = [v(p, o), v(q, r), v(q, r, 1.3), v(p, o, 1.3)]; S.push(...k, ...l, ...m, ...k, ...m, ...n, ...k, ...m, ...l, ...k, ...n, ...m) }
+      const geo = pos => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g }
+      grp.add(mesh(part(geo(flat), 0x55595c), MAT.lot, { shadow: false }), mesh(part(geo(S), 0x24272b), MAT.vc, { shadow: false }))
     }
-    const into = (d, across) => { const x = e.x + e.dx * d - e.dz * across, z = e.z + e.dz * d + e.dx * across; return { x, y: yAt(x, z), z, ux: e.dx, uz: e.dz } }
-    const at = e.on ? (d, across) => onRoad(6.4 - d, across) : (d, across) => into(d + 4.5, across), half = e.w / 2, wide = e.on ? half - .5 : half
-    // (cones across the way in, the outer ones a little further in; the barrier in front of them)
-    for (let k = -1; k <= 1.001; k += .5) { const p = at(1.5 + Math.abs(k) * 1.2, k * wide); items.push({ x: p.x, y: p.y + (e.on ? 0 : .05), z: p.z }) }
-    const b = at(0, 0), hw = e.on ? half - .15 : Math.max(2.6, half), n = Math.max(2, Math.round(hw / .45))
-    const barrier = mesh(merge([part(box(.2, 1.1, .2), 0x777777, { x: -hw }), part(box(.2, 1.1, .2), 0x777777, { x: hw }),
+    // (the outer cones a little nearer the end)
+    for (let k = -1; k <= 1.001; k += .5) items.push({ ...at(1.7 - Math.abs(k) * .7, k * (half - .85)), ry, s: .85 })
+    const hw = half - .3, n = Math.max(2, Math.round(hw / .45)), q = at(3.2, 0), l = at(3.2, -hw), r = at(3.2, hw)
+    const barrier = mesh(merge([part(box(.2, 1.4, .2), 0x777777, { x: -hw, y: -.3 }), part(box(.2, 1.4, .2), 0x777777, { x: hw, y: -.3 }),
       ...Array.from({ length: n }, (_, i) => part(box(.9, .45, .12), i % 2 ? 0xffffff : 0xd63f2e, { x: -hw + .45 + (2 * hw - .9) * i / (n - 1), y: .9 }))]))
-    barrier.position.set(b.x, b.y, b.z); barrier.rotation.y = -Math.atan2(b.ux, -b.uz)
+    barrier.position.set(q.x, (l.y + r.y) / 2, q.z); barrier.rotation.set(0, ry, Math.atan2(r.y - l.y, 2 * hw), 'YXZ')
     grp.add(barrier)
-    if (e.on) { const p = onRoad(.04, 0), face = mesh(box(e.w, 1.2, .08), MAT.vc); face.geometry = part(face.geometry, 0x3a3d40); face.position.set(p.x, p.y - 1.21, p.z); face.rotation.y = barrier.rotation.y; grp.add(face) }
   }
   if (items.length) grp.add(instanced(coneGeo, MAT.vc, items))
   grp.visible = false

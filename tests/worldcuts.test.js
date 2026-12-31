@@ -43,9 +43,8 @@ describe('cutting a piece out of a street', () => {
     expect(ends[0]).toMatchObject({ x: 50, z: 0, dx: 1, dz: 0 })
     expect(ends[1]).toMatchObject({ x: 100, z: 0, dx: -1, dz: 0 })
     expect(ends[0].w).toBeGreaterThan(3)
-    // (what closes it stands on the street that comes up to it, from its end back; not at a junction, where others go on)
-    expect(ends[0].on).toEqual([[50, 0], [0, 0]])
-    expect(ends[1].on).toBe(null)
+    // (which end of which piece, for the line across it where the asphalt left there ends)
+    expect(ends.map(e => [e.seg, e.end, e.bare])).toEqual([['s2', 0, false], ['s2', 1, false]])
   })
   test('a dead end has no way in to close', () => {
     const N = net(), c = cutOut(N, s => s.id === 's4', 'test')

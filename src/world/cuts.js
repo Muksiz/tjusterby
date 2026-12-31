@@ -19,29 +19,23 @@ export function cutOut(N, take, tag) {
   return { ids, names: [...names] }
 }
 
-// Where the cut pieces (ids: their segments) meet the streets that stay: [{ x, z, dx, dz, w }], each at the shared
-// node, (dx, dz) pointing from it along the piece (the way the cones face into it), w the piece's width, y its
-// height there; on: the points of the one street that goes on from there, from that end (what closes it stands on it), or null.
+// Where the cut pieces (ids: their segments) meet the streets that stay: [{ x, z, dx, dz, w, seg, end, bare }], each at the shared
+// node, (dx, dz) pointing from it along the piece (the way the cones face into it), w the piece's width, seg the piece and end
+// which of its ends (0 or 1); bare: only a dirt road stays there, whose end fades out into the ground.
 export function cutEnds(N, ids) {
   const cut = new Set(ids), out = []
   const keptAt = new Map()
   for (const [id, s] of Object.entries(N.segs)) if (!cut.has(id)) for (const n of [s.a, s.b]) keptAt.set(String(n), [...keptAt.get(String(n)) ?? [], s])
-  // the street that goes on from node n, as it leads away from it (null: it is a junction, or too short to stand on)
-  const road = n => {
-    const k = keptAt.get(String(n))
-    if (k?.length !== 1) return null
-    const P = String(k[0].a) === String(n) ? k[0].pts : [...k[0].pts].reverse()
-    return P.some(p => Math.hypot(p[0] - P[0][0], p[1] - P[0][1]) > 8) ? P : null
-  }
   for (const id of ids) {
     const s = N.segs[id]
     if (!s) continue
-    for (const [n, P] of [[s.a, s.pts], [s.b, [...s.pts].reverse()]]) {
-      if (!keptAt.has(String(n)) || P.length < 2) continue
+    for (const [end, n, P] of [[0, s.a, s.pts], [1, s.b, [...s.pts].reverse()]]) {
+      const kept = keptAt.get(String(n))
+      if (!kept || P.length < 2) continue
       // (the direction a little way in, not the first stretch only: a curve's ends are short)
       const a = P[0], k = P.findIndex(p => Math.hypot(p[0] - a[0], p[1] - a[1]) > 6), b = P[k < 0 ? P.length - 1 : k]
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-      out.push({ x: a[0], z: a[1], dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l, w: TYPES[s.type]?.w ?? 5, y: a[2], on: road(n) })
+      out.push({ x: a[0], z: a[1], dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l, w: TYPES[s.type]?.w ?? 5, seg: id, end, bare: kept.every(q => q.type === 'grus') })
     }
   }
   return out
