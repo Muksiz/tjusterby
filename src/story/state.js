@@ -119,7 +119,7 @@ export const byDay = ({ missions: { naste } }) => naste.done && naste.slept
 // home, so it is never taken up from a save: the game starts there. clock: what the hour and the season are once they go
 // round by themselves (climate.js), or null before that. started: the player has gone out to Tycoon from the cult's mail. carTold: the car's keys have been shown (carbox.js); wayTold: and T, the way to what is next (main.js drawTodo)
 // plus: a game after the first (newGamePlus); loot: what is kept at home from the ones before (lootOf)
-export const freshStory = () => ({ v: 1, plus: false, loot: null, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), garage: freshGarage(), carTold: false, wayTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: { ...freshSwim(), times: {}, done: false, out: false } } })
+export const freshStory = () => ({ v: 1, plus: false, loot: null, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), garage: freshGarage(), carTold: false, wayTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: { ...freshSwim(), best: null, run: null, done: false, out: false } } })
 
 // what older saves called how far one had come with the whistleblower and the keys, as it is told now
 const OLD_TIP = { sedd: 'klader', vag: 'sagt', inne: 'sagt', rum: 'sagt' }, OLD_KEYS = { folj: 'har' }
@@ -151,10 +151,14 @@ export const openOf = S => tycoonOn(S) ? REGIONS.map(r => r.id) : ['vast', 'skol
 // what the player follows in each level (wayfind.js): { level: an activity's id }
 const restoreFollow = k => k && typeof k === 'object' ? Object.fromEntries(Object.entries(k).filter(([, id]) => typeof id === 'string')) : {}
 function restoreSwim(k) {
-  const fresh = { ...freshSwim(), times: {}, done: false, out: false }, num = (v, d) => Number.isFinite(v) ? v : d
+  const fresh = { ...freshSwim(), best: null, run: null, done: false, out: false }, num = (v, d) => Number.isFinite(v) ? v : d
   if (!k || typeof k !== 'object' || !SWIM_STEPS.includes(k.step)) return fresh
   const times = Object.fromEntries(Object.entries(k.times ?? {}).filter(([id, t]) => Object.hasOwn(ROOMS, id) && Number.isFinite(t) && t > 0))
-  return { times, begun: !!k.begun, done: Object.keys(times).length === ROOM_IDS.length, step: k.step, laps: num(k.laps, 0), dives: num(k.dives, 0), cleared: Array.isArray(k.cleared) ? [...new Set(k.cleared)].filter(id => gameOf(id)) : [], games: k.games && typeof k.games === 'object' ? k.games : {}, tint: [0, 1, 2].includes(k.tint) ? k.tint : null, out: !!k.out }
+  const best = Number.isFinite(k.best) && k.best > 0 ? k.best : null
+  const r = k.run
+  const run = r?.version === 1 && Number.isSafeInteger(r.checkpoint) && r.checkpoint > 0 && num(r.elapsed, 0) > 0
+    ? { version: 1, checkpoint: r.checkpoint, elapsed: r.elapsed, misses: num(r.misses, 0), cleared: false } : null
+  return { best, run, begun: !!k.begun, done: !!best || !!k.done || Object.keys(times).length === ROOM_IDS.length, step: k.step, laps: num(k.laps, 0), dives: num(k.dives, 0), cleared: Array.isArray(k.cleared) ? [...new Set(k.cleared)].filter(id => gameOf(id)) : [], games: k.games && typeof k.games === 'object' ? k.games : {}, tint: [0, 1, 2].includes(k.tint) ? k.tint : null, out: !!k.out }
 }
 
 // dt seconds at home (abed: in bed): the mails that came meanwhile

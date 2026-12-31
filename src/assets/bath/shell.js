@@ -1,5 +1,6 @@
 // The simhall's shells (issue #427): floors, walls, ceilings, windows, the ways between the rooms, the pools and their
 // curbs, stairs, terraces and columns, all from the plan (world/bath/bathplan.js) and clad as skins.js says.
+import { HALF_WIDTH, HEAD } from '../../world/bath/courses.js'
 import * as THREE from 'three/webgpu'
 import { COLUMNS, DECKS, PORTALS, POOLS, ROOMS, ROTUNDA, SPIRAL, STAIRS, TOP, UP, faceOf, portalsOf, sideOf } from '../../world/bath/bathplan.js'
 import { archTop, circle, grow, rect } from '../../world/bath/bathshapes.js'
@@ -446,11 +447,11 @@ function buildDeck(m, d, K) {
 }
 
 // ---------- all of it ----------
-export function buildShell(m, id, fixed = m) {
-  const r = ROOMS[id], K = ROOM_SKINS[id], [x0, x1, z0, z1] = r.box, y = r.y, own = portalsOf(id)
+export function buildShell(m, id, section) {
+  const r = ROOMS[id], K = ROOM_SKINS[id], [x0, x1, z0, z1] = r.box, y = r.y, own = section ? [] : portalsOf(id)
   // the floor, open where the pools are
   const holes = POOLS.filter(p => p.room === id && p.y === y).map(p => tuck(p.outline, r.box)), covered = POOLS.some(p => p.id === 'spiral' && p.room === id) || id === 'rosa'
-  if (id === 'lykta') holes.push(circle(SPIRAL.x, SPIRAL.z, SPIRAL.hole, 48))
+  if (!section && id === 'lykta') holes.push(circle(SPIRAL.x, SPIRAL.z, SPIRAL.hole, 48))
   if (!covered) m.flat(rect(...r.box), y, K.floor, { holes })
   for (const p of POOLS) if (p.room === id) {
     if (p.holes && p.y === y) for (const h of p.holes) m.flat(h, y, K.floor)
@@ -464,6 +465,19 @@ export function buildShell(m, id, fixed = m) {
   for (const side of 'nsew') {
     const f = faceOf(r, side), gone = own.filter(p => sideOf(p, id) === side && p.b !== undefined)
     const doors = gone.map(p => ({ u0: p.c - p.w / 2, u1: p.c + p.w / 2, y0: p.wet ? -p.wet : p.y, y1: p.y + p.h, arch: p.arch })), windows = windowsOf(r, side)
+    const centre = side === 'w' ? section?.entry : side === 'e' ? section?.exit : null
+    if (centre != null) {
+      const u0 = centre - HALF_WIDTH, u1 = centre + HALF_WIDTH
+      doors.push({ u0, u1, y0: y, y1: y + HEAD })
+      // Keep the windows on either side of the new opening.
+      for (let i = windows.length - 1; i >= 0; i--) {
+        const w = windows[i]
+        if (w.u1 <= u0 || w.u0 >= u1 || w.y0 >= y + HEAD) continue
+        windows.splice(i, 1)
+        for (const [a, b] of [[w.u0, u0 - .15], [u1 + .15, w.u1]]) if (b - a > .6)
+          windows.push({ ...w, u0: a, u1: b, panes: Math.max(1, Math.round((b - a) / 2)) })
+      }
+    }
     if (id === 'lutande' && side === 's') continue
     const bands = K.dado ? [{ to: y + K.dadoTop, skin: K.dado }, { to: y + K.dadoTop + .06, skin: K.trim }, { to: 99, skin: K.wall }] : [{ to: 99, skin: K.wall }]
     const sloped = peak && f.at === 'x'
@@ -479,8 +493,8 @@ export function buildShell(m, id, fixed = m) {
     const trim = p.see ? { c: 0xd2a56f, surf: 'wood', r: .5 } : K.trim.surf && !B.trim.surf ? B.trim : K.trim
     if (p.wet) { const w = POOLS.find(q => q.id === 'rosa'); m.pool = w; reveal(m, p.at, p.lo, p.hi, { ...o, y1: w.level }, SKINS.rose.basin, { sill: SKINS.rose.basin, lintel: false }); m.pool = null; reveal(m, p.at, p.lo, p.hi, { ...o, y0: w.level }, B.trim, { sill: null }) }
     else {
-      reveal(p.see ? m : fixed, p.at, p.lo, p.hi, o, trim, { sill: p.see ? trim : null })
-      if (!p.see) fixed.flat(rect(...p.box), p.y, K.floor.surf || !B.floor.surf && p.high !== 'hall' ? B.floor : K.floor)
+      reveal(m, p.at, p.lo, p.hi, o, trim, { sill: p.see ? trim : null })
+      if (!p.see) m.flat(rect(...p.box), p.y, K.floor.surf || !B.floor.surf && p.high !== 'hall' ? B.floor : K.floor)
     }
     if (p.see) glaze(m, p.at, (p.lo + p.hi) / 2, { ...o, panes: p.glass, bars: p.a === 'aula' ? 1 : 2 }, { color: 0xd2a56f, surf: 'wood', bar: .1, deep: .24 })
   }
@@ -490,7 +504,7 @@ export function buildShell(m, id, fixed = m) {
   else if (r.custom === 'glasshouse') glasshouse(m, r)
   else if (r.custom === 'lean') leaning(m, r, K)
   else if (r.custom === 'cave') cave(m, r, K)
-  else flatCeiling(m, r, K, rect(...r.box), id === 'spiral' ? [circle(SPIRAL.x, SPIRAL.z, SPIRAL.hole, 48)] : [])
+  else flatCeiling(m, r, K, rect(...r.box), !section && id === 'spiral' ? [circle(SPIRAL.x, SPIRAL.z, SPIRAL.hole, 48)] : [])
   if (id === 'spiral') { m.band(circle(SPIRAL.x, SPIRAL.z, SPIRAL.hole, 48), r.h, TOP, K.trim, { flip: true, smooth: true }); spiralStair(m, K) }
   if (id === 'lykta') { // (and the stair's core, which stands in both rooms, each part in its own room's light)
     holeRail(m)

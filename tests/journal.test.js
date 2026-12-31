@@ -34,7 +34,7 @@ describe('at home', () => {
     const S = told(), M = S.missions.simmaren, steps = () => journalOf(S)[1]?.items.map(i => [i.text, i.done])
     expect(steps()).toBeUndefined()
     S.missions.naste.done = S.missions.naste.slept = true; expect(steps()).toBeUndefined(); M.out = true; expect(journalOf(S)[1].title).toBe('Simhallsparkour'); expect(steps()).toEqual([['Ta badväskan vid dörren', true], ['Gå in i Borgå simhall', false]])
-    M.begun = true; expect(steps().at(-1)).toEqual(['Klara alla parkourbanor', false])
+    M.begun = true; expect(steps().at(-1)).toEqual(['Klara parkourbanan', false])
     M.done = true; expect(steps().every(([, done]) => done)).toBe(true)
     // (home again, the bag by the door for the next time)
     M.out = false; expect(steps()).toHaveLength(3)

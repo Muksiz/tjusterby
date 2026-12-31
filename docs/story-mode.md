@@ -11,7 +11,7 @@ The story and Tjusterby Tycoon are one game, with one house and one save. It is 
 | Order | Mission | Place | Idea |
 |---|---|---|---|
 | 1 | *Välkommen till familjen* | Sköldvik | Find out whether Näste is about to dump arsenic at sea again, with Eagle S. Snoop round the refinery at night with a camera, without stealth mechanics. |
-| 2 | *Simhallsparkour* | Simhall | Chain jumps through 33 timed parkour courses, one per room. |
+| 2 | *Simhallsparkour* | Simhall | Chain jumps through 33 connected rooms in one timed run. |
 | 3 | *Det som blir kvar* | Emsalö | Clean out the house of the journalist's dead relative. No choosing what to keep. |
 | 4 | *Fråga mig vad som helst* | Googol data center | Explore the data center while GEM-1, a strange AI, talks to you. |
 
@@ -40,7 +40,7 @@ The story and Tjusterby Tycoon are one game, with one house and one save. It is 
   - The button is about the chosen one (*Hämta skåpbilen*), and so are missions, coming home from a level and starting the game.
   - They drive as in the refinery, with the same keys (E the lamps, Q the horn or bell, Space the handbrake, Shift on the bicycle its wheelie, B gets one that is stuck loose: at the refinery back a bit of the way it came, on the map to the nearest road). Driven in by the gate again they wait outside it, as the Supra does: the truck along the forecourt.
 - **The first mission**, from the editor's mail to the picture of Eagle S, the cult under the control building and the way out. See [Välkommen till familjen](#välkommen-till-familjen).
-- **The second mission** is a series of time trials in Borgå simhall. See [Simhallsparkour](#simhallsparkour).
+- **The second mission** is one parkour run through Borgå simhall. See [Simhallsparkour](#simhallsparkour).
 - **The cabin on Emsalö** (mission 3), the place only: no mission, and no way there in the story yet. See [Det som blir kvar](#det-som-blir-kvar).
 
 - **The data center** (mission 4), the place only: no mission, no building on the map and no way there in the story yet. See [Fråga mig vad som helst](#fråga-mig-vad-som-helst).
@@ -111,11 +111,11 @@ Not decided: what the player does here, what GEM-1 wants, and the outside.
 
 ## Simhallsparkour
 
-Take the swimming bag at home the morning after the refinery and drive to Borgå simhall. Entering puts you on the first unfinished course. Each room is a separate time trial, from Gröna salen to the final run over the racing pool in Stora hallen. The light changes to evening on course 21 and the final five courses look out into space.
+Take the swimming bag at home the morning after the refinery and drive to Borgå simhall. The course starts in Gröna salen and runs for about 3.2 km through all 33 rooms in a fixed order. Jump through the tiled passages between them. The light changes to evening in room 21 and the final five rooms look out into space.
 
 Hold Space to jump again on landing, steer with WASD and the mouse, and release movement to brake in the air. Quick landings add speed. Follow the arrows and land on the platforms in order. A gold ring marks the next one. Orange double arrows launch a long jump, blue floats move sideways, red floats sink and purple beams have narrow landings. Reduced motion keeps the moving floats still. The short hops in the saunas fit under their low ceilings.
 
-The clock starts with the first move. A miss returns you to the last green checkpoint or the start with the clock still running. R starts a fresh attempt. Crossing the chequered finish saves your best time and unlocks the next room. E goes on, Q and F select unlocked courses and X leaves. Touch has its own buttons. Completing the last course finishes the event and shows the sum of your best times. You can replay any course.
+The clock starts with the first move. Green platforms save progress every nine jumps. A miss returns you to the last checkpoint or the start with the clock still running. X leaves and the next visit resumes at the saved checkpoint. R clears that attempt and starts again. The only chequered finish is over the racing pool in Stora hallen. It saves your best time for the whole course. E leaves after the finish. Touch has its own buttons.
 
 ## Välkommen till familjen
 

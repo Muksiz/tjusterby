@@ -26,7 +26,7 @@ import { eyeAdapt, eyeLight, unpackLight } from './bathlight.js'
 import { BATHER, POOLS, ROOMS, ROOM_IDS, SLIDE_LENGTH, SPAWN, SPOTS, UP, createBather, floorAt, nearestSpot, roomAt, slideAt, stepBather, waterAt, wayOut } from './bathplan.js'
 import { BACK_FLOAT_IN, BACK_FLOAT_OUT, CLIMB_TIME, SIT_DOWN_TIME, SLIDE_LAUNCH_TIME, STAND_UP_TIME, backFloat, climbOut, liesBack, sitPose, slideLaunch, standPose } from './bathanim.js'
 import { bathWalk } from './bathway.js'
-import { shiftingHall } from './bathshift.js'
+import { SCALE, sections } from './courses.js'
 import { createBathEnv } from './bathsolids.js'
 import { createRipples } from '../ripples.js'
 import { CASTER_LAYER, walkMatrices } from '../scenewalk.js'
@@ -67,8 +67,8 @@ export function mirrorCamera(cam, from, y) {
   return cam
 }
 
-// route: the changing doors (story/swimroute.js). The earlier swimworld.js mission can still be mounted separately.
-export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, surroundings = null, mission = null, route = null, parkour = null, progress = () => {}, onExit, onState, onSound }) {
+// The swimming mission and films use the original plan. Parkour joins the expanded rooms end to end.
+export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, winter = false, surroundings = null, mission = null, parkour = null, progress = () => {}, onExit, onState, onSound }) {
   const breathe = () => new Promise(r => typeof requestAnimationFrame === 'undefined' ? r() : setTimeout(r))
   progress('Fyller bassängerna…')
   await breathe()
@@ -109,7 +109,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   const ripples = createRipples(), water = createWater(S, { ripples, mirror: mirror?.texture ?? null, bent: !low() })
 
   // the rooms, one a turn
-  const maker = buildModel(S, { water, low: low(), shifting: !!route })
+  const maker = buildModel(S, { water, low: low(), sections: parkour ? sections : null })
   let made = maker.next()
   for (let n = 0; !made.done; made = maker.next(), n++) { progress(`Bygger ${ROOMS[ROOM_IDS[Math.min(n + 1, ROOM_IDS.length - 1)]].name.toLowerCase()}…`); await breathe() }
   const rooms = made.value, casters = new THREE.Group(), caster = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), cutter = S.foliageCaster()
@@ -120,7 +120,6 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     if (r.meshes.card) { const m = new THREE.Mesh(r.meshes.card.geometry, cutter); m.castShadow = true; m.layers.set(CASTER_LAYER); m.matrixAutoUpdate = false; casters.add(m) }
   }
   scene.add(casters)
-  const shift = route && shiftingHall(route, rooms)
   progress('Tänder i manetlamporna…')
   await breathe()
   const outside = buildOutside(S, { winter, low: low() })
@@ -131,8 +130,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   let town = building.next()
   for (let t = performance.now(); !town.done; town = building.next()) if (performance.now() - t > 30) { await breathe(); t = performance.now() }
   town = town.value
-  if (shift) scene.add(shift.town.add(town.group))
-  else scene.add(town.group)
+  if (!parkour) scene.add(town.group)
   const spray = buildSpray(S)
   scene.add(spray.group)
   const effects = buildEffects(S)
@@ -145,10 +143,10 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   scene.fogNode = fog(mix(haze.xyz, murk.xyz, under), float(1).sub(exp(mix(long.mul(haze.w), wetWay.mul(murk.w), under).negate())))
 
   // ---------- the bather ----------
-  const env = createBathEnv(), walker = createBather(), me = route ? route.local(walker) : walker, input = { f: 0, s: 0, run: false, jump: false, crouch: false }, out = {}
-  route?.walking(env, me)
+  const env = createBathEnv(), me = createBather(), input = { f: 0, s: 0, run: false, jump: false, crouch: false }, out = {}
   parkour?.attach(me)
-  const course = parkour && pontoons(scene, parkour)
+  const course = parkour && pontoons(scene, parkour, rooms)
+  if (course) scene.add(course.town.add(town.group))
   let space = false
   const exposure0 = renderer?.toneMappingExposure ?? 1
   let sitting = null, saved = null, slide = null, exiting = false, hintKey = '', drag = null, showering = 0, loyly = 0, settled = false, stroke = 0
@@ -217,7 +215,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   }
   function interact() {
     if (parkour) {
-      if (parkour.advance()) leaveRace()
+      if (parkour.cleared) leaveRace()
       say()
       return true
     }
@@ -293,7 +291,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     if (camera.coordinateSystem !== renderer.coordinateSystem || camera.reversedDepth !== !!renderer.reversedDepthBuffer) { camera.coordinateSystem = renderer.coordinateSystem; camera._reversedDepth = !!renderer.reversedDepthBuffer; camera.updateProjectionMatrix() }
     mirrorCamera(mirrorEye, camera, choice.level)
     mirrorView.multiplyMatrices(mirrorEye.projectionMatrix, mirrorEye.matrixWorldInverse)
-    if (route?.room) shift.reflect(mirrored)
+    if (parkour) { mirrored.clear(); for (const id of seen) mirrored.add(id) }
     else roomsMirrored(mirrorEye.position, mirrorView.elements, choice.level, seen, rects, mirrored)
   }
   function drawMirror(camera, townSeen) {
@@ -311,7 +309,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     showRooms(camera.position)
   }
   const looksOut = set => { for (const id of set) if (LOOKS_OUT.has(id)) return true; return false }
-  const showRooms = eye => { for (const id of ROOM_IDS) { const on = seen.has(id); rooms[id].group.visible = on; if (on) things(id, id === route?.link?.id || near(id, eye)) } }
+  const showRooms = eye => { for (const id of ROOM_IDS) { const on = seen.has(id); rooms[id].group.visible = on; if (on) things(id, !!parkour || near(id, eye)) } }
   const things = (id, on) => { const { thing } = rooms[id].meshes; if (thing) thing.visible = on }
   // near enough for its furniture to be made out
   const near = (id, eye) => { const b = ROOMS[id].box; return Math.hypot(Math.max(b[0] - eye.x, 0, eye.x - b[1]), Math.max(b[2] - eye.z, 0, eye.z - b[3])) < (low() ? 22 : 45) }
@@ -334,7 +332,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       const shown = ROOM_IDS.filter(i => rooms[i].group.visible), { mirror: wet, under } = S.uniforms, k = wet.value, dived = under.value
       // (the water's mirror and the murk are the eye's own, not this picture's)
       wet.value = under.value = 0
-      if (!route?.room) for (const i of ROOM_IDS) rooms[i].group.visible = i === shot.wanted || NEXT[shot.wanted].includes(i)
+      if (!parkour) for (const i of ROOM_IDS) rooms[i].group.visible = i === shot.wanted || NEXT[shot.wanted].includes(i)
       for (let n = shot.room ? 1 : 6; n--;) {
         const f = shot.face++
         back.texture.mipmapsAutoUpdate = f === 5
@@ -385,8 +383,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   const _p = new THREE.Vector3()
 
   function update(clock, dt, playerCamera, conditions = {}) {
-    const camera = shift?.view ?? playerCamera
-    if (shift) { camera.aspect = playerCamera.aspect; camera.fov = playerCamera.fov }
+    const camera = playerCamera
     if (mission) conditions = mission.conditions(conditions, dt)
     const c = homeClimate(climate, conditions, reduce, HALL_TURN), u = S.uniforms
     const k = keys.held
@@ -397,8 +394,9 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     if (parkour) {
       const sound = parkour.tick(dt, input, env)
       if (sound) onSound?.(sound)
-      if (sound === 'splash') ripples.drop(me.x, me.z, .9, .3)
-      eyes.set(me.x, me.y + BATHER.eye, me.z)
+      const r = parkour.section
+      eyes.set(me.x / SCALE - r.dx, (me.y + BATHER.eye) / SCALE + r.y, me.z / SCALE - r.dz)
+      if (sound === 'splash') ripples.drop(eyes.x, eyes.z, .9, .3)
       space = course.update()
     } else if (driven) { /* (the story has the eyes) */ } else if (anim.kind === 'climb') {
       const prevPitch = anim.now.pitch
@@ -440,14 +438,12 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       eyes.copy(seat)
     }
     else {
-      route?.approach(me, dt)
       const x0 = me.x, z0 = me.z, event = stepBather(me, input, dt, env)
       if (mission?.blocked(me.x, me.z, me.y)) { me.x = x0; me.z = z0 }
       if (event === 'splash') { onSound?.('splash'); ripples.drop(me.x, me.z, .9, .3) }
       if (event === 'land') onSound?.('wetstep')
       if (event === 'exit' && !exiting) { exiting = true; onExit?.() }
       const speed = Math.hypot(me.x - x0, me.z - z0) / Math.max(dt, .001)
-      route?.walked(me)
       if (me.pool && me.wade > .15) {
         // strokes and strides send rings; a swimmer rises and falls with them
         stroke += dt * (speed > .2 ? 1 + speed * .5 : .55)
@@ -483,22 +479,21 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     if (conditions.sun) sky.disc.fromArray(conditions.sun)
     all.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     // (carried through a wall one sees what one saw)
-    shift?.layout(seen, rects)
     // The old outer skin crosses the interiors of rooms fitted to a new opening.
-    outside.group.visible = !space && !route?.room
-    if (mission?.alone) seen.clear(); else if (!route?.room && (!driven || !settled || roomAt(eyes.x, eyes.z, eyes.y - 1))) roomsSeen(camera.position, all.elements, seen, rects)
+    outside.group.visible = !space && !parkour
+    if (parkour) course.show(seen, rects, fillRect)
+    else if (mission?.alone) seen.clear()
+    else if (!driven || !settled || roomAt(eyes.x, eyes.z, eyes.y - 1)) roomsSeen(camera.position, all.elements, seen, rects)
     // (a diver sees the room overhead through the water's round window, and no other)
     if (!driven && me.under && me.pool) { seen.clear(); seen.add(me.pool.room); fillRect(rects[me.pool.room]) }
     showRooms(camera.position)
     const local = roomAt(eyes.x, eyes.z, eyes.y - 1)?.id
-    const here = route?.room && !seen.has(local) ? route.room : local ?? shot.room ?? 'aula'
+    const here = parkour?.section.room ?? local ?? shot.room ?? 'aula'
     sky.moon.position.sub(sky.moon.target.position).applyMatrix4(toHall).add(sky.moon.target.position)
     corner.set(c.x, c.y, c.z)
     sun.intensity = 4.6 * c.direct * (1 - c.winter * .22) * clamp(c.y * 5, 0, 1) + c.flash * 1.5
     if (sky.moon.intensity > sun.intensity) { corner.copy(sky.moon.position).sub(sky.moon.target.position).normalize(); sun.color.copy(sky.moon.color); sun.intensity = sky.moon.intensity }
-    const daylight = route?.daylight(me) ?? 1
-    sun.intensity *= daylight
-    u.shine.value = daylight
+    u.shine.value = 1
     fitShadow(here, corner)
     sun.position.copy(corner).multiplyScalar(150).add(sun.target.position)
     u.sunLight.value.copy(sun.color).multiplyScalar(sun.intensity); u.sunWay.value.copy(corner); u.sunK.value = c.direct
@@ -533,7 +528,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     for (const id of seen) rooms[id].extra.update?.(clock, dt, c)
     outside.update(clock, c)
     // the town: only where a window shows it, in the hour's own light
-    if (renderer) { aimMirror(camera, here, dt); u.mirror.value *= daylight }
+    if (renderer) aimMirror(camera, here, dt)
     const townSeen = !space && !wet && looksOut(seen)
     town.group.visible = townSeen
     if (townSeen || (!space && looksOut(mirrored))) {
@@ -551,7 +546,6 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       drawRoom(here, .05 + 4.2 * fill + 1.5 * direct + u.lamps.value, dt)
       drawMirror(camera, townSeen)
     }
-    shift?.camera(playerCamera)
     settled = true
     say()
   }
@@ -576,8 +570,8 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   // what is heard: the hall's own din is a bed of its own (main.js, sound.js pool); from outside a little weather
   const scape = { sea: 0, leaves: 0, crickets: 0, road: 0, dc: 0, gulls: 0, birds: 0, owls: 0, pan: 0, night: 0, winter: 0, rain: 0, thunder: 0, autumn: 0, near: 1, inside: 1, pool: 0, fall: 0, under: 0 }
   function hear(eye, { night = 0, winter: w = 0, weather = null } = {}) {
-    if (shift) eye = eyes
-    const id = roomAt(eye.x, eye.z, eye.y - 1)?.id, r = ROOMS[id] ?? ROOMS.aula, wet = POOLS.some(p => p.room === r.id)
+    if (parkour) eye = eyes
+    const id = parkour?.section.room ?? roomAt(eye.x, eye.z, eye.y - 1)?.id, r = ROOMS[id] ?? ROOMS.aula, wet = POOLS.some(p => p.room === r.id)
     scape.pool = r.id === 'hall' ? 1 : wet ? .55 : /Bastu|Omk|gang/.test(r.id) ? .12 : .3
     // (the falls: louder the nearer)
     let fall = 0; for (const f of falls) if (f[0] === r.id) fall = Math.max(fall, 1 / (1 + Math.hypot(f[1] - eye.x, f[2] - eye.z) * .16))
@@ -589,13 +583,17 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   // (a camera handed back to the map sees what it saw)
   say(true)
   return {
-    scene, town, renderCamera: shift?.view, way: route || parkour ? null : way, quitGame: parkour ? leaveRace : null, fov: BATH_FOV, update, hear, interact, standUp,
+    scene, town, way: parkour ? null : way, quitGame: parkour ? leaveRace : null, fov: BATH_FOV, update, hear, interact, standUp,
     leave(camera) { camera.layers.disable(FLOORS); camera.layers.disable(WATERS) },
     setQuality(q) { quality = q; lastSun = null; if (renderer) renderer.shadowMap.enabled = true; sky.setQuality(q); shadowBase = q === 'low' ? 2048 : 4096; mirrorShare = q === 'low' ? .3 : .5; sizeShadow() },
     setBudget(b) { shadowScale = b.shadowSize < 4096 ? .5 : 1; mirrorShare = (low() ? .3 : .5) * (b.shadowSize < 4096 ? .7 : 1); sizeShadow() },
     get sitting() { return sitting?.id ?? null },
     // stand (or float) somewhere, looking some way (pictures and debugging). y: near which floor
     look(x, z, yaw = me.yaw, pitch = me.pitch, y = 0) {
+      if (parkour) {
+        Object.assign(me, { x, y, z, yaw, pitch })
+        return
+      }
       anim.kind = null; backF.k = 0; backF.pitch = 0
       if (sitting) { sitting = null; saved = null }
       slide = null; const floor = floorAt(x, z, y); Object.assign(me, createBather({ x, z, y: Number.isFinite(floor) ? floor : y, yaw, pitch }))
@@ -608,11 +606,10 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     keep: () => ({
       x: anim.kind === 'climb' ? anim.to.x : me.x, y: anim.kind === 'climb' ? anim.to.y : me.y, z: anim.kind === 'climb' ? anim.to.z : me.z,
       yaw: me.yaw, pitch: me.pitch, dive: me.dive, sitting: sitting?.id ?? null,
-      slide: slide ? { ...slide } : anim.kind === 'launch' ? { s: 0, v: 1.6 } : null, mission: mission?.keep?.() ?? null, route: route?.keep(), parkour: parkour?.keep(),
+      slide: slide ? { ...slide } : anim.kind === 'launch' ? { s: 0, v: 1.6 } : null, mission: mission?.keep?.() ?? null, parkour: parkour?.keep(),
     }),
     back(k) {
       if (parkour) { parkour.back(k.parkour); say(true); return }
-      if (k.route) route?.back(k.route)
       this.look(k.x, k.z, k.yaw, k.pitch, k.y)
       if (k.dive && me.pool) { me.dive = k.dive; stepBather(me, {}, .05, env) }
       const s = k.sitting && SPOTS.find(s => s.kind === 'sit' && s.id === k.sitting)
@@ -621,7 +618,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       if (k.mission) mission?.back?.(k.mission)
       say(true)
     },
-    state: () => ({ x: walker.x, y: walker.y, z: walker.z, yaw: walker.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!(slide || anim.kind === 'launch') || !!mission?.driving, air: me.legs.up, room: roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: choice.on ? choice.level : null, lost: !!mission?.lost }),
+    state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting?.id ?? null, sliding: !!(slide || anim.kind === 'launch') || !!mission?.driving, air: me.legs.up, room: parkour?.section.room ?? roomAt(me.x, me.z, me.y + .6)?.id ?? null, wade: me.wade, under: me.under, seen: [...seen], pool: me.pool?.id ?? null, mirror: choice.on ? choice.level : null, lost: !!mission?.lost }),
     dispose,
   }
 }
