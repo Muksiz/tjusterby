@@ -87,6 +87,7 @@ test('missing across a doorway returns to the last checkpoint without resetting 
 test('old room results never become full-run times and invalid checkpoints cannot skip ahead', () => {
   const S = freshStory(), m = S.missions.simmaren
   m.times = { gron: 3, kanal: 8 }
+  m.done = true
   const restore = () => restoreStory(JSON.parse(JSON.stringify(S))).missions.simmaren
   const g = setup(restore())
   g.race.back({ index: 32, cleared: true })

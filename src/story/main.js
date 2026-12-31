@@ -205,7 +205,7 @@ let steps = null
 async function withSteps(p, id) {
   if (!p.way) return p
   const { createFootsteps } = await import('./footsteps.js')
-  steps = createFootsteps(p, id, { reduce, goal: me => wayTo(id, S, me, p.way.site) })
+  steps = createFootsteps(p, { reduce, goal: me => wayTo(id, S, me, p.way.site) })
   return p
 }
 function showWay() { if (!steps) return; steps.press(); if (!$('#waytip').hidden) wayKnown() }
@@ -502,7 +502,7 @@ function showMap(box, at) {
   const look = S.maps.looks, id = switcher.id
   if (atlas.lies) { S.maps.looks++; save() }
   const marks = activitiesOf(id, S)
-  levelMap.show(box, floor => atlas.sheet({ marks, seen: S.maps.seen[id] ?? [], st: switcher.place.state(), look, floor, cleared: S.missions.simmaren.cleared }), marks.find(m => m.id === at), marks)
+  levelMap.show(box, floor => atlas.sheet({ marks, seen: S.maps.seen[id] ?? [], st: switcher.place.state(), look, floor }), marks.find(m => m.id === at), marks)
 }
 
 // ---------- the pause menu ----------

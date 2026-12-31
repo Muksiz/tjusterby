@@ -6,10 +6,6 @@ import { marksOn, reachOf, spread } from '../src/story/mapsheet.js'
 import { STEPS } from '../src/story/naste.js'
 import { sideOf } from '../src/story/side.js'
 import { freshStory } from '../src/story/state.js'
-import { STEPS as SWIM } from '../src/story/swim.js'
-import { GAMES, WRONG } from '../src/story/swimgames.js'
-import * as bath from '../src/world/bath/bathmap.js'
-import { ROOMS as HALLS } from '../src/world/bath/bathplan.js'
 import * as dc from '../src/world/datacenter/dcmap.js'
 import { ROOMS as DC } from '../src/world/datacenter/dcrooms.js'
 import { HALL } from '../src/world/oil/oilcult.js'
@@ -43,38 +39,17 @@ describe('the refinery', () => {
   })
 })
 
-describe('the simhall', () => {
-  test('only the main mission until the rooms open, then every game', () => {
-    const S = freshStory(), M = S.missions.simmaren
-    for (const step of SWIM) { M.step = step; whole(activitiesOf('simmaren', S)); if (step !== 'fritt') expect(ids('simmaren', S)).toEqual(['simmaren']) }
-    expect(activitiesOf('simmaren', S).filter(a => a.kind === 'game').map(a => a.id)).toEqual(GAMES.map(g => g.id))
-    M.cleared = GAMES.map(g => g.id); expect(activitiesOf('simmaren', S).filter(a => a.kind !== 'other').every(a => a.done)).toBe(true)
-  })
-  test('each stands in its room, the light one dives to too', () => {
-    const S = freshStory(), M = S.missions.simmaren, inside = a => { const [x0, x1, z0, z1] = HALLS[a.at.room].box; return a.at.x >= x0 && a.at.x <= x1 && a.at.z >= z0 && a.at.z <= z1 }
-    M.step = 'fritt'; for (const a of activitiesOf('simmaren', S)) if (a.at) expect([a.id, inside(a)]).toEqual([a.id, true])
-    M.step = 'dyk'; for (M.dives = 0; M.dives < 5; M.dives++) expect(inside(get('simmaren', S, 'simmaren'))).toBe(true)
-  })
-  test('Fel karta is not given away before it is won', () => {
-    const S = freshStory(), M = S.missions.simmaren, right = { x: WRONG.x, z: WRONG.z }; M.step = 'fritt'
-    expect(get('simmaren', S, 'karta').at).not.toMatchObject(right); M.cleared = ['karta']; expect(get('simmaren', S, 'karta').at).toMatchObject(right)
-  })
-})
-
 test('the data center tells only of the mazes one has been in, the cabin of nothing', () => {
   const S = freshStory(); expect(activitiesOf('datacenter', S)).toEqual([]); expect(activitiesOf('emsalo', S)).toEqual([]); expect(activitiesOf('home', S)).toEqual([])
   S.maps.seen.datacenter = ['skog', 'papper', 'hall']; expect(ids('datacenter', S)).toEqual(['hall', 'papper']); whole(activitiesOf('datacenter', S))
 })
 
 describe('the marks', () => {
-  test('are on the sheet with all in sight, faint where one has not been', () => {
-    const S = freshStory(); S.missions.simmaren.step = 'fritt'
-    const marks = activitiesOf('simmaren', S), s = bath.sheet({ seen: ['hall'], st: { room: 'hall', x: 0, z: -20, y: 0 }, marks }), [x0, x1, y0, y1] = reachOf(s)
-    expect(s.marks).toHaveLength(marks.filter(m => m.at).length); expect(s.marks.find(m => m.id === 'kapp').faint).toBe(false); expect(s.marks.find(m => m.id === 'kafe').faint).toBe(true)
-    for (const { at: [x, y] } of s.marks) expect(x >= x0 && x <= x1 && y >= y0 && y <= y1).toBe(true)
-    // (the rooms still come only when visited)
-    expect(s.areas.map(a => a.id)).toEqual(['hall'])
-    const o = oil.sheet({ seen: [], st: { x: 0, z: 0, y: 0, room: '' }, marks: activitiesOf('raffinaderi', S) }); expect(o.marks.length).toBe(activitiesOf('raffinaderi', S).length); expect(o.areas).toEqual([])
+  test("the refinery marks are on the sheet before the areas are visited", () => {
+    const marks = activitiesOf("raffinaderi", freshStory())
+    const o = oil.sheet({ seen: [], st: { x: 0, z: 0, y: 0, room: "" }, marks })
+    expect(o.marks.length).toBe(marks.length)
+    expect(o.areas).toEqual([])
   })
   test('in the data center lie as its map does: in the room that is called so', () => {
     const S = freshStory(); S.maps.seen.datacenter = dc.IDS; const marks = activitiesOf('datacenter', S); let moved = 0

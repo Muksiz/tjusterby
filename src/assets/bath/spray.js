@@ -1,4 +1,4 @@
-// Water in the air in the simhall (issue #427): the falls between the pools, the showers' jets, the steam in the steam
+// Water in the air in the simhall (issue #427): the falls between the pools, the steam in the steam
 // baths and over the warm pools. Sheets and soft clouds; nothing here casts a shadow.
 import * as THREE from 'three/webgpu'
 import { attribute, positionView, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
@@ -6,7 +6,7 @@ import { UP } from '../../world/bath/bathplan.js'
 import { probeCoords } from './kit.js'
 import { WATERS } from './surfaces.js'
 
-export function buildSpray(S) {
+export function buildSpray(S, models) {
   const group = new THREE.Group(), rooms = {}, own = [], { time } = S.uniforms
   // a sheet of falling water: u across it, v down it in metres, thin: how much air there is in it
   const sheets = {}
@@ -50,7 +50,6 @@ export function buildSpray(S) {
     const curl = texture(S.waveTex, uv().mul(.55).add(vec2(t.mul(.4), t.mul(-rise * 3)))).r.mul(.6).add(texture(S.waveTex, uv().mul(1.3).add(vec2(t.mul(-.5), t.mul(-rise * 5)))).g.mul(.4))
     m.opacityNode = smoothstep(1, .15, c).mul(smoothstep(.25, .8, curl)).mul(strength).mul(smoothstep(.15, 1.2, positionView.z.negate()))
     const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.renderOrder = 8; sp.layers.set(WATERS); own.push(m); room(id).add(sp)
-    return { strength, k }
   }
   for (const [id, x0] of [['dAnga', -24.8], ['hAnga', -31.7]]) for (let i = 0; i < 9; i++) cloud(id, x0 + Math.sin(i * 2.4) * 1.9, UP + .7 + (i % 3) * .75, 2.7 + Math.cos(i * 2.4) * 1.5, 2.6, .3, .16, [.62, .82, .92])
   for (let i = 0; i < 5; i++) cloud('hall', 40.5 + Math.sin(i * 2.5) * 1.6, 3.7, -25.2 + Math.cos(i * 2.5) * 1.6, 2, .1, .3)
@@ -58,19 +57,13 @@ export function buildSpray(S) {
   for (const [x, z] of [[-43.4, -47.2], [-45, -27.4], [-41, -27.4], [-37, -27.4]]) cloud('hall', x, .5, z, 2.8, .16, .3)
   for (let i = 0; i < 6; i++) cloud('djungel', -108 + i * 1.3, .5 + (i % 2) * .35, -87.3 + (i % 2) * .5, 2.7, .15, .3, [.9, 1, .92])
   for (let i = 0; i < 9; i++) cloud('djungel', -103.5 + Math.cos(i * 2.4) * (4 + i * .7), .7 + (i % 3) * .5, -79 + Math.sin(i * 2.4) * (3.4 + i * .5), 5.6, .045, .08, [.85, 1, .86])
-  const burst = {}
-  for (const [id, x, z] of [['dBastu', -24.65, 8.4], ['hBastu', -31.85, 8.4]]) burst[id] = [0, 1, 2, 3].map(i => cloud(id, x + (i - 1.5) * .5, UP + 1.6 + i * .22, z + (i % 2 - .5) * .7, 2.4, 0, .5, [.95, .8, .66]))
-  // the jet of a shower: a cone of strands from the head, set wherever one is running
-  const jet = new THREE.Group()
-  { const g = new THREE.CylinderGeometry(.1, .3, 2.05, 28, 1, true), n = g.attributes.position.count, U = g.attributes.uv; for (let i = 0; i < n; i++) U.setXY(i, U.getX(i) * 3.4, (1 - U.getY(i)) * 2.05); g.setAttribute('air', new THREE.Float32BufferAttribute(Array.from({ length: n * 2 }, (_, i) => i % 2 ? 1 : .5), 2)); g.setAttribute('color', new THREE.BufferAttribute(new Uint16Array(n * 4).fill(2184), 4, true)); probeCoords(g, 'dDusch'); own.push(g); for (const s of [1, .62, .3]) { const m = new THREE.Mesh(g, fallMat); m.scale.set(s, 1, s); m.position.y = 1.13; m.rotation.y = s * 5; m.renderOrder = 7; jet.add(m) } }
-  group.add(jet)
   return {
     group,
-    shower(s, floor) { jet.position.set(s.hx, floor, s.hz); jet.updateMatrixWorld(true) },
-    update(clock, dt, { showering, loyly, seen }) {
-      for (const id in rooms) rooms[id].visible = seen.has(id)
-      jet.visible = showering > 0
-      for (const id in burst) for (const c of burst[id]) c.strength.value = Math.min(1, loyly * 3) * loyly * .75
+    update(seen) {
+      for (const id in rooms) {
+        rooms[id].visible = seen.has(id)
+        if (rooms[id].visible && models) rooms[id].position.copy(models[id].group.position)
+      }
     },
     dispose() { for (const o of own) o.dispose() },
   }

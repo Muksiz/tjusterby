@@ -117,7 +117,7 @@ For the studio sets, `finishes.js` builds and caches 2048-pixel tiles, `props.js
 `reel.js` combines both kinds of shot into the single video the game plays.
 
 [Under raffinaderiet](../../cinematics/under-the-refinery/SCRIPT.md) takes two of its places from the game itself. Its `location.js` builds the cult's
-hall (`cultSite` and `buildCult`, with finer robes from `robeGeometry`) and the simhall (`buildBathWorld`, its `mission` holding the camera), and draws them with
+hall (`cultSite` and `buildCult`, with finer robes from `robeGeometry`) and the simhall (`buildBathWorld`, with `filmCamera` providing the shot), and draws them with
 Nightfall's lens. The first picture is what the kneeling player sees (`KNEEL` in `oilcult.js`, drawn with the lens's `plain`), and the game
 fades into it for as long as the film's `fade` in `side.js` says: change them together. The robes of the office and the audience and the writing hand are in `cult.js`, the red book in `book.js`. The latter uses the renderer passed to the set builder by `reel.js` to photograph the builder once for § 7. Both entries share the same handwriting path.
 In space under the hall (`abyss.js`, whose sky shader has the nebulae), `modules.js` puts small refinery plants on rocks along the golden pipes, before the distant works in `cavern.js`.

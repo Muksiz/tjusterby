@@ -1,16 +1,12 @@
-// The way on foot that the footsteps show (src/world/footway.js), over the refinery's and the simhall's own walkers' rules
-// (src/world/oil/oilway.js, src/world/bath/bathway.js): there is one to everything there is to do, and it can be walked
+// The way on foot that the footsteps show (src/world/footway.js), over the refinery's own walkers' rules
+// (src/world/oil/oilway.js): there is one to everything there is to do, and it can be walked
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { activitiesOf } from '../src/story/activities.js'
 import { freshStory } from '../src/story/state.js'
 import { KEYS } from '../src/story/keys.js'
 import { TIP } from '../src/story/tipster.js'
-import { GAMES } from '../src/story/swimgames.js'
 import { EDGE, goalsOf } from '../src/story/wayfind.js'
-import { SPAWN as DOOR, createBather, stepBather } from '../src/world/bath/bathplan.js'
-import { createBathEnv } from '../src/world/bath/bathsolids.js'
-import { bathWalk } from '../src/world/bath/bathway.js'
 import { STRIDE, printsOn, turnedTo, waySteps } from '../src/world/footway.js'
 import { cultGround } from '../src/world/oil/oilcult.js'
 import { SHIP_AT, buildPlan, fromHarbour } from '../src/world/oil/oilplan.js'
@@ -101,26 +97,5 @@ describe('the refinery', () => {
     M.up = true
     const lift = oilWalk(env, { lift: () => ({ ...LIFT, y0: site.cage.y0, y1: site.cage.y1 }) }), top = goalsOf('raffinaderi', S, { id: 'genvagen', kind: 'game', at: LIFT }, site)
     const w = find(lift, { x: LIFT.x, y: site.cage.y0, z: LIFT.z }, top); expect(w.there).toBe(true); expect(w.points.some(p => p.jump && abs(p.y - site.cage.y1) < .1)).toBe(true)
-  }, 60000)
-})
-
-describe('the simhall', () => {
-  const env = createBathEnv(), walk = bathWalk(env), from = { x: DOOR.x, y: DOOR.y ?? 0, z: DOOR.z }
-  const S = freshStory(), M = S.missions.simmaren
-  test('there is a way to every step and every game', () => {
-    const go = id => { const a = activitiesOf('simmaren', S).find(q => q.id === id), g = goalsOf('simmaren', S, a), w = find(walk, from, g); expect([M.step, id, g.length > 0, w.there]).toEqual([M.step, id, true, true]); return w.points }
-    for (const step of ['byt', 'dusch', 'langder', 'klocka', 'dyk']) { M.step = step; go('simmaren') }
-    M.step = 'fritt'; for (const g of GAMES) go(g.id)
-    const top = go('aket').at(-1); expect(top.y).toBeGreaterThan(6)
-  }, 90000)
-  test('it can be walked and swum', () => {
-    M.step = 'dyk'; M.dives = 0
-    const a = activitiesOf('simmaren', S)[0], w = find(walk, from, goalsOf('simmaren', S, a))
-    expect(off(w.points, p => createBather({ x: p.x, y: p.y, z: p.z, yaw: 0, pitch: 0 }), (me, input) => stepBather(me, input, 1 / 30, env))).toBeLessThan(1.5)
-  }, 60000)
-  test('a shut door is gone round, or not passed', () => {
-    const [lo, hi] = [from.z - 3, from.z - 1], closed = bathWalk(env, { blocked: (x, z) => z > lo && z < hi })
-    M.step = 'langder'; const w = find(closed, from, goalsOf('simmaren', S, activitiesOf('simmaren', S)[0]))
-    expect(w.there).toBe(false); expect(w.points.every(p => p.z >= hi - .01)).toBe(true)
   }, 60000)
 })

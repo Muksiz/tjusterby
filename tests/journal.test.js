@@ -3,7 +3,6 @@ import { describe, expect, test } from 'bun:test'
 import { activitiesOf } from '../src/story/activities.js'
 import { journalOf, nextOf } from '../src/story/journal.js'
 import { TIP_AT, freshStory, readMail, restoreStory, tickStory } from '../src/story/state.js'
-import { GAMES } from '../src/story/swimgames.js'
 
 const told = () => { const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'naste'); return S }
 const entries = s => s.groups.flatMap(g => g.entries)
@@ -44,8 +43,8 @@ describe('at home', () => {
 
 describe('in a level', () => {
   test('the main, side missions and games of the shared list are there, once each, and points at the map only where there is a place', () => {
-    const S = told(); S.missions.simmaren.step = 'fritt'
-    for (const level of ['raffinaderi', 'simmaren']) {
+    const S = told()
+    for (const level of ['raffinaderi']) {
       const list = activitiesOf(level, S).filter(a => a.kind !== 'other'), [section, ...more] = journalOf(S, level), main = list.find(a => a.kind === 'main')
       expect(more).toEqual([])
       expect(entries(section).map(e => e.title).sort()).toEqual(list.filter(a => a !== main).map(a => a.title).sort())
@@ -69,21 +68,6 @@ describe('in a level', () => {
     expect(section.items.every(i => i.done)).toBe(true); expect(section.at).toBeNull()
     expect(section.groups.every(g => g.open)).toBe(true)
   })
-  test('the simhall: the swim only until its rooms open, then the games by where they are, the group one is in open', () => {
-    const S = told(), M = S.missions.simmaren
-    M.step = 'langder'
-    let [section] = journalOf(S, 'simmaren', 'hall')
-    expect(section.groups).toEqual([]); expect(section.items.map(i => i.done)).toEqual([true, true, false])
-    M.step = 'fritt'; M.cleared = ['kapp'];
-    [section] = journalOf(S, 'simmaren', 'grotta')
-    expect(section.groups.filter(g => g.open).map(g => g.title)).toEqual(['Under entréplanet'])
-    const parts = section.groups
-    expect(parts.map(g => g.title)).toEqual(['Entréplan', 'Runt stora hallen', 'Under entréplanet', 'Längst bort'])
-    expect(parts.reduce((n, g) => n + g.entries.length, 0)).toBe(GAMES.length)
-    // (what is done is counted, and lies last)
-    expect(parts[1].count).toBe(`1 av ${parts[1].entries.length}`); expect(parts[1].entries.at(-1).title).toBe('Kapplöpningen')
-    expect(journalOf(S, 'simmaren')[0].groups.filter(g => g.open)).toHaveLength(1)
-  })
 })
 
 describe('what is next, over the view', () => {
@@ -97,11 +81,10 @@ describe('what is next, over the view', () => {
     M.done = true; for (const level of [null, 'raffinaderi']) expect(nextOf(S, level)).toBe('Åk hem och sov')
   })
   test('in a level what the player follows goes before the mission, until it is done', () => {
-    const S = told(), M = S.missions.simmaren; M.step = 'fritt'; S.missions.naste.done = S.missions.naste.slept = true
-    const main = nextOf(S, 'simmaren'), game = GAMES[0]
-    S.follow.simmaren = game.id; expect(nextOf(S, 'simmaren')).toBe(game.how)
-    M.cleared = [game.id]; expect(nextOf(S, 'simmaren')).toBe(main)
-    const sun = GAMES.find(g => g.id === 'solen')
-    S.follow.simmaren = sun.id; expect(nextOf(S, 'simmaren')).toBe(sun.name)
+    const S = told(), main = nextOf(S, 'raffinaderi')
+    S.follow.raffinaderi = 'cisternerna'
+    expect(nextOf(S, 'raffinaderi')).not.toBe(main)
+    S.missions.naste.side.tune = true
+    expect(nextOf(S, 'raffinaderi')).toBe(main)
   })
 })

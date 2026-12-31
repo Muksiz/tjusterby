@@ -11,7 +11,7 @@ const L = 'raffinaderi', site = { spots: [{ id: 'hogtalare', x: 1, y: 0, z: 2, r
 describe('what is followed', () => {
   test('the mission, until something is chosen; that until it is done; kept in the save', () => {
     const S = freshStory(); expect(followed(S, L).id).toBe('naste')
-    follow(S, L, 'cisternerna'); expect(followed(S, L).id).toBe('cisternerna'); expect(followed(S, 'simmaren').id).toBe('simmaren')
+    follow(S, L, 'cisternerna'); expect(followed(S, L).id).toBe('cisternerna'); expect(followed(S, 'simmaren')).toBe(null)
     expect(followed(restoreStory(JSON.parse(JSON.stringify(S))), L).id).toBe('cisternerna')
     S.missions.naste.side.tune = true; expect(followed(S, L).id).toBe('naste')
     follow(S, L, 'finns inte'); expect(followed(S, L).id).toBe('naste')

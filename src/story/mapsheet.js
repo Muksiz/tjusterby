@@ -1,8 +1,8 @@
-// What the simple maps of the four levels are made of (the pause menu's Karta inside a level, docs/story-mode.md). Each
-// level's own is beside its plan (bath/bathmap.js, cabin/cabinmap.js, oil/oilmap.js, datacenter/dcmap.js); levelmap.js draws
+// What the simple maps of the mapped levels are made of (the pause menu's Karta inside a level, docs/story-mode.md). Each
+// level's own is beside its plan (cabin/cabinmap.js, oil/oilmap.js, datacenter/dcmap.js); levelmap.js draws
 // them. No DOM, no three.js (tests/levelmap.test.js).
 //
-// A level's map is { where(st), sheet({ seen, st, look, floor, cleared, marks }) }:
+// A level's map is { where(st), sheet({ seen, st, look, floor, marks }) }:
 //   where(st)   which part of it somebody is in ({ id }), from the place's state(); null: none of them
 //   sheet(...)  marks: what there is to do there (activities.js). What is shown: { areas: [{ id, name, shapes, here }], under, over: shapes below and above them, dot: [x, y] or
 //               null, say: what the heading says, titles: [{ name, at: [x, y] }] over its parts, beside: names may stand beside what they are of, blank: a white page, floors: [{ at, label, here }], floor: the one shown,
@@ -95,7 +95,7 @@ export function restoreMaps(k) {
   const o = freshMaps()
   if (!k || typeof k !== 'object') return o
   if (Number.isInteger(k.looks) && k.looks > 0) o.looks = k.looks
-  if (k.seen && typeof k.seen === 'object') for (const [level, ids] of Object.entries(k.seen)) if (Array.isArray(ids)) o.seen[level] = [...new Set(ids.filter(id => typeof id === 'string'))]
+  if (k.seen && typeof k.seen === 'object') for (const [level, ids] of Object.entries(k.seen)) if (level !== 'simmaren' && Array.isArray(ids)) o.seen[level] = [...new Set(ids.filter(id => typeof id === 'string'))]
   return o
 }
 // whether it was new
