@@ -5,6 +5,7 @@ import { mesh, merge, part, MAT } from '../../world/kit.js'
 import { buss } from '../vehicles/bus.js'
 import { kit, hip, MODELS } from './sights.js'
 import { schoolHouse, schoolYard } from './school.js'
+import { fireStation, iceHall } from './bigsheds.js'
 import { gluckauf, msruneberg, rosteribaten } from './cityships.js'
 import { CITY, KUNGS_SHOPS, LOTS } from '../../world/citydraft.js'
 
@@ -120,17 +121,6 @@ function kapell() {
   b(0x5b3a26, 0, .3, 3.5, 1.1, 2, .1)
   return done()
 }
-function ishall() {
-  const { add, b, win, done } = kit()
-  b(GRANITE, 0, -SK, 0, 22, SK + .3, 13); b(0xdfe4e6, 0, .3, 0, 21.6, 4.6, 12.6)
-  const arc = new THREE.CylinderGeometry(9.2, 9.2, 21.8, 24, 1, false, Math.PI / 2 - .76, 1.52).rotateZ(Math.PI / 2)
-  add(arc, 0x7c8c96, { y: -1.8 })
-  b(0x2f63a6, 0, 3.4, 6.35, 21.6, .6, .1)
-  for (let i = 0; i < 6; i++) win(-6 + i * 2.4, .6, 6.3, 2, 2, 0, { frame: DARK, cross: false })
-  const g = done(), s = signMesh('KOKON ISHALL', 8, 1, { w: 512, h: 64, bg: '#2f63a6', fg: '#fff', font: '700 46px Rubik, sans-serif' })
-  s.position.set(0, 4.3, 6.45); g.add(s)
-  return g
-}
 function kraftverk() {
   const { add, b, win, done } = kit()
   b(GRANITE, 0, -SK, 0, 15, SK + .3, 11); b(0xb9c0c4, -1.5, .3, 0, 11, 6.5, 10); b(0x7c8c96, 5.6, .3, 1, 3.6, 4.2, 7.6)
@@ -236,7 +226,7 @@ if (CITY === 'b') Object.assign(MODELS, {
   assa: () => lot({ w: 27, d: 32, width: 23, depth: 11, sign: 'ÄSSÄ-market', col: 0x1d7a3c, big: true, seed: 3, bays: [[-11.2, 3.4, 9, 0, 1], [-11.2, 12.7, 9, 0, 0]], lamps: [[-11.8, 3.4], [9.2, 3.4], [-11.8, 12.7], [9.2, 12.7]], pole: [-9.4, 15.4] }),
   kgupi: () => lot({ w: 29, d: 21, width: 27.4, depth: 11.3, sign: 'K-gupimarket', col: 0xe0761f, big: true, seed: 8, bays: [[-13.8, 8.2, 3, 0, 0], [-1.6, 8.2, 7, 0, 0], [16.7, -6.6, 6, 1, 0]], lamps: [[14.6, 9.4], [-14, 6.4], [16.6, 7.4]], pole: [-11, 11.4] }),
   gupikulma: () => lot({ w: 20, d: 16, sign: 'GUPIKULMA', col: 0x1f5fae, seed: 12 }),
-  ...Object.fromEntries(KUNGS_SHOPS.map((o, i) => [o.id, () => lot({ ...o, seed: i + 40 })])),
+  ...Object.fromEntries(KUNGS_SHOPS.map((o, i) => [o.id, () => o.type === 'brand' ? fireStation(o) : lot({ ...o, seed: i + 40 })])),
   ...Object.fromEntries(LOTS.map(([id, o], i) => [id, () => lot({ ...o, seed: i + 2 })])),
 })
 function skola() {
@@ -244,7 +234,7 @@ function skola() {
   schoolHouse(K, { w: 12.6, d: 6.4, look: 0, col: 0x2f63a6 })
   return K.done()
 }
-Object.assign(MODELS, { kraftverk, gbcentrum: () => lot({ w: 22, d: 17, sign: 'GAMMELBACKA CENTRUM', col: 0x2f7a5c, seed: 4 }), vbcentrum: () => lot({ w: 21, d: 16.5, sign: 'VÅRBERGA CENTRUM', col: 0xb5522d, seed: 6 }), vbskola: skola, bollplan1: bollplan, bollplan2: bollplan, bollplan3: bollplan, stadshuset, lundi, lukio, sportplan, bollplan, gluckauf, msruneberg, rosteribaten, station, lattahattu, kapell, ishall })
+Object.assign(MODELS, { kraftverk, gbcentrum: () => lot({ w: 22, d: 17, sign: 'GAMMELBACKA CENTRUM', col: 0x2f7a5c, seed: 4 }), vbcentrum: () => lot({ w: 21, d: 16.5, sign: 'VÅRBERGA CENTRUM', col: 0xb5522d, seed: 6 }), vbskola: skola, bollplan1: bollplan, bollplan2: bollplan, bollplan3: bollplan, stadshuset, lundi, lukio, sportplan, bollplan, gluckauf, msruneberg, rosteribaten, station, lattahattu, kapell, ishall: iceHall })
 // Haikko: the manor, white in two floors with its columned porch, its low wings; and the spa hotel beside it
 function haikkogard() {
   const { add, b, win, done } = kit(), W2 = 0xf3efe2, ROOF = 0x4d5a5c

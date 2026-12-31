@@ -20,6 +20,7 @@ import { carParts, STAFF_COLORS } from '../assets/vehicles/car.js'
 
 import { ledMat2, dataCentre } from '../assets/buildings/dataCentre.js'
 import { slab, glass, towerModel } from '../assets/buildings/tower.js'
+import { biltemaShed, haxShop } from '../assets/buildings/bigsheds.js'
 import { festival } from '../assets/buildings/festival.js'
 import { snigelLogo } from '../assets/buildings/snigelLogo.js'
 import { benkku } from '../assets/buildings/benkku.js'
@@ -384,51 +385,11 @@ export function biltema() {
     // ten bays (infra.routes.coffee), and the lane in front of them, which Biltema's road (r13) comes up into from the east
     ...Array.from({ length: 11 }, (_, k) => part(box(.2, .06, 9), 0xe8e6df, { x: -14.2 + k * 3.2, y: ROAD_UP - .03, z: 5.5 })),
   ]), lot, { shadow: false }))
-  // the real one (Ratsumestarinkatu, Kuninkaanportti): a low blue box with a yellow logo band, a glazed entrance with a
-  // canopy and a cart bay, a loading dock on the side, plant on the flat roof, and a tall pylon sign by the car park
-  const BL = 0x1f5fae, YL = 0xffd21f, GR = 0x7c7f80
-  const shed = new THREE.Group()
-  shed.add(mesh(merge([
-    part(box(24, 7, 11), BL, { z: -6 }), part(box(24.4, .4, 11.4), GR, { y: 7, z: -6 }),
-    part(box(24.2, .6, 11.2), 0x174a8a, { y: 7.4, z: -6 }),                      // parapet
-    part(box(24.2, .9, .1), 0x174a8a, { y: 0, z: -.4 }),                         // plinth strip
-    part(box(24.2, .35, .12), YL, { y: 3.9, z: -.42 }),                          // yellow stripe along the front
-    // entrance: glazed bay with a canopy on two posts, and a cart bay beside it
-    part(box(7, .3, 2.2), YL, { x: -4, y: 3.4, z: .6 }),
-    ...[-7.3, -.7].map(x => part(box(.2, 3.4, .2), 0xcfd3d6, { x, z: 1.5 })),
-    part(box(3, 1.4, 1.3), 0x9aa0a3, { x: 7, y: 0, z: .3 }),                     // cart shelter
-    part(box(3.2, .15, 1.5), YL, { x: 7, y: 1.4, z: .3 }),
-    // loading dock at the east side: a ramp with two shutter doors
-    part(box(.3, 1.2, 6), 0x9a9d9e, { x: 12.3, y: 0, z: -6 }),
-    ...[-8, -4.5].map(z => part(box(.15, 2.6, 2.2), 0xb8bcbe, { x: 12.2, y: 1.2, z })),
-    // rooftop plant
-    part(box(3.4, 1.3, 2.4), 0xa7adb0, { x: -6, y: 7.4, z: -8 }), part(box(2.6, 1.1, 2), 0xa7adb0, { x: 3, y: 7.4, z: -9 }),
-    part(cyl(.4, .4, 1.2, 8), 0x6e7376, { x: 8, y: 7.4, z: -7 }), part(cyl(.4, .4, 1.2, 8), 0x6e7376, { x: 9.4, y: 7.4, z: -7 }),
-    // wall lights over the entrance
-    ...[-7.5, 0, 7.5].map(x => part(box(.5, .25, .3), 0xeeeeee, { x, y: 5.6, z: -.3 })),
-  ])))
-  const glass = new THREE.Mesh(merge([
-    part(box(6.4, 3, .15), 0xffffff, { x: -4, y: .2, z: -.4 }),                  // entrance wall
-    part(box(.12, 1.6, 4.5), 0xffffff, { x: -12.1, y: 1.4, z: -6 }),             // west window strip
-  ]), MAT.glass)
-  shed.add(glass)
-  shed.add(mesh(merge([                                                          // door frames and mullions
-    ...[-6.9, -5.4, -2.6, -1.1, -4].map(x => part(box(.12, 3, .2), 0xcfd3d6, { x, y: .2, z: -.35 })),
-    part(box(6.5, .12, .2), 0xcfd3d6, { x: -4, y: 3.1, z: -.35 }),
-  ])))
-  const sign = signMesh('BILTEMA', 12, 2.2, { w: 512, h: 96, bg: '#1f5fae', fg: '#ffd21f', font: '800 66px Rubik, sans-serif' })
-  sign.position.set(0, 5.4, -.38)
-  shed.add(sign)
-  const sub = signMesh('Allt för bilen, hemmet och fritiden', 8, .8, { w: 512, h: 50, bg: '#ffd21f', fg: '#1f5fae', font: '700 30px Rubik, sans-serif' })
-  sub.position.set(6, 4.3, -.37)
-  shed.add(sub)
+  const BL = 0x1f5fae, YL = 0xffd21f, shed = biltemaShed()
   g.add(shed)
-  // pylon sign at the car park's west edge, and a few carts by the cart bay
-  const pylon = mesh(merge([part(box(.7, 9, .7), 0x9a9d9e, { x: -17, z: 12 }), part(box(3.4, 2.6, .5), BL, { x: -17, y: 8.5, z: 12 }), part(box(3.6, .4, .6), YL, { x: -17, y: 8.1, z: 12 })]))
-  g.add(pylon)
-  const ps = signMesh('BILTEMA', 3, .9, { w: 256, h: 76, bg: '#1f5fae', fg: '#ffd21f', font: '800 48px Rubik, sans-serif' })
-  ps.position.set(-17, 9.8, 12.3); g.add(ps)
-  g.add(mesh(merge(Array.from({ length: 4 }, (_, i) => part(box(.7, .8, 1), 0xb8bcbe, { x: 6.2 + i * .75, y: .35, z: 1.4 + i * .1 })))))
+  // pylon sign at the car park's west edge
+  g.add(mesh(merge([part(box(1.5, .9, 1.5), 0xa19d94, { x: -17, y: -.4, z: 12 }), part(box(.7, 9, .7), 0x9a9d9e, { x: -17, z: 12 }), part(box(3.6, 3.2, .6), BL, { x: -17, y: 8.4, z: 12 }), part(box(3.8, .35, .7), YL, { x: -17, y: 8.1, z: 12 }), part(box(3.8, .2, .7), YL, { x: -17, y: 11.6, z: 12 })])))
+  for (const s of [-1, 1]) { const ps = signMesh('BILTEMA', 3.3, 1, { w: 256, h: 76, bg: '#1f5fae', fg: '#ffd21f', font: '800 48px Rubik, sans-serif' }); ps.position.set(-17, 10.2, 12 + s * .33); ps.rotation.y = s < 0 ? Math.PI : 0; g.add(ps) }
   const c = crane()
   c.scale.setScalar(.55); c.position.set(15, 0, -14); c.visible = false
   g.add(c)
@@ -587,23 +548,12 @@ export function snigel(L) {
 // (dark inside) towards the yard, where the road cars nose in to be seen to; a sign on the roof, a pile of tyres by the end wall
 function haxGarage(L) {
   const g = new THREE.Group(), toW = (lx, lz) => HAX_GARAGE.at(lx, lz)
-  const wall = 0xd9cfbd, trim = 0x2f5f8f
   // the yard: flat on its pad right to its edges, over the end of the Hax road (kit.js lotMesh), and low enough that the wheels
   // stand on it (its ground is level: lots.js haxPads)
   g.add(lotMesh(drape(L, [-13, 13, -9.5, 9.5], 0x55595b, .5, .04, [toW, SITES.haxGarage], null, true), MAT.lot))
-  g.add(mesh(merge([
-    part(box(22, 4.4, 6), wall, { x: -1.5, z: -6 }), part(box(22.4, .5, 6.6), 0x6b6f72, { x: -1.5, y: 4.4, z: -6 }),
-    part(box(22.1, .6, .1), trim, { x: -1.5, y: 3.6, z: -2.95 }),
-    // the open doors: dark inside, a frame round each
-    ...HAX_GARAGE.DOORS.flatMap(x => [part(box(3.4, 3.2, .1), 0x24282b, { x, y: .04, z: -2.94 }), part(box(.2, 3.4, .14), trim, { x: x - 1.8, y: .04, z: -2.93 }), part(box(.2, 3.4, .14), trim, { x: x + 1.8, y: .04, z: -2.93 })]),
-    // the tyres in stacks by the end wall, one leaning on them
-    ...[[10.9, -7.6, 4], [12, -7, 3], [11, -6.5, 2]].flatMap(([x, z, n]) => Array.from({ length: n }, (_, i) => part(new THREE.TorusGeometry(.33, .15, 6, 12).rotateX(Math.PI / 2), 0x1d1f21, { x: x + (i % 2) * .05, y: .19 + i * .28, z }))),
-    part(new THREE.TorusGeometry(.33, .15, 6, 12), 0x1d1f21, { x: 11.05, y: .5, z: -5.85, rx: -.3 }),
-  ])))
+  g.add(haxShop(HAX_GARAGE.DOORS))
   // (cars waiting for parts along the front of the yard, out of the way of those that come in)
   const kept = staffCars(L, [-11, -8.2, -5.4, 1.6].map((x, i) => [x, 7.1, Math.PI / 2 + (i === 3 ? .12 : 0)]), [toW, SITES.haxGarage], 7); kept.position.y = -.16; g.add(kept)
-  const sign = signMesh('HAX BIL & PLÅT', 9, 1.2, { w: 512, h: 72, bg: '#2f5f8f', fg: '#f4f1ea', font: '800 50px Rubik, sans-serif' })
-  sign.position.set(-1.5, 5.3, -3.1); g.add(sign)
   return g
 }
 

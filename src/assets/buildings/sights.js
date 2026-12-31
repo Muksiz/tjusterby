@@ -30,7 +30,7 @@ export function kit() {
     if (glass.length) m.add(mesh(merge(glass), MAT.glass, { shadow: false }))
     return m
   }
-  return { add, put, b, win, done, glass }
+  return { add, put, b, win, done, glass, piece: part }
 }
 
 // a hipped roof over w × d, h high, its ridge `ridge` long along x, base at y = 0

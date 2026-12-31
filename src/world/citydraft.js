@@ -274,7 +274,7 @@ export const KUNGS_SHOPS = CITY !== 'b' ? [] : [
   { id: 'kp2', sign: 'BEGAGNAT & BRA', x: 1331.6, z: 352, a: .13, w: 18, d: 14.5, col: 0xb5382d },
   { id: 'kp3', sign: 'BILPALATSET', x: 1350, z: 350.4, a: .1, w: 14, d: 13.4, col: 0x2f63a6 },
   { id: 'kp4', sign: 'SKRUV-VERNER', x: 1375.6, z: 315.6, a: Math.PI / 4, w: 16, d: 13.4, col: 0xa8322a },
-  { id: 'kp6', sign: 'BRANDSTATIONEN', x: 1383.6, z: 366.4, a: Math.PI - .5, w: 14, d: 11.6, type: 'ind', col: 0xb5382d, wall: 0x9c4a38 },
+  { id: 'kp6', sign: 'BRANDSTATIONEN', x: 1383.6, z: 366.4, a: Math.PI - .5, w: 14, d: 11.6, type: 'brand', col: 0xb5382d },
 ]
 // the bus station's lot, across the landsväg from Lundi and the square, its front to it, with a way in at its south end and one
 // out at its north (cityaprons.js)
