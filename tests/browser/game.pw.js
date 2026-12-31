@@ -22,6 +22,22 @@ test.beforeEach(({ page, baseURL }) => {
 })
 test.afterEach(() => expect(failures).toEqual([]))
 
+test('Esc pauses and resumes at home, including while reading a note', async ({ page }) => {
+  // Exercise the key directly even on browsers that would take Esc to release the mouse.
+  await page.addInitScript(() => { delete Element.prototype.requestPointerLock })
+  await page.goto('/?dev&nobudget&place=home')
+  await expect(page.locator('#veil')).not.toHaveClass(/\bon\b/, { timeout: 90000 })
+  const menu = page.locator('#pause'), note = page.locator('#note')
+  for (const reading of [false, true]) {
+    if (reading) await note.evaluate(el => { el.hidden = false })
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    if (reading) await expect(note).toBeVisible()
+  }
+})
+
 test('painted scenes are up while the map loads, and gone after', async ({ page }) => {
   const gate = Promise.withResolvers()
   await page.route('**/map/main/meta.json', async route => {

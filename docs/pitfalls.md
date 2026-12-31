@@ -24,6 +24,9 @@ in [optimisations_tricks.md](optimisations_tricks.md).
   face index along with the completed picture. Otherwise the next full capture can start in the middle and run past
   the last cube camera (`bathworld.js`, `look`).
 
+- **Shared controls can still refer to a removed overlay.** When removing a HUD element, check its callers in the
+  shared key and pointer lock handlers too. A missing swimming pass once broke Esc in every first-person place.
+
 ## Things nobody lets go of
 
 - **Whatever is started has an end.** Listeners, timers, `requestAnimationFrame`, oscillators and `ResizeObserver`s: return
