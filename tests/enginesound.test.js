@@ -47,7 +47,7 @@ function fixture(kind = 'm5') {
       stop(t) { this.end = t },
     }
   }
-  const ctx = { currentTime: 1, createGain: node, createBiquadFilter: node, createBufferSource: node, createOscillator: node }
+  const ctx = { currentTime: 1, sampleRate: 8000, createBuffer: (_, n) => ({ getChannelData: () => new Float32Array(n) }), createGain: node, createBiquadFilter: node, createBufferSource: node, createOscillator: node }
   const sound = createEngineSound(() => ({ ctx, out: {}, noise: {} }), async (_, cabin) => {
     requests.push(cabin)
     return cabin ? 'cabin' : 'exterior'

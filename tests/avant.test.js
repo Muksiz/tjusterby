@@ -65,6 +65,14 @@ describe('quattro', () => {
       let both = 0; drive(50, 4, () => ({ f: 1, s: -1 }), on, c => { if (c.workF > .85 && c.workR > 1.5) both += DT })
       expect(both).toBeGreaterThan(1)
     })
+    test(`on ${name} a slide held on the gas keeps the engine where it pulls`, () => {
+      // (thrown in with the handbrake, then steered against to about 30 degrees)
+      for (const kmh of [50, 70]) {
+        let low = 0, n = 0, wide = 0
+        drive(kmh, 8, (t, c) => ({ f: 1, s: t < .5 ? -1 : Math.max(-1, Math.min(1, (Math.abs(c.slip) * DEG - 30) / 14)), handbrake: t > .3 && t < .7 }), on, (c, t) => { if (t > 1) { n++; if (c.box.rpm < 3000) low++; if (Math.abs(c.slip) * DEG > 14) wide++ } })
+        expect(low / n).toBeLessThan(.08); expect(wide / n).toBeGreaterThan(.3)
+      }
+    })
     test(`on ${name} it pulls itself straight when the steering is let go on the gas`, () => {
       const car = drive(50, 4, t => ({ f: 1, s: t < 1.8 ? -1 : 0 }), on)
       expect(Math.abs(car.slip) * DEG).toBeLessThan(4); expect(car.v * KMH).toBeGreaterThan(45)

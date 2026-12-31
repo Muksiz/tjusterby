@@ -284,7 +284,7 @@ describe('Supra audio banks & engine sound profile', () => {
         stop(t) { this.end = t },
       }
     }
-    const ctx = { currentTime: 1, createGain: node, createBiquadFilter: node, createBufferSource: node, createOscillator: node }
+    const ctx = { currentTime: 1, sampleRate: 8000, createBuffer: (_, n) => ({ getChannelData: () => new Float32Array(n) }), createGain: node, createBiquadFilter: node, createBufferSource: node, createOscillator: node }
     const sound = createEngineSound(() => ({ ctx, out: {}, noise: {} }), async (_, cabin, kind) => {
       requests.push(`${kind}:${cabin ? 'cabin' : 'exterior'}`)
       return `${kind}:${cabin ? 'cabin' : 'exterior'}`

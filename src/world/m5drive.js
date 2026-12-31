@@ -38,10 +38,14 @@ export const SUPRA = {
 }
 
 // The Avant (B5 A4 2.8 V6 quattro): 193 horsepower without a turbo, five gears changed by hand's pace, and no stability
-// control at all (esp: false). slipShift: it changes up by how fast the wheels turn, spinning or not, and sooner when they spin, and
-// doesn't kick down for a while after. 0–100 km/h in about 7.8 s, top speed 232
+// control at all (esp: false). Its gears closer than the real one's, for roads as short as these. slipShift: it changes gear by how
+// fast the wheels turn, spinning or not; in a slide on the gas it stays where the engine pulls (SLIDE), and takes a lower gear for it.
+// 0–100 km/h in about 7.5 s, top speed 232
+// In a slide with slipShift, of the revs it changes up at: how far they go before it does, what the next gear must still give, and
+// below what it changes down, if the gear under that would turn no faster than most; stay: how long after one it still does (s)
+const SLIDE = { up: .98, after: .56, low: .56, most: .9, stay: 1.4 }
 export const AVANT = {
-  id: 'avant', esp: false, slipShift: true, hybrid: false, ratios: [3.5, 1.944, 1.3, 1.029, .8], shiftTimes: [.27, .25, .24, .23],
+  id: 'avant', esp: false, slipShift: true, hybrid: false, ratios: [3.6, 2.25, 1.6, 1.17, .8], shiftTimes: [.24, .22, .21, .2],
   shiftScale: 1, rise: 2.6, shiftBase: 2300, kickWait: .24, exhaustGain: .4,
   top: 232, final: 3.889, wheel: 1.985, idle: 780, redline: 6600, shiftUp: 6400, kickdown: 5200, downIdle: 1500,
   downBrake: 2300, launch: 4200, settle: .4, overrun: 1,
@@ -352,12 +356,17 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0, eage
     const spun = S.slipShift ? wheelSlipKmh : 0
     b.slipAge = spun > 5 ? 0 : (b.slipAge ?? 9) + dt
     const g = b.gear, rpm = rpmAt(kmh + spun, g, S)
-    const up = (spun > 5 ? .78 : 1) * ( S.shiftBase + (S.shiftUp - S.shiftBase) * Math.max(demand, b.pedal))
+    const up = (spun > 5 ? .92 : 1) * (S.shiftBase + (S.shiftUp - S.shiftBase) * Math.max(demand, b.pedal))
     const down = f < 0 ? S.downBrake : demand > .76 ? S.idle : S.downIdle
     const lower = rpmAt(kmh, g - 1, S)
-    if (b.corner < .62 || rpm >= S.shiftUp || rpm < S.idle) {
+    // (and a moment after, as it swings from one side to the other)
+    b.slideAge = eager && spun > 5 ? 0 : (b.slideAge ?? 9) + dt
+    if (S.slipShift && b.slideAge < SLIDE.stay && demand > .4) {
+      if (rpm >= S.shiftUp * SLIDE.up && g < S.ratios.length && rpmAt(kmh + spun, g + 1, S) > S.shiftUp * SLIDE.after) shift(b, S, g + 1)
+      else if (g > 1 && b.age > .45 && rpm < S.shiftUp * SLIDE.low && rpmAt(kmh + spun, g - 1, S) < S.shiftUp * SLIDE.most) shift(b, S, g - 1)
+    } else if (b.corner < .62 || rpm >= S.shiftUp || rpm < S.idle) {
       if (demand && rpm >= up && g < S.ratios.length) shift(b, S, g + 1)
-      else if (g > 1 && (rpm < down || b.kick > S.kickWait && !(b.slipAge < 3)) &&
+      else if (g > 1 && (rpm < down || b.kick > S.kickWait && !(b.slipAge < 1.2)) &&
         lower < (demand ? up * .9 : S.kickdown)) shift(b, S, g - 1)
     }
   }
@@ -421,7 +430,7 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0, eage
   const floor = staging || b.launch ? S.launch : S.idle + b.pedal * (back ? 650 : b.gear === 2 ? 850 : 1050)
   // A spinning driven axle flares engine revs without ordering a shift; manual rev-limiter bounces revs cleanly.
   const bounceDrop = onLimiter ? (1 - (.5 + .5 * limWave)) * 220 : 0
-  const coupled = S.direct ? rpm : Math.max(floor, Math.min(S.redline, rpm + rpmAt(wheelSlipKmh * .55, b.gear, S)) - bounceDrop)
+  const coupled = S.direct ? rpm : Math.max(floor, Math.min(S.redline, rpm + rpmAt(wheelSlipKmh * (S.slipShift ? 1 : .55), b.gear, S)) - bounceDrop)
   if (b.duration && b.age - dt < b.duration) {
     const blend = phase * phase * (3 - 2 * phase)
     b.rpm = b.fromRpm + (coupled - b.fromRpm) * blend + b.blip * (S.hybrid ? 480 : 560)

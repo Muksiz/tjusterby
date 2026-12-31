@@ -53,9 +53,9 @@ export const SUPRA_CAR = {
 // snow, gravel and grass all four wheels let go together (tyres.js). slick: how much of the usual grip its hard road tyres have on
 // gravel and grass
 export const AVANT_CAR = {
-  id: 'avant', awd: true, quattro: true, slick: .74,
+  id: 'avant', awd: true, quattro: true, slick: .64,
   r: .86, axle: 1.2, wheelbase: 2.349, top: AVANT.top / KMH, back: 7, rev: 4, brake: 13.4 * 3.6 / KMH, brakeFade: .00012,
-  coast: 1.1, drag: .0025, steer: .65, steerV: 10.3, grip: 16, steerQuick: 1.2, rideScale: 1.02, squatScale: .92, rollScale: .95,
+  coast: 1.1, drag: .0025, steer: .65, steerV: 10.3, grip: 15.2, steerQuick: 1.2, rideScale: 1.02, squatScale: .92, rollScale: .95,
   grade: .75, step: .4, drop: 1.6, bounce: .2, side: .72, wheels: [1.161, -1.188, .67], belly: .15,
 }
 // Näste's van: tall, soft and slow to turn (rocks: its body on the springs of rocking.js)
@@ -754,7 +754,8 @@ function driveLimit(car, demand, kmh, dt, C, launch, least = 0) {
     ? 6.85 * car.grip * (1 - .11 * car.wet - .38 * car.winter)
     : 6.45 * car.grip * (1 - .15 * car.wet - .44 * car.winter))
   // (quattro: how loose the ground is, and how much it goes straight on: the wheels spin less there than in a slide)
-  const ground = C.quattro ? clamp((car.loose - .3) / .5, 0, 1) : 1, straight = C.quattro ? ground * (1 - Math.max(sliding(car), clamp((b.corner - .25) / .4, 0, 1))) : 0
+  // (on asphalt they hold until something else has thrown it sideways, the handbrake or the clutch: then the gas keeps it there)
+  const ground = C.quattro ? Math.max(clamp((car.loose - .3) / .5, 0, 1), b.dsc && demand > 0 ? .8 * clamp((Math.abs(car.slip) - .16) / .14, 0, 1) : 0) : 1, straight = C.quattro ? ground * (1 - Math.max(sliding(car), clamp((b.corner - .25) / .4, 0, 1))) : 0
   const lateral = Math.min(.95, b.corner)
   const budget = available * Math.sqrt(1 - lateral * lateral)
   const rearLoad = (C.awd ? .51 : .53) + clamp(car.gSmooth * (C.awd ? .023 : .026), 0, .16)
@@ -783,7 +784,7 @@ function driveLimit(car, demand, kmh, dt, C, launch, least = 0) {
   return budget * (1 - (.32 + .32 * car.winter) * car.spin)
 }
 
-const wheelSlipKmh = car => car.spin * (carSpec(car).quattro ? 16 + 10 * car.winter : 52 + 28 * car.winter)
+const wheelSlipKmh = car => car.spin * (carSpec(car).quattro ? 24 + 8 * car.winter : 52 + 28 * car.winter)
 
 function moveStep(car, input, dt, env) {
   // the speed: gas, brakes, reverse, and rolling to a stop
