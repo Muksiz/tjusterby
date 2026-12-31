@@ -592,12 +592,6 @@ function mouseFreed(esc) {
   if (focus.away) return
   setTimeout(() => { focus.check(); if (!focus.away && focus.times === times) esc() }, 100)
 }
-function escapeStory() {
-  if (!$('#card').hidden) { $('#card').hidden = true; return }
-  if (closeNote()) return
-  // (whatever one is doing, seated too: E is what gets one up)
-  openPause()
-}
 // ---------- the keys ----------
 const typing = e => keyTyping(e, document.activeElement, !!document.activeElement?.matches?.(':focus-visible'))
 addEventListener('keydown', e => {
@@ -618,7 +612,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyB' && p.recover && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) p.recover(); return }
   if (e.code === 'KeyT' && steps && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) showWay(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoom.hold(true); return }
-  if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat && !lock.escaping) escapeStory(); return }
+  if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat && !lock.escaping) openPause(); return }
   if (menuKey(e) && !typing(e)) { e.preventDefault(); if (!e.repeat && !(swim && menuKey(e) === 'map')) openPause(menuKey(e)); return }
   if (keys.legs(e, typing(e)) || keys.down(e, typing(e))) e.preventDefault()
 })
@@ -629,7 +623,7 @@ let caughtAt = -1e9
 // Browsers can consume Esc to release pointer lock without sending a keydown.
 document.addEventListener('pointerlockchange', () => {
   caughtAt = performance.now()
-  if (lock.wanted && !lock.locked && !busy && !pc.open && !menuUp()) mouseFreed(() => { if (lock.wanted && !lock.locked) escapeStory() })
+  if (lock.wanted && !lock.locked && !busy && !pc.open && !menuUp()) mouseFreed(() => { if (lock.wanted && !lock.locked) openPause() })
 })
 for (const type of ['mousemove', 'pointermove']) addEventListener(type, e => { if (e.target === el && (busy || performance.now() - caughtAt < 150)) e.stopImmediatePropagation() }, true)
 addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() })
