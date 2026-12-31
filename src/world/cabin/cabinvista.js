@@ -36,7 +36,7 @@ export const SKERRIES = [
 // how far (x, z) is outside the yard
 export const outOf = (x, z) => Math.hypot(Math.max(Math.abs(x) - 42, 0), Math.max(-46 - z, 0, z - 38))
 const FOREST = /forest|wood|scrub|orchard/
-export function createVista(map = null) {
+export function createVista(map = null, skerries = SKERRIES) {
   const G = map?.G
   const kindAt = (x, z) => { if (!G) return null; const [a, b] = toMap(x, z), i = Math.floor(a - G.x0), j = Math.floor(b - G.z0); return i < 0 || j < 0 || i >= G.w || j >= G.h ? null : KINDS[map.idx[j * G.w + i]] }
   function farY(x, z) {
@@ -49,13 +49,13 @@ export function createVista(map = null) {
   function y(x, z) {
     const out = outOf(x, z), near = out < 95 || !map ? Math.max(groundAt(x, z), WATER - 14) : 0
     let v = out <= 0 ? near : !map ? near : near + (farY(x, z) - near) * smooth(0, 95, out)
-    if (out > 0) for (const k of SKERRIES) {
+    if (out > 0) for (const k of skerries) {
       const u = (x - k.x) / k.w, w = (z - k.z) / (k.w * .5), a = Math.atan2(w, u), q = Math.hypot(u, w) * (1 + Math.sin(a * 3 + k.x) * .13 + Math.sin(a * 5 + k.z) * .08)
       if (q < 1.6) v = Math.max(v, WATER + k.h * (1 - q * q) * (1 + Math.sin(x * .5 + k.z) * Math.sin(z * .43) * .14))
     }
     return v
   }
-  const onSkerry = (x, z) => SKERRIES.find(k => Math.hypot((x - k.x) / k.w, (z - k.z) / (k.w * .5)) < 1.2)
+  const onSkerry = (x, z) => skerries.find(k => Math.hypot((x - k.x) / k.w, (z - k.z) / (k.w * .5)) < 1.2)
   // is it wooded there? (the yard and its paths are not)
   function wooded(x, z) {
     if (y(x, z) < WATER + 1.1) return false
@@ -63,7 +63,7 @@ export function createVista(map = null) {
     if (k && k !== 'sea' && k !== 'shore') return FOREST.test(k) || k === 'wetland' || k === 'meadow' && lump(x * .06, z * .06) > -.25
     return out > 0 ? !onSkerry(x, z) || y(x, z) > WATER + 1.6 : lawnAt(x, z) < .25
   }
-  return { map, y, kindAt, wooded, onSkerry }
+  return { map, y, kindAt, wooded, onSkerry, skerries }
 }
 
 // ---------- what grows ----------
@@ -92,7 +92,7 @@ export const trunks = () => nearTrees().filter(t => Math.abs(t.x) < 25 && t.z < 
 // The wood as one sees it from the yard: whole trees, and what grows, lies and stands under them. sun: how much of it
 // reaches there. low: fewer
 export function woods(vista, { low = false } = {}) {
-  const r = rng(77), out = [], { y, wooded } = vista, shade = (x, z) => 1 - .72 * (1 - lawnAt(x, z)) * smooth(14, 24, Math.hypot(x, z - 1))
+  const r = rng(77), out = [], { y, wooded, skerries } = vista, shade = (x, z) => 1 - .72 * (1 - lawnAt(x, z)) * smooth(14, 24, Math.hypot(x, z - 1))
   const put = (kind, x, z, s, sunk = 0, more = null) => out.push({ kind, x, y: y(x, z) - sunk, z, s, a: r() * 6.283, sun: shade(x, z), ...more })
   for (const t of nearTrees()) out.push({ ...t, y: y(t.x, t.z) - .12, sun: 1 })
   const bare = (x, z) => covered(x, z, .5) || pathAt(x, z) > .02 || pathAt(x, z, true) > .02 || Object.values(YARD).some(p => p.x !== undefined && Math.hypot(x - p.x, z - p.z) < 1.9) || Math.hypot(x - 13.5, z - 6) < 6.5
@@ -131,12 +131,12 @@ export function woods(vista, { low = false } = {}) {
     else if (a < .22 && Math.abs(px - 2) > 2.4 && !(px > -11 && px < -5.5)) put('rock', px, z, r() < .25 ? r.range(.45, open ? .6 : 1.1) : r.range(.12, .4), .06, { sun: 1 })
   }
   // the skerries: wind-bent pines and a birch or two on the bigger ones, grass and stones on all
-  for (const k of SKERRIES) if (k.h > 2) for (let i = 0, placed = []; i < k.w * 3; i++) {
+  for (const k of skerries) if (k.h > 2) for (let i = 0, placed = []; i < k.w * 3; i++) {
     const x = k.x + r.range(-.75, .75) * k.w, z = k.z + r.range(-.4, .4) * k.w, b = r()
     if (y(x, z) < WATER + 1.3 || placed.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.7)) continue
     placed.push([x, z]); put(b < .62 ? 'scots' : b < .8 ? 'birch' : 'spruce', x, z, r.range(.42, .85), .1, { sun: 1 })
   }
-  for (const k of SKERRIES) if (k.w < 30) for (let i = 0; i < k.w * 1.6; i++) { const x = k.x + r.range(-.8, .8) * k.w, z = k.z + r.range(-.4, .4) * k.w; if (y(x, z) > WATER + .35) put(i % 3 ? 'grass' : 'rock', x, z, i % 3 ? r.range(.6, 1.1) : r.range(.2, .6), .04, { sun: 1 }) }
+  for (const k of skerries) if (k.w < 30) for (let i = 0; i < k.w * 1.6; i++) { const x = k.x + r.range(-.8, .8) * k.w, z = k.z + r.range(-.4, .4) * k.w; if (y(x, z) > WATER + .35) put(i % 3 ? 'grass' : 'rock', x, z, i % 3 ? r.range(.6, 1.1) : r.range(.2, .6), .04, { sun: 1 }) }
   return out
 }
 

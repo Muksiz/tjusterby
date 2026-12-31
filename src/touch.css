@@ -29,7 +29,7 @@ body.touching #pause h1{min-height:44px}
 /* the pages' own notices */
 body.touching :is(.hud,.placehud,.paper,#journal) kbd{display:none}
 body.touching .carbox kbd{display:inline-grid;padding:0 9px}
-body.touching .hud>:is(.prompt,.shoot,.cardkey),body.touching :is(.placeprompt,.fpcar){min-height:44px;padding:8px 16px;border-radius:22px;background:rgb(10 14 12 / .5);font-size:15px;pointer-events:auto}
+body.touching .hud>:is(.prompt,.shoot),body.touching :is(.placeprompt,.fpcar){min-height:44px;padding:8px 16px;border-radius:22px;background:rgb(10 14 12 / .5);font-size:15px;pointer-events:auto}
 body.touching .hud>.prompt,body.touching .placeprompt{bottom:calc(232px + env(safe-area-inset-bottom))}
 /* (beside the pause button and Väg) */
 body.touching .todo{left:calc(132px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top));max-width:calc(100vw - 300px)}

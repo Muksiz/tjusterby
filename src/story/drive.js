@@ -60,8 +60,8 @@ export const FADE = .5
 // editor's mail has come, so the hole is there to be used; done: whether the mission is, so nothing sends the player there,
 // no film plays and the clock stands still, but the hole and the main gate are open at any hour and the men stand aside (cars:
 // those left out there); nightfall: whether night has fallen in the film. That happens once in a
-// game, and from then on the men are gone whatever the hour; swim: on the way to a morning swim
-// instead (swim.js), so its doors are open; swum: come out from it again, so nothing leads there any more
+// game, and from then on the men are gone whatever the hour; swim: on the way to the parkour run
+// instead, so its doors are open; swum: come out from it again, so nothing leads there any more
 export function createOuting({ tod = START_T, seen = false, job = true, done = false, nightfall = false, swim = false, swum = false, cars = [] } = {}) {
   // (open: there is nobody in the hole)
   const open = done || nightfall, aside = done ? standAside(cars) : []

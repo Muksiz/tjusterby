@@ -1,8 +1,9 @@
-// Jumping in the simhall (src/world/bath/bathsolids.js, bathplan.js stepBather): everything's top is where it is drawn, what a
+// Jumping in the simhall (src/world/bath/bathsolids.js, bathwalker.js stepBather): everything's top is where it is drawn, what a
 // jump takes and what a crouch-jump takes, down from any height unhurt or into the water, and nobody stuck or out of the building
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
-import { BATHER, ITEMS, PORTALS, ROOM_IDS, STAIRS, UP, createBather, floorAt, roomAt, stepBather, waterAt } from '../src/world/bath/bathplan.js'
+import { BATHER, ITEMS, PORTALS, ROOM_IDS, STAIRS, UP, floorAt, roomAt, waterAt } from '../src/world/bath/bathplan.js'
+import { createBather, stepBather } from './bathwalker.js'
 import { JUMP, PARTS, RAILS, createBathEnv, heightOf, partsOf } from '../src/world/bath/bathsolids.js'
 import { Mesher } from '../src/assets/bath/kit.js'
 import { furnish } from '../src/assets/bath/furniture.js'

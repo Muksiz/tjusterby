@@ -1,8 +1,6 @@
 // The story's rules (docs/story-mode.md): the mail that comes to the player's computer, the missions and what of the map is
 // explored. A plain JSON object, kept by main.js. No DOM, no three.js (tests/story.test.js).
 import { STEPS, freshNaste } from './naste.js'
-import { STEPS as SWIM_STEPS, freshSwim } from './swim.js'
-import { gameOf } from './swimgames.js'
 import { ENDS, STAGES } from './cult.js'
 import { freshCars, freshGarage, restoreCars, restoreGarage } from './cars.js'
 import { freshMaps, restoreMaps } from './mapsheet.js'
@@ -82,7 +80,7 @@ export const MISSIONS = {
   // (at: where the map's own files put the hall, which the story's page never loads.
   // no mail gives it, and nothing asks for it: from the morning after the first there is a bag by the door, and it is a
   // mission from when the player takes it)
-  simmaren: { title: 'Sista simmaren', place: 'Borgå Simhall', at: [1818, 400], world: 'simmaren', blurb: 'Simhallen öppnar klockan sex.', when: ({ missions: { simmaren: M } }) => M.out || M.begun || M.done },
+  simmaren: { title: 'Simhallsparkour', place: 'Borgå Simhall', at: [1818, 400], world: 'simmaren', blurb: 'Hoppa från flotte till flotte på tid.', when: ({ missions: { simmaren: M } }) => M.out || M.begun || M.done },
 }
 
 // the levels whose mission is completed: from then on one gets to them straight from the map (drive.js TRAVEL)
@@ -118,7 +116,7 @@ export const byDay = ({ missions: { naste } }) => naste.done && naste.slept
 // home, so it is never taken up from a save: the game starts there. clock: what the hour and the season are once they go
 // round by themselves (climate.js), or null before that. started: the player has gone out to Tycoon from the cult's mail. carTold: the car's keys have been shown (carbox.js); wayTold: and T, the way to what is next (main.js drawTodo)
 // plus: a game after the first (newGamePlus); loot: what is kept at home from the ones before (lootOf)
-export const freshStory = () => ({ v: 1, plus: false, loot: null, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), garage: freshGarage(), carTold: false, wayTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: { ...freshSwim(), out: false } } })
+export const freshStory = () => ({ v: 1, plus: false, loot: null, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), garage: freshGarage(), carTold: false, wayTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: freshParkour() } })
 
 // what older saves called how far one had come with the whistleblower and the keys, as it is told now
 const OLD_TIP = { sedd: 'klader', vag: 'sagt', inne: 'sagt', rum: 'sagt' }, OLD_KEYS = { folj: 'har' }
@@ -137,7 +135,7 @@ export function restoreStory(kept) {
     // be left some other way, has the staircase open; slept: until it was kept, coming home was the next morning; up: until it was kept, the picture was taken up there;
     // tip, open: nor had anybody to be met before the warehouse; bensa: nor had a cat to be brought home before the staircase;
     // keys: nor was the control building shut. It once blinked up there first ('blink'), and whoever had seen it finds the door open)
-    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult && o.cult !== 'blink' ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), tip: TIP.includes(o.tip) ? o.tip : OLD_TIP[o.tip] ?? (past(o) ? 'klader' : 'torn'), open: !!(o.open ?? past(o)), bensa: keptBensa(o.bensa) ?? (o.cult || o.done ? 'hemma' : null), keys: KEYS.includes(o.keys) ? o.keys : o.cult || o.end || o.done ? 'oppen' : OLD_KEYS[o.keys] ?? null, slept: !!(o.slept ?? o.done), side: restoreSide(o.side) } : fresh, simmaren: restoreSwim(kept.missions?.simmaren) },
+    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult && o.cult !== 'blink' ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), tip: TIP.includes(o.tip) ? o.tip : OLD_TIP[o.tip] ?? (past(o) ? 'klader' : 'torn'), open: !!(o.open ?? past(o)), bensa: keptBensa(o.bensa) ?? (o.cult || o.done ? 'hemma' : null), keys: KEYS.includes(o.keys) ? o.keys : o.cult || o.end || o.done ? 'oppen' : OLD_KEYS[o.keys] ?? null, slept: !!(o.slept ?? o.done), side: restoreSide(o.side) } : fresh, simmaren: restoreParkour(kept.missions?.simmaren) },
   }
   // (one from before there was a clock, who has slept: it starts now)
   if (tycoonOn(story)) story.clock = readClock(kept.clock) ?? freshClock()
@@ -148,11 +146,17 @@ export function restoreStory(kept) {
 export const openOf = S => tycoonOn(S) ? REGIONS.map(r => r.id) : ['vast', 'skoldvik']
 
 // what the player follows in each level (wayfind.js): { level: an activity's id }
-const restoreFollow = k => k && typeof k === 'object' ? Object.fromEntries(Object.entries(k).filter(([, id]) => typeof id === 'string')) : {}
-function restoreSwim(k) {
-  const fresh = { ...freshSwim(), out: false }, num = (v, d) => Number.isFinite(v) ? v : d
-  if (!k || typeof k !== 'object' || !SWIM_STEPS.includes(k.step)) return fresh
-  return { begun: !!k.begun, step: k.step, laps: num(k.laps, 0), dives: num(k.dives, 0), cleared: Array.isArray(k.cleared) ? [...new Set(k.cleared)].filter(id => gameOf(id)) : [], games: k.games && typeof k.games === 'object' ? k.games : {}, tint: [0, 1, 2].includes(k.tint) ? k.tint : null, out: !!k.out }
+const restoreFollow = k => k && typeof k === 'object' ? Object.fromEntries(Object.entries(k).filter(([level, id]) => level !== 'simmaren' && typeof id === 'string')) : {}
+function freshParkour() {
+  return { begun: false, out: false, best: null, run: null, done: false }
+}
+function restoreParkour(k) {
+  if (!k || typeof k !== 'object') return freshParkour()
+  const best = Number.isFinite(k.best) && k.best > 0 ? k.best : null
+  const r = k.run
+  const run = r?.version === 1 && Number.isSafeInteger(r.checkpoint) && r.checkpoint > 0 && Number.isFinite(r.elapsed) && r.elapsed > 0
+    ? { version: 1, checkpoint: r.checkpoint, elapsed: r.elapsed, misses: Number.isSafeInteger(r.misses) && r.misses > 0 ? r.misses : 0, cleared: false } : null
+  return { begun: !!k.begun, out: !!k.out, best, run, done: !!best }
 }
 
 // dt seconds at home (abed: in bed): the mails that came meanwhile

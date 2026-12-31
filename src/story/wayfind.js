@@ -8,12 +8,10 @@ import { BACK_BOARD, FORK_AT, POOL_AT, poolFloorY } from '../world/oil/oilside2.
 import { CLOTHES, GUARD, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { spotGoals } from '../world/oil/oilway.js'
-import { FLOAT, PORTALS, ROOMS, SPOTS, poolAt } from '../world/bath/bathplan.js'
 import { activitiesOf } from './activities.js'
 import { bensaAt, hasPhotos, isHome } from './bensa.js'
 import { isOpen, keysAt } from './keys.js'
 import { metThem } from './naste.js'
-import { DRAINS } from './swim.js'
 import { met } from './tipster.js'
 
 // ---------- what is followed ----------
@@ -56,25 +54,6 @@ const SIDE = {
   truckprov: () => [near(FORK_AT, 1.8, .15)],
 }
 
-// ---------- the simhall ----------
-const kinds = (kind, rooms) => SPOTS.filter(s => s.kind === kind && rooms.includes(s.room)).map(s => ({ x: s.x, z: s.z, y: ROOMS[s.room].y, r: s.r * .8 }))
-function inHall(S, a) {
-  const M = S.missions.simmaren
-  if (a.kind === 'main') {
-    if (M.step === 'byt') return kinds('locker', ['dOmk', 'hOmk'])
-    if (M.step === 'dusch') return kinds('shower', ['dDusch', 'hDusch'])
-    if (M.step === 'langder') return [near({ x: -4.4, z: -45.2 }, .6, 0)]
-    if (M.step === 'klocka') return [near(a.at, 7, 0)]
-    const d = DRAINS[Math.min(M.dives, DRAINS.length - 1)]; return [near(d, 1.2, FLOAT)]
-  }
-  const { x, z, room } = a.at, r = ROOMS[room]
-  // (the maze is the game there: the way ends inside its doors)
-  if (a.id === 'karta') return PORTALS.filter(p => p.a === room || p.b === room).map(p => { const [x0, x1, z0, z1] = p.box, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, cx = Math.min(r.box[1] - 1.2, Math.max(r.box[0] + 1.2, mx)), cz = Math.min(r.box[3] - 1.2, Math.max(r.box[2] + 1.2, mz)); return near({ x: cx, z: cz }, .6, 0) })
-  // (up the tower to where the slide begins)
-  if (a.id === 'aket') return SPOTS.filter(s => s.kind === 'slide').map(s => ({ x: s.x, z: s.z, y: s.y, r: 1.2 }))
-  return [near({ x, z }, 1.6, poolAt(x, z, room, r.y) ? null : r.y)]
-}
-
 // where the way to what is followed ends ({ goals }), or null: nowhere to go
 export function wayTo(level, S, at, site = null) {
   const a = followed(S, level, at)
@@ -82,7 +61,6 @@ export function wayTo(level, S, at, site = null) {
 }
 // goals for world/footway.js. site: the refinery's (its spots)
 export function goalsOf(level, S, a, site = null) {
-  if (level === 'simmaren') return inHall(S, a)
   if (level !== 'raffinaderi') return []
   const M = S.missions.naste, list = a.kind === 'main' ? mission(M) : SIDE[a.id]?.(M.side, a, M) ?? []
   return list.flatMap(g => g.spot ? spotGoals(site, g) : [g])

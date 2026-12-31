@@ -19,18 +19,17 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 .hud{position:fixed;inset:0;pointer-events:none}
 /* the notices: words alone on the view (their colours and shadow: placethemes.css) */
 .hud>*{position:absolute;color:var(--say);text-shadow:var(--shade)}
-.hud>:is(.prompt,.shoot,.cardkey){display:flex;align-items:center;gap:8px;padding:4px;font-size:12.5px;font-weight:500;line-height:1.35}
-.hud>:is(.prompt,.cardkey){pointer-events:auto}
-.hud>:is(.prompt,.cardkey):hover{color:var(--tint)}
-.hud>:is(.shoot,.cardkey){top:18px;right:22px}
-.hud>:is(.shoot,.cardkey) kbd{order:1}
+.hud>:is(.prompt,.shoot){display:flex;align-items:center;gap:8px;padding:4px;font-size:12.5px;font-weight:500;line-height:1.35}
+.hud>:is(.prompt){pointer-events:auto}
+.hud>:is(.prompt):hover{color:var(--tint)}
+.hud>:is(.shoot){top:18px;right:22px}
+.hud>:is(.shoot) kbd{order:1}
 .hud>.prompt{left:50%;bottom:88px;transform:translateX(-50%);gap:8px;font-size:14px;white-space:nowrap}
 /* (what is next in Dagbok, always there) */
 .todo{top:20px;left:24px;max-width:min(300px,calc(100vw - 190px));display:grid;justify-items:start;gap:9px;font-size:14px;font-weight:500;line-height:1.35;text-wrap:pretty}
 .todo button{display:flex;align-items:center;gap:8px;padding:0;color:var(--tint);text-shadow:var(--shade);text-align:left;pointer-events:auto;animation:won .7s ease-out}
 @keyframes won{from{opacity:0;translate:0 -10px}}
 @media (prefers-reduced-motion:reduce){.todo button{animation:none}}
-@media (min-width:701px){body:has(#todo:not([hidden])) .task{top:92px}}
 /* (in a van or on a bicycle: how to get out, in the place it has in the player's own car, tycoon/style.css .fpbar) */
 .hud>.prompt.ride{left:auto;right:22px;bottom:calc(48px + env(safe-area-inset-bottom));transform:none;font-size:13px}
 .hud>.prompt.ride kbd{order:1}
@@ -38,12 +37,12 @@ kbd{font:700 13px/1 Rubik,sans-serif;background:var(--gold);color:var(--gold-ink
 /* (what is said stands low, as a film's subtitles; over a note or a question it moves up) */
 .line{left:50%;bottom:132px;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100vw - 36px));display:grid;text-align:center;font-size:16px;line-height:1.35}
 .line b{font-size:12.5px;font-weight:500;color:var(--tint)}
-body:has(:is(#note,#ask):not([hidden])) .line{top:15%;bottom:auto}
-.note,.ask{left:50%;bottom:80px;transform:translateX(-50%);width:min(480px,calc(100vw - 36px));text-align:center;pointer-events:auto}
+body:has(#note:not([hidden])) .line{top:15%;bottom:auto}
+.note{left:50%;bottom:80px;transform:translateX(-50%);width:min(480px,calc(100vw - 36px));text-align:center;pointer-events:auto}
 .note{cursor:pointer;font-size:14.5px}
 /* (longer words need a darker view behind them) */
-:is(.note,.ask)::before{content:'';position:absolute;inset:-60px -160px -90px;z-index:-1;background:radial-gradient(closest-side,rgb(0 0 0 / .66),transparent);pointer-events:none}
-:is(.note,.ask) h2{font-size:18.5px;font-weight:500;line-height:1.25;margin-bottom:6px;text-wrap:balance}
+:is(.note)::before{content:'';position:absolute;inset:-60px -160px -90px;z-index:-1;background:radial-gradient(closest-side,rgb(0 0 0 / .66),transparent);pointer-events:none}
+:is(.note) h2{font-size:18.5px;font-weight:500;line-height:1.25;margin-bottom:6px;text-wrap:balance}
 .note p{text-wrap:pretty}
 .note span{display:flex;gap:9px;align-items:center;justify-content:center;margin-top:11px;font-size:12.5px;color:var(--say-soft)}
 .note:not([hidden])~.prompt,.hud:has(.note:not([hidden])) .prompt{display:none}
@@ -51,27 +50,7 @@ body:has(:is(#note,#ask):not([hidden])) .line{top:15%;bottom:auto}
 .fps{position:fixed;right:7px;bottom:calc(6px + env(safe-area-inset-bottom));font-size:10px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;opacity:.6;text-shadow:0 0 3px rgb(0 0 0 / .75),0 1px 2px rgb(0 0 0 / .6);pointer-events:none}
 .fps.over{z-index:1}
 .fps.ink{color:var(--ink);text-shadow:none}
-/* the swimming hall (swimhud.js) */
 .film{position:fixed;inset:0;pointer-events:none;opacity:0}
-.task{top:22px;left:26px;width:min(260px,calc(100vw - 52px));display:grid;gap:2px;line-height:1.35}
-.task b{font-size:14.5px;font-weight:500}
-.task span{font-size:13px;color:var(--say-soft)}
-.task em{font-style:normal;font-size:13.5px;font-weight:600;color:var(--tint);margin-top:4px;font-variant-numeric:tabular-nums}
-.task.done b:after{content:' ✓';color:var(--tint)}
-body:has(#ask:not([hidden])) #prompt{display:none}
-.ask div{display:grid;gap:4px;justify-items:center}
-.ask button{display:flex;gap:8px;align-items:center;padding:5px 8px;font-size:14.5px;text-shadow:inherit}
-.ask button:hover{color:var(--tint)}
-.hud>.card{border-radius:10px;text-shadow:none;left:50%;top:50%;transform:translate(-50%,-50%);width:min(860px,calc(100vw - 36px));max-height:calc(100vh - 36px);overflow:auto;padding:24px 28px;background:#e8f3f1;color:var(--ink);box-shadow:0 14px 40px rgb(0 0 0 / .45);pointer-events:auto;cursor:pointer}
-.hud>.card.full{background:#f6e3b0}
-.card h2{font:400 28px/1.2 'Alfa Slab One',serif}
-.card p{color:var(--mute);margin:2px 0 16px}
-.card ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px}
-.card li{display:grid;align-content:center;min-height:50px;padding:6px 10px;border:1px solid #b7cbc7;border-radius:7px;font-size:14px;line-height:1.25}
-.card li b{font-weight:500;color:var(--mute)}
-.card li span{font-size:12.5px;color:#cfe5df}
-.card li.done{background:var(--pine);border-color:var(--pine)}
-.card li.done b{color:#fff;font-weight:600}
 .meter{left:50%;top:18px;transform:translateX(-50%);min-width:170px;text-align:center}
 .meter b{display:block;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .meter i{display:block;height:3px;border-radius:2px;background:rgb(255 255 255 / .4);box-shadow:0 0 6px rgb(0 0 0 / .6);margin-top:6px;overflow:hidden}
@@ -160,7 +139,7 @@ button.mark:focus-visible i{outline:3px solid #fff;outline-offset:2px}
 .mapcard b{font:400 20px/1.2 'Alfa Slab One',serif}
 .mapcard span{font-size:14px;color:var(--mute)}
 .mapcard p{margin-top:8px}
-@media (max-width:700px){.task{top:auto;bottom:150px}.line{top:24%;bottom:auto}.post{grid-template-columns:1fr;grid-template-rows:auto 1fr}.list{border-right:0;max-height:32vh}.pc nav button{padding:0 12px}#letter,#issue{padding-top:22px}}
+@media (max-width:700px){.line{top:24%;bottom:auto}.post{grid-template-columns:1fr;grid-template-rows:auto 1fr}.list{border-right:0;max-height:32vh}.pc nav button{padding:0 12px}#letter,#issue{padding-top:22px}}
 @media (prefers-reduced-motion:reduce){.veil{transition:none}}
 
 /* Pause menu. Keep the computer map’s own palette. */
@@ -425,3 +404,15 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
   @keyframes barIn{from{transform:scaleY(0)}}
   @keyframes dimIn{from{opacity:0}}
 }
+
+/* The simhall stopwatch shares the objective's pause and loading visibility. */
+.todo:has(#race:not([hidden])){background:#071d32e8;color:#fff;padding:12px 16px;border-radius:12px;max-width:min(360px,75vw);gap:5px;text-shadow:none}
+#race{font-variant-numeric:tabular-nums;font-size:13px}
+#race>*{display:block}
+#race b{color:#71f5de}
+#race span{margin:5px 0}
+#race small{color:#c3d6e7}
+body.touching #race small{display:none}
+@media(max-height:500px){.todo:has(#race:not([hidden])){top:5px;font-size:12px;padding:6px 10px;gap:0}#race{font-size:11px}}
+#raceArrow{position:fixed;left:calc(50% - 13px);top:calc(70% - 13px);width:26px;height:26px;filter:drop-shadow(0 1px 3px #102749)}
+#raceArrow:before{content:'';display:block;width:100%;height:100%;background:#ffcf39;clip-path:polygon(50% 0,95% 100%,50% 74%,5% 100%)}

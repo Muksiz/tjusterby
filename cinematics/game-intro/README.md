@@ -67,7 +67,8 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
 - `film/memory.js` films *Tjusterby, ur minnet* in the game's data center (`src/world/datacenter/`) for Gemini's credit: from its
   misspelled village sign up over the roofs, until the sky turns out to be a ceiling. The lamps fail as GEM-1 becomes Gemini.
 - `film/emsalo.js` films the game's own cabin place on Emsalö (`src/world/cabin/`): the jetty, the moored boat and
-  Sköldvik across the strait in clear daylight. `film/home.js` films the player's own home (`src/world/home/homeworld.js`, with
+  Sköldvik across the strait at sunset, with a yacht crossing between the wooded skerries.
+  The film layers wind-streaked clouds over the cabin sky. `film/home.js` films the player's own home (`src/world/home/homeworld.js`, with
   `dogSleep: true`) at sunrise for `homeDawn`. `main.js` builds each guest world for its shot only and disposes of it
   afterwards.
 - For Eagle S, `eagleSkoldvik` in `../trailer/reels/roads.js` uses the trailer's low side view of the passing ship

@@ -661,7 +661,7 @@ addEventListener('keydown', e => {
   if (OUT && menuKey(e) && !e.repeat && !keyTyping(e, document.activeElement) && !paperOpen && !roadEd && !$('dialog[open]')) { e.preventDefault(); outsideEscape(false, menuKey(e)); return }
   if (e.key !== 'Escape' || world?.mouseEscaping || (OUT && e.repeat)) return
   if (paperOpen) closePaper()
-  else if (OUT && !followKind && !roadEd && !$('dialog[open]')) outsideEscape()
+  else if (OUT && !roadEd && !$('dialog[open]')) outsideEscape()
   else if (world?.walking) world.leaveWalk()
   else if (followKind || OUT) { world?.stopFollow(); followChip(null) }
 })

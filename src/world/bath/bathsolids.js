@@ -1,6 +1,6 @@
 // Borgå simhall from the inside: what stands in the way, and how high it is. Walls with their doorways, columns, railings,
 // stairs' sides, the big slide's tube and the furniture (bathplan.js has where they all stand), each a box or a circle from
-// its `base` to its `top`, so one jumps up on it, over it or walks under it. bathplan.js's stepBather walks among them.
+// its `base` to its `top`, so one jumps up on it, over it or walks under it. parkour.js checks them along each jump.
 // No DOM, no three.js (tests/bathjump.test.js holds the tops against the models of assets/bath/).
 import { solidGrid } from '../walk.js'
 import { archCorners } from './bathshapes.js'

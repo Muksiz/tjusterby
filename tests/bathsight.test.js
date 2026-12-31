@@ -3,7 +3,8 @@
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { POOLS, ROOMS, SPIRAL, createBather, stepBather } from '../src/world/bath/bathplan.js'
+import { POOLS, ROOMS, SPIRAL } from '../src/world/bath/bathplan.js'
+import { createBather, stepBather } from './bathwalker.js'
 import { LEVELS, areaIn, createMirrorChoice, createRects, fillRect, roomsMirrored, roomsSeen, wetAt } from '../src/world/bath/bathsight.js'
 import { createBathEnv } from '../src/world/bath/bathsolids.js'
 

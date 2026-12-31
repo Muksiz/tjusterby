@@ -1,20 +1,19 @@
 // What there is to do in each of the four levels: the main mission, the minigames and the rest. The one
 // list of it, for the level's own map in the pause menu (levelmap.js puts a mark at each) and for the journal. Everything is
-// worked out from the save, each text where the level already says it (naste.js, side.js, swim.js, swimgames.js). No DOM, no
+// worked out from the save, each text where the level already says it (naste.js, side.js). No DOM, no
 // three.js (tests/activities.test.js).
 //
 // An activity: { id, kind, title, place: the room or part it is in, text: what to do now or '', progress: '3 av 8' or '', done,
 // at: where to go next, { x, z (the level's metres), room (its id, where the level has rooms), floor (the data center's) },
 // or null: nowhere to point at }.
 //
-// All is told of from the start, but for this: the simhall's games come when its rooms open, as they can't be played before; and the data center tells only of rooms one has been in. A mark stands where one goes next, one for each activity, never at all its parts.
+// All is told of from the start, but for this: the data center tells only of rooms one has been in. A mark stands where one goes next, one for each activity, never at all its parts.
 import { CLOTHES, WAITS } from '../world/oil/oilsafety.js'
 import { HOLE, LADDER, STORE } from '../world/oil/oilstory.js'
 import { CONTROL } from '../world/oil/oilground.js'
 import { HALL } from '../world/oil/oilcult.js'
 import { DRUMS_AT, LANE, LIFT, RACE, SPEAKER } from '../world/oil/oilside.js'
 import { BACK_BOARD, FORK_AT, POOL_AT } from '../world/oil/oilside2.js'
-import { ROOMS as HALLS, SPIRAL } from '../world/bath/bathplan.js'
 import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
 import { bensaAt, hasPhotos, isHome } from './bensa.js'
 import { isOpen, keysAt } from './keys.js'
@@ -22,12 +21,10 @@ import { metThem, nasteGoal, overText } from './naste.js'
 import { sideOf } from './side.js'
 import { MISSIONS } from './state.js'
 import { met } from './tipster.js'
-import { CLOCK, DRAINS, LEDGE, LENGTHS, swimGoal } from './swim.js'
-import { CHOIR, GAMES, HATCH, HOOPS, LANE_Z, PRINTS, WRONG } from './swimgames.js'
 
 // the kinds, in the order they are listed, and what the map's key calls them ('other' is on the maps only, not in the journal)
 export const KINDS = { main: 'Uppdrag', game: 'Minispel', other: 'Mer att upptäcka' }
-const of = (n, all) => `${n} av ${all}`, spot = ({ x, z }, place) => ({ at: { x, z }, place }), middle = ([x0, x1, z0, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
+const spot = ({ x, z }, place) => ({ at: { x, z }, place }), middle = ([x0, x1, z0, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
 
 // ---------- the refinery ----------
 // (the control room, and the meeting under it, once one has seen it)
@@ -62,38 +59,12 @@ function refinery(S) {
   return out
 }
 
-// ---------- the simhall ----------
-// where one begins: in the middle of the room where nothing is said (Fel karta too, or the map would give it away)
-const GAME_AT = {
-  kapp: [-5.3, LANE_Z], hittegods: [5, 16.4], kafe: [33.6, 19.9], orgel: [-18.6, 1.6], lagom: [-37.9, 1.6], solen: [-63.4, -82], lutning: [-69, 15], trappan: [SPIRAL.x, SPIRAL.z], fyren: [71.4, -29],
-  koren: [CHOIR[0][0], CHOIR[0][2]], aket: [84, 6.7], valen: [-18, 12.6], sjon: [HATCH.x, HATCH.z], fotspar: [PRINTS[0].x, PRINTS[0].z], kanalen: [HOOPS[0].x, HOOPS[0].z], strommen: [96.6, -51.2],
-}
-const inHall = (room, [x, z] = Object.values(middle(HALLS[room].box))) => ({ at: { x, z, room }, place: HALLS[room].name })
-// (there is a locker of one's own and a shower on either side: the side one has gone in on)
-function swimAt(S, M) {
-  const seen = S.maps.seen.simmaren ?? [], e = seen.includes('hOmk') && !seen.includes('dOmk') ? 'h' : 'd'
-  if (M.step === 'byt') return { ...inHall('gang', [-28.2, 25.75]), place: 'Omklädningsrummen' }
-  if (M.step === 'dusch') return inHall(`${e}Dusch`)
-  if (M.step === 'langder') return inHall('hall', [21, -45.2])
-  if (M.step === 'klocka') return inHall('hall', [CLOCK.x - .5, CLOCK.z])
-  if (M.step === 'dyk') { const d = DRAINS[Math.min(M.dives, DRAINS.length - 1)], room = Object.keys(HALLS).find(id => { const { box: [x0, x1, z0, z1], y } = HALLS[id]; return !y && d.x > x0 && d.x < x1 && d.z > z0 && d.z < z1 }); return inHall(room, [d.x, d.z]) }
-  return { at: null, place: 'Hela simhallen' }
-}
-function simhall(S) {
-  const M = S.missions.simmaren, n = M.cleared.length, free = M.step === 'fritt'
-  const out = [{ id: 'simmaren', kind: 'main', title: MISSIONS.simmaren.title, text: swimGoal(M), progress: M.step === 'langder' ? of(M.laps, LENGTHS) : free ? of(n, GAMES.length) : '', done: n === GAMES.length, ...swimAt(S, M) }]
-  if (!free) return out
-  for (const g of GAMES) { const done = M.cleared.includes(g.id); out.push({ id: g.id, kind: 'game', title: g.name, text: g.how, progress: '', done, ...inHall(g.room, g.id === 'karta' && done ? [WRONG.x, WRONG.z] : GAME_AT[g.id]) }) }
-  out.push({ id: 'luften', kind: 'other', title: 'Simma i luften', text: 'Simma ut från kanten av den högsta bassängen', progress: '', done: false, ...inHall('hall', [LEDGE.x, LEDGE.z]) })
-  return out
-}
-
 // ---------- the data center ----------
 // no mission yet: its mazes, once one has been in them. at is where they are; its map says what it likes (dcmap.js)
 const FLOOR = ['0', '−1', '−2', '−3', '−4']
 const datacenter = S => (S.maps.seen.datacenter ?? []).filter(id => DC[id]?.maze).sort((a, b) => DC[a].plan - DC[b].plan).map(id => ({ id, kind: 'other', title: DC[id].name, text: 'Hitta igenom', progress: '', done: false, place: `Våning ${FLOOR[DC[id].plan]}`, at: { ...middle(DC[id].box), room: id, floor: DC[id].plan } }))
 
 // (nothing in the cabin on Emsalö yet)
-const LEVELS = { raffinaderi: refinery, simmaren: simhall, datacenter }
+const LEVELS = { raffinaderi: refinery, datacenter }
 // level: a place's id (places.js); S: the story (state.js)
 export const activitiesOf = (level, S) => LEVELS[level]?.(S) ?? []

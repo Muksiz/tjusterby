@@ -1,6 +1,6 @@
 // The way on foot from one place to another inside a level: over its own walker's rules, so through doors, up stairs and
 // ladders, over bridges and, if it has to, through water. What the footsteps the player asks for with T follow
-// (story/footsteps.js); each level says how one walks in it (oil/oilway.js, bath/bathway.js). No DOM, no three.js
+// (story/footsteps.js); each level says how one walks in it (oil/oilway.js). No DOM, no three.js
 // (tests/footway.test.js).
 //
 // walk: { step(a, x, z, o, spot): from a ({ x, y, z }) to (x, z), a short way off: false, or true with where one ends up in o

@@ -3,9 +3,6 @@ import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { boardOf, freshMaps, linesOf, placeNames, reachOf, restoreMaps, visit } from '../src/story/mapsheet.js'
 import { eraseAll, freshStory, restoreStory } from '../src/story/state.js'
-import { WRONG } from '../src/story/swimgames.js'
-import * as bath from '../src/world/bath/bathmap.js'
-import { ROOMS as HALLS, ROOM_IDS } from '../src/world/bath/bathplan.js'
 import * as cabin from '../src/world/cabin/cabinmap.js'
 import { ROOMS as CABIN } from '../src/world/cabin/cabinplan.js'
 import * as dc from '../src/world/datacenter/dcmap.js'
@@ -24,41 +21,16 @@ const inBox = ([x0, x1, y0, y1], [x, y]) => x >= x0 && x <= x1 && y >= y0 && y <
 describe('what has been visited', () => {
   test('is told once, kept in the save and gone with the reset', () => {
     const S = freshStory()
-    expect(visit(S.maps, 'simmaren', 'hall')).toBe(true); expect(visit(S.maps, 'simmaren', 'hall')).toBe(false); expect(visit(S.maps, 'simmaren', undefined)).toBe(false)
+    expect(visit(S.maps, 'raffinaderi', 'hall')).toBe(true); expect(visit(S.maps, 'raffinaderi', 'hall')).toBe(false); expect(visit(S.maps, 'raffinaderi', undefined)).toBe(false)
     visit(S.maps, 'emsalo', 'kok'); S.maps.looks = 3
-    expect(restoreStory(JSON.parse(JSON.stringify(S))).maps).toEqual({ seen: { simmaren: ['hall'], emsalo: ['kok'] }, looks: 3 })
+    expect(restoreStory(JSON.parse(JSON.stringify(S))).maps).toEqual({ seen: { raffinaderi: ['hall'], emsalo: ['kok'] }, looks: 3 })
     const kept = new Map([['tjusterby-story', '1'], ['tjusterby-story-dev', '2'], ['other', '3']])
     eraseAll({ get length() { return kept.size }, key: i => [...kept.keys()][i], removeItem: k => kept.delete(k) })
     expect([...kept.keys()]).toEqual(['other'])
   })
   test('a broken or missing one is a new one', () => {
-    for (const k of [undefined, null, 4, { looks: -1 }, { seen: { simmaren: 'hall' }, looks: 'x' }]) expect(restoreMaps(k)).toEqual(freshMaps())
-    expect(restoreMaps({ seen: { simmaren: ['hall', 'hall', 7] } }).seen.simmaren).toEqual(['hall'])
-  })
-})
-
-describe('the simhall', () => {
-  const st = id => { const { box: [a, b, c, d], y } = HALLS[id]; return { room: id, x: (a + b) / 2, z: (c + d) / 2, y } }
-  test('only visited rooms are on it, and the dot is in the one the player is in', () => {
-    expect(ids(bath.sheet({ seen: [], st: st('aula') }))).toEqual([])
-    for (const id of ROOM_IDS) {
-      const s = bath.sheet({ seen: ['hall', id], st: st(id), cleared: ['karta'] })
-      expect(ids(s).sort()).toEqual([...new Set(['hall', id])].sort()); expect(hereOf(s)).toEqual([id])
-      expect(inBox(reachOf({ areas: s.areas.filter(a => a.here) }), s.dot)).toBe(true)
-    }
-  })
-  test('no room lies over another, though the entrance floor is over the pools', () => {
-    const boxes = bath.sheet({ seen: ROOM_IDS, st: st('hall') }).areas.map(a => reachOf({ areas: [a] }))
-    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a[0] < b[1] - .01 && a[1] > b[0] + .01 && a[2] < b[3] - .01 && a[3] > b[2] + .01).toBe(false)
-  })
-  test('it does not give the game about the wrong maps away before it is won', () => {
-    const at = { room: 'labyrint', x: WRONG.x, z: WRONG.z, y: 0 }, s = bath.sheet({ seen: ['labyrint'], st: at }), won = bath.sheet({ seen: ['labyrint'], st: at, cleared: ['karta'] })
-    expect(s.dot).toBe(null); expect(hereOf(s)).toEqual(['labyrint']); expect(s.areas[0].shapes).toHaveLength(1)
-    expect(won.dot).toEqual([WRONG.x, WRONG.z]); expect(won.areas[0].shapes.length).toBeGreaterThan(20)
-  })
-  test('room 34 is on no map', () => {
-    const lost = { ...st('labyrint'), lost: true }
-    expect(bath.where(lost)).toBe(null); expect(bath.sheet({ seen: ['labyrint'], st: lost, cleared: ['karta'] }).dot).toBe(null)
+    for (const k of [undefined, null, 4, { looks: -1 }, { seen: { raffinaderi: 'hall' }, looks: 'x' }]) expect(restoreMaps(k)).toEqual(freshMaps())
+    expect(restoreMaps({ seen: { raffinaderi: ['hall', 'hall', 7] } }).seen.raffinaderi).toEqual(['hall'])
   })
 })
 

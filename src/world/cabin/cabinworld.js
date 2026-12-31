@@ -53,7 +53,7 @@ const FAR = 3900
 // how far from a room its small things are still drawn, by quality
 const SMALL = { high: 11, low: 5 }
 
-export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, surroundings = null, car = CARS[0], onExit, onState, onSound }) {
+export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, surroundings = null, skerries, car = CARS[0], onExit, onState, onSound }) {
   const low = quality === 'low', breath = () => new Promise(r => setTimeout(r))
   // (a generator run in slices, so the page lives on behind the veil)
   const spread = async g => { let s, t = performance.now(); do { s = g.next(); if (performance.now() - t > 40) { await breath(); t = performance.now() } } while (!s.done); return s.value }
@@ -115,7 +115,7 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
 
   progress('Krattar löv…'); await breath()
   const out = new THREE.Group(); out.name = 'outside'; scene.add(out)
-  const vista = createVista(surroundings), land = await spread(landGrid(vista, low)), air = createDaylight({ above: S.uniforms.skyAbove, below: S.uniforms.skyBelow, haze: tint, time, clear }), { u } = air
+  const vista = createVista(surroundings, skerries), land = await spread(landGrid(vista, low)), air = createDaylight({ above: S.uniforms.skyAbove, below: S.uniforms.skyBelow, haze: tint, time, clear }), { u } = air
   const grass = buildGrass(S, low, reduce, time); await breath()
   out.add(await spread(groundSteps(S, land)), grass, buildSea(air, land)); await breath()
   progress('Tittar ut över fjärden…'); await breath()

@@ -24,6 +24,9 @@ in [optimisations_tricks.md](optimisations_tricks.md).
   face index along with the completed picture. Otherwise the next full capture can start in the middle and run past
   the last cube camera (`bathworld.js`, `look`).
 
+- **Shared controls can still refer to a removed overlay.** When removing a HUD element, check its callers in the
+  shared key and pointer lock handlers too. A missing swimming pass once broke Esc in every first-person place.
+
 ## Things nobody lets go of
 
 - **Whatever is started has an end.** Listeners, timers, `requestAnimationFrame`, oscillators and `ResizeObserver`s: return
@@ -37,6 +40,10 @@ in [optimisations_tricks.md](optimisations_tricks.md).
   goes on by itself.
 - **The GPU's memory is not garbage collected.** See "Give back what the GPU holds" in optimisations_tricks.md. A place left for good goes
   through `emptyScene` or `freeSteps` (`unload.js`).
+
+- **Instance colours before compilation.** The place switch compiles materials before the first update. Allocate
+  instance colours with the mesh, even when its count starts at zero. Waiting for the first frame left all
+  the simhall platforms white even though their colour buffer held the right values (`pontoons.js`).
 
 ## Numbers
 
