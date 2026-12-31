@@ -148,7 +148,7 @@ if (CITY) {
   const at = (id, u, v, a, w, d) => { const s = SIGHTS.find(s => s.id === id), [x, z] = xz(u, v); Object.assign(s, { x, z, a }, w && { w, d }) }
   at('staty', -22.5, 26.1, EAST)
   at('runeberg', CITY === 'a' ? -23 : -21.6, 63.6, EAST)
-  Object.assign(SIGHTS.find(s => s.id === 'konst'), { x: 1712.5, z: 412.5, a: A0 - Math.PI / 2 - .12 })
+  Object.assign(SIGHTS.find(s => s.id === 'konst'), { x: 1712.5, z: 412.5, a: A0 - Math.PI / 2 - .12, w: 27, d: 19 }) // (room for the spruces' crowns by its black hall)
   if (CITY === 'b') {
     at('holm', -12.5, -16.9, WEST, 7.4, 4.4)
     at('sparre', 5.2, -12.6, WEST, 11.6, 8.6)
@@ -162,8 +162,12 @@ if (CITY) {
   add('lukio', 'Linnankosken lukio', 'Finskspråkigt gymnasium.', -23, 43, EAST, 11.4, 8)
   add('sportplan', 'Centralidrottsplanen', 'Åtta banor', 50, 37, SOUTH, 14.6, 23.4)
   add('bollplan', 'Bollplanen', 'Grus.', 49.5, 65, SOUTH, 10, 14)
-  add('gluckauf', 'Glückauf', 'Skonare från 1913, numera restaurang.', -38.2, 11, EAST, 13, 3.4)
-  add('msruneberg', 'M/S J.L. Runeberg', 'Går till Helsingfors om somrarna', -37.6, 33, EAST, 17, 4)
+  add('rosteribaten', 'Rosteribåten', 'Kaffe på däck', -38.2, 11.5, EAST, 13, 3.4)
+  add('gluckauf', 'Glückauf', 'Skonare från 1913, numera restaurang.', -37.6, 33, EAST, 17, 3.9)
+  // (downstream of Alexandersgatan's bridge, at a quay of her own: cityscene.js)
+  add('msruneberg', 'M/S J.L. Runeberg', 'Går till Helsingfors om somrarna', -36.3, 69, EAST, 17, 4)
+  // (the ships lie on the water, not on the river's bed: places.js)
+  for (const s of SIGHTS.slice(-3)) s.afloat = true
   addXZ('kapell', 'Näsebackens kapell', '', 1654.6, 345.4, .45, 5, 7.5)
   if (CITY === 'b') {
     addXZ('kraftverk', 'Kraftverket i Johannisberg', 'Värmer halva stan.', 1590, 262, .55, 15, 11)
@@ -175,6 +179,8 @@ if (CITY) {
     for (const [id, b] of LOTS) SIGHTS.push({ id, name: b.sign ? signName(b.sign) : { ind: 'Industrihall', skola: 'Skola', kontor: 'Kontor', parkering: 'Simhallens parkering' }[b.type], tip: b.sign ? SHOP_TIPS[b.sign] ?? '' : b.type === 'ind' ? 'Något tillverkas här.' : '', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d, by: b.by })
     addXZ('haikkogard', 'Haikko gård', 'Kejsare har sovit här.', 1473.5, 909, -Math.PI / 2 - .06, 17, 11)
     addXZ('haikkospa', 'Haikko spa', '', 1480.5, 929, -Math.PI / 2 - .06, 21, 9.4)
+    // (on ground of its own, level: the slope down to the sea falls 4 across it)
+    Object.assign(SIGHTS.at(-1), { level: 2.5, plot: [-12, 12, -6.5, 8.5] })
     addXZ('tolkisbruk', 'Tolkis bruk', 'Sågen har gått sedan 1898', 1178, 1153, 1.05, 27, 19)
     addXZ('vbcentrum', 'Vårberga centrum', 'Allt man behöver', 1988.7, 428, NORTH, 21, 16.5)
     addXZ('vbskola', 'Vårberga skola', '', 2007, 446, A0 + Math.PI / 2, 13, 9)
@@ -270,7 +276,7 @@ export const KUNGS_SHOPS = CITY !== 'b' ? [] : [
   { id: 'kp2', sign: 'BEGAGNAT & BRA', x: 1331.6, z: 352, a: .13, w: 18, d: 14.5, col: 0xb5382d },
   { id: 'kp3', sign: 'BILPALATSET', x: 1350, z: 350.4, a: .1, w: 14, d: 13.4, col: 0x2f63a6 },
   { id: 'kp4', sign: 'SKRUV-VERNER', x: 1375.6, z: 315.6, a: Math.PI / 4, w: 16, d: 13.4, col: 0xa8322a },
-  { id: 'kp6', sign: 'BRANDSTATIONEN', x: 1383.6, z: 366.4, a: Math.PI - .5, w: 14, d: 11.6, type: 'ind', col: 0xb5382d, wall: 0x9c4a38 },
+  { id: 'kp6', sign: 'BRANDSTATIONEN', x: 1383.6, z: 366.4, a: Math.PI - .5, w: 14, d: 11.6, type: 'brand', col: 0xb5382d },
 ]
 // the bus station's lot, across the landsväg from Lundi and the square, its front to it, with a way in at its south end and one
 // out at its north (cityaprons.js)

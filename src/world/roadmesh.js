@@ -1304,10 +1304,17 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       for (const sid of redo) putSeg(sid)
     },
     // a street's meshes (to hide or sink): its segments'
+    // (and the junctions where they meet only each other: nodesOf, the streets given as a set)
+    nodesOf(streets) {
+      const ids = new Set()
+      for (const sid of segMeshes.keys()) if (streets.has(streetOf(sid))) { const s = N().segs[sid]; if (s) { ids.add(s.a); ids.add(s.b) } }
+      return [...ids].filter(n => segsAt(N(), n).every(s => streets.has(streetOf(s.id))) && nodeMeshes.get(n))
+    },
     meshesOf(street) { return [...segMeshes.entries()].filter(([sid]) => streetOf(sid) === street).map(([, g]) => g) },
     setVisible(street, on) {
       if (on) hidden.delete(street); else hidden.add(street)
       for (const g of this.meshesOf(street)) { g.visible = !!on; lay('s' + g.userData.seg, g, !!on) }
+      for (const n of this.nodesOf(new Set([...hidden, street]))) { const g = nodeMeshes.get(n), show = !!on || !segsAt(N(), n).every(s => hidden.has(streetOf(s.id))); if (g.visible !== show) { g.visible = show; lay('n' + n, g, show) } }
       for (const m of ringFills.get(street) ?? []) m.visible = !on
     },
     segGroup: sid => segMeshes.get(sid),

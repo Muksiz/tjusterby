@@ -8,19 +8,20 @@ import { rng, clamp, smooth, lerp, dLine } from './geo.js'
 import { asphaltLook } from './roadsurface.js'
 import { wornAsphalt } from './roadmesh.js'
 import { TYPES } from './roadgraph.js'
+import { airport } from './airportsite.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
-import { part, merge, box, cyl, cone, gable, MAT, mesh, instanced, signMesh, signTexture, twoSided, lotMesh, asphaltLot } from './kit.js'
-import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
+import { part, merge, box, cyl, MAT, mesh, instanced, signMesh, twoSided, lotMesh, asphaltLot } from './kit.js'
+import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, KREP_LOT, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { HALL_TURN } from './bathentry.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { pitLayout } from './fleet.js'
-import { airliner } from '../assets/vehicles/airliner.js'
 import { carParts, STAFF_COLORS } from '../assets/vehicles/car.js'
 
 import { ledMat2, dataCentre } from '../assets/buildings/dataCentre.js'
-import { runwayTexture } from '../assets/buildings/runway.js'
-import { slab, glass, towerModel } from '../assets/buildings/tower.js'
+import { hayHq, towerModel } from '../assets/buildings/tower.js'
+import { biltemaShed, haxShop, snigelStation } from '../assets/buildings/bigsheds.js'
+import { festival } from '../assets/buildings/festival.js'
 import { snigelLogo } from '../assets/buildings/snigelLogo.js'
 import { benkku } from '../assets/buildings/benkku.js'
 import { gupiMast } from '../assets/buildings/gupiMast.js'
@@ -31,7 +32,11 @@ import { swimHall } from '../assets/buildings/swimHall.js'
 import { busStop } from '../assets/buildings/busStop.js'
 import { busTerminal, busCanopy, busBikeShelter } from '../assets/buildings/busStation.js'
 import { crane } from '../assets/machines/crane.js'
-import { excavatorStatic, excavatorLoader } from '../assets/vehicles/excavator.js'
+import { stenkrossTo } from '../assets/machines/stenkross.js'
+import { dam, dieselPump, fenceParts, garage, gupiStudio, pipeStack, siteOffice, toolStore } from '../assets/buildings/works.js'
+import { stationHouse } from '../assets/buildings/railstation.js'
+import { heapGeo } from '../assets/nature/heap.js'
+import { digPose, excavatorStatic, excavatorLoader } from '../assets/vehicles/excavator.js'
 import { headlights } from '../assets/vehicles/lights.js'
 import { person } from '../assets/people/person.js'
 import { policeVan, blueLights } from '../assets/vehicles/police.js'
@@ -55,111 +60,6 @@ function updateRisers(list, dt) {
   }
 }
 
-// the excavators at the airport's earthworks, in runway coordinates (x along it, z across: the runway ±11 and its lights
-// at ±11.5, the taxiway and apron north of it, -z): [x, z, turned, pose]
-export const AIR_DIGGERS = [[-60, 21, .6, [-.3, 1.4, .6, .4]], [10, 22, 2.2, [.5, 1.1, 1.6, -.8]], [70, -30, -1, [.1, 1.9, 1.2, 0]]]
-function airport(L) {
-  const g = new THREE.Group()
-  const len = AIR.len, y0 = L.airH
-  g.position.set(AIR.x, y0, AIR.y)
-  g.rotation.y = -AIR.a * Math.PI / 180
-  const flat = (w, d, mat, x, z, y = .1) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat)
-    m.position.set(x, y, z); m.receiveShadow = true
-    return m
-  }
-  // (the runway, the taxiways and the apron drawn over everything laid on the ground under them: the dump trucks' haul
-  // roads and digs, infra.js dirtWorks at -2 and -3, gone anyway once the terminal stands)
-  const concrete = standardMat({ color: 0xb9bab4, roughness: .9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
-  const asphalt = standardMat({ color: 0x55595c, roughness: .9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
-  const dirt = flat(len + 40, 112, standardMat({ color: 0x9c7b52, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), 0, -28, .05)
-  const runwayMat = standardMat({ map: runwayTexture(), roughness: .85, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })
-  const runway = flat(len, 22, runwayMat, 0, 0, .16)
-  const done = new THREE.Group()
-  const lawn = flat(len + 24, 104, standardMat({ color: 0x9ec46e, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), 0, -28, .06)
-  const apron = new THREE.Group()
-  apron.add(flat(150, 8, asphalt, -15, -24, .14), flat(8, 24, asphalt, -88, -12, .14), flat(8, 24, asphalt, 50, -12, .14))
-  apron.add(flat(110, 18, concrete, 0, -40, .15))
-  done.add(lawn, apron)
-  // terminal
-  const term = new THREE.Group()
-  term.add(mesh(merge([
-    part(box(92, 2, 16), 0x76797b, { y: 0 }),
-    part(box(92, 7, 15), 0xeef1f3, { y: 2, z: -.5 }),
-    part(box(94, .8, 17.6), 0xdfe3e6, { y: 9 }),
-    part(box(92.2, 1, 15.2), 0x2f6fb3, { y: 7.6, z: -.5 }),
-    part(box(8, 10, 8), 0xeef1f3, { x: -50, y: 0, z: -2 }),
-    part(cyl(.6, .6, 5, 6), 0x9aa0a3, { x: -12, y: 0, z: 9.5 }), part(box(4, 3, 8), 0xdfe3e6, { x: -12, y: 4, z: 12 }),
-    part(cyl(.6, .6, 5, 6), 0x9aa0a3, { x: 16, y: 0, z: 9.5 }), part(box(4, 3, 8), 0xdfe3e6, { x: 16, y: 4, z: 12 }),
-  ])))
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(88, 4.6, .3).translate(0, 2.3, 0), MAT.glass)
-  glass.position.set(0, 2.4, 7.1)
-  term.add(glass)
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(56, 3.2), standardMat({ map: signTexture('HELSINGFORS–TJUSTERBY FLYGPLATS', { w: 1024, h: 64, bg: '#2f6fb3', fg: '#fff', font: '700 40px Rubik, sans-serif' }) }))
-  sign.position.set(0, 8.1, 7.42)
-  term.add(sign)
-  term.position.set(2, 0, -58)
-  done.add(term)
-  // tower and hangar
-  const tower = mesh(merge([
-    part(cyl(1.8, 2.4, 24, 12), 0xe6e9eb), part(cyl(4.4, 3.4, 1.4, 12), 0xdfe3e6, { y: 24 }),
-    part(cyl(4.2, 4.2, 3.6, 12), 0x5aa9d6, { y: 25.4 }), part(cyl(4.8, 4.6, 1, 12), 0xdfe3e6, { y: 29 }),
-    part(cyl(.15, .15, 4, 4), 0x555555, { y: 30 }),
-  ]))
-  tower.position.set(58, 0, -64)
-  done.add(tower)
-  const hangar = mesh(merge([
-    part(new THREE.CylinderGeometry(11, 11, 30, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), 0xb8c0c5, { y: 0 }),
-    part(box(22, 10.5, .4), 0x8a949b, { z: 15 }),
-  ]))
-  hangar.position.set(-78, 0, -62); hangar.rotation.y = Math.PI / 2
-  done.add(hangar)
-  // parked planes at the gates
-  // (standing on their wheels; their navigation lights on, nothing flashing: airliner.js)
-  const parked = new THREE.Group()
-  for (const [x, z] of [[-14, -38], [18, -38]]) {
-    const p = airliner({ parked: true }); p.position.set(x, 0, z); p.rotation.y = Math.PI / 2; p.scale.setScalar(.85)
-    parked.add(p)
-  }
-  done.add(parked)
-  // runway edge lights and windsock
-  const lights = []
-  for (let u = -len / 2; u <= len / 2; u += 8) for (const v of [-11.5, 11.5]) lights.push({ x: u, y: .1, z: v })
-  const lightMesh = instanced(box(.5, .4, .5), MAT.lamp, lights, { shadow: false })
-  done.add(lightMesh)
-  const sock = mesh(merge([part(cyl(.15, .15, 7, 5), 0xdddddd), part(cone(.8, 4, 8).rotateZ(-Math.PI / 2), 0xff7a2a, { y: 6.5, x: 0 })]))
-  sock.position.set(60, 0, 18)
-  done.add(sock)
-  // construction kit
-  const build = new THREE.Group()
-  build.add(dirt)
-  const cranes = []
-  for (const [x, z] of [[30, -44], [-40, -66]]) {
-    const c = crane(); c.position.set(x, 0, z); build.add(c); cranes.push(c)
-  }
-  // (each posed once, digging, reaching or with its bucket up, and baked: excavator.js excavatorStatic)
-  // (south of where the runway goes, clear of it and its edge lights, and east of the apron: AIR_DIGGERS)
-  for (const [x, z, a, p] of AIR_DIGGERS) { const e = excavatorStatic(...p); e.position.set(x, 0, z); e.rotation.y = a; e.scale.setScalar(BIG_SIZE); build.add(e) }
-  g.add(build, runway, done)
-  return {
-    group: g, runway, done, build, term, cranes, sock,
-    // the airport is built in stages; x runs from 0 (nothing) to 5 (open): 1 the earthworks, 2 the runway,
-    // 3 the terminal, 4 the tower and hangar, 5 the first flight (lawn, parked planes, windsock, no more cranes)
-    setLevel(x) {
-      g.visible = x > 0
-      build.visible = x > 0 && x < 5
-      const k = clamp(x - 1, 0, 1)
-      runway.visible = k > 0; runway.scale.x = Math.max(.001, k); runway.position.x = -len / 2 * (1 - k)
-      lightMesh.visible = x >= 2
-      apron.visible = x >= 2.4
-      term.visible = x > 2; term.scale.y = Math.max(.001, smooth(0, 1, x - 2))
-      tower.visible = hangar.visible = x > 3; tower.scale.y = hangar.scale.y = Math.max(.001, smooth(0, 1, x - 3))
-      lawn.visible = parked.visible = sock.visible = x >= 5
-    },
-    // stage 0: nothing, 1: building (p: 0…1 of the whole thing), 2: open
-    setStage(stage, p = 1) { this.setLevel(stage === 0 ? 0 : stage === 2 ? 5 : 5 * p) },
-  }
-}
 // ---------- stations on Östbanan (Tjusterby C, Borgå) ----------
 export function station(L, rail, site, name, wall) {
   // nearest point on the rail line
@@ -179,13 +79,6 @@ export function station(L, rail, site, name, wall) {
     // footbridge
     part(box(3, .6, 22), 0x9aa0a3, { x: 22, y: 8.4 }), part(box(3.2, 1.2, .2), 0x9aa0a3, { x: 22, y: 9, z: 11 }),
     part(box(3, 9, 3), 0xbdb8ac, { x: 22, y: 0, z: 9.8 }), part(box(3, 9, 3), 0xbdb8ac, { x: 22, y: 0, z: -9.8 }),
-    // station building on the south side
-    part(box(16, 5.5, 8), wall, { y: 0, z: 13.5 }),
-    part(box(.5, 5.5, 8.2), 0xfbf8ef, { x: -8, y: 0, z: 13.5 }), part(box(.5, 5.5, 8.2), 0xfbf8ef, { x: 8, y: 0, z: 13.5 }),
-    part(gable(16, 8, 3.6, .8), 0x7a2f2a, { y: 5.5, z: 13.5 }),
-    part(box(3, 3, 3), wall, { y: 8, z: 13.5 }), part(cone(2.4, 3.2, 4), 0x7a2f2a, { y: 11, z: 13.5, ry: Math.PI / 4 }),
-    ...[-5, -1.8, 1.8, 5].map(x => part(box(1.4, 2.2, .2), 0x3b4a55, { x, y: 1.6, z: 9.4 })),
-    part(box(2, 3, .2), 0x6a5040, { x: 0, y: 0, z: 17.6 }),
   ]
   // The straight platforms overhang the sloping rail bank. Carry each end,
   // both stair towers and the station house down to the local terrain.
@@ -202,15 +95,15 @@ export function station(L, rail, site, name, wall) {
     for (let x = -26; x <= 26; x += 4) base(x, side * 5.7, 4, 2.8)
     base(22, side * 9.8, 2.95, 2.95)
   }
-  base(0, 13.5, 16.4, 8.1)
+  base(0, 13.5, 16.4, 8.4)
   g.add(mesh(merge(parts)))
-  const clock = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), standardMat({ map: signTexture('🕓', { w: 64, h: 64, bg: '#fff', font: '48px sans-serif' }) }))
-  clock.position.set(0, 9.6, 11.95)
+  // (the house, on the side of the line the site is on)
+  const low = v => g.position.y - L.height(p.x + sn * v, p.z + c * v), house = stationHouse(wall, Math.max(0, low(low(20) > 1.5 ? 24 : 20))); house.position.z = 13.5; g.add(house)
   const s1 = signMesh(name, 10, 1.6, { w: 512, h: 80, bg: '#1d5fa8', fg: '#fff', font: '700 52px Rubik, sans-serif', double: true })
-  s1.position.set(0, 7, 9.35)
+  s1.position.set(-5, 5.3, 9.3)
   const s2 = s1.clone(); s2.position.set(-14, 3.2, -6.2)
   const s3 = s1.clone(); s3.position.set(-14, 3.2, 6.2)
-  g.add(clock, s1, s2, s3)
+  g.add(s1, s2, s3)
   return { group: g, s }
 }
 
@@ -295,7 +188,7 @@ function staffCars(L, spots, [toW, at], seed) {
   }))
 }
 function depot(L) {
-  const g = new THREE.Group(), D = DEPOT_LOT, [x0, x1, z0, z1] = D.slab, ASPH = 0x55595b, LINE = 0xeeeeee
+  const g = new THREE.Group(), D = DEPOT_LOT, [x0, x1, z0, z1] = D.slab, ASPH = 0x6d6e70, LINE = 0xeeeeee
   const bx = (D.x[0] + D.x[1]) / 2, bl = D.x[1] - D.x[0]
   // an arrow painted on the asphalt at (x, z), pointing along a (rotation.y)
   const arrow = (x, z, a) => {
@@ -303,46 +196,39 @@ function depot(L) {
     return [part(box(2.8, .05, .4), LINE, { x, y: .21, z, ry: a }),
       ...[a + 2.4, a - 2.4].map(b => part(box(1.4, .05, .4), LINE, { x: tx + Math.cos(b) * .6, y: .21, z: tz - Math.sin(b) * .6, ry: b }))]
   }
+  // the lot (on its pad, level with the shed) and the forecourt in front of the doors, laid on the ground as it is (the way
+  // down to the road: cityaprons.js)
   g.add(mesh(merge([
-    part(box(26, 8, 15), 0x2f6fb3), part(gable(26, 15, 2.4, .4), 0x5d6468, { y: 8 }),
-    ...[-8, 0, 8].map(x => part(box(6, 5.6, .2), 0x9aa3a8, { x, y: 0, z: 7.55 })),
-    // the lot (on its pad, level with the shed), the forecourt in front of the doors and the driveway down to the road:
-    // the lot flat on its pad, the rest laid on the ground as it is, up to the roads' edges and level with them there
-    drape(L, D.slab, ASPH, .5, .2, undefined, null, true),
-    drape(L, [-13, x0 + .5, 7.4, 19], ASPH, .5),
-    drape(L, [D.rear - 3.5, D.out + 3.5, z1 - .5, z1 + 9], ASPH),
+    drape(L, D.slab, ASPH, .5, .2, undefined, null, true), drape(L, [-13, x0 + .5, 7.4, 19], ASPH, .5),
     // the bays: lines between them, and a stop line at each end
     ...Array.from({ length: D.bays + 1 }, (_, k) => part(box(bl, .05, .2), LINE, { x: bx, y: .21, z: D.z0 + D.w / 2 - k * D.w })),
     ...D.x.map(x => part(box(.2, .05, D.bays * D.w), LINE, { x, y: .21, z: D.z0 + D.w / 2 - D.bays * D.w / 2 })),
     // one way round: up the rear aisle, out along the front one and back along the south
     ...arrow(D.rear, 12, Math.PI / 2), ...arrow(D.rear, -14, Math.PI / 2), ...arrow(D.front, -14, -Math.PI / 2), ...arrow(D.front, 12, -Math.PI / 2), ...arrow(28, D.south, Math.PI),
-    // the diesel pump by the way out, and the lamp posts
-    part(box(1.4, .3, 3), 0x9aa3a8, { x: D.front + 2.6, y: .2, z: 16 }), part(box(.9, 2.2, 1.4), 0xe4b45c, { x: D.front + 2.6, y: .5, z: 16 }),
+    // the lamp posts
     ...[[x0 + .6, z0 + .6], [x1 - .6, z0 + .6], [x1 - .6, z1 - .6], [x0 + .6, -2]].flatMap(([x, z]) => [part(box(.3, 7, .3), 0x777777, { x, z }), part(box(1.4, .3, .5), 0x777777, { x, y: 7, z })]),
-  ])))
-  const sign = signMesh('KULLO ÅKERI', 12, 2, { w: 512, h: 80, bg: '#fff', fg: '#2f6fb3', font: '800 56px Rubik, sans-serif' })
-  sign.position.set(0, 9.2, 7.65)
-  g.add(sign)
+  ]), MAT.lot))
+  // the garage, and the diesel pump by the way out
+  const pump = dieselPump(); pump.position.set(D.front + 2.6, .2, 15); g.add(garage(), pump)
   // (the workers' cars, on the apron in front of the doors, along its far edge, nosed in towards the building)
   g.add(staffCars(L, [-11.2, -8.6, -6, -3.4].map(x => [x, 16.6, Math.PI / 2]), [depotAt, SITES.depot], 11))
   return g
 }
 
 // A loader's arm at work (an excavator: excavator.js excavatorLoader, ld): between its heap (toHeap: from the loader, in its parent's
-// frame) and the bed of the truck it fills. load: { obj, f, snow }, f running 0 to 1 through one bucketful (swing over to .3,
+// frame; r round, h high) and the bed of the truck it fills. load: { obj, f, snow }, f running 0 to 1 through one bucketful (swing over to .3,
 // tip .3 to .55, swing back to .85, dig), or null (waiting by the heap). Returns update(dt, load, emit, calm)
-export function loaderArm(ld, toHeap) {
+export function loaderArm(ld, toHeap, r, h) {
   // the loader's two poses: at the heap (its near side, a little up it) and over a truck's bed; f runs through one
   // bucketful while a truck is loaded (vehicles.js LOADING): swing over (to .3), tip (.3 to .55), swing back (to .85), dig
-  const heapD = Math.hypot(...toHeap)
-  // (its reach as the old loader's, made for one at size 1: scaled with it)
-  const scl = ld.scale
-  const heapPose = { yaw: Math.atan2(-toHeap[1], toHeap[0]), d: heapD - 3.4 * scl - ld.pivot.x, h: -.9 * scl }
-  const cur = { yaw: heapPose.yaw, d: heapPose.d, h: heapPose.h + 1.5 * scl, curl: .3 }
+  // (at the heap only the bucket goes in: excavator.js digPose; between two bucketfuls it is held over it)
+  const scl = ld.scale, dig = digPose({ D: Math.hypot(...toHeap), r, h }, scl), OVER = 1.5 * scl
+  const heapPose = { yaw: Math.atan2(-toHeap[1], toHeap[0]), d: dig.d, h: dig.h }
+  const cur = { yaw: heapPose.yaw, d: heapPose.d, h: heapPose.h + OVER, curl: .3 }
   const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _box = new THREE.Box3()
   let tipped = false
   return (dt, load, emit, calm) => {
-    let want = { ...heapPose, h: heapPose.h + 1.6 * scl, curl: .3 }, lump = true
+    let want = { ...heapPose, h: heapPose.h + OVER, curl: .3 }, lump = true
     if (load) {
       // the bed, in the loader's frame
       _box.setFromObject(load.obj.userData.load).getCenter(_v); ld.g.updateWorldMatrix(true, false); ld.g.worldToLocal(_v)
@@ -351,8 +237,9 @@ export function loaderArm(ld, toHeap) {
       const mix = (A, B, k) => ({ yaw: A.yaw + Math.atan2(Math.sin(B.yaw - A.yaw), Math.cos(B.yaw - A.yaw)) * k, d: lerp(A.d, B.d, k), h: lerp(A.h, B.h, k) })
       if (f < .3) want = { ...mix(want, over, sm(.02, .3)), curl: .3 }
       else if (f < .55) { want = { ...over, curl: .3 - 1.9 * Math.sin(Math.PI * sm(.3, .55)) }; lump = f < .4 }
-      else if (f < .85) { want = { ...mix(over, heapPose, sm(.55, .85)), curl: .2 }; lump = false }
-      else { want = { ...heapPose, h: heapPose.h + Math.sin(Math.PI * sm(.85, 1)) * -.4 * scl, curl: .2 + sm(.88, 1) * .3 }; lump = f > .95 }
+      else if (f < .85) { want = { ...mix(over, { ...heapPose, h: heapPose.h + OVER }, sm(.55, .83)), curl: lerp(.2, dig.curl, sm(.6, .83)) }; lump = false }
+      // (down, the teeth into it, curled up full and lifted out)
+      else { want = { ...heapPose, h: heapPose.h + OVER * (1 - sm(.85, .9) + sm(.92, 1)), curl: lerp(dig.curl, .3, sm(.91, .97)) }; lump = f > .95 }
       if (f >= .38 && f < .55 && !tipped) { tipped = true; if (!calm) { ld.lip(_w); emit.burst(_w.x, _w.y - 1, _w.z, 12, { color: load.snow ? 0xf4f8fc : 0x9a8a6a, size: 1.4, grow: 3, life: 1, rise: 2, speed: 4, alpha: .8 }) } }
       if (f > .6) tipped = false
     }
@@ -367,7 +254,7 @@ export function loaderArm(ld, toHeap) {
 // A stop of the dump trucks' winter round (fleet.js routes.stops, vehicles.js roam's nextStop), beside the patch at the
 // end of its spur (drawn by infra.js dirtWorks), on the side of it with dry land off the road:
 // - a snow pile ('pile'): the towns' ploughed snow in a heap, and a loader that fills the trucks from it (winter only)
-// - a gravel pit ('pit'): heaps of gravel, a screen on legs over one, and a loader that fills the trucks
+// - a gravel pit ('pit'): heaps of gravel and a loader that fills the trucks
 // - the snow tip ('snow'): a quay (laituri) the trucks back onto to tip the snow into the river
 // update(dt, loads): loads, vehicles.dumpers.stopLoads(), the trucks being loaded at stops ({ obj, f, at })
 function stopSite(L, id, sp, e) {
@@ -378,20 +265,15 @@ function stopSite(L, id, sp, e) {
   const hx = heap[0] - c[0], hz = heap[1] - c[1]
   // (each heap on the ground under it, in the loader's frame)
   const rel = q => ({ x: q.x - c[0], y: L.height(q.x, q.z) - g.position.y - .1, z: q.z - c[1] })
-  let arm = null
+  let arm = null, heapH = null
   if (kind === 'pile' || kind === 'pit') {
     const P = lay.parts.slice(1).map(q => ({ ...q, ...rel(q) }))
-    const parts = kind === 'pile'
-      ? [part(cone(5, 3.4, 9), 0xeef2f6, P[0]), part(cone(3, 2, 8), 0xe4e9ee, P[1])]
-      : [
-          part(cone(4.6, 3.8, 9), 0x8f8a7a, P[0]), part(cone(3.4, 2.8, 8), 0xa08960, P[1]), part(cone(3, 2.4, 8), 0x9a9894, P[2]),
-          // (the screen over the second heap: a hopper on four legs)
-          ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([p, q]) => part(box(.3, 4.4, .3), 0x5d6468, { x: P[1].x + p * 1.4, y: P[1].y + .1, z: P[1].z + q * 1.4 })),
-          part(box(3.6, 1.6, 3.6), 0xf2b630, { x: P[1].x, y: P[1].y + 4.5, z: P[1].z }),
-        ]
-    g.add(mesh(merge(parts)))
+    // (the first is the one the loader digs in)
+    const HEAPS = kind === 'pile' ? [[5, 3.4, 0xeef2f6], [3, 2, 0xe4e9ee]] : [[4.6, 3.8, 0x8f8a7a], [3.4, 2.4, 0xa08960], [3, 2.4, 0x9a9894]]
+    heapH = HEAPS[0]
+    g.add(mesh(merge(HEAPS.map(([r, h, color], i) => part(heapGeo(r, h, { seed: 3 + i }), color, { x: P[i].x, y: P[i].y, z: P[i].z }))), MAT.vcFlat))
     const ld = excavatorLoader(LOADER_SIZE); g.add(ld.g)
-    arm = loaderArm(ld, [hx, hz])
+    arm = loaderArm(ld, [hx, hz], heapH[0], heapH[1])
     if (kind === 'pile') g.userData.winterOnly = true
   }
   if (kind === 'snow') {
@@ -425,25 +307,26 @@ const SCHAKT_MAX = 6
 // low-loader carries
 const LOADER_SIZE = BIG_SIZE
 function schakt(L) {
-  const g = new THREE.Group(), Y = SCHAKT_YARD, [x0, x1, z0, z1] = Y.slab, GRAV = 0xb59a6a, FENCE = 0xd9573f
+  const g = new THREE.Group(), Y = SCHAKT_YARD, [x0, x1, z0, z1] = Y.slab, GRAV = 0xb59a6a
   const fr = [schaktAt, SITES.schakt], y0 = L.height(...SITES.schakt), gy = (x, z) => L.height(...schaktAt(x, z)) - y0
-  const bz = Array.from({ length: Y.bays }, (_, i) => Y.z0 - i * Y.w), heap = h => part(cone(h.r, h.h, h.n), h.color, { x: h.x, z: h.z })
-  const fence = (ax, az, bx, bz_) => { const l = Math.hypot(bx - ax, bz_ - az); return part(box(l, 1.4, .3), FENCE, { x: (ax + bx) / 2, y: gy((ax + bx) / 2, (az + bz_) / 2), z: (az + bz_) / 2, ry: -Math.atan2(bz_ - az, bx - ax) }) }
+  const bz = Array.from({ length: Y.bays }, (_, i) => Y.z0 - i * Y.w), heap = (h, i) => part(heapGeo(h.r, h.h, { seed: 21 + i, sink: 1 }), h.color, { x: h.x, y: gy(h.x, h.z), z: h.z })
+  const fence = (ax, az, bx, bz_) => { const l = Math.hypot(bx - ax, bz_ - az); return merge(fenceParts(l)).rotateY(-Math.atan2(bz_ - az, bx - ax)).translate((ax + bx) / 2, gy((ax + bx) / 2, (az + bz_) / 2), (az + bz_) / 2) }
   g.add(mesh(merge([
     // the gravel, and the drive out to r0 (both on the ground, clear of the road)
     drape(L, Y.slab, GRAV, .5, .12, fr), drape(L, [Y.gate - 4.5, Y.gate + 4.5, z1 - .5, 34], GRAV, .5, .12, fr),
-    // heaps, the site hut by the gate and the fence round the yard, open at the gate
-    ...SCHAKT_HEAPS.filter(h => !h.kross).map(heap),
-    part(box(7, 3, 3.4), 0xf2b630, { x: -11, z: 17 }), part(box(7.4, .3, 3.8), 0x5d6468, { x: -11, y: 3, z: 17 }),
+    // the fence round the yard, open at the gate
     fence(x0, z0, x1, z0), fence(x0, z0, x0, z1), fence(x1, z0, x1, z1), fence(x0, z1, Y.gate - 5, z1), fence(Y.gate + 5, z1, x1, z1),
     // the parking bays: a concrete strip with a white line between each two
     part(box(x1 - Y.aisle - 2.5, .1, Y.w * Y.bays), 0x9c9a92, { x: (Y.aisle + 2 + x1 - .5) / 2, y: gy(Y.bayX, 4) + .1, z: Y.z0 + Y.w / 2 - Y.w * Y.bays / 2 }),
     ...[...bz.map(z => z + Y.w / 2), bz.at(-1) - Y.w / 2].map(z => part(box(x1 - Y.aisle - 3, .05, .25), 0xeeeeee, { x: (Y.aisle + 2.5 + x1 - .5) / 2, y: gy(Y.bayX, z) + .2, z })),
   ])))
+  // heaps, the site office by the gate, the tools and the fuel along the west fence, pipes in the far corner
+  g.add(mesh(merge(SCHAKT_HEAPS.filter(h => !h.kross).map(heap)), MAT.vcFlat))
+  for (const [o, x, z, a] of [[siteOffice(), -11, 17.4, 0], [toolStore(), -15.6, 8.6, -Math.PI / 2], [pipeStack(), 14.6, -12, 0]]) { o.position.set(x, gy(x, z) + .12, z); o.rotation.y = a; g.add(o) }
   // (the workers' cars, inside the fence between the hut and the gate, nosed in towards the fence)
   g.add(staffCars(L, [[-6.2, 19.6, -Math.PI / 2], [-3.8, 19.6, -Math.PI / 2]], fr, 12))
   const sign = signMesh('BOX SCHAKT', 10, 1.7, { w: 512, h: 80, bg: '#f2b630', fg: '#2b2b2b', font: '800 54px Rubik, sans-serif', double: true })
-  sign.position.set(-11, 4.6, 18.8)
+  sign.position.set(-11, 6.9, 18.6)
   g.add(sign)
   const ld = excavatorLoader(LOADER_SIZE); ld.g.position.set(Y.loader[0], gy(...Y.loader) + .1, Y.loader[1]); g.add(ld.g)
   const machines = [ld.g, ...SCHAKT_MACHINES.map(([x, z, a, p]) => {
@@ -451,13 +334,12 @@ function schakt(L) {
   })]
   machines.forEach(m => { m.visible = false })
   let shown = 0, away = false
-  const crusher = mesh(merge([
-    part(box(6, 5, 5), 0x5d6468, { x: 2, z: -8 }), part(cone(3, 3, 4), 0x777777, { x: 2, y: 5, z: -8, ry: Math.PI / 4 }),
-    part(box(12, .5, 1.4), 0x333333, { x: -6, y: 4, z: -8, rz: -.35 }), ...SCHAKT_HEAPS.filter(h => h.kross).map(heap),
-  ]))
+  // (its belt out over the heap at the back, SCHAKT_CRUSHER round the machine; and another heap it has made)
+  const crusher = new THREE.Group(), kr = stenkrossTo(-4.4, -9, Math.PI, BIG_SIZE)
+  kr.position.y = gy(kr.position.x, kr.position.z) + .12; crusher.add(kr, mesh(merge(SCHAKT_HEAPS.filter(h => h.kross).map((h, i) => heap(h, i + 5))), MAT.vcFlat))
   crusher.visible = false
   g.add(crusher)
-  const arm = loaderArm(ld, [Y.heap[0] - Y.loader[0], Y.heap[1] - Y.loader[1]])
+  const mine = SCHAKT_HEAPS.find(q => q.x === Y.heap[0] && q.z === Y.heap[1]), arm = loaderArm(ld, [Y.heap[0] - Y.loader[0], Y.heap[1] - Y.loader[1]], mine.r, mine.h)
   return {
     group: g,
     // n machines (the loader first), and with away one of the others is out at a building site (vehicles.dumpers' kit)
@@ -465,6 +347,27 @@ function schakt(L) {
     away(on) { if (!!on !== away) { away = !!on; this.set(shown, crusher.visible) } },
     update(dt, load, emit, calm) { if (ld.g.visible && dt) arm(dt, load, emit, calm) },
   }
+}
+
+// The car park of Kreppelby's headquarters (KREP_LOT in land.js: its ground is levelled, index.js): two rows of bays with an aisle
+// between them, a drive down to the road, and a path to the office. More cars with the first tower (userData.more)
+function krepLot(L) {
+  const { at: [ox, oz], slab, rows, x: [b0, b1], w, drive } = KREP_LOT, g = new THREE.Group(), toW = (x, z) => [ox + x, oz + z], fr = [toW, KREP_LOT.at], LINE = 0xeeeeee, KERB = 0xaaa79d
+  g.position.set(ox, L.height(ox, oz), oz)
+  const n = Math.round((b1 - b0) / w), r = rng(47), cars = [], P = [], way = (k, x, m) => k && x > drive[0] - m && x < drive[1] + m
+  g.add(mesh(merge([drape(L, slab, 0x55595c, .5, .16, fr, null, true), drape(L, drive, 0x55595c, .5, .12, fr)]), MAT.lot, { shadow: false }), mesh(drape(L, [slab[0] - 5.4, slab[0] + .2, -1, 1], 0xb7b2a6, .5, .14, fr)))
+  for (const [k, [a, b]] of rows.entries()) {
+    const z = k ? b + .3 : a - .3
+    for (let i = 0; i <= n; i++) if (!way(k, b0 + i * w, -.2)) P.push(part(box(.12, .02, b - a), LINE, { x: b0 + i * w, y: .165, z: (a + b) / 2 }))
+    // (no bays nor kerb where the drive comes in)
+    for (const [p, q] of k ? [[b0 - .3, drive[0]], [drive[1], b1 + .3]] : [[b0 - .3, b1 + .3]]) P.push(part(box(q - p, .22, .3), KERB, { x: (p + q) / 2, y: .1, z }))
+    for (let i = 0; i < n; i++) if (r() < .75 && !way(k, b0 + (i + .5) * w, 1)) cars.push({ x: b0 + (i + .5) * w + r.range(-.1, .1), y: .17, z: (a + b) / 2 + r.range(-.2, .2), ry: (k ? -1 : 1) * Math.PI / 2 * (r() < .8 ? 1 : -1) + r.range(-.03, .03), s: CAR_SIZE, color: STAFF_COLORS[Math.floor(r() * STAFF_COLORS.length)] })
+  }
+  for (const [x, z] of [[slab[0] + .5, slab[2] + .5], [slab[1] - .5, slab[2] + .5], [slab[0] + .5, slab[3] - .5], [slab[1] - .5, slab[3] - .5]]) P.push(part(cyl(.1, .14, 6, 6), 0x777777, { x, z }), part(box(1.3, .14, .4), 0x777777, { x: x - Math.sign(x) * .5, y: 6, z }))
+  g.add(mesh(merge(P)))
+  const some = cars.filter((_, i) => i % 3 === 0), more = carParts(cars.filter((_, i) => i % 3)); more.visible = false
+  g.add(carParts(some), more); g.userData.more = more
+  return g
 }
 
 // Biltema by Kungsporten (p_biltema): a big blue shed with a car park in front (local +z), where the dump trucks park
@@ -482,51 +385,11 @@ export function biltema() {
     // ten bays (infra.routes.coffee), and the lane in front of them, which Biltema's road (r13) comes up into from the east
     ...Array.from({ length: 11 }, (_, k) => part(box(.2, .06, 9), 0xe8e6df, { x: -14.2 + k * 3.2, y: ROAD_UP - .03, z: 5.5 })),
   ]), lot, { shadow: false }))
-  // the real one (Ratsumestarinkatu, Kuninkaanportti): a low blue box with a yellow logo band, a glazed entrance with a
-  // canopy and a cart bay, a loading dock on the side, plant on the flat roof, and a tall pylon sign by the car park
-  const BL = 0x1f5fae, YL = 0xffd21f, GR = 0x7c7f80
-  const shed = new THREE.Group()
-  shed.add(mesh(merge([
-    part(box(24, 7, 11), BL, { z: -6 }), part(box(24.4, .4, 11.4), GR, { y: 7, z: -6 }),
-    part(box(24.2, .6, 11.2), 0x174a8a, { y: 7.4, z: -6 }),                      // parapet
-    part(box(24.2, .9, .1), 0x174a8a, { y: 0, z: -.4 }),                         // plinth strip
-    part(box(24.2, .35, .12), YL, { y: 3.9, z: -.42 }),                          // yellow stripe along the front
-    // entrance: glazed bay with a canopy on two posts, and a cart bay beside it
-    part(box(7, .3, 2.2), YL, { x: -4, y: 3.4, z: .6 }),
-    ...[-7.3, -.7].map(x => part(box(.2, 3.4, .2), 0xcfd3d6, { x, z: 1.5 })),
-    part(box(3, 1.4, 1.3), 0x9aa0a3, { x: 7, y: 0, z: .3 }),                     // cart shelter
-    part(box(3.2, .15, 1.5), YL, { x: 7, y: 1.4, z: .3 }),
-    // loading dock at the east side: a ramp with two shutter doors
-    part(box(.3, 1.2, 6), 0x9a9d9e, { x: 12.3, y: 0, z: -6 }),
-    ...[-8, -4.5].map(z => part(box(.15, 2.6, 2.2), 0xb8bcbe, { x: 12.2, y: 1.2, z })),
-    // rooftop plant
-    part(box(3.4, 1.3, 2.4), 0xa7adb0, { x: -6, y: 7.4, z: -8 }), part(box(2.6, 1.1, 2), 0xa7adb0, { x: 3, y: 7.4, z: -9 }),
-    part(cyl(.4, .4, 1.2, 8), 0x6e7376, { x: 8, y: 7.4, z: -7 }), part(cyl(.4, .4, 1.2, 8), 0x6e7376, { x: 9.4, y: 7.4, z: -7 }),
-    // wall lights over the entrance
-    ...[-7.5, 0, 7.5].map(x => part(box(.5, .25, .3), 0xeeeeee, { x, y: 5.6, z: -.3 })),
-  ])))
-  const glass = new THREE.Mesh(merge([
-    part(box(6.4, 3, .15), 0xffffff, { x: -4, y: .2, z: -.4 }),                  // entrance wall
-    part(box(.12, 1.6, 4.5), 0xffffff, { x: -12.1, y: 1.4, z: -6 }),             // west window strip
-  ]), MAT.glass)
-  shed.add(glass)
-  shed.add(mesh(merge([                                                          // door frames and mullions
-    ...[-6.9, -5.4, -2.6, -1.1, -4].map(x => part(box(.12, 3, .2), 0xcfd3d6, { x, y: .2, z: -.35 })),
-    part(box(6.5, .12, .2), 0xcfd3d6, { x: -4, y: 3.1, z: -.35 }),
-  ])))
-  const sign = signMesh('BILTEMA', 12, 2.2, { w: 512, h: 96, bg: '#1f5fae', fg: '#ffd21f', font: '800 66px Rubik, sans-serif' })
-  sign.position.set(0, 5.4, -.38)
-  shed.add(sign)
-  const sub = signMesh('Allt för bilen, hemmet och fritiden', 8, .8, { w: 512, h: 50, bg: '#ffd21f', fg: '#1f5fae', font: '700 30px Rubik, sans-serif' })
-  sub.position.set(6, 4.3, -.37)
-  shed.add(sub)
+  const BL = 0x1f5fae, YL = 0xffd21f, shed = biltemaShed()
   g.add(shed)
-  // pylon sign at the car park's west edge, and a few carts by the cart bay
-  const pylon = mesh(merge([part(box(.7, 9, .7), 0x9a9d9e, { x: -17, z: 12 }), part(box(3.4, 2.6, .5), BL, { x: -17, y: 8.5, z: 12 }), part(box(3.6, .4, .6), YL, { x: -17, y: 8.1, z: 12 })]))
-  g.add(pylon)
-  const ps = signMesh('BILTEMA', 3, .9, { w: 256, h: 76, bg: '#1f5fae', fg: '#ffd21f', font: '800 48px Rubik, sans-serif' })
-  ps.position.set(-17, 9.8, 12.3); g.add(ps)
-  g.add(mesh(merge(Array.from({ length: 4 }, (_, i) => part(box(.7, .8, 1), 0xb8bcbe, { x: 6.2 + i * .75, y: .35, z: 1.4 + i * .1 })))))
+  // pylon sign at the car park's west edge
+  g.add(mesh(merge([part(box(1.5, .9, 1.5), 0xa19d94, { x: -17, y: -.4, z: 12 }), part(box(.7, 9, .7), 0x9a9d9e, { x: -17, z: 12 }), part(box(3.6, 3.2, .6), BL, { x: -17, y: 8.4, z: 12 }), part(box(3.8, .35, .7), YL, { x: -17, y: 8.1, z: 12 }), part(box(3.8, .2, .7), YL, { x: -17, y: 11.6, z: 12 })])))
+  for (const s of [-1, 1]) { const ps = signMesh('BILTEMA', 3.3, 1, { w: 256, h: 76, bg: '#1f5fae', fg: '#ffd21f', font: '800 48px Rubik, sans-serif' }); ps.position.set(-17, 10.2, 12 + s * .33); ps.rotation.y = s < 0 ? Math.PI : 0; g.add(ps) }
   const c = crane()
   c.scale.setScalar(.55); c.position.set(15, 0, -14); c.visible = false
   g.add(c)
@@ -551,17 +414,6 @@ export function snigelApron(x, z) {
 // the price sign: on the lot's green island behind the canopy (land.js SNIGEL_YARD.grass[0]), at its +x end, wholly on it
 // (its legs and boards, turned 45°, reach 1.94 each way)
 export const SIGN = SNIGEL_SIGN
-// (the new Borgå's, citydraft.js: as the station there has them, a restaurant built on to the shop's back and a car wash on the
-// strip towards the motorway; what they stand on: land.js snigelSolids)
-function snigelMore(sx, sz, sw) {
-  const U = ROAD_UP, x = sx - sw / 2 - 2.2, out = [part(box(4.6, 3.7, 9), 0x4a4f54, { x, y: U, z: sz }), part(box(5, .35, 9.6), 0xe1251b, { x, y: 3.7 + U, z: sz }), part(box(4.4, .1, 8.8), 0x7c7f80, { x, y: 4.05 + U, z: sz })]
-  for (const o of [-2.9, 0, 2.9]) out.push(part(box(.08, 2, 2.3), 0x9fc4d6, { x: x - 2.32, y: .9 + U, z: sz + o }))
-  const wx = -5.4, wz = -8
-  out.push(part(box(13, 4, 5.4), 0xf1efe8, { x: wx, y: U, z: wz }), part(box(13.3, .55, 5.7), 0xffd21f, { x: wx, y: 3.7 + U, z: wz }), part(box(13.35, .15, 5.75), 0xe1251b, { x: wx, y: 4.25 + U, z: wz }))
-  for (const s of [-1, 1]) out.push(part(box(.1, 3, 3.4), s < 0 ? 0x2b3238 : 0x39434a, { x: wx + s * 6.52, y: U, z: wz }), part(box(.12, .3, 3.9), 0x2f7fc8, { x: wx + s * 6.53, y: 3.05 + U, z: wz }))
-  for (let i = 0; i < 4; i++) out.push(part(box(2.1, 1.5, .08), 0x9fc4d6, { x: wx - 4.6 + i * 3.05, y: 1.4 + U, z: wz + 2.72 }))
-  return out
-}
 export function snigel(L) {
   const g = new THREE.Group()
   // (what of it is in the way: not the box round it all, canopy, sign and shop, which shut the whole forecourt)
@@ -653,16 +505,12 @@ export function snigel(L) {
     // the cars fill up in the lanes either side of them)
     ...SNIGEL_POSTS.map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x: x + X, z })),
     part(box(17, .7, 11), 0xf4f4f0, { x: X, y: 5, z: 3 }), part(box(17.2, .45, 11.2), Y, { x: X, y: 5.05, z: 3 }), part(box(17.3, .16, 11.3), R, { x: X, y: 5.5, z: 3 }),
-    ...SNIGEL_PUMPS.ISLANDS.flatMap(z =>
-      // (each pump: a red body, a dark display on each side, a yellow cap on top of it)
-      [-1.7, 1.7].map(x => x + X).flatMap(x => [part(box(.6, 1.3, .9), R, { x, y: .3, z }), part(box(.66, .5, .96), Y, { x, y: 1.6, z }),
-        part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z + .47 }), part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z - .47 })])),
-    ...(SITES.snigelK ? snigelMore(sx, sz, sw) : []),
     // the price sign on the grass behind the canopy (SIGN; clear of where the tankers turn)
     // (on two legs either side of the boards, along them: local x turned -45°)
     ...[-2.55, 2.55].map(d => part(box(.4, 14.6, .4), 0x7c7f80, { x: SIGN[0] + d * Math.SQRT1_2, z: SIGN[1] + d * Math.SQRT1_2, ry: -Math.PI / 4 })),
     part(box(5.5, .3, .5), 0x7c7f80, { x: SIGN[0], y: 14.6, z: SIGN[1], ry: -Math.PI / 4 }),
   ])))
+  g.add(snigelStation({ U: ROAD_UP, X, zs: SNIGEL_PUMPS.ISLANDS, posts: SNIGEL_POSTS, sx, sz, sw, more: !!SITES.snigelK }))
   const logo = snigelLogo()
   // the logo on the canopy's front and back, on the shop, and at the top of the price sign
   // (the canopy's on a panel standing just clear of its rim, which reaches 8.65 and -2.65; the shop's beside its window)
@@ -682,25 +530,15 @@ export function snigel(L) {
 }
 
 // Hax Bil & Plåt (SITES.haxGarage, HAX_GARAGE): a long low workshop along the back of a gravelled yard, its three doors open
-// (dark inside) towards the yard, where the road cars nose in to be seen to; a sign on the roof, an old wreck and a pile of
-// tyres by the end wall
+// (dark inside) towards the yard, where the road cars nose in to be seen to; a sign on the roof, a pile of tyres by the end wall
 function haxGarage(L) {
   const g = new THREE.Group(), toW = (lx, lz) => HAX_GARAGE.at(lx, lz)
-  const wall = 0xd9cfbd, trim = 0x2f5f8f
-  // the yard: flat on its pad right to its edges, over the end of the Hax road (kit.js lotMesh)
-  g.add(lotMesh(drape(L, [-13, 13, -9.5, 9.5], 0x8f8a80, .5, ROAD_UP, [toW, SITES.haxGarage], null, true), MAT.lot))
-  g.add(mesh(merge([
-    part(box(22, 4.4, 6), wall, { x: -1.5, z: -6 }), part(box(22.4, .5, 6.6), 0x6b6f72, { x: -1.5, y: 4.4, z: -6 }),
-    part(box(22.1, .6, .1), trim, { x: -1.5, y: 3.6, z: -2.95 }),
-    // the open doors: dark inside, a frame round each
-    ...HAX_GARAGE.DOORS.flatMap(x => [part(box(3.4, 3.2, .1), 0x24282b, { x, y: .2, z: -2.94 }), part(box(.2, 3.4, .14), trim, { x: x - 1.8, y: .2, z: -2.93 }), part(box(.2, 3.4, .14), trim, { x: x + 1.8, y: .2, z: -2.93 })]),
-    // the tyres by the end wall, and a wreck waiting for parts
-    ...[0, 1, 2, 3].map(i => part(cyl(.45, .45, .3, 10), 0x1d1f21, { x: 10.8, y: .2 + i * .3, z: -7.5 })),
-    ...[0, 1, 2].map(i => part(cyl(.45, .45, .3, 10), 0x1d1f21, { x: 11.8, y: .2 + i * .3, z: -6.8 })),
-    part(box(4, 1.1, 1.8), 0x8a5a3a, { x: -10.5, y: .4, z: 6.5, ry: .3 }), part(box(2, .8, 1.6), 0x7a4e33, { x: -10.8, y: 1.4, z: 6.4, ry: .3 }),
-  ])))
-  const sign = signMesh('HAX BIL & PLÅT', 9, 1.2, { w: 512, h: 72, bg: '#2f5f8f', fg: '#f4f1ea', font: '800 50px Rubik, sans-serif' })
-  sign.position.set(-1.5, 5.3, -3.1); g.add(sign)
+  // the yard: flat on its pad right to its edges, over the end of the Hax road (kit.js lotMesh), and low enough that the wheels
+  // stand on it (its ground is level: lots.js haxPads)
+  g.add(lotMesh(drape(L, [-13, 13, -9.5, 9.5], 0x55595b, .5, .04, [toW, SITES.haxGarage], null, true), MAT.lot))
+  g.add(haxShop(HAX_GARAGE.DOORS))
+  // (cars waiting for parts along the front of the yard, out of the way of those that come in)
+  const kept = staffCars(L, [-11, -8.2, -5.4, 1.6].map((x, i) => [x, 7.1, Math.PI / 2 + (i === 3 ? .12 : 0)]), [toW, SITES.haxGarage], 7); kept.position.y = -.16; g.add(kept)
   return g
 }
 
@@ -710,14 +548,7 @@ function haxGarage(L) {
 function gupiHut(L, at) {
   const g = new THREE.Group(), [hx, hz] = SITES.gupiHut, a = SITES.gupiHutA, hy = L.height(hx, hz)
   const hut = new THREE.Group()
-  hut.add(mesh(merge([
-    part(box(9.4, .4, 6), 0xa9a69c, { y: -.2 }),
-    part(box(7.6, 3, 4), 0xf3f1ea), part(box(8, .3, 4.4), 0x4d5357, { y: 3 }), part(box(1.2, 2.1, .1), 0x2f6fb3, { x: -1.8, z: 2.05 }),
-    // where the cable comes in: a box on the roof at the back
-    part(box(.6, .5, .6), 0x6b7074, { x: 3, y: 3.3, z: -1.4 }),
-  ])))
-  const sign = signMesh('RADIO GUPI', 5.2, 1, { w: 512, h: 98, bg: '#d23b2c', fg: '#fff', font: '800 60px Rubik, sans-serif', double: true })
-  sign.position.set(0, 3.75, 2.25); hut.add(sign)
+  hut.add(gupiStudio())
   hut.position.set(hx, hy, hz); hut.rotation.y = a; g.add(hut)
   // the cable: from the roof box, over two poles, to the mast
   const c = Math.cos(a), sn = Math.sin(a), start = [hx + 3 * c - 1.4 * sn, hy + 3.6, hz - 3 * sn - 1.4 * c]
@@ -949,8 +780,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   scene.add(air.group)
   const airStakes = instanced(merge([part(box(.4, 2.6, .4), 0xf4f1ea), part(box(.45, .6, .45), 0xd63f2e, { y: 2.2 })]), MAT.vc, (() => {
     const out = []
-    for (let u = -AIR.len / 2 - 10; u <= AIR.len / 2 + 10; u += 12) for (const v of [-74, 22]) { const [x, z] = fromRunway(u, v); out.push({ x, y: L.height(x, z), z }) }
-    for (let v = -74; v <= 22; v += 12) for (const u of [-AIR.len / 2 - 10, AIR.len / 2 + 10]) { const [x, z] = fromRunway(u, v); out.push({ x, y: L.height(x, z), z }) }
+    for (let u = -AIR.len / 2 - 10; u <= AIR.len / 2 + 10; u += 12) for (const v of [-22, 100]) { const [x, z] = fromRunway(u, v); out.push({ x, y: L.height(x, z), z }) }
+    for (let v = -22; v <= 100; v += 12.2) for (const u of [-AIR.len / 2 - 10, AIR.len / 2 + 10]) { const [x, z] = fromRunway(u, v); out.push({ x, y: L.height(x, z), z }) }
     return out
   })(), { shadow: false })
   airStakes.visible = false
@@ -992,9 +823,16 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const salmon = emit.add({ x: SITES.damm[0] + 2, y: .2, z: SITES.damm[1] + 6, rate: 2.5, size: .9, grow: 0, life: .55, color: 0xe9b8a8, rise: 9, speed: 2.5, alpha: 1, on: false })
   // Googol's dam across Borgå å (p_damm), and Saxby protesting beside it
   const damm = new THREE.Group()
-  damm.add(mesh(merge([part(box(26, 7, 3.4), 0xa7a7a0, { y: -3 }), part(box(26.4, .5, 3.8), 0x8a8a84, { y: 4 }), part(box(3, 9, 4.4), 0x95958e, { x: 0, y: -3 })])))
+  damm.add(dam())
   const protest = new THREE.Group()
-  for (let k = 0; k < 6; k++) { const p = person(k + 4, true); p.position.set(18 + (k % 3) * 2.4, 0, -6 + Math.floor(k / 3) * 2.6); p.rotation.y = -Math.PI / 2 + (k - 2.5) * .15; protest.add(p) }
+  {
+    // (on dry land by it, off the road: the nearest such place to its middle)
+    const [dx, dz] = SITES.damm, y0 = L.height(dx, dz), spots = Array.from({ length: 6 }, (_, k) => [(k % 3 - 1) * 2.4, Math.floor(k / 3) * 2.6]), dry = (u, v) => spots.every(([a, b]) => [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([i, j]) => !L.isWater(dx + u + a + i, dz + v + b + j)) && L.roadD(dx + u + a, dz + v + b) > 2)
+    let at = null
+    for (let r = 10; r < 40 && !at; r += 2) for (let k = 0; k < 24 && !at; k++) { const u = Math.cos(k / 12 * Math.PI) * r, v = Math.sin(k / 12 * Math.PI) * r; if (dry(u, v)) at = [u, v] }
+    const [u, v] = at ?? [18, -6]
+    spots.forEach(([a, b], k) => { const p = person(k + 4, true), x = u + a, z = v + b; p.position.set(x, L.height(dx + x, dz + z) - y0, z); p.rotation.y = Math.atan2(-x, -z) + (k - 2.5) * .12; protest.add(p) })
+  }
   damm.add(protest)
   at(damm, ...SITES.damm, 0, 0); damm.visible = false
   const swimObj = at(swimHall(), ...SITES.swim, SITES.swimA ?? HALL_TURN) // (always there; it steams once the waste heat warms it: S.swim)
@@ -1131,15 +969,13 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     scene.add(t)
     return t
   })
-  // the headquarters that starts it all: a low glass office with the company's name, and a bale by the door
-  const hq = new THREE.Group()
-  hq.add(glass(12, 8, 9.6), mesh(merge([...slab(12, 8, 9.6), part(box(13, .5, 9), 0x9aa3a8, { y: 10.2 }),
-    part(new THREE.CylinderGeometry(1.4, 1.4, 2, 16).rotateX(Math.PI / 2), 0xd8bf6a, { x: -3, y: 1.4, z: 6 })])))
-  const hqSign = signMesh('TJUSTERBY HÖ', 10, 1.6, { w: 512, h: 80, bg: '#2f6b3a', fg: '#f4f1ea', font: '800 46px Rubik, sans-serif' })
-  hqSign.position.set(0, 12, 0)
-  hq.add(hqSign)
+  // the headquarters that starts it all
+  const hq = hayHq()
   hq.position.set(kx + 1, ky - .2, kz); hq.rotation.y = .35
   hq.visible = false
+  // (and its car park between the towers and the road: krepLot)
+  const klot = krepLot(L)
+  klot.visible = false; scene.add(klot)
   hq.userData.kind = 'hq'
   scene.add(hq)
   let hqShown = false
@@ -1202,27 +1038,11 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     }
   }
 
-  // sausage party
-  const party = new THREE.Group()
-  party.add(mesh(merge([
-    part(cyl(1.3, 1.1, .8, 12), 0x222222, { y: 2.2 }), ...[0, 1, 2].map(k => part(cyl(.08, .08, 2.2, 4), 0x333333, { x: Math.cos(k * 2.1), z: Math.sin(k * 2.1) })),
-    ...[-.6, -.2, .2, .6].map(z => part(cyl(.18, .18, 1.6, 6).rotateZ(Math.PI / 2), 0xb5452e, { y: 3.1, z })),
-    part(box(6, .2, 2.4), 0xa87a4a, { x: 5, y: 2 }), part(box(.2, 2, 2), 0x7a5a3a, { x: 2.4 }), part(box(.2, 2, 2), 0x7a5a3a, { x: 7.6 }),
-    part(cyl(.1, .1, 8, 4), 0xdddddd, { x: -4, z: -3 }),
-  ])))
-  // the flag: KORV at a sausage party, LAX at the Laxfest in Saxby
-  const flagTex = { korv: signTexture('KORV', { w: 128, h: 80, bg: '#e4b45c', fg: '#6a2a10', font: '800 40px Rubik, sans-serif' }), lax: signTexture('LAX', { w: 128, h: 80, bg: '#f2a48c', fg: '#1f4a6e', font: '800 40px Rubik, sans-serif' }) }
-  // (one flag each, shown in turn: swapping one flag's texture could leave KORV up at the Laxfest)
-  const flags = Object.fromEntries(Object.entries(flagTex).map(([k, t]) => {
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2), standardMat({ map: t, side: THREE.DoubleSide }))
-    f.position.set(-2.4, 7, -3); f.visible = k === 'korv'; party.add(f); return [k, f]
-  }))
-  const guests = []
-  // in a ring round the grill (at 0, 0) and the table (x 2 to 8, z ±1.2)
-  for (let k = 0; k < 8; k++) { const p = person(k + 2, false); const a = k / 8 * 6.28; p.position.set(Math.cos(a) * 7 + 3.5, 0, Math.sin(a) * 4); p.rotation.y = -a - Math.PI / 2; party.add(p); guests.push(p) }
-  at(party, ...SITES.party, .2)
+  // the sausage party, or the Laxfest in Saxby (assets/buildings/festival.js)
+  const party = festival(), { guests, fires, smoke: smokeUp } = party.userData
+  at(party, ...SITES.party, .05)
   party.visible = false
-  const smoke = emit.add({ x: SITES.party[0], y: L.height(...SITES.party) + 4, z: SITES.party[1], rate: 4, size: 2.4, grow: 9, life: 3, color: 0xcfcfcf, rise: 3.5, drift: 1, on: false })
+  const smoke = emit.add({ x: SITES.party[0], y: L.height(...SITES.party) + smokeUp, z: SITES.party[1], rate: 5, size: .5, grow: 2.6, life: 3, color: 0xcfcfcf, rise: 2, drift: .6, alpha: .5, on: false })
   let partyT = 0
 
   // envelopes in flight
@@ -1269,8 +1089,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       if (!S.animate || !bilWant) setBiltema(bilWant)
       benkkuObj.visible = !!S.benkku; statue.set(S.benkku === 'down', false)
       gupiObj.visible = !!S.gupi; gupi.mast.visible = S.gupi === 'mast'
-      // (the hut down the hill goes under with Hammars: flood.js hides it once it has)
-      if (!S.flood) gupiLow.visible = !!S.gupi
+      gupiLow.visible = !!S.gupi
       salmon.on = !!S.lax && !S.damm
       damm.visible = !!S.damm
       schaktObj.visible = S.grav > 0; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)
@@ -1284,11 +1103,11 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       if (S.police && !police.visible) parkVans()
       police.visible = !!S.police
       if (!!S.hq !== hqShown) {
-        hqShown = !!S.hq; hq.visible = hqShown
+        hqShown = !!S.hq; hq.visible = klot.visible = hqShown
         if (hqShown && S.animate) { riser(hq, 2.4); risers.push(hq); emit.burst(kx, ky + 2, kz, 40, { color: 0xa88a62, size: 6, grow: 14, life: 2.4, rise: 2, speed: 14 }) }
         else hq.scale.set(1, 1, 1)
       }
-      krepWant = S.krep || 0
+      krepWant = S.krep || 0; klot.userData.more.visible = krepWant > 0
       if (!S.animate || krepWant < krepShown) setKrep(krepWant, false)
       W.ready = true
     },
@@ -1305,9 +1124,9 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     },
     // where: the school (a sausage party) by default, or the Laxfest in Saxby
     party(dur = 28, where = SITES.party, sign = 'korv') {
-      for (const [k, f] of Object.entries(flags)) f.visible = k === (flags[sign] ? sign : 'korv')
+      for (const [k, f] of Object.entries(fires)) f.visible = k === (fires[sign] ? sign : 'korv')
       const [x, z] = where, y = L.height(x, z)
-      party.position.set(x, y + .2, z); smoke.x = x; smoke.y = y + 4; smoke.z = z
+      party.position.set(x, y + .05, z); smoke.x = x; smoke.y = y + smokeUp; smoke.z = z
       partyT = dur; party.visible = true; smoke.on = true
     },
     envelope(from = SITES.manor, to = SITES.townhall) {
@@ -1366,7 +1185,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
       })
       if (partyT > 0) {
         partyT -= dt
-        guests.forEach((g, i) => { g.position.y = Math.max(0, Math.sin(t * 5 + i)) * .3 })
+        guests.forEach((g, i) => { g.position.y = Math.max(0, Math.sin(t * 5 + i)) * .12 })
         if (partyT <= 0) { party.visible = false; smoke.on = false }
       }
       for (let i = flights.length - 1; i >= 0; i--) {
@@ -1391,7 +1210,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
         const p = Math.min(1, airBuild.t / airBuild.dur), x = lerp(airBuild.from, airBuild.to, smooth(0, 1, p))
         air.setLevel(x); airLevel = x
         for (const c of air.cranes) c.userData.jib.rotation.y = t * .4
-        if (!still && Math.random() < dt * 14) { const [px, pz] = fromRunway(-AIR.len / 2 + AIR.len * clamp(x - 1, 0, 1), (Math.random() - .5) * 20 - (x > 2 ? 50 : 0)); emit.puff(px, L.airH + 1, pz, { color: 0xa88a62, size: 5, grow: 12, life: 2, rise: 2, drift: 3 }) }
+        if (!still && Math.random() < dt * 14) { const [px, pz] = fromRunway(-AIR.len / 2 + AIR.len * clamp(x - 1, 0, 1), (Math.random() - .5) * 20 + (x > 2 ? 60 : 0)); emit.puff(px, L.airH + 1, pz, { color: 0xa88a62, size: 5, grow: 12, life: 2, rise: 2, drift: 3 }) }
         if (p >= 1) { const r = airBuild.res; airBuild = null; r?.() }
       }
       if (air.done.visible) air.sock.rotation.y = Math.sin(t * .3) * .4

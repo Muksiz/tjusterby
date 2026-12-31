@@ -47,18 +47,18 @@ export function gateTracks(P) {
 // A gravel pit's or snow pile's layout at its patch (sites.js stopSite): sp its spur [a, b] from the street, e where the
 // truck stands; roadD(x, z): how far a point is from the nearest road's or lane's edge (the houses' lanes and
 // driveways too: lanes.js), wet(x, z): water. The loader beside where
-// the truck stands, its heap further out, and (a pit) two more heaps and the screen over one, all on the side away
+// the truck stands, its heap further out, and (a pit) two more heaps, all on the side away
 // from the street (along the spur, past where the truck stands): on the side where everything is on dry ground clear of
 // the roads, slid further out along the spur until it is (as far as it goes). { u, n, c: the loader, heap, parts: [{ x,
-// z, r, kind: 'heap' | 'screen' | 'loader' }], clear }
+// z, r, kind: 'heap' | 'loader' }], clear }
 export function pitLayout([a, b], e, roadD, wet = () => false, pit = true) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
   const at = (p, du, dn, n) => [p[0] + u[0] * du + n[0] * dn, p[1] + u[1] * du + n[1] * dn]
   const lay = (side, slide) => {
     const n = [-u[1] * side, u[0] * side], c = at(e, slide - 4, 5.5, n), heap = at(c, -1, 6.5, n)
     const parts = [{ x: c[0], z: c[1], r: 2.6, kind: 'loader' }, { x: heap[0], z: heap[1], r: pit ? 4.6 : 5, kind: 'heap' }]
-    // (the other heaps further along, away from the street: the screen over the second)
-    if (pit) for (const [du, dn, r, kind] of [[6.5, 0, 3.4, 'screen'], [3, 5.5, 3, 'heap']]) { const p = at(heap, du, dn, n); parts.push({ x: p[0], z: p[1], r, kind }) }
+    // (the other heaps further along, away from the street)
+    if (pit) for (const [du, dn, r] of [[6.5, 0, 3.4], [3, 5.5, 3]]) { const p = at(heap, du, dn, n); parts.push({ x: p[0], z: p[1], r, kind: 'heap' }) }
     else { const p = at(heap, 3.4, 0, n); parts.push({ x: p[0], z: p[1], r: 3, kind: 'heap' }) }
     const clear = parts.every(q => !wet(q.x, q.z) && roadD(q.x, q.z) > q.r + 1.5)
     return { u, n, c, heap, parts, clear, slide }
@@ -232,7 +232,7 @@ export function placeDirt(P, clear, rail = null, wet = null) {
   // (the ground a haul track crosses: open, and off the railway's embankment)
   const track = clear.track ?? clear, open = (x, z) => track(x, z) && railD(x, z) > RAIL_CLEAR
   const RAIL = oldAt(282, 246)
-  const site = { p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y - 58], p_air4: [AIR.x + 58, AIR.y - 64], p_kylning: DC_SPOTS[0].slice(0, 2), p_ostbanan: RAIL, p_station: RAIL, p_dubbel: RAIL }
+  const site = { p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y + 63], p_air4: [AIR.x + 68, AIR.y + 60], p_kylning: DC_SPOTS[0].slice(0, 2), p_ostbanan: RAIL, p_station: RAIL, p_dubbel: RAIL }
   // the railway's digs: beside the line, clear of it, each its own (the dig's patch round its pad, HAUL_SHORT short of
   // the track's end)
   // (on the station's side of the line if a street reaches it there without crossing the line, else on the other)

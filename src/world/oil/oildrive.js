@@ -55,9 +55,11 @@ export const gearOf = q => q.v < -.2 ? 'R' : Math.round(Math.abs(q.v) * 3.6) < 1
 
 // indoors(x, z, y, q): is that inside a house (no place for a van or a truck q). lots: the places in the truck park with a truck to
 // take (oilground.js LOTS). env: createEnv()'s, without the rides in it. movers: [{ push(x, z, y, r, o) }...] what else moves there (trucks, people). racks: bicycle racks besides oilstands.js's
+// (recover: how far back it is put at least; bent: a trailer more folded than this is not where to stand)
+const TRAIL = { each: 3, most: 24, back: 5, bent: .7 }
 export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3.4, indoors = () => false, lots = PARKED } = {}) {
   const list = [], _p = { x: 0, z: 0 }, _q = { x: 0, z: 0 }, _w = { x: 0, z: 0 }, was = {}, _e = { land: 0, fell: false }, _k = { x: 0, z: 0 }
-  const add = (kind, s) => list.push({ id: list.length, kind, K: KINDS[kind], home: s, x: s.x, z: s.z, h: s.h, y: 0, v: 0, steer: 0, pitch: 0, roll: 0, lean: 0, spin: 0, haul: 0, dive: 0, diveV: 0, sway: 0, swayV: 0, gone: 0, lights: false, brake: false, horn: 0, gear: 1, slack: 0, rpm: 0, load: 0, crank: 0, bump: 0, moved: false, idle: 0, blocking: 0, glide: null, ...freshWheelie(), ys: [0, 0, 0, 0], r: kind === 'bike' ? .7 : 1.6, th: 0, tx: 0, tz: 0, ty: 0, tp: 0, tr: 0, tsway: 0 })
+  const add = (kind, s) => list.push({ id: list.length, kind, K: KINDS[kind], home: s, x: s.x, z: s.z, h: s.h, y: 0, v: 0, steer: 0, pitch: 0, roll: 0, lean: 0, spin: 0, haul: 0, dive: 0, diveV: 0, sway: 0, swayV: 0, gone: 0, lights: false, brake: false, horn: 0, gear: 1, slack: 0, rpm: 0, load: 0, crank: 0, bump: 0, moved: false, idle: 0, blocking: 0, glide: null, trail: [], ...freshWheelie(), ys: [0, 0, 0, 0], r: kind === 'bike' ? .7 : 1.6, th: 0, tx: 0, tz: 0, ty: 0, tp: 0, tr: 0, tsway: 0 })
   for (const s of VANS) add('van', s)
   for (const s of [...BIKES, ...bikesIn(racks)]) add('bike', s)
   // (last, so that the others keep their numbers in what has been saved)
@@ -102,6 +104,19 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
       if (Math.hypot(_p.x - x, _p.z - z) > .05 || push(x, z, q.y, r, _q, q)) return false
     }
     return stand(q, q.x + dx, q.z + dz, q.h)
+  }
+  // the way it has come, for one that gets stuck (recover): where it stood, every TRAIL.each, the last TRAIL.most of them
+  function remember(q) {
+    const t = q.trail, l = t.at(-1)
+    if (l && Math.hypot(q.x - l.x, q.z - l.z) < TRAIL.each) return
+    t.push({ x: q.x, z: q.z, h: q.h, y: q.y, ys: [...q.ys], th: q.th, tx: q.tx, tz: q.tz, ty: q.ty })
+    if (t.length > TRAIL.most) t.shift()
+  }
+  // does it stand free there, its trailer too
+  function free(q) {
+    if (!room(q, 0, 0)) return false
+    const H = q.K.H
+    return !H || H.body.every(([d, r]) => { behind(q, H, d, 0, _p); const { x, z } = _p; env.pushWide(x, z, q.ty + .32, q.ty + H.tall, _p, r); return Math.hypot(_p.x - x, _p.z - z) < .05 && !push(x, z, q.ty, r, _q, q) })
   }
   const haulStraight = q => { if (!q.K.H) return; straight(q, q.K.H); q.ty = env.ground(q.tx, q.tz) }
   function park(q) { q.glide = null; const s = q.home; q.x = s.x; q.z = s.z; q.h = s.h; q.v = q.steer = q.lean = q.dive = q.sway = q.diveV = q.swayV = q.tsway = 0; q.moved = q.lights = q.brake = false; steady(q); q.blocking = q.idle = q.rpm = q.load = q.slack = 0; stand(q, q.x, q.z, q.h, true); settle(q); haulStraight(q); level(q, 1) }
@@ -222,7 +237,24 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
       }
     },
     // (a van gives under whoever climbs in or out, on the driver's side; a truck hardly)
-    enter(q) { rides.on = q; q.moved = true; q.idle = 0; steady(q); q.spent = true; if (q.kind !== 'bike') { q.lights = true; q.rpm = q.K.idle; q.swayV -= q.kind === 'van' ? .22 : .03 } return q },
+    enter(q) { rides.on = q; q.trail.length = 0; q.moved = true; q.idle = 0; steady(q); q.spent = true; if (q.kind !== 'bike') { q.lights = true; q.rpm = q.K.idle; q.swayV -= q.kind === 'van' ? .22 : .03 } return q },
+    // the one that is ridden back along the way it came, to where it stood free, or else to where it belongs
+    recover() {
+      const q = rides.on, K = q.K, x0 = q.x, z0 = q.z
+      let ok = false
+      while (!ok && q.trail.length) {
+        const { ys, ...p } = q.trail.pop()
+        if (Math.hypot(p.x - x0, p.z - z0) < TRAIL.back) continue
+        Object.assign(q, p); q.ys = [...ys]
+        ok = (!K.H || Math.abs(angleOf(q)) < TRAIL.bent) && free(q)
+      }
+      if (!ok) park(q)
+      steady(q)
+      q.v = q.steer = q.lean = q.dive = q.sway = q.diveV = q.swayV = q.tsway = q.load = q.slack = 0
+      q.gear = 1; q.moved = true; q.idle = 0; q.brake = false
+      if (q.kind !== 'bike') { q.lights = true; q.rpm = K.idle }
+      level(q, 1)
+    },
     // out again: { x, z, y } a free place beside it, or null where there is none (it stands in something's way: try elsewhere)
     exit() {
       const q = rides.on, K = q.K, w = K.wide + .48, l = K.half + .5
@@ -257,8 +289,8 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
         q.glide = { dx: way.ux * d, dz: way.uz * d, left: secs }
       }
     },
-    // one frame of the one that is ridden. input: { f, s, run, jump, pull: what else turns the wheel, as s (a cat) }: Shift (run) is a van's and a truck's handbrake, as in the
-    // player's own car; on a bicycle it lifts the front wheel (oilwheelie.js), and Space (jump) brakes. Returns { hit: how hard it struck,
+    // one frame of the one that is ridden. input: { f, s, run, jump, pull: what else turns the wheel, as s (a cat) }: Space (jump) is a van's and a truck's handbrake, as in the
+    // player's own car, and brakes a bicycle; Shift (run) lifts that one's front wheel (oilwheelie.js). Returns { hit: how hard it struck,
     // gate: true at the way out, folds: true where a truck backs its trailer so far round that it goes no further, land: how hard a lifted front wheel came down, fell: true as the bicycle falls over }
     drive(input, dt) {
       const q = rides.on, K = q.K, van = q.kind !== 'bike', H = K.H, event = { hit: 0, gate: false, land: 0, fell: false }, down = !van && falling(q)
@@ -268,7 +300,7 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
       dt = Math.min(dt, .1)
       const f = down ? 0 : input.f || 0, off = pave(q.x, q.z) > .6 && Math.abs(q.y - env.ground(q.x, q.z)) < .3, slope = Math.sin(q.pitch)
       const top = K.top * (off ? K.rough : 1) * (van || slope <= 0 ? 1 : clamp(1 - slope * 3.4, .3, 1)), v0 = q.v
-      const stop = (van ? input.run : input.jump) ? K.brake * (van ? .85 : 1) : 0, slide = down ? 7 : stop
+      const stop = input.jump ? K.brake * (van ? .85 : 1) : 0, slide = down ? 7 : stop
       let a = 0
       // (a truck pulls nothing while it changes gear)
       if (f > 0) a = q.v < -.2 ? K.brake : q.v < top ? K.power * (1 - .72 * clamp(q.v / top, 0, 1)) * (H ? 1 - q.slack : 1) : -2.2
@@ -347,6 +379,7 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
         q.rpm += (revs + q.load * .05 - q.rpm) * ease(dt, H ? 4 : 6)
       } else q.lean += (clamp(Math.atan(side / 9.8) + (Math.abs(q.v) < .3 ? -.09 : 0), -.55, .55) - q.lean) * ease(dt, 6)
       if (event.hit < .6) event.hit = 0
+      if (!event.hit && !event.folds && !down) remember(q)
       return event
     },
     // everything else about them. far: how far off the rider must be before one that stands in a tanker's way is driven home

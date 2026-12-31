@@ -1,6 +1,7 @@
 // The heaps of earth, gravel and snow, the dirt patches under them and the log piles (fleet.js placeDirt and pitLayout,
 // land.js SCHAKT_HEAPS, nature.js logPiles): none on a road, a small road, the railway, a house, water or each other's
 // site, and in Box Schakt's yard none through the fence, the crusher or a machine.
+import { PLOT } from '../src/world/airport.js'
 import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { mainMap, mainRoutes, mainTown, restoreMap } from '../scripts/lib/mainmap.js'
@@ -50,7 +51,7 @@ describe('on the map', () => {
     for (const p of patches) for (const q of patches) if (p !== q) expect(Math.hypot(p.x - q.x, p.z - q.z), `${p.name}, ${q.name}`).toBeGreaterThan(p.R + q.R - 3)
   })
   test("the airport forest's log piles off the roads and each other", () => {
-    const plot = { u0: -AIR.len / 2 - 10, u1: AIR.len / 2 + 10, v0: -82, v1: 22, at: fromRunway }
+    const plot = { u0: -AIR.len / 2 - 10, u1: AIR.len / 2 + 10, v0: PLOT.v0 + 4, v1: PLOT.v1 - 4, at: fromRunway }
     for (const seed of [1, 2, 3]) {
       const P = logPiles({ roadD: L.roadD, laneD: L.laneD, isWater: M.water }, plot, rng(seed))
       expect(P.length).toBe(14)

@@ -45,14 +45,13 @@ import { routeKit } from '../../src/world/infra.js'
 import { faceStreets, placeDirt, fleetRoutes, junctionRoutes } from '../../src/world/fleet.js'
 import { placeStop, busRoutes } from '../../src/world/buses.js'
 import { planner, smallStreets, byLimit } from '../../src/world/ways.js'
-import { levelPlot, onPlot } from '../../src/world/airport.js'
+import { levelPlot, onPlot, cutPlot } from '../../src/world/airport.js'
 import { buildVehicles } from '../../src/world/vehicles.js'
 import { planTown, dirtClear } from '../../src/world/townplan.js'
 import { planRefinery, closeRefineryRoad, clipLanes } from '../../src/world/refinery.js'
 import { CATHEDRAL_HILL } from '../../src/world/props.js'
 import { GLOBE_AT } from '../../src/world/globeplan.js'
-import { HAMMARS } from '../../src/world/flood.js'
-import { cutOut, sinks } from '../../src/world/cuts.js'
+import { cutHammars } from '../../src/world/cuts.js'
 import { oldTownLanes } from '../../src/world/oldstreets.js'
 import { laneList, laneIndex } from '../../src/world/lanes.js'
 import { motorwayOf } from '../../src/world/motorway.js'
@@ -102,8 +101,7 @@ export function buildMain({ actions = [] } = {}) {
   clearOfMotorway(N)
   const eased = easeKinks(N)
   // (as index.js: the streets across the airport's plot and in the flood's way marked, the fleets' routes keep off them)
-  const hamC = oldAt(...HAMMARS), oldK = Math.hypot(oldAt(100, 0)[0] - oldAt(0, 0)[0], oldAt(100, 0)[1] - oldAt(0, 0)[1]) / 100
-  const cuts = [cutOut(N, s => s.pts.some(p => onPlot(p[0], p[1], 6)), 'flygplatsen'), cutOut(N, sinks(hamC, 58 * oldK), 'under vattnet')]
+  const cuts = [cutPlot(N).cut, cutHammars(N)]
   // (as index.js: Hamnvägen ends at the refinery's gate)
   closeRefineryRoad(N)
   tuckRingArms(N)

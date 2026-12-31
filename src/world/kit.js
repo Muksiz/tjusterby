@@ -102,6 +102,18 @@ let lotLook = null
 export function asphaltLot(m) { ASPHALT_LOTS.add(m); lotLook?.(m); return m }
 export function setLotAsphalt(look) { lotLook = look; for (const m of ASPHALT_LOTS) look(m) }
 asphaltLot(MAT.lot)
+// what drives about carries no snow on it, whatever lies on the ground and on what is parked: bareMat(m) is one of the painted
+// materials without it (made with them, before the snow is put on: winter.js snowify), and bareOf(o) gives all of a model that.
+// (the lamps' are left: they follow the night)
+const BARE = new Map([MAT.vc, MAT.vcShiny, MAT.vcFlat].map(m => { const c = m.clone(); c.userData.noSnow = true; return [m, c] })), SHARED = new Set(Object.values(MAT))
+export const bareMat = m => BARE.get(m) ?? m
+export function bareOf(o) {
+  o.traverse(q => {
+    if (!q.isMesh || Array.isArray(q.material)) return
+    if (SHARED.has(q.material)) q.material = bareMat(q.material); else if (!q.material.userData.snow) q.material.userData.noSnow = true
+  })
+  return o
+}
 // emissive materials that follow the night: [material, day intensity, night intensity]
 export const NIGHT_MATS = [[MAT.glass, 0, .55], [MAT.lamp, .05, 2.2], [MAT.ledLamp, .05, 2.2], [MAT.lampPark, .05, 2.2 * PARK.glass], [MAT.ledLampPark, .05, 2.2 * PARK.glass], [MAT.red, .4, 2.4], [MAT.drl, .6, .8], [MAT.fog, 0, .7]]
 

@@ -16,7 +16,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 export const inWater = (car, env) => !!env.water?.(car.x, car.z) && !env.surface.deck(env.surface.at(car.x, car.z, car.y + carSpec(car).step), car.x, car.z)
 
 const still = car => {
-  car.v = car.accel = car.gSmooth = car.latG = car.wheelKmh = car.slip = car.skid = car.spin = car.lock = car.steer = car.throttle = car.impVx = car.impVz = car.yawRate = car.chirp = car.split = 0
+  car.v = car.accel = car.gSmooth = car.latG = car.wheelKmh = car.slip = car.beta = car.turning = car.castor = car.workF = car.workR = car.skid = car.spin = car.lock = car.steer = car.throttle = car.impVx = car.impVz = car.yawRate = car.chirp = car.split = 0
   car.abs = car.launched = false
   car.impact = null
 }

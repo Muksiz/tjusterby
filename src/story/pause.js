@@ -1,7 +1,7 @@
 import { menuKey } from '../world/keys.js'
 
 // The pause menu. followed(): the id of what in the journal the footsteps lead to (wayfind.js), or null: there are none here; follow(id): it is to be that one. showMap(box, or null when it is put away; the id of an activity to open it at, activities.js): the map of where the player is, a level's own or the computer's (main.js).
-export function createPause(dialog, { showMap, journal, followed = () => null, follow = null, resume, escaping, settings, change, reload, reset, above, below, dev = null }) {
+export function createPause(dialog, { showMap, journal, followed = () => null, follow = null, resume, escaping, settings, change, reload, reset, newGame, above, below, dev = null }) {
   const $ = s => dialog.querySelector(s)
   if (!dev) { $('#devTab').remove(); $('#devtools').remove() }
   const buttons = [...dialog.querySelectorAll('nav button')]
@@ -55,10 +55,16 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
     )))
   }
   let panel = null
-  function confirm(on) {
-    $('#resetStory').hidden = on
-    $('#confirmReset').hidden = !on
-    if (on) $('#cancelReset').focus()
+  // (which: 'reset', everything erased, or 'new', Tycoon begun again, or null: neither is asked about)
+  let asked = null
+  function confirm(which) {
+    const was = asked
+    asked = which
+    $('#resetStory').hidden = !!which
+    $('#newGame').hidden = !!which || !newGame.open()
+    $('#confirmReset').hidden = which !== 'reset'
+    $('#confirmNew').hidden = which !== 'new'
+    if (which) $(which === 'new' ? '#cancelNew' : '#cancelReset').focus(); else if (was) $(was === 'new' ? '#newGame' : '#resetStory').focus()
   }
   // at: an activity's id: the map opened there
   function select(button, at) {
@@ -66,7 +72,7 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
     if (next === panel && !at) return
     if (panel === map) showMap(null)
     if (panel) panel.hidden = true
-    confirm(false)
+    asked = null; confirm(null)
     panel = next
     panel.hidden = false
     for (const b of buttons) b.setAttribute('aria-pressed', String(b === button))
@@ -83,7 +89,7 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
   // the map, opened at an activity (from the journal)
   const showAt = id => { buttons[0].focus({ preventScroll: true }); select(buttons[0], id) }
   function back() {
-    if (!$('#confirmReset').hidden) { confirm(false); $('#resetStory').focus() }
+    if (asked) confirm(null)
     else if (!escaping()) resume()
   }
   dialog.oncancel = e => { e.preventDefault(); back() }
@@ -125,17 +131,30 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
   $('#resume').onclick = resume
   $('#above').onclick = () => { resume(); above() }
   $('#below').onclick = () => { resume(); below() }
-  $('#resetStory').onclick = () => confirm(true)
-  $('#cancelReset').onclick = () => { confirm(false); $('#resetStory').focus() }
+  $('#resetStory').onclick = () => confirm('reset')
+  $('#newGame').onclick = () => confirm('new')
+  $('#cancelReset').onclick = $('#cancelNew').onclick = () => confirm(null)
+  $('#startNew').onclick = () => {
+    try { newGame.start() } catch { $('#settingsError').textContent = 'Ett nytt spel kunde inte börjas.' }
+  }
   $('#eraseStory').onclick = () => {
     try { reset() } catch { $('#settingsError').textContent = 'Spelet kunde inte återställas.' }
   }
-  // developer mode's tools (devtools.js): dev: { teleports, tools, mapTools, trafficTools, go(id), use(id), open(tool): resolves to false if it isn't there }
-  const jumps = []
+  // developer mode's tools (devtools.js): dev: { teleports, tools, climateRows (radio rows: settings and change have hold-<id>), storyTools, mapTools, trafficTools, go(id), does(id): whether there is anything for that story tool to do, do(id), use(id), open(tool): resolves to false if it isn't there }
+  const jumps = [], stories = []
   if (dev) {
     const button = (box, name, onclick) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = onclick; $(box).append(b); return b }
     for (const t of dev.teleports) jumps.push([t.id, button('#teleports', t.name, () => { resume(); dev.go(t.id) })])
     for (const t of dev.tools) button('#tools', t.name, async () => { $('#toolError').textContent = await dev.open(t) ? '' : `${t.name} finns inte i den här versionen.` })
+    for (const t of dev.storyTools) stories.push([t.id, button('#tools', t.name, () => { resume(); dev.do(t.id) })])
+    for (const { id, name, choices } of dev.climateRows) {
+      const row = el('div', 'row', el('span', '', name), el('div', 'choices', ...Object.entries(choices).map(([value, text]) => {
+        const radio = Object.assign(document.createElement('input'), { type: 'radio', name: `hold-${id}`, value })
+        return el('label', '', radio, el('span', '', text))
+      })))
+      row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', name)
+      $('#climate').append(row)
+    }
     for (const t of dev.mapTools) button('#tools', t.name, () => { resume(); dev.use(t.id) })
     for (const t of dev.trafficTools) button('#traffic', t.name, () => { resume(); dev.use(t.id) })
   }
@@ -149,6 +168,7 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
       dialog.dataset.theme = place
       for (const id of ['above', 'below']) $('#' + id).hidden = id !== to
       for (const [id, b] of jumps) b.disabled = id === place
+      for (const [id, b] of stories) b.disabled = !dev.does(id)
       sync(); drawJournal(); dialog.showModal(); openAt(tabs[tab])
     },
     close() {

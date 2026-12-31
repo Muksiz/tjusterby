@@ -64,7 +64,9 @@ function sign(a, r, y) {
     part(new THREE.CylinderGeometry(.36, .36, .05, 20).rotateX(Math.PI / 2), 0xf1f1ec),
     part(new THREE.CylinderGeometry(.325, .325, .06, 20).rotateX(Math.PI / 2), 0x1d5fae),
     part(new THREE.BoxGeometry(.26, .09, .075), 0xf1f1ec, { x: -.08 }),
-    part(new THREE.CylinderGeometry(.16, .16, .075, 3).rotateX(Math.PI / 2).rotateZ(-Math.PI / 2), 0xf1f1ec, { x: .11 }),
+    part(new THREE.CylinderGeometry(.16, .16, .075, 3).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), 0xf1f1ec, { x: .09 }),
+    // (its back plain metal)
+    part(new THREE.CylinderGeometry(.36, .36, .02, 20).rotateX(Math.PI / 2), 0x8d9397, { z: -.045 }),
   ]
   const g = merge(head)
   g.translate(0, y + 1.08, .05)

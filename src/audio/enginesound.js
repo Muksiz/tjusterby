@@ -1,6 +1,7 @@
 // The same throttle and gear events drive the sound and the flames. Keep the
 // listener independent of the gearbox so the camera can move into the cabin,
 // and support distinct recorded banks and acoustics per drivable car (M5, Supra).
+// The Avant's V6 fires as often a turn as the Supra's six in line: it runs on that one's bank, a little lower and softer, with no turbo.
 import m5Layout from './m5bank.json'
 import supraLayout from './suprabank.json'
 import { LEAD, gain, loopVoices, parseBank } from './enginebank.js'
@@ -11,10 +12,12 @@ const BANKS = {
   m5: parseBank(m5Layout),
   supra: parseBank(supraLayout),
 }
-const bankFor = kind => BANKS[kind] ?? BANKS.m5
+// whose recordings each car has, how much lower they are played and how far the top is taken off them
+const VOICES = { m5: { bank: 'm5' }, supra: { bank: 'supra' }, avant: { bank: 'supra', pitch: .88, soft: .55, turbo: 0 } }
+const voiceOf = kind => VOICES[kind] ?? VOICES.m5
 
 function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
-  const bank = bankFor(kind), D = drivetrain(kind), C = carSpec(kind), isSupra = kind === 'supra'
+  const { bank: from, pitch = 1, soft = 1, turbo: blown = 1 } = voiceOf(kind), bank = BANKS[from], D = drivetrain(kind), C = carSpec(kind), isSupra = from === 'supra'
   const { layout, idle, power, coast, popStart } = bank
   let bangs = boxAtEntry.bangs, lastDistance = -1
   const master = gain(ctx, out)
@@ -47,7 +50,7 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
   intake.Q.value = -.5
   intake.connect(master)
 
-  const { blend, stop: stopLoops } = loopVoices(ctx, intake, buffer, idle, D.idle)
+  const { blend, stop: stopLoops } = loopVoices(ctx, intake, buffer, idle, D.idle * pitch)
 
   // The Supra's pops were recorded close to its pipes, with far more treble than the M5's: as they are, they crackle
   const pipe = isSupra && !cabin ? ctx.createBiquadFilter() : master
@@ -89,10 +92,10 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
       master.gain.setTargetAtTime(volumeScale, t, .055)
     }
     const speed = Math.min(1, Math.abs(car.v) / C.top)
-    const rpm = box.rpm, revs = rpm / D.redline, load = box.load * (1 - box.cut)
+    const revs = box.rpm / D.redline, rpm = box.rpm * pitch, load = box.load * (1 - box.cut)
     intake.frequency.setTargetAtTime(
       (cabin ? (isSupra ? 700 : 640) : (isSupra ? 1050 : 950)) +
-      load * (cabin ? (isSupra ? 2500 : 2300) : (isSupra ? 10000 : 9600)) + revs * (isSupra ? 1050 : 900),
+      load * soft * (cabin ? (isSupra ? 2500 : 2300) : (isSupra ? 10000 : 9600)) + revs * (isSupra ? 1050 : 900),
       t, .04,
     )
     const loose = car.surface !== 'asphalt', snow = car.winter
@@ -110,7 +113,7 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
     grit.level.gain.setTargetAtTime((rolling + slip) * (loose ? .24 : car.split ? .14 : .095 * (car.wet + snow)), t, .065)
     if (isSupra) {
       turbo.filter.frequency.setTargetAtTime(1400 + 2600 * revs, t, .1)
-      turbo.level.gain.setTargetAtTime(box.boost * revs ** 2 * (cabin ? .022 : .065), t, .12)
+      turbo.level.gain.setTargetAtTime(blown * box.boost * revs ** 2 * (cabin ? .022 : .065), t, .12)
     } else {
       turbo.filter.frequency.setTargetAtTime(1500 + 3000 * revs, t, .1)
       turbo.level.gain.setTargetAtTime(box.boost * revs ** 2 * (cabin ? .025 : .085), t, .12)
@@ -139,7 +142,7 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
 }
 
 async function loadBank(ctx, cabin, kind = 'm5') {
-  const prefix = kind === 'supra' ? 'supra' : 'm5'
+  const prefix = voiceOf(kind).bank
   const response = await fetch(`./audio/${prefix}-${cabin ? 'cabin' : 'exterior'}.wav`)
   if (!response.ok) throw new Error(`${prefix} audio: ` + response.status)
   return ctx.decodeAudioData(await response.arrayBuffer())
@@ -166,8 +169,8 @@ export function createEngineSound(audio, load = loadBank, rnd = Math.random) {
         active = null
         return
       }
-      const kind = car.kind === 'supra' ? 'supra' : 'm5'
-      const key = kind + ':' + (+cabin)
+      const kind = VOICES[car.kind] ? car.kind : 'm5', from = voiceOf(kind).bank
+      const key = from + ':' + (+cabin)
       const bank = banks.get(key)
       if (!bank || bus.ctx.currentTime >= bank.retry) request(bus.ctx, key, cabin, kind)
       if (bank?.buffer && (active?.cabin !== cabin || active?.kind !== kind)) {

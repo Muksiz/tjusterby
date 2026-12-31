@@ -7,9 +7,9 @@ import { part, merge, box, mesh, asphaltLot } from './kit.js'
 import { standardMat } from './material.js'
 import { KINDS } from './lanes.js'
 import { SIGHTS } from './sights.js'
-import { SITES, SNIGEL_TANK, snigelAt, ROAD_UP } from './land.js'
+import { SITES, SNIGEL_TANK, snigelAt, ROAD_UP, DEPOT_LOT, depotAt } from './land.js'
 import { gateLots, yardGround, onYard, yardAt, yardBox, YARDS } from './industry.js'
-import { ASSA, KGUPI, lotXZ, STATION, OUTLINE, inPoly, inSouth } from './citydraft.js'
+import { CITY, ASSA, KGUPI, lotXZ, STATION, OUTLINE, inPoly, inSouth } from './citydraft.js'
 
 const IN = .8, TOP = .2, KERB = 0xb9b6ad, ASPHALT = 0x6d6e70
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t) }
@@ -78,6 +78,8 @@ export function planAprons(L, N, lotY, places, lanes = []) {
   const kS = SITES.snigelK
   if (kS) { const T = SNIGEL_TANK.lot, [x, z] = snigelAt((T[0] + T[1]) / 2, (T[2] + T[3]) / 2); lots.push({ id: 'snigel', x, z, a: SITES.snigelFace, w: (T[1] - T[0]) * kS, d: (T[3] - T[2]) * kS, open: true, level: true, flat: true, k: ROAD_UP * kS / TOP, gates: SITES.snigelGates.map(x => [(x - (T[0] + T[1]) / 2) * kS, 3.4]) }) }
   lots.push(...gateLots())
+  // (Kullo åkeri's drive down to its road, drawn apart, with the depot: later)
+  if (SITES.depot && CITY) { const [x0, x1, z0, z1] = DEPOT_LOT.slab, [x, z] = depotAt((x0 + x1) / 2, (z0 + z1) / 2); lots.push({ id: 'depot', x, z, a: SITES.depotA, w: x1 - x0, d: z1 - z0, open: true, level: true, by: 'depot', later: true, far: 40, gates: [[(DEPOT_LOT.rear + DEPOT_LOT.out - x0 - x1) / 2, 5.4]] }) }
   const out = []
   // where the road (or small road) begins, out from p along f: { t, lane }, or null
   const reach = (p, f, far = 17) => { for (let t = -.4; t < far; t += .2) { const x = p[0] + f[0] * t, z = p[1] + f[1] * t; if (L.roadD(x, z) <= 0) { let a = t - .2, b = t; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (L.roadD(p[0] + f[0] * m, p[1] + f[1] * m) <= 0) b = m; else a = m } return { t: b, lane: false } }; if (L.laneD(x, z) <= 0) return { t, lane: true } } return null }
@@ -88,7 +90,7 @@ export function planAprons(L, N, lotY, places, lanes = []) {
     // (in the middle of the front, or as near it as the road there is a road and not a roundabout)
     const tries = own ? [own] : [0, 2, -2, 4, -4, 5.5, -5.5].filter(u => Math.abs(u) + 2.6 < s.w / 2).map(u => [[u, 2.6]])
     for (const t of tries) {
-      const G = t.map(([u, half]) => { const q = reach(at(u, 0), f); if (!q) return null; const e = at(u, q.t); return rings.some(n => Math.hypot(n.x - e[0], n.z - e[1]) < n.ring.ro + 5) ? null : { u, half, ...q, y: q.lane ? h0(...e) + .12 : roadY(...e) } })
+      const G = t.map(([u, half]) => { const q = reach(at(u, 0), f, s.far); if (!q) return null; const e = at(u, q.t); return rings.some(n => Math.hypot(n.x - e[0], n.z - e[1]) < n.ring.ro + 5) ? null : { u, half, ...q, y: q.lane ? h0(...e) + .12 : roadY(...e) } })
       if (G.every(Boolean)) { gates.push(...G); break }
     }
     // (a small road that ends there: the way in bends over into it)
@@ -106,7 +108,7 @@ export function planAprons(L, N, lotY, places, lanes = []) {
     for (const g of gates) {
       if (g.bend) continue
       g.R = Math.max(.5, Math.min(inPoly(s.x, s.z, OUTLINE) || inSouth(s.x, s.z) ? 1.4 : 3, g.t - .2)); g.n = 14
-      g.cols = Array.from({ length: g.n + 1 }, (_, i) => { const k = i / g.n * 2 - 1, v = g.u + k * (g.half + g.R), q = reach(at(v, 0), f); return { k, v, t: q && Math.abs(q.t - g.t) < 5 ? q.t : g.t } })
+      g.cols = Array.from({ length: g.n + 1 }, (_, i) => { const k = i / g.n * 2 - 1, v = g.u + k * (g.half + g.R), q = reach(at(v, 0), f, s.far); return { k, v, t: q && Math.abs(q.t - g.t) < 6 ? q.t : g.t } })
       g.side = (k, t, T) => { const w = t > T - g.R ? g.R - Math.sqrt(Math.max(0, g.R * g.R - (t - T + g.R) ** 2)) : 0; return g.u + k * (g.half + w) }
     }
     out.push(lot)
@@ -172,11 +174,13 @@ export function planAprons(L, N, lotY, places, lanes = []) {
   return { list: out, yards, height, roadY, mouth, near }
 }
 
-export function drawAprons(scene, plan) {
+// (later: only those that come with a place of the game's own, kept out else: index.js shows them with it)
+export function drawAprons(scene, plan, later = false) {
   const pos = [], loose = [], P = [], D = []
   // (deep: a way in's own reaches down into the ground, its skirt)
   const kerb = (a, b, w = .22, deep = .5, color = KERB) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]); if (l > .02) P.push(part(box(l + .05, deep, w), color, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 + .11 - deep, z: (a[2] + b[2]) / 2, ry: -Math.atan2(b[2] - a[2], b[0] - a[0]) })) }
   for (const o of plan.list) {
+    if (!!o.s.later !== later) continue
     const topAt = o.topAt ?? (() => o.top)
     for (const g of o.gates) {
       if (g.bend) {
@@ -204,8 +208,8 @@ export function drawAprons(scene, plan) {
     run([-w / 2, 0], [-w / 2, -d]); run([w / 2, 0], [w / 2, -d]); run([-w / 2, -d], [w / 2, -d])
     if (o.s.bare) { const a = o.at(-w / 2, 0), b = o.at(w / 2, 0), c = o.at(w / 2, -d), e = o.at(-w / 2, -d), y = o.top; pos.push(a[0], y, a[1], c[0], y, c[1], e[0], y, e[1], a[0], y, a[1], b[0], y, b[1], c[0], y, c[1]) }
   }
-  for (let i = 1; i < plan.mouth.length; i++) { const [a, b] = plan.mouth[i - 1], [c, d] = plan.mouth[i], n = 6, L = (p, q, t) => p.map((v, k) => v + (q[k] - v) * t); for (let j = 0; j < n; j++) { const e = L(a, b, j / n), f = L(a, b, (j + 1) / n), g = L(c, d, j / n), h = L(c, d, (j + 1) / n); pos.push(...e, ...f, ...g, ...f, ...h, ...g) } }
-  { const e = plan.mouth; for (const k of [0, 1]) for (let i = 12; i < e.length - 9; i++) kerb(e[i][k], e[i + 1][k]) }
+  if (!later) for (let i = 1; i < plan.mouth.length; i++) { const [a, b] = plan.mouth[i - 1], [c, d] = plan.mouth[i], n = 6, L = (p, q, t) => p.map((v, k) => v + (q[k] - v) * t); for (let j = 0; j < n; j++) { const e = L(a, b, j / n), f = L(a, b, (j + 1) / n), g = L(c, d, j / n), h = L(c, d, (j + 1) / n); pos.push(...e, ...f, ...g, ...f, ...h, ...g) } }
+  if (!later) { const e = plan.mouth; for (const k of [0, 1]) for (let i = 12; i < e.length - 9; i++) kerb(e[i][k], e[i + 1][k]) }
   // (each triangle turned face up)
   for (const list of [pos, loose]) for (let i = 0; i < list.length; i += 9) { const [ax, , az, bx, , bz, cx, , cz] = list.slice(i, i + 9); if ((bx - ax) * (cz - az) - (bz - az) * (cx - ax) > 0) for (let k = 0; k < 3; k++) { const t = list[i + 3 + k]; list[i + 3 + k] = list[i + 6 + k]; list[i + 6 + k] = t } }
   const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.computeVertexNormals()

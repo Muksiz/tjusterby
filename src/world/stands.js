@@ -2,7 +2,7 @@
 // real outline: the haulage lots, the stations, boulders, hay bales. For what grows (trees, grass, hedges) to keep off.
 // No DOM, no three.js.
 import { gameFootprints } from './game.js'
-import { SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, TIPS, HAULS, TIP_R, tipEnd, haulEnd } from './land.js'
+import { SITES, DC_SPOTS, DEPOT_LOT, KREP_LOT, depotAt, SCHAKT_YARD, TIPS, HAULS, TIP_R, tipEnd, haulEnd } from './land.js'
 
 // how far (x, z) is from shape s: a circle { x, z, r }, or a rectangle { x, z, w, d, a } turned as a house is
 // (footprint.js toWorld); 0 inside
@@ -65,6 +65,7 @@ export function siteShapes(railLine) {
     ...DC_SPOTS.map(([x, z, a]) => rectAt(x, z, a, DC)),
     { x: SITES.damm[0], z: SITES.damm[1], w: DAM[0], d: DAM[1], a: 0 },
     rectAt(...SITES.rink, .1, RINK),
+    rectAt(...KREP_LOT.at, 0, KREP_LOT.slab), rectAt(...KREP_LOT.at, 0, KREP_LOT.drive),
     ...[...Object.values(TIPS).map(tipEnd), ...Object.values(HAULS).map(haulEnd)].map(([x, z]) => ({ x, z, r: TIP_R * 1.12 })),
     ...(railLine.length > 1 ? [SITES.station, SITES.borgaSt, SITES.krepSt].map(station) : []),
   ]

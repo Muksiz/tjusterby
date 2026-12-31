@@ -12,10 +12,10 @@ const AWAY = { x: 860, z: 1745, h: 1, board: 'main' }, THERE = { x: 700, z: 1400
 const out = S => Object.keys(S).filter(k => S[k])
 const again = S => restoreStory(JSON.parse(JSON.stringify(S)))
 describe('the cars', () => {
-  test('the player has the Supra: home to begin with, and whenever the page is loaded', () => {
+  test('the player has the Supra and the Avant: the Supra on the drive to begin with, and whenever the page is loaded', () => {
     expect(CAR).toBe('supra')
     const S = freshStory()
-    expect(S.garage).toEqual({ owned: ['supra'], chosen: 'supra' })
+    expect(S.garage).toEqual({ owned: ['supra', 'avant'], chosen: 'supra' })
     expect(carHome(S)).toBe(true)
     place(S, 'supra', AWAY); expect(carHome(S)).toBe(false)
     expect(again(S).cars).toEqual(freshCars())
@@ -74,7 +74,7 @@ describe("Näste's vehicles", () => {
   test('brought to Tjusterby it is the player\'s and the one that is driven; the other is away from wherever it was left', () => {
     const S = drivenOut()
     expect(arrive(S, 'van')).toBe(true)
-    expect(S.garage).toEqual({ owned: ['supra', 'van'], chosen: 'van' })
+    expect(S.garage).toEqual({ owned: ['supra', 'avant', 'van'], chosen: 'van' })
     expect(carsOut(S)).toEqual({ ...freshCars(), van: HOME_SLOTS.van }); expect(carHome(S)).toBe(true)
     expect(again(S).garage).toEqual(S.garage)
     // (a second one of the same kind is no news)
@@ -87,15 +87,15 @@ describe("Näste's vehicles", () => {
   })
   test('changed in the garage: one stands out at a time, the chosen one, at home; the button is about it', () => {
     const S = drivenOut(); arrive(S, 'van'); take(S, 'bike', OIL_OUT); arrive(S, 'bike')
-    expect(S.garage.owned).toEqual(CARS.filter(k => ['supra', 'van', 'bike'].includes(k)))
+    expect(S.garage.owned).toEqual(CARS.filter(k => k !== 'truck'))
     place(S, 'bike', AWAY)
     expect(choose(S, 'supra')).toBe(true); expect(choose(S, 'supra')).toBe(false)
     expect(out(carsOut(S))).toEqual(['supra']); expect(carHome(S)).toBe(true); expect(S.cars.bike).toBe(null)
     expect(choose(S, 'van')).toBe(true); place(S, 'van', AWAY); expect(carHome(S)).toBe(false)
     expect(recall(S)).toBe(true); expect(carsOut(S)).toEqual({ ...freshCars(), van: HOME_SLOTS.van })
   })
-  test('a broken save has the Supra all the same', () => {
-    for (const garage of [undefined, null, 7, { owned: 'van' }, { owned: ['x'], chosen: 'x' }, { owned: [], chosen: 'van' }]) expect(restoreStory({ ...freshStory(), garage }).garage).toEqual({ owned: ['supra'], chosen: 'supra' })
+  test('a broken save, or one from before the Avant, has both all the same', () => {
+    for (const garage of [undefined, null, 7, { owned: 'van' }, { owned: ['x'], chosen: 'x' }, { owned: [], chosen: 'van' }, { owned: ['supra'], chosen: 'supra' }]) expect(restoreStory({ ...freshStory(), garage }).garage).toEqual({ owned: ['supra', 'avant'], chosen: 'supra' })
   })
   test('Tjusterby is round the player\'s house, on the main map, far from the refinery', () => {
     expect(inTown(HOME_SLOTS.van)).toBe(true); expect(inTown(OIL_OUT)).toBe(false); expect(inTown({ ...HOME_SLOTS.van, board: 'lovisa' })).toBe(false)

@@ -144,17 +144,20 @@ export const BARREL = { x: -5.355, z: -6.76, r: .4, top: .52 }
 
 // The outlines from the side: how far behind the nose, and how high the sheet metal is there (the bicycle has none: it is only in the way)
 const SIDES = { supra: [[0, .62], [.3, .7], [.55, .8], [.8, .85], [1.55, .86], [1.85, 1.02], [2.1, 1.16], [2.35, 1.23], [2.85, 1.29], [3.3, 1.25], [3.8, 1.13], [4.1, 1.02], [4.4, .99]],
+  avant: [[0, .6], [.24, .76], [.56, .85], [1.16, .93], [1.34, 1.05], [1.88, 1.4], [2.3, 1.43], [3.95, 1.42], [4.05, 1.36], [4.37, .97], [4.48, .94]],
   van: [[0, .9], [.1, 1.02], [.68, 1.24], [1.5, 2.13], [2.16, 2.31], [5.2, 2.28], [5.32, 1.7]],
   truck: [[0, 2.9], [2, 2.9], [2.1, 2.66], [10.8, 2.66]] }
-// A parked car as what stops the walker and what one stands on: thin slices along it, so that one walks up its windscreen
-function carSolids(kind) {
+// A parked car as what stops the walker and what one stands on: thin slices along it, so that one walks up its windscreen.
+// at: how far behind its nose the slice's middle is, d: how long it is, w: across, top: over the ground (none: only in the way)
+export function carSlices(kind) {
   const c = HOME_LAYOUT[kind], side = SIDES[kind], N = 36, d = c.d / N
-  if (!side) return [{ x: c.x, z: c.z, w: c.w, d: c.d }]
+  if (!side) return [{ at: c.d / 2, d: c.d, w: c.w }]
   return Array.from({ length: N }, (_, i) => {
     const at = (i + .5) * d, k = Math.max(1, side.findIndex(p => p[0] >= at)), [a, ya] = side[k - 1], [b, yb] = side[k]
-    return { x: c.x, z: c.z + c.d / 2 - at, w: c.w, d, top: c.y + ya + (yb - ya) * (at - a) / (b - a) }
+    return { at, d, w: c.w, top: ya + (yb - ya) * (at - a) / (b - a) }
   })
 }
+const carSolids = kind => { const c = HOME_LAYOUT[kind]; return carSlices(kind).map(({ at, d, w, top }) => ({ x: c.x, z: c.z + c.d / 2 - at, w, d, ...top !== undefined && { top: c.y + top } })) }
 
 // Solid collision boxes & circles for walk.js solidGrid: walls (leaving every doorway/gate open),
 // major furniture, greenhouse walls (with open doorway), open garage walls (no front gate!), fence, and garden beds.

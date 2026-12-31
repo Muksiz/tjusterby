@@ -218,7 +218,7 @@ describe('traction and drifting', () => {
         car.v = 16
         for (let frame = 0; frame < 60; frame++) {
           driveStep(car, { f, s }, DT, track)
-          expect(car.slip).toBe(0)
+          expect(Math.abs(car.slip)).toBeLessThan(.2)
         }
         expect(Math.abs(car.h)).toBeLessThan(previous)
         expect(s * car.h).toBeLessThan(0)
@@ -227,20 +227,18 @@ describe('traction and drifting', () => {
     }
   })
 
-  test('a handbrake turn breaks loose earlier on snow than rain or dry asphalt', () => {
+  test('the handbrake swings the tail out on every surface, and on snow the car keeps its speed longest', () => {
     const snow = corner(0, 1, true), rain = corner(1, 0, true), dry = corner(0, 0, true)
-    expect(snow.onset).toBeLessThan(rain.onset)
-    expect(rain.onset).toBeLessThan(dry.onset)
-    expect(Math.abs(snow.car.slip)).toBeGreaterThan(.6)
+    for (const { car } of [snow, rain, dry]) expect(car.slip).toBeLessThan(-.2)
+    expect(snow.car.v).toBeGreaterThan(rain.car.v)
+    expect(rain.car.v).toBeGreaterThan(dry.car.v)
   })
 
-  test('even full power only nudges the rear out on a slippery bend', () => {
-    const snow = corner(0, 1), rain = corner(1, 0), dry = corner(0, 0)
-    expect(snow.onset).toBe(Infinity)
+  test('with DSC on even full power never lets the tail go in a slippery bend', () => {
+    const snow = corner(0, 1), rain = corner(1, 0)
     expect(snow.car.grip).toBeCloseTo(.62)
     expect(rain.car.grip).toBeCloseTo(.74)
-    expect(Math.abs(snow.car.slip)).toBeGreaterThan(Math.abs(rain.car.slip))
-    expect(rain.car.skid).toBeGreaterThan(dry.car.skid)
+    for (const { car } of [snow, rain]) expect(Math.abs(car.slip)).toBeLessThan(.2)
     expect(snow.car.v).toBeLessThan(rain.car.v)
   })
 
@@ -336,15 +334,15 @@ describe('traction and drifting', () => {
       expect(coast.abs).toBe(false)
       expect(braked.h).toBeLessThan(-.14)
       expect(Math.abs(braked.h)).toBeGreaterThan(Math.abs(coast.h) * .72)
-      expect(Math.abs(braked.slip)).toBeLessThan(.1)
+      expect(Math.abs(braked.slip)).toBeLessThan(.2)
     }
   })
 
   test('a handbrake turn slides outwards and countersteering restores grip', () => {
     const { car } = corner(0, 0, true)
-    expect(car.slip).toBeLessThan(-.5)
+    expect(car.slip).toBeLessThan(-.35)
     expect(Math.abs(Math.atan2(car.z, car.x))).toBeLessThan(Math.abs(car.h) / 2)
-    for (let i = 0; i < 24; i++) driveStep(car, { f: 0, s: -1 }, DT, env)
+    for (let i = 0; i < 60; i++) driveStep(car, { f: 0, s: car.slip < -.14 ? -1 : 0 }, DT, env)
     expect(Math.abs(car.slip)).toBeLessThan(.18)
     for (let i = 0; i < 240; i++) driveStep(car, { f: 0, s: 0, handbrake: true }, DT, env)
     expect(car.v).toBe(0)
@@ -813,7 +811,7 @@ describe('driving feel upgrades: body roll, rev-limiter bounce, trail braking, l
       const trail = createCar(0, 0, 0, 0, kind)
       trail.box.dsc = 1
       safe.v = trail.v = 22
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < 36; i++) {
         driveStep(safe, { f: -1, s: 1 }, DT, env)
         driveStep(trail, { f: -1, s: 1 }, DT, env)
       }

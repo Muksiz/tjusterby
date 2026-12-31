@@ -9,7 +9,7 @@ import '@fontsource/rubik/latin-600.css'
 import '@fontsource/rubik/latin-700.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
 import { TYCOON_SAVE, editions } from '../tycoon/bladet.js'
-import { climateOf, readClock, seasonOf, stepClock } from '../climate.js'
+import { climateOf, heldOf, readClock, seasonOf, stepClock } from '../climate.js'
 import { skyMaps } from './skymaps.js'
 import { storyTimers } from './timers.js'
 import { ambient, engineAudio, levelAudio, pauseAudio, setVolume, sfx, silenceAmbient } from '../audio/sound.js'
@@ -47,14 +47,14 @@ import { journalOf, nextOf } from './journal.js'
 import { visit } from './mapsheet.js'
 import { followed, follow, wayTo } from './wayfind.js'
 import { REGIONS } from './regions.js'
-import { MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
+import { CLIMATE_ROWS, STORY_TOOLS, MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
 import { createNightfall } from './nightfall.js'
 import { createFilms } from './films.js'
 import { focus, frost } from './focus.js'
 import { keepPlace, takePlace } from './resume.js'
-import { MISSIONS, SAVE, byDay, eraseAll, hourOf, openOf, restoreStory, tickStory, wake } from './state.js'
+import { MISSIONS, SAVE, byDay, eraseAll, hourOf, lootOf, newGamePlus, newTycoon, nightAt, openOf, restoreStory, skipNaste, tickStory, tycoonOn, wake } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -120,7 +120,8 @@ async function paper(what) {
 function meter(m) { const e = $('#meter'); e.hidden = !m; e.classList.toggle('bowling', !!m?.bowling); if (!m) return; text($('#metert'), m.text); $('#meterk').style.scale = `${m.k ?? 0} 1`; e.classList.toggle('low', !!m.low) }
 function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; return true } if ($('#note').hidden) return false; timers.cancel(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
 const queued = []
-// (walking: in first person out there, not over the map; atWheel: the car driven, or null)
+// (walking: in first person out there, not over the map; atWheel: the car driven, the last one after one has gone in
+// somewhere, or null)
 let film = false, walking = false, atWheel = null
 function clearHud() { hideTodo(); for (const id of ['#artdlg', '#cardlg', '#bookdlg']) if ($(id).open) $(id).close(); timers.clear(); hud(null); $('#line').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; for (const id of ['#black', '#flash']) for (const a of $(id).getAnimations()) a.cancel(); $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
 
@@ -130,16 +131,17 @@ const keys = createKeys(), zoom = createZoom({ reduce, may: () => !!switcher.pla
 const size = () => { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality === 'high' ? 2 : 1) * res); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
 // the hour, the season and the weather where the player is (climate.js). api.hour: another hour, for pictures
 const weather = createWeather(), sky = { tod: 0, night: 0, twilight: 0, sun: null, winterK: 0, weather, snowFall: 0, autumn: 0, spring: 0, rare: null, lapse: null }
-let skyOf = null
+// (held: what developer mode's menu holds still)
+let skyOf = null, held = heldOf(DEV ? prefs : null)
 function conditions(dt = 0) {
   const { id } = switcher, clock = id === 'home' ? S.clock : null
   // (at home the hour and the season go on, once they go round)
-  if (clock) stepClock(clock, dt)
-  if (skyOf?.id !== id || skyOf.set !== S.tod || clock && (skyOf.weather !== 'auto' || skyOf.season !== seasonOf(clock))) {
-    const c = climateOf(id, S.tod, clock)
+  if (clock) stepClock(clock, dt, held)
+  if (skyOf?.id !== id || skyOf.set !== S.tod || skyOf.held !== held || skyOf.runs !== !!clock || clock && !held.season && skyOf.season !== seasonOf(clock)) {
+    const c = climateOf(id, S.tod, clock, held)
     if (skyOf?.season !== c.season) setSeason(c.season)
     if (skyOf?.weather !== c.weather) weather.setMode(c.weather)
-    skyOf = { id, set: S.tod, ...c }
+    skyOf = { id, set: S.tod, held, runs: !!clock, ...c }
   }
   const tod = api.hour ?? clock?.tod ?? skyOf.tod
   if (tod !== sky.tod || !sky.sun) { const d = daylight(tod); Object.assign(sky, { tod, night: d.night, twilight: d.twilight, sun: d.dir }) }
@@ -165,15 +167,16 @@ const switcher = createPlaceSwitch(PLACES, {
     if (id !== 'ute') nightfall.drop()
     const made = await PLACES[id].load(), make = async o => putBack(await withSteps(await made(o), id))
     atlas = PLACES[id].map ? await PLACES[id].map() : null
-    const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: id === 'home' && !!S.clock && seasonOf(S.clock) === 'winter', progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return S.missions.naste.slept && !S.missions.simmaren.out }, onTake: takeBag }, book: S.missions.naste.end ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: S.missions.naste.end === 'kna' }, car: { kind: S.garage.chosen, home: carHome(S) }, onRecall: () => { const away = recall(S); save(); return away }, onFleet: openFleet, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
+    const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: id === 'home' && climateOf('home', S.tod, S.clock, held).season === 'winter', progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return tycoonOn(S) && !S.missions.simmaren.out }, onTake: takeBag }, book: lootOf(S).book ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: lootOf(S).robe }, car: { kind: S.garage.chosen, home: carHome(S) }, onRecall: () => { const away = recall(S); save(); return away }, onFleet: openFleet, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
     if (id === 'ute') { film = walking = false; atWheel = null; await pc.turnOff(); save(); return made({ box: $('#view'), S, kept: backTo?.at, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${backTo ? 'Laddar om…' : PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
-    if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), onExit: goHome })
+    if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), car: atWheel ?? S.garage.chosen, onExit: goHome })
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), route: await buildSwim(), onExit: leaveSwim })
     // (by day once that first night is over)
     const day = byDay(S)
     S.tod = day ? hourOf(S) ?? climateOf('ute').tod : climateOf('raffinaderi').tod
+    if (!day) nightAt(S)
     naste = createNaste(S.missions.naste, {
       onStep: save,
     })
@@ -337,7 +340,10 @@ function heardOutside(m) {
   // (one of Näste's has come all the way to Tjusterby: the player's now)
   if (m.arrived) { const fresh = arrive(S, m.arrived); save(); if (fresh) line(['', `Nu är ${CAR_NAMES[m.arrived]} din. Byt fordon i garaget.`]) }
   if (m.clock) S.clock = readClock(m.clock) ?? S.clock
-  if (m.tod !== undefined) { S.tod = m.tod; if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() } }
+  if (m.tod !== undefined) S.tod = m.tod
+  if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() }
+  // (played again from an ending: a new game)
+  if (m.again) return startOver()
   if (m.seen && !S.missions.naste.nightfall && !S.missions.naste.done) nightfall.ready()
   // (asked for while the veil is still going up, it is done after)
   if (m.go) { if (pause.open) resume(); for (const k in m.cars) place(S, k, m.cars[k]); save(); wayIn = m.by ?? 'hal'; const off = () => { if (busy) setTimeout(off, 100); else go(m.go) }; off() }
@@ -379,7 +385,7 @@ function openFleet() {
 }
 $('#cardlg').addEventListener('change', e => {
   if (!choose(S, e.target.value)) return
-  save(); switcher.place?.setCar?.(S.garage.chosen)
+  atWheel = null; save(); switcher.place?.setCar?.(S.garage.chosen)
 })
 for (const id of ['#artdlg', '#cardlg']) {
   $(id).addEventListener('close', () => { if (switcher.id === 'home' && !pc.open && !busy) lock.want(true) })
@@ -595,6 +601,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF' && p.getInOut && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) p.getInOut(); return }
   // (in a van: seen from inside or outside, as the player's own car)
   if (e.code === 'KeyC' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && p.motor) { e.preventDefault(); if (!e.repeat) p.toggleView(); return }
+  if (e.code === 'KeyB' && p.recover && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) p.recover(); return }
   if (e.code === 'KeyT' && steps && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) showWay(); return }
   if (e.code === 'KeyZ' && switcher.id === 'raffinaderi' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { zoom.hold(true); return }
   if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat && !lock.escaping) escapeStory(); return }
@@ -627,7 +634,7 @@ const pc = createComputer($('#pc'), { story: () => S, open: () => DEV ? REGIONS.
 const menu = createPause(pause, {
   showMap, journal: () => swim ? [{ title: MISSIONS.simmaren.title, items: [{ text: swim.goal }] }] : journalOf(S, atlas ? switcher.id : null, atlas?.where(switcher.place.state())?.id), followed: followNow, follow: followThis, resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
-  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, dynamicRes: prefs.dynamicRes ? 'on' : 'off', storyFps: prefs.storyFps, autoFollow: prefs.autoFollow ? 'on' : 'off', clouds: prefs.clouds ? 'on' : 'off', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), noGpu, master: prefs.vol.master, restart: quality !== initialQuality || engine !== initialRenderer }),
+  settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, dynamicRes: prefs.dynamicRes ? 'on' : 'off', storyFps: prefs.storyFps, autoFollow: prefs.autoFollow ? 'on' : 'off', clouds: prefs.clouds ? 'on' : 'off', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), ...Object.fromEntries(Object.entries(held).map(([k, v]) => [`hold-${k}`, v ?? ''])), noGpu, master: prefs.vol.master, restart: quality !== initialQuality || engine !== initialRenderer }),
   change(name, value) {
     if (name === 'dev') { switchDev(value === 'on'); return true }
     const next = read(PREFS) ?? {}
@@ -641,6 +648,8 @@ const menu = createPause(pause, {
       if (!switcher.place.frame) { freshBudget(switcher.place); resizePending = true }
     }
     else if (name === 'debug') prefs.debug = next.debug = value === 'on'
+    // (the map in its frame hears of it from the storage)
+    else if (name.startsWith('hold-')) { prefs.hold = next.hold = { ...prefs.hold, [name.slice(5)]: value }; held = heldOf(prefs) }
     else if (name === 'stress') prefs.debugStress = next.debugStress = +value
     else {
       next[name] = value
@@ -654,8 +663,10 @@ const menu = createPause(pause, {
   above: () => switcher.id === 'home' ? setOff('hem') : switcher.place?.above?.(),
   below: () => switcher.place?.back?.(),
   dev: DEV && {
-    teleports: TELEPORTS, tools: TOOLS, mapTools: MAP_TOOLS, trafficTools: TRAFFIC_TOOLS,
+    teleports: TELEPORTS, tools: TOOLS, climateRows: CLIMATE_ROWS, storyTools: STORY_TOOLS, mapTools: MAP_TOOLS, trafficTools: TRAFFIC_TOOLS,
     go: id => id === 'ute' ? outTheDoor() : go(id),
+    does: () => !S.missions.naste.slept,
+    do() { skipNaste(S); save(); skipOnce(sessionStorage); location.reload() },
     // (the map's own: out there first, if need be)
     async use(id) { if (switcher.id !== 'ute') await outTheDoor(); switcher.place?.tool?.(id) },
     async open({ href, built }) {
@@ -671,6 +682,7 @@ const menu = createPause(pause, {
     if (engine === 'webgpu') url.searchParams.delete('webgl')
     location.replace(url.href)
   },
+  newGame: { open: () => tycoonOn(S), start: startOver },
   reset() {
     resetting = true
     // (Tycoon saves as its frame goes, so that first)
@@ -680,6 +692,14 @@ const menu = createPause(pause, {
     location.replace(location.pathname)
   },
 })
+// A new game, for whoever wants another ending: the story and Tycoon from their start, with all of it open (state.js newGamePlus)
+function startOver() {
+  resetting = true
+  if (switcher.place?.frame) switcher.place.dispose()
+  newTycoon(localStorage, TYCOON_SAVE + (DEV ? '-dev' : ''))
+  try { localStorage.setItem(KEY, JSON.stringify(newGamePlus(S))) } catch { /* private mode, or full */ }
+  skipOnce(sessionStorage); location.reload()
+}
 // the next load goes on from here
 function stayHere() {
   const p = switcher.place

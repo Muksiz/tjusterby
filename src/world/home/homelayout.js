@@ -5,11 +5,12 @@
 // metres per map unit, as when walking and driving on the map
 export const HOME_SCALE = 1.35
 
-// The kinds of vehicle the player can have, each with its place in the layout. The first is there from the start, the others
+// The kinds of vehicle the player can have, each with its place in the layout. The first two (OWN) are there from the start, the others
 // are driven home from the refinery (story/cars.js); one at a time stands on the drive
-export const CARS = ['supra', 'van', 'bike', 'truck']
+export const OWN = ['supra', 'avant']
+export const CARS = [...OWN, 'van', 'bike', 'truck']
 // what each is called, as it stands in a sentence
-export const CAR_NAMES = { supra: 'Supran', van: 'skåpbilen', bike: 'cykeln', truck: 'lastbilen' }
+export const CAR_NAMES = { supra: 'Supran', avant: 'A4:an', van: 'skåpbilen', bike: 'cykeln', truck: 'lastbilen' }
 
 // House & yard metric layout (1 unit = 1 metre)
 // +Z faces front (Tjusterbyvägen), -Z faces fenced backyard, +X is right (separate open garage), -X is left (skylights)
@@ -85,8 +86,9 @@ export const HOME_LAYOUT = {
   bicycle: { x: 11.36, z: 3.4, d: 1.8 },
   // (the lawn mower along the garage's left wall, between the shelves and the opening)
   mower: { x: 7.02, z: 4.98, w: .62, d: 1.5 },
-  // (the Supra on the gravel before the garage, its nose towards the road; w: across, d: along)
+  // (the Supra or the Avant on the gravel before the garage, its nose towards the road; w: across, d: along)
   supra: { x: 9.15, y: .02, z: 8.95, w: 1.86, d: 4.36 },
+  avant: { x: 9.15, y: .02, z: 8.9, w: 1.74, d: 4.48 },
   // (and in its place Näste's van, bicycle or truck, whichever the player drives. The truck stands out along the dirt road, its
   // trailer behind it; x, z: the middle of the whole of it, ahead: how far ahead of that the tractor's is, size: how big it is drawn)
   van: { x: 9.15, y: .02, z: 9.75, w: 2.02, d: 5.32 },

@@ -55,7 +55,7 @@ describe('at the wheel', () => {
     const van = run('van'), truck = run('truck')
     expect(truck.v).toBeLessThan(van.v * .6); expect(truck.v).toBeGreaterThan(4); expect(truck.stop).toBeGreaterThan(van.stop * 1.4); expect(truck.turn).toBeGreaterThan(van.turn * 1.3)
   })
-  test('it gets up to speed through its gears, revving like a truck, and Shift is its handbrake', () => {
+  test('it gets up to speed through its gears, revving like a truck, and Space is its handbrake', () => {
     // (the avenue, over and over, with nothing on it)
     const R = make({ env: { ...env, pushWide: (x, z, a, b, o) => { o.x = x; o.z = z; return o }, floorAt: () => 0, ground: () => 0 }, indoors: () => false }), q = at(R, -140, Z0, 0), gears = new Set()
     let top = 0, low = 1e9
@@ -64,7 +64,7 @@ describe('at the wheel', () => {
     expect(low).toBeGreaterThan(500); expect(top).toBeLessThan(2000)
     // (heard as the recording at twice its revs, played at half its pace)
     const m = motorOf(q, true); expect(m.rpm * m.pitch).toBeCloseTo(revsOf(q), 6); expect(m.outside).toBe(true)
-    go(R, { f: 1, run: true }, 7); expect(q.v).toBeLessThan(.2); expect(q.brake).toBe(true)
+    go(R, { f: 1, jump: true }, 7); expect(q.v).toBeLessThan(.2); expect(q.brake).toBe(true)
   })
   test('the trailer comes after it and cuts the corner, and straightens out behind it', () => {
     const R = make(), q = at(R, -150, Z0, 0), p = { x: 0, z: 0 }
@@ -84,6 +84,13 @@ describe('at the wheel', () => {
   test('backed straight it stays straight a good while', () => {
     const R = make(), q = at(R, 0, Z0, 0); go(R, { f: -1 }, 8)
     expect(q.x).toBeLessThan(-12); expect(Math.abs(angleOf(q))).toBeLessThan(.02)
+  })
+  test('folded up, it is put back along the way it came, straight enough and free, and drives on', () => {
+    const R = make(), q = at(R, 0, Z0, 0); go(R, { f: 1 }, 5); go(R, { f: -1, s: 1 }, 16); const x = q.x, z = q.z
+    expect(Math.abs(angleOf(q))).toBeGreaterThan(H.most * .8)
+    R.recover()
+    expect(R.on).toBe(q); expect(q.v).toBe(0); expect(Math.hypot(q.x - x, q.z - z)).toBeGreaterThan(4); expect(Math.abs(angleOf(q))).toBeLessThan(.8); expect(caught(R, q)).toBeNull()
+    const u = q.x, w = q.z; go(R, { f: 1 }, 4); expect(Math.hypot(q.x - u, q.z - w)).toBeGreaterThan(5)
   })
   test('the trailer is stopped by what stands behind it', () => {
     const R = make(), van = R.list[0]; van.home = { x: -40, z: Z0, h: 0 }; R.park(van)

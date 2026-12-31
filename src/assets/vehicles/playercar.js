@@ -1,4 +1,4 @@
-// What the player's two cars (m5.js, supra.js) are built with and how both are driven: the pieces, their plates, wheels, paint
+// What the player's cars (m5.js, supra.js, avant.js) are built with and how both are driven: the pieces, their plates, wheels, paint
 // and reflections, the whole car put together, and its lights, wheels, dents and backfires (facets.js draws their bodies).
 // +X forward, +Z right, in metres.
 import * as THREE from 'three/webgpu'
@@ -105,7 +105,7 @@ export function carMaterials() {
 
 // The whole car, its handles in userData. parts: what is on its middle line already; sides(parts, lamps, lights,
 // revLights, s): adds one side's (s 1 right, -1 left); paint: the colour of what is painted; cut: see body();
-// wheel, caliper: geometries; axles: [x, half the track]; tips: the exhausts' [z], their height and end; beams: addBeams' place
+// wheel, caliper: geometries; axles: [x, half the track]; tips: the exhausts' [z], on which sides (both), their height and end; beams: addBeams' place
 export function assembleCar({ parts, sides, paint, cut, M, wheel, caliper, radius, axles, tips, beams, halfLen, roofY }) {
   const car = new THREE.Group(), exterior = new THREE.Group(), lamps = [], lights = [], revLights = [], wheels = []
   car.rotation.order = 'YZX'
@@ -129,7 +129,7 @@ export function assembleCar({ parts, sides, paint, cut, M, wheel, caliper, radiu
   reverse.userData.noSnow = true
   const P = new THREE.Color(paint).toArray(), painted = g => { const c = g.getAttribute('color').array; return P.every((v, i) => Math.abs(c[i] - v) < 1e-3) }
   const bent = list => body(list, cut)
-  const fire = createBackfire([-1, 1].flatMap(s => tips.at.map(z => [tips.x, tips.y, s * z])))
+  const fire = createBackfire((tips.sides ?? [-1, 1]).flatMap(s => tips.at.map(z => [tips.x, tips.y, s * z])))
   car.add(...fire.glow)
   const paintMesh = mesh(bent(parts.filter(painted)), M.paint)
   const trimMesh = mesh(bent(parts.filter(g => !painted(g))), M.trim)
