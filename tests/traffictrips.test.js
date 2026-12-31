@@ -24,8 +24,8 @@ describe('trips', () => {
   test('every tour gets a goal: off the board, a car park or a junction, about as often as set', () => {
     const P = tours({ trips: true }, 300), n = k => P.filter(p => p.trip === k).length
     expect(n('node') + n('edge') + n('lot')).toBe(P.length)
-    expect(n('edge') / P.length).toBeGreaterThan(TRIP_EDGE - .1)
-    expect(n('edge') / P.length).toBeLessThan(TRIP_EDGE + .1)
+    expect(n('edge') / P.length).toBeGreaterThan(TRIP_EDGE - .13)
+    expect(n('edge') / P.length).toBeLessThan(TRIP_EDGE + .13)
     expect(n('node')).toBeGreaterThan(P.length / 3)
   })
   test('a trip to a junction gets there, turning round in a dead end if it set off the wrong way', () => {

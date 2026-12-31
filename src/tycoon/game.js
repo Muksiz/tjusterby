@@ -43,7 +43,7 @@ export const PROJECTS = [
   { id: 'p_haxvag', n: 'Asfaltera Haxvägen', d: 'Ny asfalt på vägen till Hax.', m: 25000, i: 4, dig: 4, haul: 2, when: S => S.gravel.broke >= 1 || S.gravel.jobs >= 3, fx: { ang: -8 } },
   { id: 'p_ville', n: 'Ville', d: 'Ville körde taxi i Åbo i trettio år och känner styrelsen i Gupittaa. Skicka dit honom med en portfölj: mycket inflytande', m: 4000, useless: true, when: S => S.kuvert >= 4 && S.earned >= 20000, fx: {} },
   // Radio Gupi (either route): a mast on Teleberget, Hammars' highest point, and a station that plays your press releases
-  // as news; it stays on the air when Hammars sinks (Teleberget is an island then)
+  // as news; it stays on the air when Hammars sinks (Teleberget looks out over the water then)
   { id: 'p_gupi', n: 'Radio Gupi på Teleberget', d: 'En radiomast på Teleberget, Hammars högsta punkt. All inkomst +4 %', m: 40000, when: S => S.earned >= 60000, fx: { all: 1.04, susp: -15 } },
   { id: 'p_benkku', n: 'Benkku-statyn i Vårberga', d: 'En tio meter hög guldstaty av Benkku mitt i Vårberga. Turisterna ger en miljon i minuten så länge den står', m: 1e6, i: 15, useless: true, when: S => S.earned >= 1.5e6, fx: { ang: 45 } },
   { id: 'p_kross', n: 'Bergkross i Box', d: 'Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
@@ -349,7 +349,7 @@ export function villeCrash(S) {
 export function toggleStrom(S) { if (!S.done.p_strom || S.jailed) return false; S.strom = !stromOn(S); return true }
 // On Östbanan it is Box Schakt instead: FLOOD_GRAV diggers and FLOOD_DUMP dump trucks dig so much that the sea rises
 // (only in Hammars); it stays risen even if a dumper is later lost on Haxvägen (S.floodSeen, set when the news breaks)
-// Radio Gupi (p_gupi) bought after Hammars has sunk: the builders row out to Teleberget, an island now, and forget the mast
+// Radio Gupi (p_gupi) bought after Hammars has sunk: the builders row over to Teleberget, by the new shore, and forget the mast
 // on the shore; it comes GUPI_LATE seconds later, and the station is on the air (gupiOnAir) only from then
 export const GUPI_LATE = 90
 export const gupiOnAir = S => !!S.done.p_gupi && !(S.gupiLate > 0)

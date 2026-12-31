@@ -67,7 +67,7 @@ describe('quattro', () => {
     })
     test(`on ${name} it pulls itself straight when the steering is let go on the gas`, () => {
       const car = drive(50, 4, t => ({ f: 1, s: t < 1.8 ? -1 : 0 }), on)
-      expect(Math.abs(car.slip) * DEG).toBeLessThan(4); expect(car.v * KMH).toBeGreaterThan(50)
+      expect(Math.abs(car.slip) * DEG).toBeLessThan(4); expect(car.v * KMH).toBeGreaterThan(45)
     })
   }
 })

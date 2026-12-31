@@ -7,7 +7,7 @@ import { flatPlot, plotD, FLAT, PLOT } from '../src/world/airport.js'
 import { fromRunway } from '../src/world/land.js'
 import { AIR } from '../src/world/data.js'
 import { haulsShown, AIR_DONE } from '../src/world/infra.js'
-import { AIR_DIGGERS } from '../src/world/sites.js'
+import { AIR_DIGGERS } from '../src/world/airportsite.js'
 import { BIG_SIZE } from '../src/world/vehicles.js'
 import { excavatorStatic } from '../src/assets/vehicles/excavator.js'
 
@@ -16,7 +16,7 @@ describe('the airport site', () => {
     // (a bumpy ground: an old street's bank and hills across the plot)
     const bumpy = (x, z) => 3 + Math.sin(x * .07) * 2 + Math.cos(z * .05) * 1.5
     const airH = 2.5, flat = flatPlot(bumpy, airH)
-    for (let u = -AIR.len / 2 - 20; u <= AIR.len / 2 + 20; u += 5) for (let v = -84; v <= 28; v += 4) expect(flat(...fromRunway(u, v))).toBeCloseTo(airH, 6)
+    for (let u = -AIR.len / 2 - 20; u <= AIR.len / 2 + 20; u += 5) for (let v = -30; v <= 108; v += 4) expect(flat(...fromRunway(u, v))).toBeCloseTo(airH, 6)
     // (far off it: untouched)
     const far = fromRunway(0, PLOT.v1 + FLAT.out + FLAT.blend + 5)
     expect(plotD(...far)).toBeGreaterThan(FLAT.out + FLAT.blend)
@@ -33,9 +33,9 @@ describe('the airport site', () => {
       // (the runway: across ±11, its edge lights ±11.5)
       const offRunway = b.min.z > 12.5 || b.max.z < -12.5 || b.min.x > AIR.len / 2 || b.max.x < -AIR.len / 2
       expect(offRunway).toBe(true)
-      // (the taxiway: x -90..60 at z -28..-20, its links at x -88 and 50 from z -24 to 0; the apron x -55..55 at z -49..-31)
+      // (the taxiway along z 16..24, its links at x -88 and 50, the apron before the terminal and the hangar's pad: airportsite.js LAYOUT)
       const hits = ([x0, x1, z0, z1]) => b.max.x > x0 && b.min.x < x1 && b.max.z > z0 && b.min.z < z1
-      for (const r of [[-90, 60, -28, -20], [-92, -84, -24, 0], [46, 54, -24, 0], [-55, 55, -49, -31]]) expect(hits(r)).toBe(false)
+      for (const r of [[-93, 54, 16, 24], [-92, -84, 7, 20], [46, 54, 7, 20], [-40, 44, 24, 55.5], [-93, -63, 16, 47]]) expect(hits(r)).toBe(false)
     }
   })
   test("the dirt roads to the airport shown with their projects, and all gone once the terminal stands; others stay", () => {

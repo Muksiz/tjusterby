@@ -46,8 +46,8 @@ export const SITES = {
   benkku: [716, 130],
   // Borgå busstation, where the buses turn round: a lot beside Lovisavägen (r4) just out of town (BUS_ST)
   busSt: [671.6, 54.1],
-  // Teleberget, Hammars' highest point: Radio Gupi's mast on top (p_gupi). It stands above the sea when
-  // Hammars sinks (flood.js), an island with a mast on it
+  // Teleberget, Hammars' highest point: Radio Gupi's mast on top (p_gupi). It stands
+  // above the new shore when Hammars sinks (flood.js)
   tele: [537, 251],
   // Radio Gupi's hut, down on the flat at Teleberget's north foot by the Gammelbacka road (a cable up to the mast),
   // its front towards the junction (gupiHutA)

@@ -4,9 +4,10 @@ import { json, make, near, run } from './resumeworlds.js'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { FLARE_AT, indoorsAt } from '../src/world/oil/oilplan.js'
 
-let a
-beforeAll(async () => { a = await make('../src/world/oil/oilworld.js', 'buildOilWorld', { day: true }) }, 180e3)
-afterAll(() => a.dispose())
+// (the trucks on their rounds the same each time: none by the parked one that is taken)
+let a, was = Math.random
+beforeAll(async () => { let s = 7; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; a = await make('../src/world/oil/oilworld.js', 'buildOilWorld', { day: true }) }, 180e3)
+afterAll(() => { Math.random = was; a.dispose() })
 const every = f => { const list = []; a.scene.traverse(o => { if (f(o)) list.push(o) }); return list }
 const spots = m => { const b = m.geometry.attributes.iAt, out = []; for (let i = 0; i < b.count; i++) out.push([b.getX(i), b.getY(i), b.getZ(i), b.getW(i)]); return out }
 
