@@ -1,7 +1,7 @@
-// The simhall time trials. bathworld.js supplies the bather and input, assets/bath/pontoons.js
+// The simhall endurance run. bathworld.js supplies the bather and input, assets/bath/pontoons.js
 // uses the very same moving centres. Coordinates here are metres at the runner's feet.
-import { courses } from '../world/bath/courses.js'
-import { ROOMS } from '../world/bath/bathplan.js'
+import { sections, track, INTERVAL, HALF_WIDTH, HEAD, SCALE } from '../world/bath/courses.js'
+import { BATHER, ROOMS } from '../world/bath/bathplan.js'
 import { EVENING_T, NIGHT_T } from '../world/daytime.js'
 
 const { min, max, abs, sin, cos, hypot } = Math
@@ -10,15 +10,12 @@ const time = t => t.toFixed(2).replace('.', ',') + ' s'
 const hints = { '^': 'Orange ger ett långt hopp', '~': 'Blå flottar rör sig i sidled', '!': 'Rött sjunker – hoppa direkt', '+': 'Grönt sparar din plats', '|': 'Sikta mitt på bommen' }
 const step = 1 / 120
 export function createParkour(record, save, reduce = false) {
-  const best = record.times ??= {}
-  let index, course, pads, moving, me, at, checkpoint, elapsed, misses, wait, cleared, running, fresh
-  let vx, vz, vy, chain, boost, rest, air, sunk, pending = 0
-  let unlocked = courses.findIndex(c => !validTime(best[c.room]))
-  if (unlocked < 0) unlocked = courses.length - 1
-  function select(n) {
-    index = n; course = courses[n]
-    pads = course.pads.map(p => ({ ...p, cx: p.x, cz: p.z, top: p.y }))
-    moving = reduce ? [] : pads.filter(p => p.kind === '~')
+  const pads = track.map(p => ({ ...p, cx: p.x, cz: p.z, top: p.y }))
+  const sinking = pads.filter(p => p.kind === '!')
+  let me, at, checkpoint, elapsed, misses, wait, cleared, running, fresh
+  let vx, vz, vy, chain, boost, rest, air, sunk, pending
+  const hit = {}
+  function restart() {
     checkpoint = elapsed = misses = pending = 0
     running = cleared = fresh = false
     reset()
@@ -28,7 +25,7 @@ export function createParkour(record, save, reduce = false) {
     vx = vz = vy = chain = rest = sunk = wait = 0
     // A restart on a green float needs the speed that carried the player there.
     boost = min(5, checkpoint)
-    for (const q of pads) q.top = q.y
+    for (const q of sinking) q.top = q.y
     air = false
     const p = pads[at]
     if (me) {
@@ -39,10 +36,10 @@ export function createParkour(record, save, reduce = false) {
   function finish() {
     cleared = true
     vx = vz = 0
-    fresh = !validTime(best[course.room]) || elapsed < best[course.room]
-    if (fresh) best[course.room] = elapsed
-    unlocked = max(unlocked, min(index + 1, courses.length - 1))
-    if (index === courses.length - 1) record.done = true
+    fresh = !validTime(record.best) || elapsed < record.best
+    if (fresh) record.best = elapsed
+    record.done = true
+    record.run = null
     save()
   }
   function on(p) {
@@ -56,15 +53,20 @@ export function createParkour(record, save, reduce = false) {
     if (!running && !len && !jump) return
     running = true; elapsed += step
     if (wait > 0) { if ((wait -= step) <= 0) reset(); return }
-    const p = pads[at], next = pads[at + 1], stride = course.stride
-    for (const q of moving) {
+    const p = pads[at], next = pads[at + 1], stride = p.stride
+    if (!reduce) for (let i = at; i <= min(at + 12, pads.length - 1); i++) {
+      const q = pads[i]
+      if (q.kind !== '~') continue
       const d = sin(elapsed * 1.65 + q.x) * q.w * .38
       const x = q.x + d * cos(q.yaw), z = q.z - d * sin(q.yaw)
       if (q === p && !air) { me.x += x - q.cx; me.z += z - q.cz }
       q.cx = x; q.cz = z
     }
-    const duration = min(.62, .32 + stride * .085)
-    const rise = min(.82, stride * .23), gravity = 8 * rise / (duration * duration)
+    // Shorten the arc with the chain bonus so holding forward still covers one gap.
+    const bonus = 1 + min(chain + boost, 5) * .04
+    const straight = p.straight
+    const duration = min(.62, .32 + stride * .085) / (straight ? bonus : 1)
+    const rise = max(.72, min(.82, stride * .23)), gravity = 8 * rise / (duration * duration)
     if (!air) {
       rest += step
       if (rest > .14) { chain = 0; boost = at === checkpoint ? min(5, at) : 0 }
@@ -80,7 +82,8 @@ export function createParkour(record, save, reduce = false) {
     }
     // A quick landing carries extra speed into the next hop. The air controls steer velocity,
     // leaving a little momentum when the player releases the keys or changes direction.
-    const speed = stride / duration * (1 + min(chain + boost, 5) * .04) * (p.kind === '^' && air ? 1.13 : 1)
+    const flight = straight ? duration * (1 + Math.sqrt(max(0, 1 - (next.y - p.y) / rise))) / 2 : duration
+    const speed = straight ? stride / (Math.ceil(flight / step) * step) : stride / duration * bonus * (p.kind === '^' && air ? 1.13 : 1)
     const c = cos(me.yaw), b = sin(me.yaw), scale = len ? speed / len : 0
     const steer = !air ? .36 : !len ? .08 : .19
     vx += ((s * c - f * b) * scale - vx) * steer
@@ -88,12 +91,23 @@ export function createParkour(record, save, reduce = false) {
     me.x += vx * step; me.z += vz * step
     const prev = me.y
     if (air) { me.y += (vy - gravity * step / 2) * step; vy -= gravity * step }
-    if (env.grid.push(me.x, me.z, .19, me, me.y + .04, me.y + 1.62)) return miss()
+    // Between the jambs the new open passage replaces the old floor plan's exterior walls.
+    const r = p.section, box = ROOMS[r.room].box
+    const x = me.x / SCALE - r.dx, z = me.z / SCALE - r.dz, y = me.y / SCALE + r.y
+    const head = y + BATHER.eye / SCALE, radius = .19 / SCALE
+    if (x <= box[0] + radius || x >= box[1] - radius) {
+      const door = x <= box[0] + radius ? r.entry : r.exit
+      if (door === null || abs(z - door) + radius > HALF_WIDTH || head > r.y + HEAD) return miss()
+    } else if (x > box[0] + .38 && x < box[1] - .38 && env.grid.push(x, z, radius, hit, y + .04, head)) return miss()
     if (!air) return on(p) ? null : miss()
     if (vy < 0) {
       if (prev >= next.y && me.y <= next.y && on(next)) {
         me.y = next.y; me.legs.up = air = false; rest = sunk = 0; chain++; at++
-        if (next.kind === '+') checkpoint = at
+        if (next.kind === '+') {
+          checkpoint = at
+          record.run = keep()
+          save()
+        }
         if (next.kind === 'finish') finish()
         return next.kind === 'finish' ? 'key' : 'wetstep'
       }
@@ -102,50 +116,58 @@ export function createParkour(record, save, reduce = false) {
       } else if (me.y < min(p.y, next.y) - .24) return miss()
     }
   }
-  select(unlocked)
+  function keep() { return { version: 1, checkpoint, elapsed, misses, cleared } }
+  restart()
   return {
-    attach(player) { me = player; reset() },
+    attach(player) { me = player; reset(); if (record.run) this.back(record.run) },
     tick(dt, input, env) {
       pending += min(.25, dt)
       let event
       while (pending >= step) { pending -= step; event = move(input, env) || event }
       return event
     },
-    restart() { select(index) },
-    choose(delta) { select(max(0, min(index + delta, unlocked))) },
-    advance() { if (!cleared) return false; if (index === courses.length - 1) return true; select(index + 1); return false },
-    get pads() { return pads }, get at() { return at }, get index() { return index }, get course() { return course },
+    restart() { restart(); record.run = null; save() },
+    get pads() { return pads }, get at() { return at },
+    get section() { return pads[at].section },
+    get index() { return this.section.index },
     get cleared() { return cleared }, get chain() { return chain }, get elapsed() { return elapsed },
-    get moving() { return running && !cleared && (moving.length > 0 || !reduce && pads[at].kind === '!') },
-    get space() { return index >= courses.length - 5 },
-    get tod() { return this.space ? NIGHT_T : index >= 20 ? EVENING_T : null },
+    get moving() {
+      if (!running || cleared || reduce) return false
+      if (pads[at].kind === '!') return true
+      for (let i = at; i <= min(at + 12, pads.length - 1); i++) if (pads[i].kind === '~') return true
+      return false
+    },
+    get space() { return this.index >= sections.length - 5 },
+    get tod() { return this.space ? NIGHT_T : this.index >= 20 ? EVENING_T : null },
     get bearing() {
       if (!me || cleared) return 0
       const t = pads[at + 1]
       return me.yaw - Math.atan2(me.x - t.cx, me.z - t.cz)
     },
-    get action() { return cleared ? index === courses.length - 1 ? 'Lämna simhallen' : 'Nästa bana' : null },
-    get goal() { return `Bana ${index + 1}/${courses.length} · ${ROOMS[course.room].name} · ${course.name}` },
+    get action() { return cleared ? 'Lämna simhallen' : null },
+    get goal() { return `Rum ${this.index + 1}/${sections.length} · ${ROOMS[this.section.room].name} · Kontrollpunkt ${Math.floor(checkpoint / INTERVAL)}` },
     get score() {
-      const pb = best[course.room]
-      return `${time(elapsed)}   ·   ${at}/${pads.length - 1} hopp   ·   ${chain} i rad` + (pb ? '   ·   Bäst ' + time(pb) : '')
+      return `${time(elapsed)}   ·   ${at}/${pads.length - 1} hopp   ·   ${chain} i rad` + (record.best ? '   ·   Bäst ' + time(record.best) : '')
     },
     get hint() {
-      if (cleared && index === courses.length - 1) return 'Alla banor klara! Sammanlagd rekordtid ' + time(courses.reduce((total, c) => total + best[c.room], 0))
       if (cleared) return (fresh ? 'Nytt rekord!' : 'I mål!') + '   ·   ' + misses + ' missar'
       if (wait > 0) return 'Försök igen!'
-      if (!at && index < 2) return 'Håll W och mellanslag för att kedjehoppa'
+      if (!at) return 'Håll W och mellanslag för att kedjehoppa'
       return hints[pads[at].kind] ?? hints[pads[at + 1].kind] ?? 'Följ pilarna till mål'
     },
-    keep: () => ({ index, checkpoint, elapsed, misses, cleared }),
+    keep,
     back(k) {
-      if (!Number.isInteger(k?.index) || k.index < 0 || k.index > unlocked) return
-      select(k.index)
-      if (Number.isInteger(k.checkpoint) && pads[k.checkpoint]?.kind === '+') checkpoint = k.checkpoint
+      if (k?.version !== 1 || (k.checkpoint && !validTime(k.elapsed)) || !Number.isInteger(k.checkpoint) || (k.checkpoint !== 0 && pads[k.checkpoint]?.kind !== '+')) return
+      restart()
+      checkpoint = k.checkpoint
       if (validTime(k.elapsed)) elapsed = k.elapsed
       if (Number.isSafeInteger(k.misses) && k.misses > 0) misses = k.misses
-      if (k.cleared && validTime(best[course.room])) { cleared = true; checkpoint = pads.length - 1 }
       reset()
+      if (k.cleared && validTime(record.best)) {
+        cleared = true; at = pads.length - 1
+        const p = pads[at]
+        me.x = p.x; me.y = p.y; me.z = p.z; me.yaw = p.yaw
+      }
     },
   }
 }

@@ -1,32 +1,25 @@
-// The footsteps that show the way, as they are seen: one instanced mesh of soles (bare feet in the simhall) laid on the
+// The footsteps that show the way, as they are seen: one instanced mesh of soles laid on the
 // floor, that shine by themselves. When they come and go is trail.js's; main.js has the key. One draw call, none without them.
 import * as THREE from 'three/webgpu'
 import { attribute, uniform, vec4 } from 'three/tsl'
 import { MOST, createTrail } from './trail.js'
 
-// what they look like in each level: a colour that is seen on its floors by day and night, and shoes or not
-const LOOK = { raffinaderi: { color: 0x8fe3ff, bare: false }, simmaren: { color: 0xff6a2a, bare: true } }
-const { max, sin, cos, atan2, hypot } = Math
+const { max, sin, atan2, hypot } = Math
 
 // a foot flat on y 0 with its toes towards +z, about 0.3 m long
-function sole(bare) {
-  const at = [], disc = (x, z, rx, rz, n = 18) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2; at.push(x, 0, z, x + sin(a) * rx, 0, z + cos(a) * rz, x + sin(b) * rx, 0, z + cos(b) * rz) } }
+function sole() {
+  const at = []
   // (outline: how wide it is on each side along its length; the inside of the foot is x < 0 on a right one)
   const strip = rows => { for (let i = 1; i < rows.length; i++) { const [z0, a0, b0] = rows[i - 1], [z1, a1, b1] = rows[i]; at.push(a0, 0, z0, a1, 0, z1, b0, 0, z0, b0, 0, z0, a1, 0, z1, b1, 0, z1) } }
-  if (bare) {
-    strip([[-.15, -.015, .015], [-.14, -.032, .032], [-.115, -.04, .04], [-.08, -.036, .042], [-.03, -.012, .044], [.02, -.02, .05], [.06, -.05, .054], [.09, -.054, .048], [.105, -.04, .03]])
-    for (const [x, z, r] of [[-.042, .137, .019], [-.012, .143, .0135], [.012, .138, .012], [.033, .128, .011], [.05, .113, .0095]]) disc(x, z, r, r * 1.15)
-  } else {
-    strip([[-.155, -.012, .012], [-.148, -.028, .028], [-.125, -.038, .038], [-.07, -.036, .037]])
-    strip([[-.045, -.03, .034], [0, -.036, .043], [.05, -.05, .05], [.1, -.05, .046], [.135, -.036, .03], [.152, -.014, .008]])
-  }
+  strip([[-.155, -.012, .012], [-.148, -.028, .028], [-.125, -.038, .038], [-.07, -.036, .037]])
+  strip([[-.045, -.03, .034], [0, -.036, .043], [.05, -.05, .05], [.1, -.05, .046], [.135, -.036, .03], [.152, -.014, .008]])
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
   return g
 }
 
-// place: the level (its way: { walk } and scene); id: which; goal(me): where to now (trail.js)
-export function createFootsteps(place, id, { goal, reduce = false }) {
-  const { color, bare } = LOOK[id], geometry = sole(bare), shine = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1).setUsage(THREE.DynamicDrawUsage), bright = uniform(1)
+// place: the level (its way: { walk } and scene); goal(me): where to now (trail.js)
+export function createFootsteps(place, { goal, reduce = false }) {
+  const color = 0x8fe3ff, geometry = sole(), shine = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1).setUsage(THREE.DynamicDrawUsage), bright = uniform(1)
   geometry.setAttribute('shine', shine)
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false })
   const tint = uniform(new THREE.Color(color)), k = attribute('shine', 'float')

@@ -205,7 +205,7 @@ let steps = null
 async function withSteps(p, id) {
   if (!p.way) return p
   const { createFootsteps } = await import('./footsteps.js')
-  steps = createFootsteps(p, id, { reduce, goal: me => wayTo(id, S, me, p.way.site) })
+  steps = createFootsteps(p, { reduce, goal: me => wayTo(id, S, me, p.way.site) })
   return p
 }
 function showWay() { if (!steps) return; steps.press(); if (!$('#waytip').hidden) wayKnown() }
@@ -225,7 +225,7 @@ function drawTodo() {
   $('#race').hidden = !swim
   if (swim) {
     text($('#raceScore'), swim.score)
-    text($('#raceHint'), !swim.at && swim.index < 2 && document.body.classList.contains('touching') ? 'Håll in Hoppa och styr framåt' : swim.hint)
+    text($('#raceHint'), !swim.at && document.body.classList.contains('touching') ? 'Håll in Hoppa och styr framåt' : swim.hint)
     $('#raceArrow').hidden = swim.cleared
     $('#raceArrow').style.rotate = swim.bearing + 'rad'
   }
@@ -298,7 +298,7 @@ function arrived(to) {
   }
 }
 
-// ---------- simhall time trials (parkour.js) ----------
+// ---------- simhall endurance run (parkour.js) ----------
 // The bag by the door taken: from now on the way in the car leads to the hall, and its doors are open (drive.js). The player
 // stays where they are, and walks out to the car
 function takeBag() { S.missions.simmaren.out = true; save() }
@@ -311,6 +311,8 @@ async function buildSwim() {
   return swim
 }
 function leaveSwim() {
+  const run = swim.keep()
+  if (!run.cleared && run.checkpoint) S.missions.simmaren.run = run
   save(); leaveFor('ute', 'simhall')
 }
 // The film in which night falls (nightfall.js): the map is left behind it, and the refinery loaded, in through the hole
@@ -500,7 +502,7 @@ function showMap(box, at) {
   const look = S.maps.looks, id = switcher.id
   if (atlas.lies) { S.maps.looks++; save() }
   const marks = activitiesOf(id, S)
-  levelMap.show(box, floor => atlas.sheet({ marks, seen: S.maps.seen[id] ?? [], st: switcher.place.state(), look, floor, cleared: S.missions.simmaren.cleared }), marks.find(m => m.id === at), marks)
+  levelMap.show(box, floor => atlas.sheet({ marks, seen: S.maps.seen[id] ?? [], st: switcher.place.state(), look, floor }), marks.find(m => m.id === at), marks)
 }
 
 // ---------- the pause menu ----------
@@ -601,12 +603,9 @@ const typing = e => keyTyping(e, document.activeElement, !!document.activeElemen
 addEventListener('keydown', e => {
   const p = switcher.place
   if (!p || p.frame || pc.open || busy || menuUp() || dialogUp()) return
-  if (swim && ['KeyR', 'KeyQ', 'KeyF'].includes(e.code) && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+  if (swim && e.code === 'KeyR' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault()
-    if (!e.repeat) {
-      if (e.code === 'KeyR') swim.restart()
-      else swim.choose(e.code === 'KeyQ' ? -1 : 1)
-    }
+    if (!e.repeat) swim.restart()
     return
   }
   if (e.code === 'KeyP' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) shoot(); return }

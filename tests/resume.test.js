@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { RESUME, keepPlace, peekPlace, takePlace } from '../src/story/resume.js'
 import { eraseAll } from '../src/story/state.js'
 import { createNaste, freshNaste } from '../src/story/naste.js'
-import { createSwim, freshSwim } from '../src/story/swim.js'
 import { goOutside } from '../src/story/outside.js'
 import { besideBed } from '../src/world/home/homeplan.js'
 import { json, make, noop, over, run } from './resumeworlds.js'
@@ -43,14 +42,6 @@ describe('in the levels', () => {
     M.begin()
     expect([kept.step, kept.tried, kept.cult]).toEqual(['in', false, 'mote'])
   })
-  test('a swimmer out in the air is there again', () => {
-    const a = createSwim({ ...freshSwim(), step: 'fritt' }, {}), b = createSwim({ ...freshSwim(), step: 'fritt' }, {})
-    expect(a.keep()).toBe(null)
-    a.back({ x: 1, y: 6, z: -40 }); b.back(json(a.keep()))
-    expect([b.flying, b.keep()]).toEqual([true, { x: 1, y: 6, z: -40 }])
-    b.back(null)
-    expect(b.flying).toBe(false)
-  })
 })
 
 describe('the places', () => {
@@ -83,11 +74,6 @@ describe('the places', () => {
     const w = await make('../src/world/datacenter/datacenterworld.js', 'buildDatacenterWorld')
     const { was } = over(w, w => { const [id, q] = Object.entries(w.plan.rooms).find(([k, q]) => q.car && k); w.back({ ...w.keep(), room: id, x: (q.box[0] + q.box[1]) / 2, z: (q.box[2] + q.box[3]) / 2, y: q.y, turned: true, loops: 2, found: false }) })
     expect(w.state().id).toBe(was.id); expect(w.keep()).toMatchObject({ turned: true, loops: 2 })
-    w.dispose()
-  }, 60e3)
-  test('in the simhall, afloat in the race pool', async () => {
-    const w = await make('../src/world/bath/bathworld.js', 'buildBathWorld'), { was } = over(w, w => w.look(21, -45, 1, 0, 0))
-    expect([was.pool, w.state().pool]).toEqual(['tavling', 'tavling'])
     w.dispose()
   }, 60e3)
 })

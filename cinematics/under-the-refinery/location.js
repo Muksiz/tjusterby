@@ -74,17 +74,8 @@ const MONTAGE = ['dom', 'jungle', 'jelly', 'pink']
 
 async function simhall(renderer) {
   const eyes = { at: [17, 6.4, 25], yaw: 0, pitch: 0 }
-  let me
-  // The bath's missions may take the eyes over. This one is the camera operator.
-  const mission = {
-    start(set) { me = set.me },
-    blocked: () => false, spot: () => null, takes: () => false, used() {}, driving: true, roll: 0,
-    conditions: c => c, light() {}, dispose() {},
-    drive(_dt, _input, at) { at.set(...eyes.at); me.yaw = eyes.yaw; me.pitch = eyes.pitch; return true },
-    tick() {},
-  }
   const land = await loadTown()
-  const world = await buildBathWorld({ el: renderer.domElement, keys: { held: new Set() }, renderer, mission,
+  const world = await buildBathWorld({ el: renderer.domElement, keys: { held: new Set() }, renderer, filmCamera: eyes,
     surroundings: land && { ...land, season: 'summer' } })
   // He shows off his building from the edge of the lagoon.
   const owner = builder(new T.Group())
