@@ -6,11 +6,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { contactShadows } from './finish.js'
 import { avantCar } from '../vehicles/avant.js'
+import { s1000rrBike } from '../vehicles/s1000rr.js'
 import { supraCar } from '../vehicles/supra.js'
 
 const RED = new THREE.Color(0x8a1018), CLEAR = new THREE.Color(0xd5dde4)
 
-const MODELS = { supra: supraCar, avant: avantCar }
+const MODELS = { supra: supraCar, avant: avantCar, s1000rr: s1000rrBike }
 
 // one of Näste's, in the home's light
 async function buildParkedRide(S, kind) {
@@ -38,15 +39,17 @@ async function buildParkedRide(S, kind) {
 // kind: one of homeplan.js CARS
 export async function buildParkedCar(S, kind) {
   if (!MODELS[kind]) return buildParkedRide(S, kind)
-  const { x, y, z, w, d } = HOME_LAYOUT[kind], car = MODELS[kind](), { exterior, materials, rear } = car.userData
+  const { x, y, z, w, d } = HOME_LAYOUT[kind], car = MODELS[kind](), { exterior, materials, rear, reflective = [] } = car.userData
+  car.userData.tilt?.({ lean: -.11, tip: 0, up: 0 })
+  car.userData.roll?.(0, .26, false)
   car.position.set(x, y, z); car.rotation.y = -Math.PI / 2; car.updateMatrixWorld(true)
   const paint = [], rest = []
   exterior.traverse(o => {
-    if (!o.isMesh) return
+    if (!o.isMesh || !o.visible) return
     const from = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, g = new THREE.BufferGeometry()
     for (const k of ['position', 'normal', 'color']) g.setAttribute(k, from.attributes[k].clone())
     // (the lamps are out: coloured glass)
-    if (!Object.values(materials).includes(o.material)) { const c = o.material === rear ? RED : CLEAR, a = g.attributes.color; for (let i = 0; i < a.count; i++) a.setXYZ(i, c.r, c.g, c.b) }
+    if (!Object.values(materials).includes(o.material) && !reflective.includes(o.material)) { const c = o.material === rear ? RED : CLEAR, a = g.attributes.color; for (let i = 0; i < a.count; i++) a.setXYZ(i, c.r, c.g, c.b) }
     (o.material === materials.paint ? paint : rest).push(g.applyMatrix4(o.matrixWorld))
   })
   const group = new THREE.Group(); group.name = 'home-' + kind
@@ -55,7 +58,7 @@ export async function buildParkedCar(S, kind) {
     m.castShadow = m.receiveShadow = true
     group.add(m)
   }
-  group.add(contactShadows([[x, y + .008, z, w * .67, d * .59, .75]]))
+  group.add(contactShadows([[x, y + .008, z, w * .67, d * .59, kind === 's1000rr' ? .48 : .75]]))
   return group
 }
 

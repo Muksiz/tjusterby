@@ -58,6 +58,7 @@ const MODES = {
   walk: { stick: 'Gå', buttons: [['crouch', 'KeyC', 'Ducka'], USE, ['jump', 'Space', 'Hoppa']] },
   camera: { stick: 'Gå', buttons: [ZOOM, ['crouch', 'KeyC', 'Ducka'], USE, ['jump', 'Space', 'Hoppa']] },
   drive: { stick: 'Styr', steer: true, buttons: [RESCUE, VIEW, ['clutch', 'ShiftLeft', 'Kopp\u00adling'], ['handbrake', 'Space', 'Hand\u00adbroms'], ...PEDALS] },
+  moto: { stick: 'Styr', steer: true, buttons: [RESCUE, VIEW, ['clutch', 'ShiftLeft', 'Wheelie'], ['handbrake', 'Space', 'Broms'], ...PEDALS] },
   van: { stick: 'Styr', steer: true, buttons: [RESCUE, VIEW, ['lights', 'KeyE', 'Ljus'], ...PEDALS] },
   ride: { stick: 'Styr', steer: true, buttons: [RESCUE, ['lights', 'KeyE', 'Ljus'], ...PEDALS] },
   above: { buttons: [] },

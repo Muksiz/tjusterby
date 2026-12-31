@@ -163,7 +163,9 @@ export function nasteTruck() {
     const [x, y, z] = TRUCK_CAB.lamps, lit = new THREE.Mesh(mergeGeometries([-1, 1].map(e => disc(x + .32, y, e * z, .12, Math.PI / 2))), MAT.ledLamp); lit.visible = false
     exterior.add(lit)
     return {
-      ride: 'truck', exterior, hull, wheels, wheelRadius: TRUCK_CAB.r, halfLen: 3.8, roofY: 4, eye: TRUCK_CAB.eye, lit, haul,
+      ride: 'truck', exterior, hull, wheels, wheelRadius: TRUCK_CAB.r, halfLen: 2.8, roofY: 3.4,
+      damageMeshes: [cab.children[0]], damageCenterX: TRACTOR / SCALE, damageScale: SCALE / 1.35, damageHalfW: 1.5,
+      eye: TRUCK_CAB.eye, lit, haul,
       tilt(q) {
         rock(hull, q, 'truck')
         if (q.th == null) return

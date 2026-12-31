@@ -19,6 +19,7 @@ import { createCockpit } from '../assets/vehicles/cockpit.js'
 import { playerCar } from '../assets/vehicles/m5.js'
 import { poseCar, rideWheels, damageCar, resetCarDamage } from '../assets/vehicles/playercar.js'
 import { avantCar } from '../assets/vehicles/avant.js'
+import { s1000rrBike } from '../assets/vehicles/s1000rr.js'
 import { supraCar } from '../assets/vehicles/supra.js'
 import { createDebris } from './debris.js'
 import { createSkidMarks } from './skidmarks.js'
@@ -30,7 +31,7 @@ import { brakeReflection, headlights } from '../assets/vehicles/lights.js'
 import { CAR_SIZE, parkedBox } from './vehicles.js'
 import { modelTops, parkedCars } from './vehicletops.js'
 import {
-  WALKER, CRASH, CAR_SPECS, TRUCK_CHASE, solidGrid, carSpec, createSurface, createWalker, walkStep, freeSpot, createCar, standCar, driveStep, walkerYaw,
+  WALKER, CRASH, CAR_SPECS, MOTO_CHASE, TRUCK_CHASE, solidGrid, carSpec, createSurface, createWalker, walkStep, freeSpot, createCar, standCar, driveStep, walkerYaw,
   exitSpot, SIZES, CHASE, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
 } from './walk.js'
 import { withTrunks } from './trunks.js'
@@ -38,6 +39,7 @@ import { createLegs } from './legs.js'
 import { islandSolids, offIsland } from './roundabouts.js'
 import { easeInOut } from './geo.js'
 import { falling, steady, stepWheelie } from './oil/oilwheelie.js'
+import { stepMotoWheelie } from './motowheelie.js'
 import { CAR_ENTRY_TIME, CAR_EXIT_TIME, carEntry, carExit } from './caranim.js'
 import { NO_ZOOM, upright } from './zoom.js'
 
@@ -60,7 +62,9 @@ const NEAR_CAR = 4, ALONG = 400
 // how big a kind's model is drawn
 const sizeOf = kind => carSpec(kind).size ?? CAR_SIZE
 // where the smoke comes up out of a battered one: ahead of its middle, and how high
-const HOOD = { m5: [1.55, .85], supra: [1.25, .72], avant: [1.4, .82], van: [1.95, 1.05], truck: [1.7, 1.1] }
+const HOOD = { m5: [1.55, .85], supra: [1.25, .72], avant: [1.4, .82], s1000rr: [.45, .55], van: [1.95, 1.05], truck: [1.7, 1.1] }
+// whether a vehicle is Näste's non-motorized bicycle (saddle-only view, no crashes/skids)
+const isBicycle = c => { const s = carSpec(c); return !!s.leans && !!s.noCrash }
 // the lens (vertical, degrees): the map's is narrow, a person's and a driver's wider, crash camera slightly tighter
 export const FOV = { walk: 62, drive: 58, cockpit: 72, crash: 52 }
 
@@ -156,8 +160,14 @@ export function createFirstPerson(o) {
     const down = .22
     euler.set(-down * (1 - zoom.in) - chase.tilt, -Math.PI / 2 + chase.orbit, 0)
     quat.copy(carModel.quaternion)
-    // (whoever leans with a bicycle keeps their head more upright)
-    if (hull) quat.multiply(carSpec(car).leans ? _q3.identity().slerp(hull.quaternion, .5) : hull.quaternion)
+    // (whoever leans with a bicycle or motorcycle keeps their head partially upright in turns, while pitching dramatically in a wheelie)
+    if (hull) {
+      const sp = carSpec(car)
+      if (sp.moto) {
+        _seatE.set(-((car.lean || 0) * .45), 0, (car.up || 0) * .72, 'YZX')
+        quat.multiply(_q3.setFromEuler(_seatE))
+      } else quat.multiply(sp.leans ? _q3.identity().slerp(hull.quaternion, .5) : hull.quaternion)
+    }
     quat.multiply(_q2.setFromEuler(euler))
   }
   function cockpitPose(outPose) {
@@ -349,7 +359,7 @@ export function createFirstPerson(o) {
   // ---------- the car ----------
   function model(kind) {
     if (!models[kind]) {
-      const m = rides?.RIDES[kind]?.() ?? ({ supra: supraCar, avant: avantCar }[kind] ?? playerCar)()
+      const m = rides?.RIDES[kind]?.() ?? ({ supra: supraCar, avant: avantCar, s1000rr: s1000rrBike }[kind] ?? playerCar)()
       m.scale.setScalar(sizeOf(kind))
       m.userData.kind = 'mycar'
       m.visible = false
@@ -365,7 +375,7 @@ export function createFirstPerson(o) {
     return models[kind]
   }
   // What Näste's own look like, loaded if one of kinds is theirs. Null when there is nothing to wait for
-  const prepare = kinds => rides || !kinds.some(k => carSpec(k).rocks || carSpec(k).leans) ? null : import('../assets/vehicles/nasterides.js').then(m => { rides = m })
+  const prepare = kinds => rides || !kinds.some(k => carSpec(k).rocks || isBicycle(k)) ? null : import('../assets/vehicles/nasterides.js').then(m => { rides = m })
   // the one driven from now on
   function use(c) {
     car = c; carModel = model(c.kind); interior = interiors[c.kind]
@@ -409,10 +419,10 @@ export function createFirstPerson(o) {
   }
   // Keep the engine warm and idling, without a stored shift, launch or pop.
   function parkCar() {
-    const { heat, charge, dsc, honks } = car.box, bike = carSpec(car).leans
+    const { heat, charge, dsc, honks } = car.box, bike = isBicycle(car)
     // (a bicycle's lamp is left as it is)
     car.box = Object.assign(createBox(car.box.rnd, car.kind), { heat, charge, dsc, honks, lights: bike && car.box.lights })
-    if (bike) steady(car)
+    if (carSpec(car).leans) { steady(car); car.wheelieT = 0 }
     car.v = car.accel = car.gSmooth = car.latG = car.wheelKmh = car.slip = car.beta = car.turning = car.castor = car.workF = car.workR = car.skid = car.spin = car.lock = car.steer = car.throttle = 0
     car.abs = car.launched = false
     car.chirp = car.split = 0
@@ -439,7 +449,7 @@ export function createFirstPerson(o) {
       mode = 'drive'
       seat = false
       carModel.visible = true
-      if (view.outside && !carSpec(car).leans) {
+      if (view.outside && !isBicycle(car)) {
         carModel.userData.sits?.(true)
         if (instant || o.reduce) blend.t = 1; else startBlend(SWAP)
         tell()
@@ -610,7 +620,7 @@ export function createFirstPerson(o) {
 
   // the player's own choice, kept for the next ride
   function chooseView() {
-    if (mode !== 'drive' || carSpec(car).leans) return
+    if (mode !== 'drive' || isBicycle(car)) return
     toggleView()
     view.outside = !inside
   }
@@ -650,25 +660,31 @@ export function createFirstPerson(o) {
   function emitImpact(imp, heavy = false) {
     if (!o.emit || !imp) return
     const sev = imp.severity
-    const sparks = heavy ? 22 : Math.round(5 + sev * 14)
+    const sparks = heavy ? 52 : Math.round(8 + sev * 18)
     o.emit.burst(imp.x, imp.y, imp.z, sparks, {
-      color: 0xffc44d, size: .7 + sev * .6, grow: -.3, life: .45 + sev * .4,
-      rise: 3 + sev * 4, speed: 5 + sev * 10, spread: .8, bright: true, alpha: 1,
+      color: 0xffc84f, size: .75 + sev * .75, grow: -.25, life: .5 + sev * .55,
+      rise: 3.5 + sev * 5.5, speed: 7 + sev * 13, spread: 1.1, bright: true, alpha: 1,
     })
-    const dust = heavy ? 16 : Math.round(2 + sev * 8)
+    const dust = heavy ? 28 : Math.round(3 + sev * 10)
     o.emit.burst(imp.x, imp.y + .2, imp.z, dust, {
-      color: heavy ? 0x2e3034 : 0x565a60, size: 1.1 + sev * 1.1, grow: 3.5 + sev * 3,
-      life: .9 + sev * 1.2, rise: 2 + sev * 2.5, speed: 3 + sev * 6, spread: 1.1, alpha: .65,
+      color: heavy ? 0x1d1f23 : 0x4c5056, size: 1.4 + sev * 1.4, grow: 4.5 + sev * 3.8,
+      life: 1.2 + sev * 1.5, rise: 2.2 + sev * 3.2, speed: 4 + sev * 7.5, spread: 1.4, alpha: .75,
     })
     if (heavy) {
-      o.emit.burst(imp.x, imp.y + .4, imp.z, 10, {
-        color: 0xdbe9f4, size: .55, grow: -.1, life: .75,
-        rise: 4, speed: 8, spread: 1.0, bright: true, alpha: .85,
+      // Shattered windscreen & headlight glass glint cloud
+      o.emit.burst(imp.x, imp.y + .45, imp.z, 22, {
+        color: 0xdbe9f4, size: .6, grow: -.1, life: .95,
+        rise: 5, speed: 11, spread: 1.3, bright: true, alpha: .9,
+      })
+      // Brief intense fiery engine-bay impact flash & flying hot embers
+      o.emit.burst(imp.x, imp.y + .3, imp.z, 16, {
+        color: 0xff5a1f, size: 1.25 + sev * .7, grow: 1.6, life: .38 + sev * .28,
+        rise: 3.2, speed: 6 + sev * 6, spread: .9, bright: true, alpha: .92,
       })
     }
-    if (!o.reduce && (heavy || imp.speed >= CRASH.minKmh + 8)) {
+    if (!o.reduce && (heavy || imp.speed >= CRASH.minKmh + 6)) {
       if (!debris) debris = createDebris(o.scene)
-      debris.burst(imp.x, imp.y, imp.z, imp.nx, imp.nz, heavy ? 22 : Math.round(4 + sev * 10), heavy ? 11 : 5 + sev * 5, car?.kind)
+      debris.burst(imp.x, imp.y, imp.z, imp.nx, imp.nz, heavy ? 44 : Math.round(6 + sev * 14), heavy ? 15 : 6 + sev * 6, car?.kind)
     }
   }
   function handleImpact(imp) {
@@ -695,10 +711,10 @@ export function createFirstPerson(o) {
     }
   }
   function emitSmoke(dt) {
-    if (!o.emit || !car || !carModel?.visible || carSpec(car).leans) return
+    if (!o.emit || !car || !carModel?.visible || isBicycle(car)) return
     const dmg = car.damage.total
     if (dmg <= .35 && !car.crashed) return
-    const rate = car.crashed ? 16 : (dmg - .35) * 14
+    const rate = car.crashed ? 26 : (dmg - .35) * 14
     smokeAcc += dt * rate
     while (smokeAcc >= 1) {
       smokeAcc--
@@ -707,17 +723,24 @@ export function createFirstPerson(o) {
       const hx = car.x + fx * hood, hy = car.y + high, hz = car.z + fz * hood
       const dark = car.crashed || dmg > .7
       o.emit.puff(hx, hy, hz, {
-        color: dark ? 0x383a3e : 0xb8bec6,
-        size: dark ? 1.4 : .9,
-        grow: dark ? 4.8 : 2.8,
-        life: dark ? 2.4 : 1.4,
-        rise: dark ? 2.8 : 2.0,
-        drift: 1.2, spread: .55, alpha: dark ? .62 : .42,
+        color: dark ? 0x1e2024 : 0xb8bec6,
+        size: dark ? 1.7 : .9,
+        grow: dark ? 5.6 : 2.8,
+        life: dark ? 2.6 : 1.4,
+        rise: dark ? 3.2 : 2.0,
+        drift: 1.4, spread: .65, alpha: dark ? .72 : .42,
       })
+      // Flickering engine-bay fire embers pouring from a totalled wreck
+      if (car.crashed && Math.random() < .35) {
+        o.emit.puff(hx, hy - .1, hz, {
+          color: Math.random() < .5 ? 0xff6218 : 0xffb830,
+          size: .85, grow: .7, life: .36, rise: 3.4, drift: .8, spread: .45, bright: true, alpha: .9,
+        })
+      }
     }
   }
   function emitWheelSpray(dt) {
-    if (!o.emit || !car || !carModel?.visible || car.crashed || inside || carSpec(car).leans) return
+    if (!o.emit || !car || !carModel?.visible || car.crashed || inside || isBicycle(car)) return
     const kmh = Math.abs(car.v) * KMH
     const spin = car.spin || 0
     const slide = Math.min(1, Math.max(0, (Math.abs(car.slip || 0) - .1) / .45)) * Math.min(1, kmh / 18)
@@ -725,17 +748,17 @@ export function createFirstPerson(o) {
     const snow = (car.winter || 0) > .25
     const loose = !snow && car.surface !== 'asphalt'
     const fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
-    const { awd, wheels: [axleF, axleB, track] } = carSpec(car)
+    const { awd, moto, wheels: [axleF, axleB, track] } = carSpec(car)
     if (intensity > .1) {
       snowAcc += dt * (snow ? 18 + intensity * 46 : 16 + intensity * 42)
       const jet = snow ? 4.5 + intensity * 8.5 : loose ? 4 + intensity * 7 : 1.4 + intensity * 3.2
       const slipDir = Math.sign(car.slip || 0)
       while (snowAcc >= 1) {
         snowAcc--
-        // RWD Supra spins its rear tyres; lateral slides also kick plumes off the rear (and slightly outer front).
-        const rear = slide > spin ? Math.random() < .86 : (!awd ? true : Math.random() < (snow ? .75 : .88))
-        const ax = rear ? axleB - .4 : axleF - .2
-        const side = (Math.random() < .5 ? -1 : 1) * (track + .11)
+        // RWD Supra & S1000RR spin their rear tyre; lateral slides also kick plumes off the rear (and slightly outer front).
+        const rear = moto || (slide > spin ? Math.random() < .86 : (!awd ? true : Math.random() < (snow ? .75 : .88)))
+        const ax = rear ? axleB - (moto ? .22 : .4) : axleF - .2
+        const side = moto ? 0 : (Math.random() < .5 ? -1 : 1) * (track + .11)
         const wx = car.x + fx * ax + rx * side
         const wz = car.z + fz * ax + rz * side
         const wy = car.y + .14
@@ -770,9 +793,9 @@ export function createFirstPerson(o) {
       const jet = 2.8 + wet * 7.2
       while (wetAcc >= 1) {
         wetAcc--
-        const rear = Math.random() < .68
-        const ax = rear ? axleB - .4 : axleF
-        const side = (Math.random() < .5 ? -1 : 1) * (track + .11)
+        const rear = moto || Math.random() < .68
+        const ax = rear ? axleB - (moto ? .22 : .4) : axleF
+        const side = moto ? 0 : (Math.random() < .5 ? -1 : 1) * (track + .11)
         const wx = car.x + fx * ax + rx * side
         const wz = car.z + fz * ax + rz * side
         o.emit.puff(wx, car.y + .18, wz, {
@@ -835,9 +858,16 @@ export function createFirstPerson(o) {
       euler.set(me.pitch, me.yaw, 0)
       camera.quaternion.setFromEuler(euler)
     } else if (mode === 'drive') {
-      // (Space the handbrake, Shift the clutch: on the bicycle the brakes and the wheelie, saddle())
+      // (Space the handbrake, Shift the clutch: on the bicycle the brakes and the wheelie, on the S1000RR Shift lifts a wheelie)
       input.handbrake = keys.jump; input.clutch = keys.fast
-      if (carSpec(car).leans) saddle(dt)
+      if (carSpec(car).moto) {
+        stepMotoWheelie(car, input.clutch, input.f < 0 || input.handbrake, Math.max(0, input.f), dt, _land, car.box.age < car.box.duration)
+        input.clutch = false
+        if (_land.land > .2) {
+          car.vp -= _land.land * .14
+          car.chirp = Math.max(car.chirp, Math.min(.14, _land.land * .04))
+        }
+      } else if (isBicycle(car)) saddle(dt)
       if (recovering || (carMove.dir === 'in' && !carMove.now.inside)) input.f = input.s = 0
       env.wet = o.weather.wet
       env.winter = Math.max(o.winter(), o.weather.snow ?? 0)
@@ -859,7 +889,7 @@ export function createFirstPerson(o) {
         // (and round to its side as it sinks: behind it the bottom climbs to the shore, and there is no room for it)
         if (car.sunk && !inside && !car.sunk.rest && performance.now() - mouseAt > 1500) chase.orbit += (SIDE - chase.orbit) * (1 - Math.exp(-.7 * dt))
         if (!inside) {
-          chaseStep(chase, car, dt, env, car.haul ? TRUCK_CHASE : CHASE)
+          chaseStep(chase, car, dt, env, car.haul ? TRUCK_CHASE : carSpec(car).moto ? MOTO_CHASE : CHASE)
           camera.position.set(chase.x, chase.y, chase.z)
           // (never half under: the surface would cut the picture in two)
           if (car.sunk) {
@@ -878,17 +908,40 @@ export function createFirstPerson(o) {
       driveStep(car, crashInput, simDt, env)
       if (car.impact && car.impact.speed >= CRASH.minKmh) handleImpact(car.impact)
       if (car.bounced) {
-        if (o.emit) o.emit.burst(car.x, car.y + .25, car.z, 14, { color: 0xffc44d, size: .75, grow: -.2, life: .45, rise: 2.5, speed: 7, spread: 1.2, bright: true, alpha: 1 })
-        o.hooks.onImpact?.({ speed: 28, severity: .45, fatal: false })
+        const bSev = Math.max(.45, car.bounceSev || .55)
+        // Secondary slam crushes whichever side or roof hit the asphalt
+        if (carModel) {
+          const inv = Math.cos(car.rollOff) < -.25, side = Math.sin(car.rollOff)
+          const zone = inv ? 'roof' : Math.abs(side) > .45 ? (side > 0 ? 'right' : 'left') : 'front'
+          damageCar(carModel, { lx: zone === 'front' ? 1.4 : 0, lz: zone === 'right' ? .85 : zone === 'left' ? -.85 : 0, zone, severity: bSev, fatal: true }, car.damage)
+        }
+        if (o.emit) {
+          o.emit.burst(car.x, car.y + .25, car.z, 28, { color: 0xffc84f, size: .85, grow: -.2, life: .55, rise: 3.2, speed: 9.5, spread: 1.5, bright: true, alpha: 1 })
+          o.emit.burst(car.x, car.y + .2, car.z, 14, { color: 0x26282c, size: 1.35, grow: 3.8, life: 1.1, rise: 2.2, speed: 5, spread: 1.4, alpha: .68 })
+        }
+        if (!o.reduce) {
+          if (!debris) debris = createDebris(o.scene)
+          debris.burst(car.x, car.y + .3, car.z, Math.cos(car.h), -Math.sin(car.h), 16, 8 + bSev * 6, car?.kind)
+          crashCam.jolt = Math.max(crashCam.jolt || 0, .9 * bSev)
+        }
+        o.hooks.onImpact?.({ speed: 30 + bSev * 50, severity: bSev, fatal: false })
+      }
+      // Continuous grinding spark trail while sliding across the road on its side or roof
+      if (car.scrape > .12 && o.emit && !o.reduce && Math.random() < car.scrape) {
+        o.emit.burst(car.x, car.y + .15, car.z, 4, {
+          color: 0xffc84f, size: .55, grow: -.15, life: .32, rise: 1.8, speed: 6 + car.scrape * 5, spread: .9, bright: true, alpha: 1,
+        })
       }
       camera.position.set(crashCam.x, crashCam.y, crashCam.z)
       camera.up.set(0, 1, 0)
       camera.lookAt(_p.set(crashCam.tx, crashCam.ty, crashCam.tz))
       if (crashCam.roll) camera.quaternion.multiply(_q.setFromAxisAngle(_rollAxis, crashCam.roll))
-      if (crashCam.shake > 0) {
-        const s = crashCam.shake * .22
-        camera.position.x += Math.sin(frames * 1.7) * s
-        camera.position.y += Math.cos(frames * 2.3) * s * .7
+      const rumble = Math.max(crashCam.shake, crashCam.jolt || 0)
+      if (rumble > 0) {
+        const s = rumble * .42
+        camera.position.x += Math.sin(frames * 2.1) * s
+        camera.position.y += Math.cos(frames * 2.9) * s * .75
+        camera.position.z += Math.sin(frames * 3.7) * s * .5
       }
     }
     if (debris) debris.update(simDt, o.ground)
@@ -898,10 +951,10 @@ export function createFirstPerson(o) {
       rideWheels(carModel, car.ride)
       const braking = mode === 'drive' && !car.sunk && (input.handbrake || input.brake || input.f * car.v < 0)
       car.braking = braking
-      const reflect = braking && !carSpec(car).leans && !car.haul && !inside && !carModel.userData.brokenRear && car.wet > .1 && car.surface === 'asphalt'
+      const reflect = braking && !isBicycle(car) && !car.haul && !inside && !carModel.userData.brokenRear && car.wet > .1 && car.surface === 'asphalt'
       if (reflect) {
         if (!reflection) { reflection = brakeReflection(); o.scene.add(reflection) }
-        const dx = Math.cos(car.h), dz = -Math.sin(car.h), back = car.kind === 'supra' || car.kind === 'avant' ? 2.75 : car.kind === 'van' ? 3.2 : 3.1
+        const dx = Math.cos(car.h), dz = -Math.sin(car.h), back = car.kind === 's1000rr' ? 1.7 : car.kind === 'supra' || car.kind === 'avant' ? 2.75 : car.kind === 'van' ? 3.2 : 3.1
         const x = car.x - back * dx, z = car.z - back * dz
         const y = env.surface.at(x, z, car.y + 1)
         reflection.position.set(x, y + .045, z)
@@ -912,14 +965,15 @@ export function createFirstPerson(o) {
       const roadDist = car.v * simDt / sizeOf(car.kind)
       const spinDist = (car.v < 0 ? car.v : car.wheelKmh / KMH) * simDt / sizeOf(car.kind)
       const frontDist = !carSpec(car).awd ? roadDist : roadDist + (spinDist - roadDist) * .28
-      poseCar(carModel, frontDist, car.steer, braking, mode === 'drive' ? car.box : null, o.night(), spinDist)
-      carModel.userData.roll?.(roadDist, car.steer, pedal > 0)
+      const wheelieFront = carSpec(car).moto && car.up > .08 ? frontDist * Math.max(.2, 1 - car.up * 1.05) : frontDist
+      poseCar(carModel, wheelieFront, car.steer, braking, mode === 'drive' ? car.box : null, o.night(), spinDist)
+      carModel.userData.roll?.(wheelieFront, car.steer, pedal > 0, spinDist)
       lamps(carModel, car)
-      if (!o.reduce && mode === 'drive' && !car.crashed && !car.sunk && !carSpec(car).leans) {
+      if (!o.reduce && mode === 'drive' && !car.crashed && !car.sunk && !isBicycle(car)) {
         if (!skids && ((car.spin || 0) > .12 || Math.abs(car.slip || 0) > .12 || (braking && car.abs))) skids = createSkidMarks(o.scene)
         skids?.record(car, env.surface, braking)
       }
-      if (mode === 'drive' && !car.sunk && !carSpec(car).leans && o.winter() > .25) (tracks ??= createSnowTracks(o.scene)).record(car, env.surface, o.winter(), o.roadSnow?.() ?? null)
+      if (mode === 'drive' && !car.sunk && !isBicycle(car) && o.winter() > .25) (tracks ??= createSnowTracks(o.scene)).record(car, env.surface, o.winter(), o.roadSnow?.() ?? null)
       if (!car.sunk) { emitSmoke(simDt); emitWheelSpray(simDt) }
       if (inside && mode === 'drive') {
         interior.update(car, dt, o.night())
@@ -927,7 +981,8 @@ export function createFirstPerson(o) {
         if (rain > .01 && !interior.windscreen) interior.group.add((interior.windscreen = createWindscreen(car.kind)).group)
         interior.windscreen?.update(dt, rain, Math.abs(car.v) * KMH, o.night())
         const gHead = o.reduce ? 0 : Math.max(0, Math.min(1, (car.gSmooth || 0) / 10)) * .025
-        const vib = o.reduce || !(car.spin > .15) ? 0 : Math.sin(frames * 2.7) * car.spin * .006
+        const motoBuzz = !o.reduce && carSpec(car).moto && car.box.rpm > 9500 ? Math.sin(frames * 3.3) * ((car.box.rpm - 9500) / 5100) * .0024 : 0
+        const vib = (o.reduce || !(car.spin > .15) ? 0 : Math.sin(frames * 2.7) * car.spin * .006) + motoBuzz
         const [ex, ey, ez] = interior.eye
         seated(ex - gHead, ey + vib, ez, camera.position, camera.quaternion)
       }
@@ -947,10 +1002,12 @@ export function createFirstPerson(o) {
       shake = Math.max(0, shake - dt * 3.6)
     }
     eyes.pos.copy(camera.position); eyes.quat.copy(camera.quaternion)
-    // Subtle G-force FOV punch under smooth hard acceleration in chase view (no shift jump)
+    // Subtle G-force FOV punch under smooth hard acceleration in chase view, plus exhilarating superbike speed rush
+    const motoRush = !o.reduce && mode === 'drive' && car && carSpec(car).moto
+      ? Math.max(0, Math.min(1, (Math.abs(car.v) * KMH - 90) / 210)) * (inside ? 5.2 : 4.2) : 0
     const driveFov = !o.reduce && mode === 'drive' && !inside && car
-      ? FOV.drive + Math.max(0, Math.min(1, (car.gSmooth || 0) / 10)) * 2.8
-      : FOV[mode]
+      ? FOV.drive + Math.max(0, Math.min(1, (car.gSmooth || 0) / 10)) * 2.8 + motoRush
+      : FOV[mode] + (inside ? motoRush : 0)
     // (drawn in by the right mouse button, but for the crash camera, which has a lens of its own)
     zoom.step(dt)
     // the move from where the camera was
@@ -990,7 +1047,7 @@ export function createFirstPerson(o) {
       camera.position.lerpVectors(blend.pos, eyes.pos, k)
       camera.quaternion.slerpQuaternions(blend.quat, _q, k)
       lens(mode === 'crash' ? driveFov : zoom.lens(upright(driveFov, camera.aspect)), k)
-    } else lens(mode === 'crash' ? crashCam?.fov ?? driveFov : zoom.lens(upright(inside ? FOV.cockpit : driveFov, camera.aspect)), 1)
+    } else lens(mode === 'crash' ? crashCam?.fov ?? driveFov : zoom.lens(upright(inside ? FOV.cockpit + motoRush : driveFov, camera.aspect)), 1)
     // Lamp glare falls away to the sides and cannot shine backwards
     // over the bonnet when the chase camera follows the car.
     if (mode === 'drive' && !inside) {

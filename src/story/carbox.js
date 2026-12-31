@@ -6,7 +6,7 @@ import { CAR, CAR_NAMES } from './cars.js'
 
 // kind: the car (cars.js CARS), which decides its name and what its stability control is called; touch: by touch
 export function carKeys(kind = CAR, touch = false) {
-  const supra = kind === 'supra', avant = kind === 'avant', title = `Så kör du ${CAR_NAMES[kind] ?? 'M5:an'}`
+  const supra = kind === 'supra', avant = kind === 'avant', moto = kind === 's1000rr', title = `Så kör du ${CAR_NAMES[kind] ?? 'M5:an'}`
   if (touch) return {
     title,
     groups: [
@@ -14,15 +14,20 @@ export function carKeys(kind = CAR, touch = false) {
         [['Spaken'], 'Styr'],
         [['Gas'], 'Gasa'],
         [['Broms'], 'Bromsa och backa'],
-        [['Handbroms'], 'Handbroms'],
-        [['Koppling'], 'Trampa ner, gasa och släpp: bakhjulen släpper'],
-        [['Handbroms', 'Gas'], 'Snabbstart: håll båda när bilen står still och släpp sedan handbromsen'],
+        ...moto ? [
+          [['Wheelie'], 'Håll ner för att lyfta framhjulet'],
+          [['Broms', 'Gas'], 'Snabbstart: håll båda stillastående och släpp sedan bromsen'],
+        ] : [
+          [['Handbroms'], 'Handbroms'],
+          [['Koppling'], 'Trampa ner, gasa och släpp: bakhjulen släpper'],
+          [['Handbroms', 'Gas'], 'Snabbstart: håll båda när bilen står still och släpp sedan handbromsen'],
+        ],
       ]],
       ['Övrigt', [
         [['Dra'], 'Se dig omkring'],
         [['Vy'], 'Byt kameravy'],
         [['Bärga'], 'Sitter du fast: tillbaka till närmaste väg'],
-        [['Kliv ur'], 'Uppe till höger'],
+        [[moto ? 'Kliv av' : 'Kliv ur'], 'Uppe till höger'],
       ]],
     ],
   }
@@ -33,20 +38,20 @@ export function carKeys(kind = CAR, touch = false) {
         [['W', '↑'], 'Gasa'],
         [['S', '↓'], 'Bromsa och backa'],
         [['A', 'D', '←', '→'], 'Styr'],
-        [['Mellanslag'], 'Handbroms'],
-        [['Shift'], 'Koppling: håll ner, gasa och släpp, så släpper bakhjulen'],
-        ...avant ? [[['W', 'S'], 'Gas och broms samtidigt: bromsa mitt i sladden']] : [[['V'], `Antisladd (${supra ? 'VSC' : 'DSC'}) av och på`], [['W', 'S'], 'Gas och broms samtidigt: bränn gummi (med antisladden av)']],
-        [['Mellanslag', 'W'], 'Snabbstart: håll båda när bilen står still och släpp sedan mellanslag'],
+        [['Mellanslag'], moto ? 'Bakbroms' : 'Handbroms'],
+        [['Shift'], moto ? 'Wheelie: håll ner medan du kör för att lyfta framhjulet' : 'Koppling: håll ner, gasa och släpp, så släpper bakhjulen'],
+        ...avant ? [[['W', 'S'], 'Gas och broms samtidigt: bromsa mitt i sladden']] : [[['V'], `${moto ? 'Antispinn (DTC)' : `Antisladd (${supra ? 'VSC' : 'DSC'})`} av och på`], [['W', 'S'], `Gas och broms samtidigt: bränn gummi (med ${moto ? 'antispinn' : 'antisladden'} av)`]],
+        [['Mellanslag', 'W'], `Snabbstart: håll båda när ${moto ? 'motorcykeln' : 'bilen'} står still och släpp sedan mellanslag`],
       ]],
       ['Växellåda', [
         [['R'], 'Automat eller manuell'],
         [['Q', 'E'], 'Automat: farthållare − och +'],
-        [['Q', 'E'], 'Manuell: växla ner och upp'],
+        [['Q', 'E'], moto ? 'Manuell: quickshifter ner och upp' : 'Manuell: växla ner och upp'],
       ]],
       ['Övrigt', [
         [['C'], 'Byt kameravy'],
-        [['B'], 'Bärga: sitter du fast ställs bilen på närmaste väg'],
-        [['F'], 'Kliv ur'],
+        [['B'], `Bärga: sitter du fast ställs ${moto ? 'motorcykeln' : 'bilen'} på närmaste väg`],
+        [['F'], moto ? 'Kliv av' : 'Kliv ur'],
         [['Esc'], 'Paus'],
       ]],
     ],

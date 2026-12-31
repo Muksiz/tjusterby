@@ -1,19 +1,22 @@
-// Pooled 3D crash debris (painted M5/Supra body shards, black trim/splitter pieces, and headlight glass):
+// Pooled 3D crash debris (painted body shards, twisted bumper/trim strips, engine chunks, and shattered glass):
 // one InstancedMesh draw call, built lazily on first impact, hidden when idle, zero GC per frame.
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 
-const MAX = 48
+const MAX = 96
 const PALETTES = {
   m5: [0x087663, 0x087663, 0x0b0e12, 0x151a21, 0x22262e, 0xc3ccd6, 0xdbe9f4],
   avant: [0x1f5c46, 0x1f5c46, 0x0b0e12, 0x151a21, 0x22262b, 0xc4ccd2, 0xe8902c, 0xdbe9f4],
   supra: [0x72c5f4, 0x72c5f4, 0x0b0e12, 0x151a21, 0x22262e, 0xc8d2dc, 0xdbe9f4],
+  s1000rr: [0xf0f3f6, 0xf0f3f6, 0x1664c0, 0xd9232a, 0x1a1e24, 0xc99c38, 0xb4bcc4],
+  van: [0xe6eaec, 0xe6eaec, 0x008b74, 0x1d2328, 0xe88c24, 0xc3ccd6, 0xdbe9f4],
+  truck: [0x007f6a, 0x007f6a, 0xdde3e6, 0x1a2024, 0x2d343a, 0xe88c24, 0xdbe9f4],
 }
 const GRAVITY = 16
 
 export function createDebris(scene) {
-  const geo = new THREE.BoxGeometry(.36, .06, .24)
-  const mat = standardMat({ roughness: .35, metalness: .55 })
+  const geo = new THREE.BoxGeometry(.38, .06, .26)
+  const mat = standardMat({ roughness: .32, metalness: .58 })
   mat.userData.noSnow = true
   const mesh = new THREE.InstancedMesh(geo, mat, MAX)
   mesh.castShadow = false
@@ -39,32 +42,45 @@ export function createDebris(scene) {
   const col = new THREE.Color()
   let next = 0, alive = 0
 
-  function burst(x, y, z, nx, nz, count, speed = 8, kind = 'm5') {
+  function burst(x, y, z, nx, nz, count, speed = 9, kind = 'm5') {
     const colors = PALETTES[kind] ?? PALETTES.m5
     for (let k = 0; k < count; k++) {
-      const p = items[next]
+      const idx = next
+      const p = items[idx]
       next = (next + 1) % MAX
-      const a = Math.atan2(-nz, nx) + (Math.random() - .5) * 2.2
-      const sp = speed * (.4 + Math.random() * .95)
-      p.x = x + (Math.random() - .5) * .9
-      p.y = y + .2 + Math.random() * .6
-      p.z = z + (Math.random() - .5) * .9
+      const a = Math.atan2(-nz, nx) + (Math.random() - .5) * 2.8
+      const sp = speed * (.35 + Math.random() * 1.15)
+      p.x = x + (Math.random() - .5) * 1.25
+      p.y = y + .18 + Math.random() * .85
+      p.z = z + (Math.random() - .5) * 1.25
       p.vx = Math.cos(a) * sp
       p.vz = -Math.sin(a) * sp
-      p.vy = 2.5 + Math.random() * (3.5 + speed * .45)
+      p.vy = 3.2 + Math.random() * (4.8 + speed * .58)
       p.rx = Math.random() * 6.28
       p.ry = Math.random() * 6.28
       p.rz = Math.random() * 6.28
-      p.wx = (Math.random() - .5) * 14
-      p.wy = (Math.random() - .5) * 14
-      p.wz = (Math.random() - .5) * 14
-      p.sx = .5 + Math.random() * 1.15
-      p.sy = .6 + Math.random() * .8
-      p.sz = .5 + Math.random() * 1.15
+      p.wx = (Math.random() - .5) * 22
+      p.wy = (Math.random() - .5) * 22
+      p.wz = (Math.random() - .5) * 22
+      // Varied wreckage shapes: twisted bumper bars, torn body panels, heavy chunks, and sharp glass shards
+      const shape = k % 4
+      if (shape === 0) {
+        // Long twisted bumper / trim bar
+        p.sx = 1.4 + Math.random() * 1.4; p.sy = .7 + Math.random() * .7; p.sz = .35 + Math.random() * .35
+      } else if (shape === 1) {
+        // Bent sheet-metal hood / fender panel
+        p.sx = .9 + Math.random() * 1.1; p.sy = .45 + Math.random() * .55; p.sz = .85 + Math.random() * 1.05
+      } else if (shape === 2) {
+        // Chunky mechanical / trim fragment
+        p.sx = .55 + Math.random() * .65; p.sy = 1.2 + Math.random() * 1.4; p.sz = .55 + Math.random() * .65
+      } else {
+        // Glinting headlight / windscreen glass shard
+        p.sx = .35 + Math.random() * .45; p.sy = .35 + Math.random() * .35; p.sz = .35 + Math.random() * .45
+      }
       p.age = 0
-      p.life = 2.6 + Math.random() * 2.2
-      col.setHex(colors[(next + k) % colors.length])
-      mesh.setColorAt((next + MAX - 1) % MAX, col)
+      p.life = 3.2 + Math.random() * 2.8
+      col.setHex(shape === 3 ? 0xdbe9f4 : colors[(idx + k) % colors.length])
+      mesh.setColorAt(idx, col)
     }
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     mesh.visible = true

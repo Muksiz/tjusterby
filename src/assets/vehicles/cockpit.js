@@ -5,6 +5,7 @@ import { roundel } from './roundel.js'
 import { alloy, black, blue, box, button, edge, ice, leather, mirrorGlass, nearEye, pad, placed, red, ring, shadeTrim, sheet } from './cabinparts.js'
 import { SUPRA_EYE, supraSteeringWheel, supraTrim } from './supracabin.js'
 import { AVANT_COLUMN, AVANT_EYE, avantDisplay, avantSteeringWheel, avantTrim } from './avantcabin.js'
+import { S1000RR_COLUMN, S1000RR_EYE, s1000rrDisplay, s1000rrHandlebars, s1000rrTrim } from './s1000rrcabin.js'
 import { part } from '../../world/kit.js'
 import { KMH, steerMax } from '../../world/walk.js'
 import { M5, SUPRA, DSC, SUPRA_DSC } from '../../world/m5drive.js'
@@ -269,6 +270,7 @@ const CABINS = {
   m5: { wheel: steeringWheel, trim, display, eye: M5_EYE, column: { at: [.17, .9, -.36], tilt: -.26, size: .955 } },
   supra: { wheel: supraSteeringWheel, trim: supraTrim, display: supraDisplay, eye: SUPRA_EYE, column: { at: [.045, .75, -.34], tilt: -.24, size: .94 } },
   avant: { wheel: avantSteeringWheel, trim: avantTrim, display: avantDisplay, eye: AVANT_EYE, column: AVANT_COLUMN },
+  s1000rr: { wheel: s1000rrHandlebars, trim: s1000rrTrim, display: s1000rrDisplay, eye: S1000RR_EYE, column: S1000RR_COLUMN, noWipers: true },
 }
 export function createCockpit(kind = 'm5') {
   const own = CABINS[kind] ?? CABINS.m5
@@ -283,11 +285,12 @@ export function createCockpit(kind = 'm5') {
   let clock = 1, flashT = 0
   function update(car, dt, night = 0) {
     material.color.setScalar(1 - .72 * night)
+    if (own.column.steerAxis === 'y') wheel.rotation.y = car.steer * .85
     // (against a slide the front wheels turn much further than the keys turn them: car.castor)
-    wheel.rotation.x = -((car.steer - car.castor) / Math.max(.055, steerMax(car.v, car.kind)) * 1.7 + car.castor * 4.5)
+    else wheel.rotation.x = -((car.steer - car.castor) / Math.max(.055, steerMax(car.v, car.kind)) * 1.7 + car.castor * 4.5)
     clock += dt
-    flashT = car.abs || car.box.cut > .01 ? flashT + dt : 0
+    flashT = car.abs || car.box.cut > .01 || (kind === 's1000rr' && car.box.rpm > 13400) ? flashT + dt : 0
     if (clock >= .08) { paint(car, Math.floor(flashT * 6) % 2 === 0); clock = 0 }
   }
-  return { group, update, wheel, screen, eye: own.eye }
+  return { group, update, wheel, screen, eye: own.eye, ...own.noWipers && { windscreen: { update() {} } } }
 }

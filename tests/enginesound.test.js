@@ -225,8 +225,8 @@ test('V8 stays active in Sport Plus and DSC torque cut softens engine output', a
   expect(voices()[0].to.gain.value).toBeLessThan(before)
 })
 
-test('Supra and Avant rely on their real low-rev banks without a synthetic motor loop, while M5 keeps its low-rev fill', async () => {
-  for (const [kind, wantsFill] of [['supra', false], ['avant', false], ['m5', true]]) {
+test('Supra, Avant and S1000RR rely on their real low-rev banks without a synthetic motor loop, while M5 keeps its low-rev fill', async () => {
+  for (const [kind, wantsFill] of [['supra', false], ['avant', false], ['s1000rr', false], ['m5', true]]) {
     const f = fixture(kind)
     f.sound.update(f.car, false)
     await Promise.resolve()

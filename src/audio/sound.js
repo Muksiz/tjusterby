@@ -6,6 +6,7 @@
 // the settings. Nothing plays until the player has clicked or pressed a key (browsers require that), and
 // nothing at all while master volume is zero.
 import { createTrafficSound } from './trafficsound.js'
+import { createCrashSound } from './crashsound.js'
 
 let ctx = null, master = null, sfxBus = null, ambBus = null, ambDuck = null, ambShut = null, radioBus = null, noiseBuf = null, brownBuf = null
 let engineBus = null, levelBus = null, paused = false
@@ -77,6 +78,8 @@ export const audio = () => ready() ? { ctx, out: radioBus, noise: noiseBuf } : n
 export const engineAudio = () => ready() ? engineBus : null
 // for a level with its own audio engine (audio/oilsound.js): both buses and noise buffers while sound can play
 export const levelAudio = () => ready() ? levelBus : null
+const crashAudio = createCrashSound(() => ready() ? { ctx, out: sfxBus } : null)
+export const preloadCrashAudio = () => crashAudio.preload()
 export const radioLevel = () => curve(vol.master) * curve(vol.radio)
 export function duckAmb(d) { if (ctx) ambDuck.gain.setTargetAtTime(d ? .45 : 1, now(), .6) }
 
@@ -152,9 +155,13 @@ const FX = {
     noise({ f: 5000, q: 3, d: .03, vol: .1, t: t + 1.1 }); noise({ f: 4200, q: 3, d: .03, vol: .1, t: t + 1.25 })
   },
   // a dump truck in the ditch: a thud, scraping metal and gravel
-  crash() { const t = now(); tone(70, { to: 35, d: .5, vol: .5, t }); noise({ type: 'lowpass', f: 900, to: 200, d: .9, vol: .35, t }); noise({ f: 2600, q: 2, d: .4, vol: .08, t: t + .05 }) },
+  crash() {
+    if (crashAudio.play('bump', .85)) return
+    const t = now(); tone(70, { to: 35, d: .5, vol: .5, t }); noise({ type: 'lowpass', f: 900, to: 200, d: .9, vol: .35, t }); noise({ f: 2600, q: 2, d: .4, vol: .08, t: t + .05 })
+  },
   // player car collision scaled by intensity (0..1)
   carBump(k = .5) {
+    if (crashAudio.play('bump', k)) return
     const t = now(), s = Math.max(.1, Math.min(1, k))
     tone(110 + 40 * s, { to: 32, d: .18 + .25 * s, vol: .16 + .42 * s, t })
     noise({ type: 'bandpass', f: 1400 + 800 * s, q: 1.3, to: 320, d: .12 + .26 * s, vol: .12 + .34 * s, t })
@@ -168,8 +175,9 @@ const FX = {
     for (let i = 0; i < 4; i++) tone(74 - i * 9, { type: 'sawtooth', to: 40, d: .13, vol: .09 - i * .018, t: t + .25 + i * .2 + i * i * .04 })
     for (let i = 0; i < 26; i++) { const f = rand(170, 420); tone(f, { to: f * 1.7, d: .09, vol: .045 * (1 - i / 32), t: t + 1.1 + i * .2 + Math.random() * .15 }) }
   },
-  // fatal player car crash: heavy crunch, shattering glass, and GTA-style slow-mo bass drop
-  carCrash() {
+  // fatal player car crash: real crunching metal, shattering glass, and heavy chassis slam
+  carCrash(k = 1) {
+    if (crashAudio.play('fatal', k)) return
     const t = now(), l = lowpass(420)
     tone(88, { to: 26, d: .95, vol: .65, t })
     noise({ type: 'lowpass', f: 2000, to: 180, d: 1.15, vol: .52, t })
