@@ -671,20 +671,9 @@ export function editNet(N, board, table = EDITS) {
   for (const e of editsOf(board, table).roads) if (!late(e) && !applyRoadEdit(N, e)) missed.push(e)
   return missed
 }
-// Whether a road drawn along line (its points close together or not), w wide, may lie where Östbanan goes: { over (the
-// railway gets a bridge over it), error }. railD(x, z): how far the railway is; dug(x, z): whether it lies in a cutting
-export function underRail(line, w, { railD, dug = () => false }) {
-  const P = spaced(line, 1), reach = w / 2 + 2.5
-  let run = 0, over = false
-  for (const p of P) {
-    if (railD(p[0], p[1]) >= reach) { run = 0; continue }
-    if (dug(p[0], p[1])) return { over: false, error: 'Järnvägen ligger i en skärning där: dra vägen över tunneln eller utanför skärningen.' }
-    over = true
-    if (++run > RAIL_ALONG) return { over, error: 'Vägen följer järnvägen för långt: korsa den mer på tvären.' }
-  }
-  return { over, error: null }
-}
-const RAIL_ALONG = 45
+// What is wrong with a road drawn along line (its points close together or not), w wide, where Östbanan goes: null, or that the railway is
+// out in the open there (railD(x, z): how far it is, 99 over a tunnel)
+export const acrossRail = (line, w, railD) => spaced(line, 1).some(p => railD(p[0], p[1]) < w / 2 + 6) ? 'Järnvägen går där: dra vägen över en av tunnlarna.' : null
 const late = e => e.op === 'remove' || e.op === 'build' || e.late === true
 // the roads taken away and the new ones built, once the lots' roads are laid but before the streets are remembered whole
 // (roadgraph.js keepWhole), so the vehicles take the new ones; and what was done to the new ones, in order: the ones not

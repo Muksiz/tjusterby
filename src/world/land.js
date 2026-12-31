@@ -511,11 +511,6 @@ export const HAX_GARAGE = {
   plan: k => rowPlan({ edge: 12, aisle: 2, row: -3.4, nose: 1, bx: HAX_GARAGE.DOORS[k] }),
 }
 
-// Östbanan goes into a tunnel just past Tjusterby C and comes back up before its bridge at Gammelbacka (tunnel.js): x
-// of where it starts down its cutting, the two mouths, and where it is back on the ground, in the old board's units;
-// depth at the mouths
-export const TUNNEL = { x: [300, 330, 436, 466], depth: 9 }
-
 // how far a road's surface stands over the ground it is levelled from (what stands on a lot by it is lifted as much)
 export const ROAD_UP = .14
 

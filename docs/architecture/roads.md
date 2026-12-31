@@ -156,9 +156,7 @@ The car parks (Snigel's lot and apron, Kungsporten's, Biltema's: `kit.js asphalt
   changed past its lane beside the motorway (`freeOf`), the motorway not at all. Small roads (`lanes`) are dragged, by
   an end to join it to a road, or taken away (`setLane`, `lanemesh.js redraw`). Every road edit is undone exactly
   (`netSnap`, `netDiff`, `putBack`). Edits kept from earlier visits stay in `local`, so the next one adds to them.
-  What is drawn here may cross Östbanan (`mapedit.js underRail` says no only in a cutting, or where the road follows the
-  line for long): the road keeps to the ground and the railway goes over it on a viaduct, small roads too (`board.js`
-  `railOn`), worked out as the map loads.
+  What is drawn here may cross Östbanan only over one of its tunnels (`mapedit.js acrossRail`).
 - **The editor's buildings** (`src/world/buildingedit.js`, tested in `tests/buildingedit.test.js`): Hus moves, turns, sizes
   (`s`, times as big) and removes everything that stands on the map, by the same `houses` list: Old Borgå's houses `{at, old:
   true, …}`, one-offs `{id, …}` (`sights.js SIGHTS`, the shops on their lots, the cathedral, and Biltema, Snigel,

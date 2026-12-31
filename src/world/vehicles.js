@@ -27,6 +27,7 @@ import { cruiserBody, cruiserRoof, cruiserRest, CRUISER_PAINT, cruiserLamps, AMB
 import { raggCar } from '../assets/vehicles/raggare.js'
 import { geometryTops, modelTops } from './vehicletops.js'
 import { airliner } from '../assets/vehicles/airliner.js'
+import { RAIL_K, TRACK } from './rail.js'
 import { kmh, VEHICLE_MAX, villeSpeed, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
 import { rowPlan } from './game.js'
 import { KERB, keepOff } from './roundabouts.js'
@@ -151,6 +152,7 @@ export const MODELS = { ...BASE_MODELS }
 for (const k of ['traktor', 'lastbil', 'dumper', 'dragbil', 'lavett', 'digger', 'buss']) { const f = MODELS[k]; MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
 // (the rubbish truck: added by lovisa.js, sized here, when Lovisa is built: the main game never loads it)
 export const addModel = (k, f) => { MODELS[k] = (...a) => sized(f(...a), BIG_SIZE) }
+{ const f = MODELS.tagCar; MODELS.tagCar = (...a) => sized(f(...a), RAIL_K) }
 { const f = MODELS.ville; MODELS.ville = (...a) => sized(f(...a), CAR_SIZE) }
 const baseOf = o => o.base ?? 1
 
@@ -170,8 +172,9 @@ const _p = [0, 0, 0], _q = [0, 0, 0], _cd = [0, 0]
 // a train car's bogies turned to the track under each, at ±its half (tagCar's userData.half; the car itself posed between
 // them: poseOnPath over 2 * half)
 const _b = [0, 0, 0], _c = [0, 0, 0]
+export const trainOffsets = kinds => carOffsets(kinds).map(v => v * RAIL_K)
 export function bogiesOn(o, P, sc, off, dir) {
-  const B = o.userData.bogies, h = o.userData.half ?? HALF
+  const B = o.userData.bogies, h = (o.userData.half ?? HALF) * baseOf(o)
   if (!B) return
   for (let i = 0; i < 2; i++) {
     const s = sc + dir * (i ? -h : h)
@@ -2707,7 +2710,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // ----- trains on Östbanan -----
   const trains = []
   // (CAR: the cars' middles apart, coupled: train.js PITCH)
-  const CAR = PITCH, V = 38, ACC = 7, HID = 7
+  const CAR = PITCH * RAIL_K, V = 38, ACC = 7, HID = 7
   let stops = [] // arc lengths of the platform centres: Borgå, and Tjusterby C once it exists
   // (a timetable for each length of train, so each stops with its middle at the platforms)
   const schedules = new Map(), sched = n => { let S = schedules.get(n); if (!S) schedules.set(n, S = makeSchedule(n)); return S }
@@ -2762,7 +2765,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
           Object.assign(o.userData, { kind: 'tag', train: i })
           root.add(bareOf(o)); all.push(o); cars.push(o)
         }
-        trains.push({ cars, at: carOffsets(cars.map(o => o.userData.look)), off: ((i * GOLD) % 1) * sched(len).T, leg: -1 })
+        trains.push({ cars, at: trainOffsets(cars.map(o => o.userData.look)), off: ((i * GOLD) % 1) * sched(len).T, leg: -1 })
       }
       while (trains.length > n) { const tr = trains.pop(); tr.cars.forEach(o => { root.remove(o); all.splice(all.indexOf(o), 1) }) }
     },
@@ -2778,7 +2781,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
           o.userData.kind = f ? 'gods' : 'tag'
         })
         // (coupled at the freight cars' own blocks)
-        tr.at = carOffsets(tr.cars.map(o => o.userData.look))
+        tr.at = trainOffsets(tr.cars.map(o => o.userData.look))
       })
     },
     setStops(s) { if (s.join() === stops.join()) return; stops = s; schedules.clear() },
@@ -2787,14 +2790,14 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       const P = rail.path, Lr = P.len, ps = rail.portalS
       for (const tr of trains) {
         const S = sched(tr.cars.length), st = trainState(S, still ? tr.off + 12 : t + tr.off)
-        const dir = st.east ? 1 : -1, off = 2.4 * dir
+        const dir = st.east ? 1 : -1, off = TRACK * dir
         // (its displays: changed only when its destination does)
         const dest = tr.freight ? 'EJ I TRAFIK' : st.east ? eastName : 'HELSINGFORS'
         if (tr.dest !== dest) { tr.dest = dest; for (const o of tr.cars) o.userData.route?.(dest) }
         tr.cars.forEach((o, k) => {
           const sc = st.s - dir * tr.at[k]
           o.visible = sc > ps - HID && sc < Lr - ps + HID
-          if (o.visible) { poseOnPath(o, P, sc, off, 2 * o.userData.half, dir); bogiesOn(o, P, sc, off, dir) }
+          if (o.visible) { poseOnPath(o, P, sc, off, 2 * o.userData.half * RAIL_K, dir); bogiesOn(o, P, sc, off, dir) }
           if (k === 0) headlights(o, nightK, 0, 0, o.visible ? groundOf(P, sc, dir) : null)
         })
         if (tr.leg !== st.leg && tr.leg !== -1 && !still) {

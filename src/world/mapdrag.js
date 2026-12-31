@@ -154,13 +154,12 @@ export function createMapDrag(ctx) {
     for (const q of pts) ring(q, 1, hot)
     return plan
   }
-  const told = (error = null, built = false, over = false) => ctx.onDraw?.({ n: pts.length, error, built, over })
+  const told = (error = null, built = false) => ctx.onDraw?.({ n: pts.length, error, built })
   function finish() {
     if (pts.length < 2) return
-    // (over: the railway goes over it on a bridge)
-    const over = !!ctx.plan(kind, pts, ctx.reach()).over, error = ctx.build(kind, pts, ctx.reach())
+    const error = ctx.build(kind, pts, ctx.reach())
     if (!error) pts = []
-    drawNew(); told(error, !error, over)
+    drawNew(); told(error, !error)
   }
   function addNew(p) {
     if (!pts.length) {

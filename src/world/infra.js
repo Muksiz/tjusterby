@@ -10,7 +10,8 @@ import { samplesOf, extrude, runsOf, clear, bridges } from './roadmesh.js'
 import { BAY, haulEnd, tipEnd, TIP_R } from './land.js'
 import { kmh, VEHICLE_MAX } from './speeds.js'
 import { roundCorners } from './corners.js'
-import { WIRE, WIRE_ARM } from './rail.js'
+import { WIRE, WIRE_ARM, RAIL_K as K, TRACK } from './rail.js'
+import { PITCH } from '../assets/vehicles/train.js'
 import { laneBy, nearIsle } from './islands.js'
 
 function ballastTexture() {
@@ -418,29 +419,32 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
 }
 
 // ---------- Östbanan ----------
+// the ballast's outline, and a rail's o out from the middle (at the scale the railway is drawn: rail.js RAIL_K)
+const BALLAST = [[-5.9, -.9], [-4.3, 0], [4.3, 0], [5.9, -.9]].map(q => q.map(v => v * K))
+const railAt = o => [[o - .13 * K, .2 * K], [o - .13 * K, .5 * K], [o + .13 * K, .5 * K], [o + .13 * K, .2 * K]]
 export function buildRail(L, scene) { return finish(railSteps(L, scene)) }
 // (the same a part at a time: slices.js)
 export function* railSteps(L, scene) {
-  const line = clipToBoard(sampleCurve(L.map.RAIL, 1.5), 0)
+  const line = L.map.railLine ?? clipToBoard(sampleCurve(L.map.RAIL, 1.5), 0)
   const S = samplesOf(line, L.railY)
   const group = new THREE.Group()
   group.visible = false
   const parts = []
   yield
-  const ballast = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-4.3, 0], [4.3, 0], [5.6, -.6]], 8), clear(standardMat({ map: ballastTexture(), roughness: 1 })))
+  const ballast = new THREE.Mesh(extrude(S, BALLAST, 8), clear(standardMat({ map: ballastTexture(), roughness: 1 })))
   ballast.receiveShadow = true
   parts.push(ballast)
   const steel = clear(standardMat({ color: 0x8a8f93, metalness: .8, roughness: .3 }))
-  for (const t of [-2.4, 2.4]) for (const o of [-.8, .8]) {
-    const m = new THREE.Mesh(extrude(S, [[t + o - .13, .2], [t + o - .13, .5], [t + o + .13, .5], [t + o + .13, .2]]), steel)
+  for (const t of [-TRACK, TRACK]) for (const o of [-.8 * K, .8 * K]) {
+    const m = new THREE.Mesh(extrude(S, railAt(t + o)), steel)
     parts.push(m)
     yield
   }
   // a grassy shoulder down to the ground where the track runs a little above it (up to where it climbs onto a viaduct),
   // BW out from the middle (wider on an embankment: the map's, L.map.railBankW)
   const ground = (p, o) => L.height(p.x + p.rx * o, p.z + p.rz * o), BW = L.map.railBankW ?? 8.5
-  const shoulder = new THREE.Mesh(extrude(S, [[-5.6, -.6], [-BW, 0], [BW, 0], [5.6, -.6]], 8,
-    (p, o) => Math.abs(o) < 6 ? 0 : p.y - L.height(p.x, p.z) > 1.7 ? -.6 : Math.min(-.6, ground(p, o) - .25 - p.y)), clear(standardMat({ color: 0x93ad62, roughness: 1 })))
+  const shoulder = new THREE.Mesh(extrude(S, [[-5.6 * K, -.6 * K], [-BW, 0], [BW, 0], [5.6 * K, -.6 * K]], 8,
+    (p, o) => Math.abs(o) < 6 * K ? 0 : p.y - L.height(p.x, p.z) > 1.7 ? -.6 * K : Math.min(-.6 * K, ground(p, o) - .25 - p.y)), clear(standardMat({ color: 0x93ad62, roughness: 1 })))
   shoulder.receiveShadow = true
   // none beside a viaduct's deck, nor down in a cutting or the tunnel: there it is folded away to nothing
   {
@@ -453,16 +457,17 @@ export function* railSteps(L, scene) {
     P.needsUpdate = true
     shoulder.geometry.computeVertexNormals()
   }
-  parts.push(shoulder)
+  // (none where the ground itself is shaped to the line: railway.js)
+  if (!L.map.railLine) parts.push(shoulder)
   parts.forEach(p => group.add(p))
   yield
-  bridges(L, S, 5.2, group)
+  bridges(L, S, 5.2 * K, group)
   yield
   // sleepers
   const sl = []
-  for (let k = 0; k < S.length; k++) for (const t of [-2.4, 2.4]) {
+  for (let k = 0; k < S.length; k++) for (const t of [-TRACK, TRACK]) {
     const p = S[k]
-    sl.push({ x: p.x + p.rx * t, y: p.y + .02, z: p.z + p.rz * t, ry: -Math.atan2(p.rz, p.rx), sx: 2.6, sy: .22, sz: .55 })
+    sl.push({ x: p.x + p.rx * t, y: p.y + .02, z: p.z + p.rz * t, ry: -Math.atan2(p.rz, p.rx), sx: 2.6 * K, sy: .22 * K, sz: .55 * K })
   }
   const sleepers = instanced(box(1, 1, 1), clear(standardMat({ color: 0x5b4a3c, roughness: 1 })), sl, { shadow: false })
   group.add(sleepers)
@@ -473,26 +478,26 @@ export function* railSteps(L, scene) {
   const mastGeo = merge([
     part(box(.4, A + .6, .4), 0x8d9396, { z: 6.4 }), part(box(.3, .3, 10.6), 0x8d9396, { y: A, z: 1.2 }),
     part(box(.18, A - WIRE + .1, .18), 0x5a5f62, { y: WIRE - .05, z: -2.4 }), part(box(.18, A - WIRE + .1, .18), 0x5a5f62, { y: WIRE - .05, z: 2.4 }),
-  ])
+  ]).scale(K, K, K)
   const masts = [], mastIdx = []
   for (let k = 6; k < S.length; k += 17) {
     const p = S[k]
     // no mast on a road, under a bridge or in the way of one: the wires run on under the bridge on their own
-    if ([-6.4, -3.2, 0, 3.2, 6.4].some(o => L.roadD(p.x + p.rx * o, p.z + p.rz * o) < 6)) continue
+    if ([-6.4, -3.2, 0, 3.2, 6.4].some(o => L.roadD(p.x + p.rx * o * K, p.z + p.rz * o * K) < 6)) continue
     // nor up on a viaduct, where its foot would hang beside the deck, nor down a cutting or in the tunnel
     if (p.y - L.height(p.x, p.z) > 1.4 || p.y < L.height(p.x, p.z) - 1.5) continue
-    masts.push({ x: p.x, y: p.y - .6, z: p.z, ry: -Math.atan2(-p.rx, p.rz) })
+    masts.push({ x: p.x, y: p.y - .6 * K, z: p.z, ry: -Math.atan2(-p.rx, p.rz) })
     mastIdx.push(k)
   }
   const mastMesh = instanced(mastGeo, MAT.vc, masts)
   group.add(mastMesh)
   const wires = []
-  for (const t of [-2.4, 2.4]) {
+  for (const t of [-TRACK, TRACK]) {
     yield
     // (down the cuttings to the tunnel's mouths, where they go into the headwall, and none in the tunnel)
     const vis = S.map(p => { const t = L.tunnelAt?.(p.x, p.z); return !(t && t.d < 2 && L.inTunnel(t.s)) }), pts = [], segK = []
     for (let k = 1; k < S.length; k++) if (vis[k - 1] || vis[k]) {
-      for (const p of [S[k - 1], S[k]]) pts.push(new THREE.Vector3(p.x + p.rx * t, p.y + WIRE, p.z + p.rz * t))
+      for (const p of [S[k - 1], S[k]]) pts.push(new THREE.Vector3(p.x + p.rx * t, p.y + WIRE * K, p.z + p.rz * t))
       segK.push(k)
     }
     const g = new THREE.BufferGeometry().setFromPoints(pts)
@@ -500,32 +505,19 @@ export function* railSteps(L, scene) {
     l.userData.count = n => { let c = 0; while (c < segK.length && segK[c] <= n) c++; return c * 2 }
     group.add(l); wires.push(l)
   }
-  // tunnel portals at both board edges
-  const portalGeo = merge([
-    part(box(18, 11, 2.4), 0x8d8a82, { y: -1 }),
-    part(box(4.6, 6.4, 2.6), 0x1b1a19, { x: -2.4, y: -.6 }), part(box(4.6, 6.4, 2.6), 0x1b1a19, { x: 2.4, y: -.6 }),
-    part(box(19, 1, 3), 0x77736b, { y: 10 }),
-  ])
-  const portals = []
-  for (const end of [0, 1]) {
-    const k = end ? S.length - 1 - 11 : 11, p = S[k], e = S[end ? S.length - 1 : 0]
-    const g = new THREE.Group()
-    const face = mesh(portalGeo); face.rotation.y = Math.PI / 2
-    const hillLen = Math.hypot(e.x - p.x, e.z - p.z) + 1
-    const hill = mesh(merge([part(box(hillLen, 12, 20), 0x6f9a48, { x: (end ? 1 : -1) * hillLen / 2, y: -2 }), part(box(hillLen, 1, 21), 0x7aa552, { x: (end ? 1 : -1) * hillLen / 2, y: 9.6 })]))
-    g.add(face, hill)
-    g.position.set(p.x, p.y - .4, p.z)
-    g.rotation.y = -Math.atan2(-p.rx, p.rz)
-    portals.push(g)
-    scene.add(g)
+  // cut off at the map's edges as the roads are: the ballast's end closed
+  for (const p of [S[0], S.at(-1)]) {
+    const at = (o, y) => [p.x + p.rx * o, p.y + y, p.z + p.rz * o], Q = BALLAST.map(q => at(...q))
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap(k => Q[k]), 3)); g.computeVertexNormals()
+    group.add(new THREE.Mesh(g, standardMat({ color: 0x8d857a, roughness: 1, side: THREE.DoubleSide })))
   }
-  portals.forEach(p => { p.visible = false })
-  // the tunnel between Tjusterby C and Gammelbacka (L.tunnel): at each mouth a concrete headwall with two black holes,
+  // the tunnels (L.tunnel): at each mouth a concrete headwall with two black holes,
   // at the end of a cutting between two concrete retaining walls. The terrain isn't dug: once Östbanan is built its
   // shader leaves a hole over each cutting (attachTerrain), and the walls and a floor close it
   const tun = L.tunnel ? S.map(p => { const t = L.tunnelAt(p.x, p.z); return t && t.d < 2 ? t : null }) : []
   const cutting = k => !!tun[k] && !L.inTunnel(tun[k].s) && L.tunnelDrop(tun[k].s) > .02
-  const CW = 6 // the walls' inner faces, out from the middle
+  const CW = 4.4 // the walls' inner faces, out from the middle
   const runsK = runsOf(0, S.length, cutting).map(([a, b]) => [Math.max(0, a - 1), Math.min(S.length, b + 1)])
   const groundAt = (p, o) => L.height(p.x + p.rx * o, p.z + p.rz * o)
   for (const [a, b] of runsK) {
@@ -534,8 +526,8 @@ export function* railSteps(L, scene) {
     for (const side of [-1, 1]) {
       const pos = [], idx = []
       R.forEach((p, i) => {
-        const top = Math.max(...[CW, CW + .6, CW + 1.2].map(o => groundAt(p, side * o))) + .25, bot = p.y - .9
-        for (const [o, y] of [[CW, bot], [CW, top], [CW + .7, top], [CW + .7, Math.min(bot, top - 2)]]) pos.push(p.x + p.rx * side * o, y, p.z + p.rz * side * o)
+        const top = Math.max(...[CW, CW + .4, CW + .9].map(o => groundAt(p, side * o))) + .2, bot = p.y - .9
+        for (const [o, y] of [[CW, bot], [CW, top], [CW + .5, top], [CW + .5, Math.min(bot, top - 2)]]) pos.push(p.x + p.rx * side * o, y, p.z + p.rz * side * o)
         if (i) for (let k = 0; k < 3; k++) { const q = (i - 1) * 4 + k, r = i * 4 + k; idx.push(q, r, q + 1, q + 1, r, r + 1) }
       })
       const g = new THREE.BufferGeometry()
@@ -549,15 +541,10 @@ export function* railSteps(L, scene) {
     floor.receiveShadow = true
     group.add(floor)
   }
-  if (L.tunnel) for (const [k, back] of [[tun.findIndex(t => t && L.inTunnel(t.s)), 1], [tun.findLastIndex(t => t && L.inTunnel(t.s)), -1]]) {
-    if (k < 0) continue
-    const p = S[k], y0 = p.y - 1.4, H = Math.max(groundAt(p, 0), groundAt(p, CW + .7), groundAt(p, -CW - .7)) + .6 - y0
-    const W = (CW + .7) * 2
-    const g = mesh(merge([
-      part(box(W, H, 1.8), 0xa9a59c),
-      part(box(W + .6, .5, 2.2), 0x8d8a82, { y: H }),
-      part(box(4.6, 6.6, .3), 0x161514, { x: -2.4, y: .8, z: back * 1 }), part(box(4.6, 6.6, .3), 0x161514, { x: 2.4, y: .8, z: back * 1 }),
-    ]))
+  if (L.tunnel) for (const [k, back] of runsOf(0, S.length, k => !!tun[k] && L.inTunnel(tun[k].s)).flatMap(([a, b]) => [[a, 1], [b - 1, -1]])) {
+    const p = S[k], y0 = p.y - 1, H = Math.max(p.y + 7.6 * K, groundAt(p, 0), groundAt(p, CW + .5), groundAt(p, -CW - .5)) + .45 - y0
+    const W = (CW + .5) * 2, hole = t => part(box(4.5 * K, 6.6 * K, .3), 0x161514, { x: t, y: 1 - .6 * K, z: back * .7 })
+    const g = mesh(merge([part(box(W, H, 1.2), 0xa9a59c), part(box(W + .4, .35, 1.6), 0x8d8a82, { y: H }), hole(-TRACK), hole(TRACK)]))
     g.position.set(p.x, y0, p.z); g.rotation.y = Math.atan2(-p.rz, p.rx)
     group.add(g)
   }
@@ -568,8 +555,8 @@ export function* railSteps(L, scene) {
     const rects = []
     for (const [a, b] of runsK) {
       // on to the mouth's middle (runsK: one sample further each way): the headwall closes the end
-      for (let i = a; i < b - 1; i += 6) {
-        const j = Math.min(b - 1, i + 7), A = S[i], B = S[j], l = Math.hypot(B.x - A.x, B.z - A.z)
+      for (let i = a; i < b - 1; i += 11) {
+        const j = Math.min(b - 1, i + 12), A = S[i], B = S[j], l = Math.hypot(B.x - A.x, B.z - A.z)
         rects.push(new THREE.Vector4((A.x + B.x) / 2, (A.z + B.z) / 2, (B.x - A.x) / l, (B.z - A.z) / l), new THREE.Vector4(l / 2, CW + .05, 0, 0))
       }
     }
@@ -614,7 +601,8 @@ export function* railSteps(L, scene) {
   scene.add(group)
 
   const path = new Path(line, L.railY)
-  const portalS = S[11].s
+  // (a car leaves the map once its middle is this far in from an end: vehicles.js)
+  const portalS = S[0].s + 7 + PITCH * K / 2
   let progress = 0
   const setProgress = p => {
     progress = p
@@ -634,7 +622,6 @@ export function* railSteps(L, scene) {
       w.visible = c > 0
     }
     group.children.forEach(c => { if (!parts.includes(c) && c !== sleepers && c !== mastMesh && !wires.includes(c)) c.visible = p >= 1 })
-    portals.forEach((g, i) => { g.visible = i === 0 ? p > .02 : p >= 1 })
   }
   return {
     path, portalS, S,
@@ -649,13 +636,13 @@ export function* railSteps(L, scene) {
 export function buildTrack(L, scene, line) {
   const S = samplesOf(line, L.railY)
   const group = new THREE.Group()
-  const ballast = new THREE.Mesh(extrude(S, [[-3.2, -.6], [-2.2, 0], [2.2, 0], [3.2, -.6]], 8), clear(standardMat({ map: ballastTexture(), roughness: 1, color: 0xb8ac98 })))
+  const ballast = new THREE.Mesh(extrude(S, [[-3.2, -.6], [-2.2, 0], [2.2, 0], [3.2, -.6]].map(q => q.map(v => v * K)), 8), clear(standardMat({ map: ballastTexture(), roughness: 1, color: 0xb8ac98 })))
   ballast.receiveShadow = true
   group.add(ballast)
   const steel = clear(standardMat({ color: 0x7a6f66, metalness: .6, roughness: .5 }))
-  for (const o of [-.8, .8]) group.add(new THREE.Mesh(extrude(S, [[o - .13, .2], [o - .13, .5], [o + .13, .5], [o + .13, .2]]), steel))
-  bridges(L, S, 3, group)
-  const sl = S.map(p => ({ x: p.x, y: p.y + .02, z: p.z, ry: -Math.atan2(p.rz, p.rx), sx: 2.6, sy: .22, sz: .55 }))
+  for (const o of [-.8 * K, .8 * K]) group.add(new THREE.Mesh(extrude(S, railAt(o)), steel))
+  bridges(L, S, 3 * K, group)
+  const sl = S.map(p => ({ x: p.x, y: p.y + .02, z: p.z, ry: -Math.atan2(p.rz, p.rx), sx: 2.6 * K, sy: .22 * K, sz: .55 * K }))
   group.add(instanced(box(1, 1, 1), clear(standardMat({ color: 0x4f4034, roughness: 1 })), sl, { shadow: false }))
   scene.add(group)
   return { path: new Path(line, L.railY), group }

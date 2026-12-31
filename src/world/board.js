@@ -138,10 +138,10 @@ export function roadSurface(L) {
 // Östbanan's line (railLine, evenly spaced) over this board's ground (rail.js railProfile): up over the big roads (the
 // motorway, its ramps and the tertiary streets and up), level with the rest. Sets L.railY, L.railD; returns railProfile's
 // result (bankAt: the embankment's top). A road built in the map editor (mapedit.js) it goes over too, whatever its kind,
-// and every small road (lanes: lanes.js) that crosses it. keep(x, z): where the line keeps to the ground whatever it crosses (Östbanan's
-// tunnel and its cuttings, tunnel.js: the roads and the water there pass over it)
+// and every small road (lanes: lanes.js) that crosses it. (Lovisa's: the main map's goes under
+// everything instead, railway.js)
 const BANK = 4.5
-export function railOn(L, N, railLine, water, { keep = () => false, lanes = [] } = {}) {
+export function railOn(L, N, railLine, water, { lanes = [] } = {}) {
   const big = r => r.kind === 'e18' || r.segs.some(id => ['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'secondary', 'tertiary'].includes(N.segs[id]?.cls))
   const onLine = pointGrid(railLine), at = p => { let hit = false; onLine(p[0], p[1], 2, k => { hit ||= Math.hypot(railLine[k][0] - p[0], railLine[k][1] - p[1]) < 2 }); return hit }
   // (by where it crosses, the bridge is as long as the embankment beside it would lie on the road, however aslant: BANK)
@@ -156,7 +156,7 @@ export function railOn(L, N, railLine, water, { keep = () => false, lanes = [] }
     near(x, z, 12, k => { const p = rp[k]; if (Math.hypot(p[0] - x, p[1] - z) < p[3] + 2.5 && (!out || p[4] > out.big || (p[4] === out.big && p[2] > out.y))) out = { y: p[2], big: p[4] } })
     return out
   }
-  const R = railProfile(railLine, { ground: L.height, roadAt: (x, z) => keep(x, z) ? null : roadAt(x, z), water: (x, z) => !keep(x, z) && water(x, z) })
+  const R = railProfile(railLine, { ground: L.height, roadAt, water })
   L.railY = R.railY; L.railD = R.railD
   return R
 }

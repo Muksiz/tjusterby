@@ -126,11 +126,11 @@ test('both stations support both platform ends and the building down to the hill
   for (const site of [SITES.station, SITES.borgaSt]) {
     const { group } = station(L, rail, site, 'Test', 0xffffff)
     const pos = group.children[0].geometry.attributes.position
-    for (const x of [-26, 26, 0]) for (const z of x ? [-5.7, 5.7] : [13.5]) {
+    for (const x of [-26, 26, 0]) for (const z of x ? [-4, 4] : [9.6]) {
       const p = group.localToWorld(new THREE.Vector3(x, 0, z))
       let bottom = 0
       for (let i = 0; i < pos.count; i++) {
-        if (Math.abs(pos.getX(i) - x) <= (x ? 2 : 8.3) && Math.abs(pos.getZ(i) - z) < (x ? 1.5 : 4.3)) bottom = Math.min(bottom, pos.getY(i))
+        if (Math.abs(pos.getX(i) - x) <= (x ? 2 : 6.7) && Math.abs(pos.getZ(i) - z) < (x ? 1.1 : 3.5)) bottom = Math.min(bottom, pos.getY(i))
       }
       expect(p.y + bottom).toBeLessThanOrEqual(L.height(p.x, p.z))
     }
