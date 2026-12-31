@@ -327,6 +327,17 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     carView.outside = outside = !outside; chase.reset(); unlooked = 9; me.yaw = rides.on.h - Math.PI / 2; me.pitch = -.05
     return true
   }
+  // B: the one that is stuck back a bit of the way it came. Whether it did
+  function recover() {
+    const q = rides.on
+    if (!q || exiting || sitting || mission?.busy || mission?.seated) return false
+    const h0 = q.h
+    rides.recover()
+    clearPose(); chase.reset(); unlooked = 9
+    Object.assign(me, { x: q.x, z: q.z, y: q.y, yaw: me.yaw + q.h - h0 })
+    emit('bump', .3)
+    return true
+  }
   function climbOut() {
     const q = rides.on, wasOutside = outside, fx = eyes.x, fy = eyes.y, fz = eyes.z, p = rides.exit()
     if (!p) { joke('noexit'); say(true); return true }
@@ -594,7 +605,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   for (const s of site.spots) if (s.sit) s.at = s.seat ? [s.x + s.sit[0], s.y + s.sit[1], s.z + s.sit[2]] : [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
   say(true)
   return {
-    scene, get fov() { return outside ? CHASE_FOV : mission?.bowling ? 36 : OIL_FOV }, zoomed: OIL_ZOOMED, update, interact, getInOut, toggleView,
+    scene, get fov() { return outside ? CHASE_FOV : mission?.bowling ? 36 : OIL_FOV }, zoomed: OIL_ZOOMED, update, interact, getInOut, toggleView, recover,
     playSound: emit, audioLevels: () => oilAudio.levels(),
     // what stands over the view of the van seen from outside (from inside it is on the dash): { speed, gear }, or null
     get speedo() { const q = rides.on; if (!outside || !q) return null; const n = Math.round(Math.abs(q.v) * 3.6); return { speed: String(n), gear: gearOf(q) } },

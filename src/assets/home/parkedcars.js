@@ -5,11 +5,12 @@ import { attribute } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { contactShadows } from './finish.js'
+import { avantCar } from '../vehicles/avant.js'
 import { supraCar } from '../vehicles/supra.js'
 
 const RED = new THREE.Color(0x8a1018), CLEAR = new THREE.Color(0xd5dde4)
 
-const MODELS = { supra: supraCar }
+const MODELS = { supra: supraCar, avant: avantCar }
 
 // one of Näste's, in the home's light
 async function buildParkedRide(S, kind) {
@@ -56,4 +57,12 @@ export async function buildParkedCar(S, kind) {
   }
   group.add(contactShadows([[x, y + .008, z, w * .67, d * .59, .75]]))
   return group
+}
+
+// The same car somewhere else: its middle at (x, y, z), its nose towards -z when ry is 0
+export async function parkCarAt(S, kind, { x, y, z, ry = 0 }) {
+  const car = await buildParkedCar(S, kind), at = HOME_LAYOUT[kind], group = new THREE.Group()
+  car.position.set(-at.x, -at.y, -at.z)
+  group.name = car.name; group.position.set(x, y, z); group.rotation.y = ry + Math.PI
+  return group.add(car)
 }

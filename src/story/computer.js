@@ -20,7 +20,7 @@ export function createComputer(root, { story, issues, open: lit, leave, you, cha
   function drawPost() {
     const S = story(), list = inbox(S)
     $('#mails').innerHTML = list.map(m => `<li><button type="button" data-mail="${m.id}" class="${S.mails[m.id].read ? '' : 'new'}"${m.id === mail ? ' aria-current="true"' : ''}><b>${esc(m.subject)}</b><span>${esc(m.from)}</span></button></li>`).join('')
-    const m = mail && mailOf(mail), at = $('#letter')
+    const m = mail && mailOf(mail, S), at = $('#letter')
     if (!m) { at.innerHTML = list.length ? '<p class="none">Välj ett mejl.</p>' : ''; return }
     const shots = m.mission === 'naste' ? photos(S) : ''
     at.innerHTML = `<h2>${esc(m.subject)}</h2><p class="who"><b>${esc(m.from)}</b> <span>&lt;${esc(m.address)}&gt;</span></p>${m.body.map(p => `<p>${linked(p)}</p>`).join('')}${shots}`

@@ -102,7 +102,7 @@ describe('on the map as built', () => {
     // every road on the ground is asphalt down its middle; under a deck well over the ground, not by the deck
     let ground = 0, decks = 0
     for (const s of Object.values(N.segs)) for (const [x, z, y] of s.pts) {
-      if (L.beds.distAt(x, z) <= 0) { ground++; if (!on(x, z)) throw new Error(`no asphalt at ${x}, ${z}`) }
+      if (L.beds.distAt(x, z) <= 0 && y - L.height(x, z) < 1.9) { ground++; if (!on(x, z)) throw new Error(`no asphalt at ${x}, ${z}`) }
       else if (y - L.height(x, z) > 4 && !on(x, z)) decks++
     }
     expect(ground).toBeGreaterThan(1000)

@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu'
 import { instancedBufferAttribute } from 'three/tsl'
 import { standardMat } from './material.js'
 import { rng, clamp, smooth, lerp, Path } from './geo.js'
-import { MAT } from './kit.js'
+import { bareMat, bareOf, MAT } from './kit.js'
 import { fromRunway, SITES, KUNGS_MEET, SNIGEL_MEET, oldAt } from './land.js'
 import { traffic, BOX as JBOX } from './traffic.js'
 import { pointOn } from './ways.js'
@@ -1104,7 +1104,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
           const tp = B?.unload ? turnRound(P, B, wb) : null, d1 = B?.unload ? B.unload + (tp?.T ?? 0) : dwell
           const T = legT(P) + park, T1 = B ? legT(B) + d1 : legT(P) + dwell
           Object.assign(obj.userData, { kind, born: worldT })
-          root.add(obj); all.push(obj)
+          root.add(bareOf(obj)); all.push(obj)
           list.push({ obj, P, B, T, T1, d1, tp, off: ((i * GOLD) % 1) * (T + T1), leg: -1, line: i % paths.length })
         }
         while (list.length > n) { const v = list.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
@@ -1494,7 +1494,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     // dump truck (null)
     const rigs = new Map()
     const useRig = (v, on) => {
-      if (on && !v.rig) { v.rig = MODELS.dragbil(list.indexOf(v)); v.rig.userData.kind = kind; root.add(v.rig); rigs.set(v.rig, v) }
+      if (on && !v.rig) { v.rig = MODELS.dragbil(list.indexOf(v)); v.rig.userData.kind = kind; root.add(bareOf(v.rig)); rigs.set(v.rig, v) }
       else if (!on && v.rig) { if (v.rig.userData.trailer) hitch(v.rig, null, root); root.remove(v.rig); rigs.delete(v.rig); v.rig = null; v.obj.visible = true }
     }
     function rigStep(v, nightK, t) {
@@ -1508,7 +1508,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     function startKit(P) {
       if (!withKit) return
       if (kit && kit.P === P && kit.phase !== 'wait') { kit.over = false; if (kit.phase === 'call') kit.phase = 'work'; return } // (the next stage at the same site)
-      if (!trailer) { trailer = MODELS.lavett(); dig = MODELS.digger(); root.add(trailer, dig) }
+      if (!trailer) { trailer = MODELS.lavett(); dig = MODELS.digger(); root.add(bareOf(trailer), bareOf(dig)) }
       trailer.visible = dig.visible = false
       // the trailer beside the way (its kingpin; the deck and the ramps behind it, towards the way's end), on the side with
       // room (no road, rail or water there), and the excavator further out
@@ -1647,7 +1647,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         while (list.length < n) {
           const obj = make(list.length), home = homeOf(), P = jobP || all_[home], dir = Math.random() < .5 ? 1 : -1, Q = dir < 0 && P.hem ? P.hem : P
           Object.assign(obj.userData, { kind, born: worldT })
-          root.add(obj); all.push(obj)
+          root.add(bareOf(obj)); all.push(obj)
           list.push({ obj, P: Q, home, s: Math.random() * Q.len, dir, wait: 0, fresh: true })
           refit(list.at(-1))
         }
@@ -1960,7 +1960,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         const tool = header(), reel = tool.userData.reel
         tool.scale.z = rowPlan(f).g / ROW_GAP
         obj.add(tool)
-        root.add(obj); all.push(obj)
+        root.add(bareOf(obj)); all.push(obj)
         const s0 = ((i * GOLD) % 1) * P.len
         tractors.push({ obj, P, tool, reel, s0, puff: 0 })
         // (those there from the start have been round their fields already)
@@ -2062,7 +2062,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   const packed = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, Math.max(1, n)); m.setMatrixAt(0, ZERO); m.count = 1; m.frustumCulled = false; m.userData.dynamic = true; return m }
   const MODS = ROAD_MODELS.map(({ M }, mi) => {
     const n = cars.filter(c => c.mi === mi && !c.ragg).length
-    const paint = packed(M.paint, MAT.vcShiny, n), rest = packed(M.rest, MAT.vcShiny, n), rear = packed(M.lamps.rear, MAT.red, n)
+    const paint = packed(M.paint, bareMat(MAT.vcShiny), n), rest = packed(M.rest, bareMat(MAT.vcShiny), n), rear = packed(M.lamps.rear, MAT.red, n)
     rest.instanceMatrix = rear.instanceMatrix = paint.instanceMatrix
     paint.castShadow = true; rest.castShadow = false
     paint.setColorAt(0, new THREE.Color())
@@ -2119,7 +2119,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     for (const m of MODS) { filled(m.paint, m.n); m.rest.count = m.rear.count = m.paint.count; filled(m.blink, m.lit) }
     carLampMs.forEach((l, k) => filled(l, lampN[k]))
   }
-  for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(c.model) }
+  for (const c of cars) if (c.ragg) { c.model = raggCar(c.ragg, r); c.model.visible = false; root.add(bareOf(c.model)) }
   yield
   const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
   const CAR_L = 4.6 * CAR_SIZE, CAR_HW = .95 * CAR_SIZE, CAR_ACC = 6, DEC = 14, FOLLOW_B = 4
@@ -2758,7 +2758,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         for (const [k, kind] of trainKinds(len).entries()) {
           const o = MODELS.tagCar(kind, k === 0)
           Object.assign(o.userData, { kind: 'tag', train: i })
-          root.add(o); all.push(o); cars.push(o)
+          root.add(bareOf(o)); all.push(o); cars.push(o)
         }
         trains.push({ cars, at: carOffsets(cars.map(o => o.userData.look)), off: ((i * GOLD) % 1) * sched(len).T, leg: -1 })
       }
@@ -2817,8 +2817,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       [R(-86, 0), 3], [R(-60, 0), 14], [R(0, 0), 34], [R(40, 0), 42], [R(90, 6), 46], [R(170, 22), 48],
       [W(500, 50, 70), 50], [W(660, 66, 220), 52], [W(720, 74, 420), 54], [W(600, 72, 650), 54], [W(380, 70, 760), 54],
       [W(140, 66, 700), 54], [W(-20, 60, 520), 52], [W(-90, 54, 260), 50], [R(-330, 44), 46], [R(-230, 26), 40], [R(-150, 10), 36],
-      [R(-95, 1.5), 32], [R(-70, 0), 28], [R(-20, 0), 16], [R(30, 0), 8], [R(52, 0, -6), 6], [R(46, 0, -18), 6],
-      [R(20, 0, -24), 7], [R(-60, 0, -24), 7], [R(-88, 0, -18), 5], [R(-96, 0, -6), 4],
+      [R(-95, 1.5), 32], [R(-70, 0), 28], [R(-20, 0), 16], [R(30, 0), 8], [R(51, 0, 5), 6], [R(46, 0, 16), 6],
+      [R(20, 0, 20), 7], [R(-60, 0, 20), 7], [R(-86, 0, 15), 5], [R(-95, 0, 5), 4],
     ].map(k => Array.isArray(k[0]) ? k : [k, 50])
     const curve = new THREE.CatmullRomCurve3(K.map(([p]) => new THREE.Vector3(...p)), true, 'centripetal')
     const N = 3000, pts = curve.getSpacedPoints(N)
@@ -2840,7 +2840,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         const obj = new THREE.Group(), ship = airliner()
         ship.position.y = -2.3; obj.add(ship)
         obj.userData = { kind: 'flyg' }
-        root.add(obj); all.push(obj)
+        root.add(bareOf(obj)); all.push(obj)
         plane = { obj, ship, route: buildPlaneRoute(), yaw: 0, t0: null, gear: 1 }
       }
       if (!on && plane) { root.remove(plane.obj); all.splice(all.indexOf(plane.obj), 1); plane = null }
@@ -2876,54 +2876,80 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     get obj() { return plane?.obj },
   }
 
-  // ----- the gravel run to Hax (go): one dump truck out along routes.hax and back in `dur` seconds, bouncing on the
-  // unpaved Hax road (obj: the truck); break(): it breaks down where it is (returns its position), smokes, and is towed away (hidden) after BROKEN seconds
-  const BROKEN = 20
-  const hx = { obj: null, P: infra.routes.hax, t0: 0, dur: 0, broke: 0, smoke: null, paved: false }
-  // where it breaks down: well along the Hax road itself, whatever the clock says
-  const brokeS = hx.P ? (() => { const i = hx.P.ids.indexOf(HAX_ROAD), s0 = i < 0 ? 0 : hx.P.s[i]; return s0 + (hx.P.len - s0) * .6 })() : 0
+  // ----- the gravel run to Hax (go): a dump truck out along routes.hax at the pace of the other trucks, a little quicker or slower
+  // so as to be there in about `dur` seconds, bouncing on the unpaved Hax road; it tips its load there and drives home. Each run
+  // has a truck of its own (runs): the one before may still be on its way home (obj: the latest).
+  // break(): it breaks down where it is (returns its position), smokes, and is towed away after BROKEN seconds
+  const BROKEN = 20, HAX_TIP = 5, HAX_V = 10.6
+  const hx = { runs: [], P: infra.routes.hax, now: null, paved: false }
+  const haxI = hx.P ? hx.P.ids.indexOf(HAX_ROAD) : -1
+  const haxGone = r => { if (r.smoke) emit.remove(r.smoke); Object.assign(r, { leg: null, smoke: null, broke: 0 }); r.obj.visible = false; r.obj.userData.gapHid = false }
   const hax = {
     go(dur) {
       if (!hx.P) return
-      if (!hx.obj) {
-        hx.obj = MODELS.dumper(); hx.obj.userData.setSponsor?.(false)
-        Object.assign(hx.obj.userData, { kind: 'dumper', born: -10 })
-        root.add(hx.obj); all.push(hx.obj)
+      let r = hx.runs.find(r => !r.leg)
+      if (!r) {
+        const obj = MODELS.dumper(); obj.userData.setSponsor?.(false)
+        Object.assign(obj.userData, { kind: 'dumper', born: -10 })
+        root.add(bareOf(obj)); all.push(obj); hx.runs.push(r = { obj })
       }
-      if (hx.smoke) { emit.remove(hx.smoke); hx.smoke = null }
-      hx.obj.visible = true; hx.obj.userData.gapHid = false; hx.t0 = performance.now() / 1000; hx.dur = dur; hx.broke = 0
+      Object.assign(r, { leg: 'out', s: 0, v: 0, left: dur, wait: 0, broke: 0, ghost: 0, slow: 0 })
+      r.obj.userData.load.visible = true; r.obj.userData.tipTo(0); r.obj.visible = true; r.obj.userData.gapHid = false
+      hx.now = r
     },
     break() {
-      if (!hx.obj || (!hx.obj.visible && !hx.obj.userData.gapHid) || hx.broke) return null
-      hx.broke = BROKEN
-      poseOnPath(hx.obj, hx.P, brokeS, hx.P.laneAt(brokeS), 6, 1)
-      const { x, y, z } = hx.obj.position
+      const r = hx.now, P = hx.P
+      if (!r || r.leg !== 'out' || r.broke) return null
+      r.broke = BROKEN
+      // (on the Hax road, wherever the traffic has let it get to)
+      r.s = Math.max(r.s, haxI < 0 ? 0 : lerp(P.s[haxI], P.len, .3))
+      poseOnPath(r.obj, P, r.s, P.laneAt(r.s), 6, 1)
+      const { x, y, z } = r.obj.position
       emit.burst(x, y + 1, z, 16, { color: 0x6a6158, size: 2, grow: 4, life: 1, rise: 4, speed: 8, alpha: .8 })
-      hx.smoke = emit.add({ x, y: y + 3, z, rate: 5, size: 2.4, grow: 9, life: 3, color: 0x57524c, rise: 4, drift: 1.5, alpha: .55, on: true })
-      hx.obj.rotation.z += .14; hx.obj.position.y -= .35
-      return hx.obj.position
+      r.smoke = emit.add({ x, y: y + 3, z, rate: 5, size: 2.4, grow: 9, life: 3, color: 0x57524c, rise: 4, drift: 1.5, alpha: .55, on: true })
+      r.obj.rotation.z += .14; r.obj.position.y -= .35
+      return r.obj.position
     },
     pave(on) { hx.paved = !!on },
-    update(t, dt, still) {
-      const o = hx.obj
-      if (!o || (!o.visible && !o.userData.gapHid)) return
-      if (hx.broke) {
-        if (!still && (hx.broke -= dt) <= 0) { emit.remove(hx.smoke); hx.smoke = null; o.visible = false; o.userData.gapHid = false; hx.broke = 0; hx.dur = 0 }
+    get runs() { return hx.runs },
+    update(t, dt, still) { for (const r of hx.runs) if (r.leg) this.step(r, t, dt, still) },
+    step(r, t, dt, still) {
+      const o = r.obj, P = hx.P, ud = o.userData, DH = BOX.hax[0]
+      if (r.broke) { if (!still && (r.broke -= dt) <= 0) haxGone(r); return }
+      if (still) return
+      r.left -= dt
+      if (r.leg === 'tip') {
+        const f = 1 - (r.wait -= dt) / HAX_TIP
+        ud.tipTo(Math.sin(Math.PI * clamp(f, 0, 1)))
+        if (f > .4 && ud.load.visible) { ud.load.visible = false; if (!calm) emit.burst(o.position.x, o.position.y + 1, o.position.z, 14, { color: 0x9a8a6a, size: 1.6, grow: 3, life: 1.1, rise: 3, speed: 6, alpha: .85 }) }
+        if (r.wait <= 0) { ud.tipTo(0); r.leg = 'home'; r.v = 0 }
         return
       }
-      // timed by the clock, like the job itself in game.js, so a slow frame rate doesn't leave it behind
-      const tt = performance.now() / 1000 - hx.t0
-      if (tt >= hx.dur) { o.visible = false; o.userData.gapHid = false; hx.dur = 0; return }
-      const half = hx.dur / 2, out = tt < half, u = out ? tt / half : (tt - half) / half
-      const s = hx.P.len * (out ? smooth(0, 1, u) : 1 - smooth(0, 1, u)), dir = out ? 1 : -1
-      if (out || !poseBack(o, hx.P, s)) poseOnPath(o, hx.P, s, hx.P.laneAt(s) * dir, 6, dir)
-      headlights(o, nightK, 0, 0, groundOf(hx.P, s, dir))
-      // the potholes
-      if (!hx.paved && hx.P.ids[hx.P.index(s)] === HAX_ROAD) {
-        o.position.y += Math.abs(Math.sin(t * 14)) * .4
-        o.rotation.z += Math.sin(t * 9) * .08; o.rotation.x += Math.sin(t * 11.5) * .05
+      const dir = r.leg === 'out' ? 1 : -1, ends = Math.min(r.s, P.len - r.s)
+      let follow = 1
+      if (r.ghost > 0) r.ghost -= dt; else follow = clamp((clearAhead(o, DH, r, 20) - 2) / 8, 0, 1)
+      for (const X of lights.onPath(P)) {
+        const d = (X.s - dir * (X.light.stop + DH) - r.s) * dir
+        if (d > -1 && d < 40 && lights.stop(X.light, X.phase(dir), d, r)) follow = Math.min(follow, clamp((d - .3) / 14, 0, 1))
       }
+      r.slow = follow < .05 ? r.slow + dt : 0
+      if (r.slow > PATIENT * 2) { r.ghost = 3; r.slow = 0 }
+      const a = P.dir(r.s, 3, _pd0), b = P.dir(clamp(r.s + dir * 10, 0, P.len), 3, _pd1), bend = Math.acos(clamp(a[0] * b[0] + a[1] * b[1], -1, 1))
+      const late = dir > 0 ? clamp((P.len - r.s) / Math.max(1, r.left) / HAX_V, .85, 1.2) : 1
+      const want = kmh(VEHICLE_MAX.dumper) * Math.min(1, pacedAt(P, r.s) * late) * Math.min(clamp(ends / 26, .3, 1), clamp(1 - bend * .5, .35, 1)) * follow
+      r.v = want > r.v ? Math.min(want, r.v + 3 * dt) : Math.max(want, r.v - 12 * dt)
+      r.s = clamp(r.s + dir * r.v * dt, 0, P.len)
+      if (dir > 0 || !poseBack(o, P, r.s)) poseOnPath(o, P, r.s, P.laneAt(r.s) * dir, 6, dir)
+      headlights(o, nightK, 0, 0, groundOf(P, r.s, dir))
+      // the potholes: the faster, the worse
+      if (!hx.paved && P.ids[P.index(r.s)] === HAX_ROAD) {
+        const k = Math.min(1, r.v / 9)
+        o.position.y += Math.abs(Math.sin(r.s * 1.1)) * .3 * k
+        o.rotation.z += Math.sin(r.s * .7) * .06 * k; o.rotation.x += Math.sin(r.s * .9) * .05 * k
+      }
+      if (dir > 0 && r.s >= P.len) { r.leg = 'tip'; r.wait = HAX_TIP } else if (dir < 0 && r.s <= 0) haxGone(r)
     },
+    get obj() { return hx.now?.obj ?? null },
   }
 
   // ----- Ville's taxi to Gupittaa (set(left, total): seconds left of his trip, null when he is home): out along
@@ -2939,7 +2965,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       if (!vl.obj) {
         vl.obj = MODELS.ville(); vl.obj.visible = false
         Object.assign(vl.obj.userData, { kind: 'ville', born: -10 })
-        root.add(vl.obj); all.push(vl.obj)
+        root.add(bareOf(vl.obj)); all.push(vl.obj)
       }
       if (!vl.end || Math.abs(vl.end - now - left) > 1) {
         // (a game loaded while he is on his way home: only the way back)
@@ -3015,7 +3041,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       root.add(m); cr.meshes.push(m); return m
     }
     // (a roof in its own paint only if the model has one: cruiserRoof)
-    const body = inst(cruiserBody, MAT.vcShiny, N, true), roof = cruiserRoof && inst(cruiserRoof, MAT.vcShiny, N, true)
+    const body = inst(cruiserBody, bareMat(MAT.vcShiny), N, true), roof = cruiserRoof && inst(cruiserRoof, bareMat(MAT.vcShiny), N, true)
     const c = new THREE.Color()
     for (let i = 0; i < N; i++) {
       const [b, r] = CRUISER_PAINT[(i * 7) % CRUISER_PAINT.length]
@@ -3024,7 +3050,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     // every other car on the other beat (k: i % 2): its ambers front and back and its headlights; the inner tail lights
     // just lit
     const half = k => k ? Math.floor(N / 2) : Math.ceil(N / 2), beats = f => [0, 1].map(k => f(k, half(k)))
-    cr.parts = { all: [body, roof, inst(cruiserRest, MAT.vcShiny, N, true), inst(cruiserTail.steady, MAT.red, N)],
+    cr.parts = { all: [body, roof, inst(cruiserRest, bareMat(MAT.vcShiny), N, true), inst(cruiserTail.steady, MAT.red, N)],
       beat: [beats((k, n) => inst(cruiserAmber, cr.amber[k], n)), beats((k, n) => inst(cruiserTail.flash, cr.amber[k], n)), beats((k, n) => inst(cruiserLamps.front, cr.head[k], n))] }
     const crBeamMat = beamMat(TONE.old.beam); cr.beam = inst(beamInstanced(beamPair(CRUISER_BEAM.front, CRUISER_BEAM.z), crBeamMat, N), crBeamMat, N); cr.beam.raycast = noPick; cr.parts.all.push(cr.beam)
     // the glow: a sprite at each side's flashers, front (AMBER_AT) and back (TAIL_AT), and at the headlights (HEAD_AT,
@@ -3463,7 +3489,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       for (const v of sopbil.list) mover(v.obj, BOX.sopbil, v)
       for (const F of summoned) for (const v of F.list) mover(v.obj, BOX[F.kind], v)
       for (const v of dumpers.list) mover(v.obj, BOX.dumper, v)
-      mover(hx.obj, BOX.hax, hx); mover(vl.obj, BOX.ville, vl)
+      for (const r of hx.runs) mover(r.obj, BOX.hax, r)
+      mover(vl.obj, BOX.ville, vl)
       for (const playerCar of playerCars) movers.push({
         x: playerCar.x, y: playerCar.y, z: playerCar.z,
         hx: Math.cos(playerCar.h), hz: -Math.sin(playerCar.h),

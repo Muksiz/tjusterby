@@ -2,7 +2,8 @@
 // real outline: the haulage lots, the stations, boulders, hay bales. For what grows (trees, grass, hedges) to keep off.
 // No DOM, no three.js.
 import { gameFootprints } from './game.js'
-import { SITES, DC_SPOTS, DEPOT_LOT, depotAt, SCHAKT_YARD, TIPS, HAULS, TIP_R, tipEnd, haulEnd } from './land.js'
+import { KREPPELBY } from './data.js'
+import { SITES, DC_SPOTS, DEPOT_LOT, KREP, RINK, RINK_A, depotAt, SCHAKT_YARD, TIPS, HAULS, TIP_R, tipEnd, haulEnd } from './land.js'
 
 // how far (x, z) is from shape s: a circle { x, z, r }, or a rectangle { x, z, w, d, a } turned as a house is
 // (footprint.js toWorld); 0 inside
@@ -45,7 +46,7 @@ export function standsGrid(shapes = []) {
 // The game's places whose ground reaches further than the room the import left round them (game.js gameFootprints), or
 // that stand elsewhere: Kullo åkeri's lot and Box Schakt's yard with its way in, the data centres, Googol's dam, the
 // hockey rink, the patches of bare earth at the ends of the dirt roads (infra.js dirtRoad), and the stations, which go to the nearest point of the railway line (sites.js station). Read after they have their places
-const DC = [-24, 24, -18, 14], DAM = [26.4, 4.4], PLATFORMS = [-28, 28, -11.3, 18], RINK = [-15.2, 15.2, -8.2, 11.8]
+const DC = [-24, 24, -18, 14], DAM = [26.4, 4.4], PLATFORMS = [-28, 28, -11.3, 18]
 // (the jetty at Sköldvik, refinerysite.js jettyModel, on the pier sea.js harbour finds: its trestle starts on land)
 export const JETTY = [-32, 30, -7, 4.2]
 export function siteShapes(railLine) {
@@ -64,7 +65,8 @@ export function siteShapes(railLine) {
     rectAt(sx, sz, SITES.schaktA, Y.slab), rectAt(sx, sz, SITES.schaktA, [Y.gate - 4.5, Y.gate + 4.5, Y.slab[3], 34]),
     ...DC_SPOTS.map(([x, z, a]) => rectAt(x, z, a, DC)),
     { x: SITES.damm[0], z: SITES.damm[1], w: DAM[0], d: DAM[1], a: 0 },
-    rectAt(...SITES.rink, .1, RINK),
+    rectAt(...SITES.rink, RINK_A, RINK),
+    ...[...KREP.plaza, KREP.lot.slab].map(q => rectAt(...KREPPELBY, KREP.a, q)),
     ...[...Object.values(TIPS).map(tipEnd), ...Object.values(HAULS).map(haulEnd)].map(([x, z]) => ({ x, z, r: TIP_R * 1.12 })),
     ...(railLine.length > 1 ? [SITES.station, SITES.borgaSt, SITES.krepSt].map(station) : []),
   ]

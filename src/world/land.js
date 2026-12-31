@@ -1,6 +1,6 @@
 // The game's places in the old board's units (the map moves them with oldAt, OLD_AT, scale.js fromOld): the sites,
 // the car parks, the depot, the tips and digs, the bus stops and Östbanan's tunnel. No three.js here.
-import { ROADS, AIR } from './data.js'
+import { ROADS, AIR, KREPPELBY } from './data.js'
 import { clamp, lerp, smooth, sampleCurve } from './geo.js'
 import { TYPES } from './roadgraph.js'
 
@@ -46,8 +46,8 @@ export const SITES = {
   benkku: [716, 130],
   // Borgå busstation, where the buses turn round: a lot beside Lovisavägen (r4) just out of town (BUS_ST)
   busSt: [671.6, 54.1],
-  // Teleberget, Hammars' highest point: Radio Gupi's mast on top (p_gupi). It stands above the sea when
-  // Hammars sinks (flood.js), an island with a mast on it
+  // Teleberget, Hammars' highest point: Radio Gupi's mast on top (p_gupi). It stands
+  // above the new shore when Hammars sinks (flood.js)
   tele: [537, 251],
   // Radio Gupi's hut, down on the flat at Teleberget's north foot by the Gammelbacka road (a cable up to the mast),
   // its front towards the junction (gupiHutA)
@@ -248,11 +248,31 @@ export const SCHAKT_YARD = { slab: [-17, 29.5, -13, 22.5], home: [2, 6], gate: 2
 // faces, its pose (excavator.js excavatorStatic)]: the heaps inside the fence and clear of the crusher's box, and no
 // machine's tracks on a heap (tests/piles.test.js)
 export const SCHAKT_HEAPS = [
-  { x: -11.2, z: -7.4, r: 4.8, h: 4.3, n: 9, color: 0xa08960 }, { x: -4.7, z: -9.2, r: 3.2, h: 2.9, n: 8, color: 0x8f8a7a },
+  { x: -11.2, z: -7.4, r: 4.8, h: 4.3, n: 9, color: 0xa08960 }, { x: -4.7, z: -9.2, r: 2.7, h: 1.7, n: 8, color: 0x8f8a7a },
   { x: SCHAKT_YARD.heap[0], z: SCHAKT_YARD.heap[1], r: 4.4, h: 4, n: 9, color: 0xa08960 },
   { x: -12, z: -1, r: 4, h: 3.6, n: 9, color: 0x9a9a92, kross: true },
 ]
-export const SCHAKT_CRUSHER = [-1, 5, -10.5, -5.5]
+// Kreppelby's ground, in a frame turned with its towers round KREPPELBY (krepAt: from there out on the map): plaza, the concrete the
+// towers and the headquarters stand on, [x0, x1, z0, z1] each; lot, the car park's slab beside it, with two rows of bays along x ([z0, z1]
+// each), w wide a bay, from x[0] to x[1]; gate: where its drive leaves its +x side [z, half as wide], to: where by the road that ends
+// (cityaprons.js), and path, over the grass to the plaza
+export const KREP = { a: .35, plaza: [[-22, 21, -22, 9.4], [-4, 14.5, 9.4, 19]],
+  lot: { slab: [-31, -7, 11.2, 28.4], rows: [[11.6, 16.2], [23.4, 28]], x: [-29.8, -10.6], w: 2.4, gate: [22, 2.6], to: [22, 29], path: [-16.6, -14.4, 9, 11.4] } }
+export const krepAt = (x, z) => { const c = Math.cos(KREP.a), s = Math.sin(KREP.a); return [KREPPELBY[0] + x * c + z * s, KREPPELBY[1] - x * s + z * c] }
+// (all of it levelled as one with the towers: level.js levelPads)
+export const krepPads = () => [...KREP.plaza, KREP.lot.slab].flatMap(([a, b, c, d]) => {
+  const r = 6, n = Math.ceil((b - a - r) / 9), m = Math.ceil((d - c - r) / 9), out = []
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const [x, z] = krepAt(a + r / 2 + (b - a - r) * i / n, c + r / 2 + (d - c - r) * j / m); out.push({ x, z, r, key: 'kreppelby' }) }
+  return out
+})
+// The hockey rink's boards, its lamps and the stand beside it, in its own frame (turned RINK_A): its ground levelled under all of it
+export const RINK_A = .1, RINK = [-15.2, 15.2, -8.2, 11.8]
+export const rinkPads = () => {
+  const [a, b, c, d] = RINK, C = Math.cos(RINK_A), S = Math.sin(RINK_A), [X, Z] = SITES.rink, out = []
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { const x = a + 3 + (b - a - 6) * i / 4, z = c + 3 + (d - c - 6) * j / 3; out.push({ x: X + x * C + z * S, z: Z - x * S + z * C, r: 5, key: 'rink' }) }
+  return out
+}
+export const SCHAKT_CRUSHER = [-1.4, 5.9, -10.5, -7.6]
 export const SCHAKT_MACHINES = [[11.5, 6, 2.15, [0, 0, 0, 0]], [6.5, -3.5, .15, [.4, .9, 1.4, .6]], [-12, 12.5, .3, [0, 0, 0, 0]], [-5, -2.6, 2.5, [-.2, 1.5, .8, -.3]], [10.2, -9.5, Math.PI, [.2, .5, .3, 0]]]
 export const schaktAt = (lx, lz) => {
   const [x, z] = SITES.schakt, c = Math.cos(SITES.schaktA), s = Math.sin(SITES.schaktA)
@@ -267,7 +287,7 @@ export const HAUL_SHORT = 14
 // the double track, bought once the station stands: further east along the line, past the platforms' end)
 const AIR_OFF = [176, 87], DC_OFF = [368, 139], RAIL_OFF = [300, 282], RAIL_AT = [282, 246], STATION_AT = [303, 251], DUBBEL_AT = [340, 250]
 export const HAULS = {
-  p_air1: [AIR_OFF, [AIR.x, AIR.y]], p_air2: [AIR_OFF, [AIR.x, AIR.y]], p_air3: [AIR_OFF, [AIR.x, AIR.y - 58]], p_air4: [AIR_OFF, [AIR.x + 58, AIR.y - 64]],
+  p_air1: [AIR_OFF, [AIR.x, AIR.y]], p_air2: [AIR_OFF, [AIR.x, AIR.y]], p_air3: [AIR_OFF, [AIR.x, AIR.y + 63]], p_air4: [AIR_OFF, [AIR.x + 68, AIR.y + 60]],
   p_kylning: [DC_OFF, DC_SPOTS[0]],
   p_ostbanan: [RAIL_OFF, RAIL_AT], p_station: [RAIL_OFF, STATION_AT], p_dubbel: [RAIL_OFF, DUBBEL_AT],
 }
@@ -417,7 +437,7 @@ export const SNIGEL_MEET = {
 // (+x); grass: the islands [x0, x1, z0, z1], clear of every way across the lot
 // (behind the canopy, where the shop stood; the lot's front west corner beside the raggare's way out; a strip between
 // the tankers' ways in and out along the front)
-export const SNIGEL_YARD = { shop: { c: [-27.5, .4], size: [5, 11] }, grass: [[-13.8, 13, -11.5, -4.5], [-50, -45, 9, 20], [-25, -3, 14.4, 16.2]] }
+export const SNIGEL_YARD = { shop: { c: [-27.5, .4], size: [5, 11] }, grass: [[6.6, 13, -11.5, -4.5], [-50, -45, 9, 20], [-25, -3, 14.4, 16.2]] }
 // Snigel's pumps (sites.js snigel(), its frame): two islands along x (at z ISLANDS), a pump at each end of each side, and
 // three lanes past them (LANES), the canopy's middle at x X (west of the lot's middle, towards the raggare's bays);
 // r23 comes in from +x level with them. A car leaves r23 short of its end, drives in on the

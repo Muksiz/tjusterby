@@ -31,8 +31,10 @@ import {
   nearestCabinInteractable, stepBoat, stepCabinHammock,
 } from './cabinanim.js'
 import { CABIN_COUNT } from './cabinlight.js'
-import { CHIMNEY, HEARTH, HOUSE, ROOMS, SAUNA, SPAWN, WATER, roomAt } from './cabinplan.js'
+import { CHIMNEY, HEARTH, HOUSE, ROOMS, SAUNA, SPAWN, WATER, YARD, groundAt, roomAt } from './cabinplan.js'
 import { WALKER, createEnv, stepWalk } from './cabinwalk.js'
+import { CARS } from '../home/homelayout.js'
+import { parkCarAt } from '../../assets/home/parkedcars.js'
 import { createVista, trunks } from './cabinvista.js'
 import { homeClimate } from '../home/homeclimate.js'
 import { buildSky } from '../sky.js'
@@ -51,7 +53,7 @@ const FAR = 3900
 // how far from a room its small things are still drawn, by quality
 const SMALL = { high: 11, low: 5 }
 
-export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, surroundings = null, skerries, onExit, onState, onSound }) {
+export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, surroundings = null, skerries, car = CARS[0], onExit, onState, onSound }) {
   const low = quality === 'low', breath = () => new Promise(r => setTimeout(r))
   // (a generator run in slices, so the page lives on behind the veil)
   const spread = async g => { let s, t = performance.now(); do { s = g.next(); if (performance.now() - t > 40) { await breath(); t = performance.now() } } while (!s.done); return s.value }
@@ -122,12 +124,14 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
   const flames = buildFlames(B.flames, time), dust = buildDust([[-6.8, -2, .4, 2.6, -4.4, 0], [-6.8, -3.4, 1, 2.3, 2, 4], [4.6, 6.9, .8, 2.2, -.2, 3], [3.6, 6.9, 3.2, 5.6, -2, 2]], time)
   flames.renderOrder = 4; smoke.renderOrder = 5; scene.add(flames, smoke, dust); dust.visible = !reduce
   for (const g of [out, ...[...rooms.values()].map(r => r.group)]) g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false })
+  // the car the player came in
+  { const { x, z, ry } = YARD.bil, parked = await parkCarAt(S, car, { x, y: groundAt(x, z), z, ry }); scene.add(parked); parked.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }) }
   // Movable yard assemblies kept outside the frozen static groups so they swing and bob smoothly
   const yardHammock = buildYardHammock(M, { low }), mooredBoat = buildMooredBoat(M, { low })
   scene.add(yardHammock.root, mooredBoat.root)
 
   // ---------- the walker & interactive hammock / moored boat ----------
-  const env = createEnv(trunks()), me = { ...SPAWN }, input = { f: 0, s: 0, run: false, jump: false, crouch: false }
+  const env = createEnv(trunks(), car), me = { ...SPAWN }, input = { f: 0, s: 0, run: false, jump: false, crouch: false }
   const euler = new THREE.Euler(0, 0, 0, 'YXZ'), tilt = new THREE.Quaternion(), pitchTilt = new THREE.Quaternion()
   const hammock = createCabinHammockState(), boat = createBoatState()
   const hmPose = { angle: 0, eye: { x: 0, y: 0, z: 0 } }, boatPose = { roll: 0, heave: 0, pitch: 0, eye: { x: 0, y: 0, z: 0 } }

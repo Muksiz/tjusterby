@@ -41,7 +41,8 @@ export function keyTyping(e, el, byKey = false) {
 const MENU_KEYS = { KeyM: 'map', KeyJ: 'journal' }
 export const menuKey = e => !e.ctrlKey && !e.metaKey && !e.altKey && MENU_KEYS[e.code] || null
 
-// On foot in first person (legs.js): Space jumps, C crouches (in water: up and down)
+// On foot in first person (legs.js): Space jumps, C crouches (in water: up and down). At the wheel Space (jump) is the handbrake
+// and Shift (fast) the clutch (firstperson.js)
 export const LEG_KEYS = { Space: 'jump', KeyC: 'crouch' }
 
 export function createKeys() {

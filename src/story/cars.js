@@ -8,13 +8,13 @@
 // the chosen one at home, and a loan where it was left (a reload by a setting: resume.js).
 import { PLAYER_HOME, homeLocalToWorld, playerHomeExitPose } from '../world/playerhome.js'
 import { carHeading } from '../world/walk.js'
-import { CARS, CAR_NAMES } from '../world/home/homelayout.js'
+import { CARS, CAR_NAMES, OWN } from '../world/home/homelayout.js'
 
 export { CARS, CAR_NAMES }
-// the one the player has from the start
+// the one the player starts with (OWN: the ones they have from the start)
 export const CAR = CARS[0]
 export const freshCars = () => Object.fromEntries(CARS.map(k => [k, null]))
-export const freshGarage = () => ({ owned: [CAR], chosen: CAR })
+export const freshGarage = () => ({ owned: [...OWN], chosen: CAR })
 
 // on the gravel at home, its nose towards the road, where it stands in the garden's plan
 const { garage, drive, cars } = PLAYER_HOME, h = carHeading(playerHomeExitPose().yaw)
@@ -67,7 +67,7 @@ export const inTown = at => at.board !== 'lovisa' && Math.hypot(at.x - PLAYER_HO
 
 // as they were kept, from a save (a broken one: none but the first)
 export function restoreGarage(kept) {
-  const owned = CARS.filter(k => k === CAR || Array.isArray(kept?.owned) && kept.owned.includes(k))
+  const owned = CARS.filter(k => OWN.includes(k) || Array.isArray(kept?.owned) && kept.owned.includes(k))
   return { owned, chosen: owned.includes(kept?.chosen) ? kept.chosen : CAR }
 }
 // (the chosen one is home again; a loan stands where it was left, unless it lies under the water)

@@ -233,6 +233,20 @@ describe('roads laid anew', () => {
     expect(N.segs.s4.b).toBe('j')
     expect(N.segs.s4.pts.at(-1).slice(0, 2)).toEqual([0, 0])
   })
+  test('a road that runs round and back to beside its start is closed to a ring, not taken away', () => {
+    const N = { seq: { n: 0, s: 0 }, nodes: { p: { id: 'p', x: 0, z: 0, y: 1 }, q: { id: 'q', x: 0, z: 3, y: 1 } }, segs: { r: { id: 'r', type: 'vag', street: 'Ring', a: 'p', b: 'q', pts: [[0, 0, 1], [40, 0, 1], [40, 40, 1], [0, 40, 1], [0, 3, 1]] } } }
+    expect(applyRoadEdit(N, { op: 'merge', at: [0, 3], into: [0, 0] })).toBeTruthy()
+    const on = Object.values(N.segs)
+    expect(on).toHaveLength(2); expect(N.nodes.q).toBeUndefined()
+    for (const g of on) expect([g.a, g.b]).toContain('p')
+  })
+  test('a road that stops just short of another joins it, not its own end', () => {
+    const N = { seq: { n: 0, s: 0 }, ...tee() }; N.nodes.u = { id: 'u', x: 60, z: -2.5, y: 0 }; N.nodes.t = { id: 't', x: 60, z: -50, y: 0 }
+    N.segs.s4 = { id: 's4', a: 't', b: 'u', pts: [[60, -50, 0], [60, -25, 0], [60, -2.5, 0]] }
+    expect(applyRoadEdit(N, { op: 'join', at: [60, -25], end: [60, -2.5], to: [60, 0] })).toBeTruthy()
+    const n = N.nodes[N.segs.s4.b]
+    expect([n.x, n.z]).toEqual([60, 0]); expect(Object.values(N.segs).filter(g => g.a === n.id || g.b === n.id)).toHaveLength(3)
+  })
   test('an arm taken off a junction joins another road further on, at a junction of its own', () => {
     const N = cross()
     expect(applyRoadEdit(N, { op: 'join', at: [0, 40], end: [0, 0], to: [50, 0] })).toBeTruthy()

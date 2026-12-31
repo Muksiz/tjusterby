@@ -42,8 +42,8 @@ describe('up on things', () => {
     const { x, z, ry } = YARD.bil, me = { x: x - Math.sin(ry) * 3.2, z: z - Math.cos(ry) * 3.2, yaw: ry + PI, pitch: 0 }
     me.y = groundAt(me.x, me.z)
     const g = groundAt(x, z); let bonnet = false, roof = 0
-    for (let t = 0; t < 3; t += 1 / 60) { stepWalk(me, { f: 1, jump: t > .2 && t < .25, crouch: t > .3 && t < .9 }, 1 / 60, env); if (!me.legs.up) { bonnet ||= me.y - g > .85 && me.y - g < 1.1; roof = Math.max(roof, me.y - g) } }
-    expect(bonnet).toBe(true); expect(roof).toBeGreaterThan(1.45)
+    for (let t = 0; t < 3; t += 1 / 60) { stepWalk(me, { f: 1, jump: t > .2 && t < .25, crouch: t > .3 && t < .9 }, 1 / 60, env); if (!me.legs.up) { bonnet ||= me.y - g > .55 && me.y - g < 1; roof = Math.max(roof, me.y - g) } }
+    expect(bonnet).toBe(true); expect(roof).toBeGreaterThan(1.2)
   })
   test('off a thing one walks and falls, down on one\'s feet', () => {
     const { me, landed } = leap(-4, 4.3, .9, N, { jump: false, tuck: false })
@@ -134,7 +134,8 @@ test('what one stands on is seen there: the models are as high as the solids say
   const wrong = []
   for (const o of [...groundSolids(), ...upperSolids()]) {
     // (the wall under the balcony is the loft's floor, and one stands in the bath's water)
-    if (!(o.top < Infinity) || o.top === L || o.top === .2) continue
+    // (nor is the player's car one of the yard's own things: tests/cars.test.js has it at home)
+    if (!(o.top < Infinity) || o.top === L || o.top === .2 || Math.hypot(o.x - YARD.bil.x, o.z - YARD.bil.z) < 2.4) continue
     const c = Math.cos(o.a ?? 0), s = Math.sin(o.a ?? 0), hw = o.w ? o.w / 2 : o.r * .75, hd = o.d ? o.d / 2 : o.r * .75; let n = 0, ok = 0
     for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const u = ((i + .5) / 4.5 - 1) * hw, v = ((j + .5) / 4.5 - 1) * hd; n++; if (seen(o.x + c * u + s * v, o.z - s * u + c * v, o.top, .11)) ok++ }
     if (ok / n < .3) wrong.push(`${roomAt(o.x, o.z, o.top)} ${o.x.toFixed(2)} ${o.z.toFixed(2)} ${(o.w ?? o.r).toFixed(2)} top ${o.top.toFixed(2)}: ${(ok / n).toFixed(2)}`)

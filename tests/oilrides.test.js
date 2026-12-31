@@ -80,11 +80,11 @@ describe('at the wheel', () => {
     go(R, { f: -1 }, 1.5)
     expect(q.v).toBeLessThan(-1)
   })
-  test('Shift is a van\'s handbrake, also against the throttle; Space does nothing in it', () => {
+  test('Space is a van\'s handbrake, also against the throttle; Shift does nothing in it', () => {
     const R = createRides({ env }), q = van(R, -140, Z0, 0)
     go(R, { f: 1 }, 2); const v = q.v
-    go(R, { f: 0, jump: true }, .1); expect(q.v).toBeGreaterThan(v - .5); expect(q.brake).toBe(false)
-    go(R, { f: 1, run: true }, 2); expect(q.v).toBeLessThan(.2); expect(q.brake).toBe(true)
+    go(R, { f: 0, run: true }, .1); expect(q.v).toBeGreaterThan(v - .5); expect(q.brake).toBe(false)
+    go(R, { f: 1, jump: true }, 2); expect(q.v).toBeLessThan(.2); expect(q.brake).toBe(true)
     const b = bike(R, -140, Z0, 0)
     go(R, { f: 1 }, 3); go(R, { jump: true }, 2); expect(b.v).toBeLessThan(.2)
   })
@@ -203,4 +203,14 @@ describe('in and out', () => {
     for (let i = 0; i < 30; i++) R.update(1 / 20, { x: q.x + 90, z: q.z }, o => T.waits(o.x, o.z))
     expect(q.x).toBe(VANS[0].x)
   })
+})
+
+test('one that is stuck is put back a bit of the way it came, or with no way behind it where it belongs', () => {
+  const R = createRides({ env }), q = van(R, 0, GATE_AT.z, 0)
+  go(R, { f: 1 }, 4); const x = q.x
+  R.recover()
+  expect(R.on).toBe(q); expect(q.v).toBe(0); expect(q.x).toBeLessThan(x - 4); expect(q.x).toBeGreaterThan(x - 12); expect(Math.abs(q.z - GATE_AT.z)).toBeLessThan(.5)
+  for (let i = 0; i < 12; i++) R.recover()
+  expect([q.x, q.z, q.moved]).toEqual([q.home.x, q.home.z, true])
+  expect(go(R, { f: 1 }, 2).hit).toBe(0); expect(q.x).toBeGreaterThan(3)
 })

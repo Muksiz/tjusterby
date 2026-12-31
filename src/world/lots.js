@@ -24,8 +24,17 @@ export const SPURS = [
   // (the Tjusterby farmhouse's drive, homestead.js: in map coordinates, from its yard out to Storkärrsvägen)
   { name: 'Storkärrs gård', lots: [], at: (x, z) => [x, z], end: HOMESTEAD.drive.end, out: HOMESTEAD.drive.out, type: 'grus' },
   // (its road meets Haxvägen squarer than the others must theirs: at a slant the two ran on side by side, K97)
-  { name: 'Hax gård', lots: [HAX_GARAGE], at: (x, z) => HAX_GARAGE.at(x, z), end: [12.03, 0], out: [32.43, 0], type: 'grus', site: 'haxGarage', face: 'haxGarageA', rect: [-13, 13, -9.5, 9.5], square: .85 },
+  { name: 'Hax gård', lots: [HAX_GARAGE], at: (x, z) => HAX_GARAGE.at(x, z), end: [12.03, 0], out: [32.43, 0], type: 'grus', site: 'haxGarage', face: 'haxGarageA', rect: [-13, 13, -9.5, 9.5], square: .85, level: true },
 ]
+// The ground under Hax's yard levelled as the places' is (level.js levelPads: circles over its rectangle), so that it lies on
+// the ground and the cars stand on it, where it has been fitted (layAll)
+export function haxPads() {
+  const { rect: [x0, x1, z0, z1], at } = SPURS.find(s => s.site === 'haxGarage'), r = 4, out = []
+  for (let i = 0; i <= 5; i++) for (let j = 0; j <= 3; j++) { const [x, z] = at(x0 + r + (x1 - x0 - 2 * r) * i / 5, z0 + r + (z1 - z0 - 2 * r) * j / 3); out.push({ x, z, r: r + 1, key: 'haxGarage' }) }
+  // (and the first bit of its road)
+  for (const u of [16, 20]) { const [x, z] = at(u, 0); out.push({ x, z, r: 6, key: 'haxGarage' }) }
+  return out
+}
 // how far out a road may run to meet a street, and how long it runs straight out of its lot before it bends
 const REACH = 140, STRAIGHT = 12
 // how far a fitted site's road keeps from the streets' ends (junctions, roundabouts: their ring runs out to about 10)
@@ -62,6 +71,8 @@ export function layLots(N, env = {}, spurs = SPURS) {
     for (const [a, via] of tries) {
       try {
         const res = buildRoad(N, sp.type, a, { at: E }, via, env, sp.name)
+        // (up a slope to its lot: level at the way in, then down to its own height)
+        if (sp.level && env.ground) { const y = env.ground(E[0], E[1]) + .06; for (const id of res.segs) for (const p of N.segs[id].pts) if (p[2] != null) p[2] = lerp(y, p[2], smooth(9, 36, Math.hypot(p[0] - E[0], p[1] - E[1]))) }
         out.push({ name: sp.name, lots: sp.lots, end: E, line: res.segs.flatMap(id => N.segs[id].pts.map(p => [p[0], p[1]])) })
         break
       } catch { /* (the next way, or none) */ }

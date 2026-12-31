@@ -17,7 +17,8 @@ export const tellParent = m => { if (parent !== window) parent.postMessage({ ute
 
 // world: createWorld()'s, just built; params: tod (clock: it runs by itself there instead, tycoon/main.js, and the page is told of it), at (START), seen, job, done, nightfall, swim, levels (those with their mission completed: one can travel to them from the map), cars (cars.js carsOut), mine (the kind that is the player's: another is on loan, until it has come to Tjusterby), drive (one of CARS: at its wheel), kept (keep()'s, when the page was loaded again: the
 // player goes on from there, once ready is done)
-export function goOutside(world, params) {
+// held(): whether developer mode holds the hour (climate.js): the world has it then too
+export function goOutside(world, params, held = () => false) {
   let kept = null
   try { kept = JSON.parse(params.get('kept')) } catch { /* as if there were none */ }
   const num = +(kept?.tod ?? params.get('tod')), start = START[params.get('at')] ?? START.hem
@@ -54,7 +55,7 @@ export function goOutside(world, params) {
     function arrive(kind) { mine = kind; world.setCars({ [kind]: world.cars()[kind] }); tellParent({ arrived: kind }) }
     return guest = {
       // (null: the world's own clock runs)
-      get tod() { return running ? null : out.tod },
+      get tod() { return running || held() ? null : out.tod },
       solids: () => out.solids,
       placeAt: (x, z) => gone ? null : out.placeAt(x, z),
       driveAt: (x, z, h) => gone ? null : out.driveAt(x, z, h),

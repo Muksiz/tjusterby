@@ -135,9 +135,10 @@ describe('the main map with the vehicles\' roads gone', () => {
       B.vehicles.hax.go(10)
       const hxObj = B.vehicles.all[before]
       let sawHidden = false, movedWhileHidden = false, sawReappear = false, lastX = null, lastZ = null
-      for (let i = 0; i <= 105; i++) {
-        now = 10000 + i * 100
-        B.vehicles.update(i * .1, .1, false, 0)
+      // (there and back at a truck's own pace)
+      for (let i = 0; i <= 2400 && B.vehicles.hax.runs.some(r => r.leg); i++) {
+        now = 10000 + i * 250
+        B.vehicles.update(i * .25, .25, false, 0)
         if (hxObj.userData.gapHid) {
           expect(hxObj.visible).toBe(false)
           if (sawHidden && (hxObj.position.x !== lastX || hxObj.position.z !== lastZ)) movedWhileHidden = true

@@ -3,7 +3,7 @@ import { junctionEditor, MAP_EDITS } from '../devtools/junctionedit.js'
 import { lessTaken } from '../world/taken.js'
 import TAKEN from '../world/taken.json'
 import { mapCheck } from '../devtools/mapcheck.js'
-import { PINNED, RUNNING, readClock } from '../climate.js'
+import { PINNED, heldOf, readClock, worldClimate } from '../climate.js'
 import { PREFS, prefsOf } from '../prefs.js'
 import { fairClouds } from '../world/cloudswitch.js'
 import { keyTyping, menuKey } from '../world/keys.js'
@@ -27,7 +27,7 @@ import {
   visibleProjects, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt, gupiOnAir,
-  contractStep, acceptOffer, declineOffer, contractsOpen, busyTrains, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_ANG, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, villeCrash, VILLE_CRASH_INFL, CRUISE_ANG, CRUISE_MOOD, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
+  contractStep, acceptOffer, declineOffer, contractsOpen, busyTrains, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_ANG, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, villeCrash, VILLE_CRASH_INFL, CRUISE_ANG, CRUISE_MOOD, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_TRIP, gravelTrip, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
   lovisaOpen, lovisaRise, lfest, lfestCost, LFEST_ANG, albertStep, rioting, RIOT, ALBERT_T, klagStep, cleanUp, ignoreKlag, klagOpen, KLAG_OFFER, KLAG_CALM, KLAG_ANG,
   sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN,
 } from './game.js'
@@ -66,6 +66,9 @@ const SAVE = TYCOON_SAVE + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/devtools/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
 const CHECK_PAGE = DEV && new URLSearchParams(location.search).has('karta')
+// what developer mode's menu holds still of the hour, the season and the weather (climate.js), at once when it is changed there
+const heldNow = () => heldOf(DEV ? prefs : null)
+function holdClimate() { const c = worldClimate(CLOCK, heldNow()); world?.setTime(c.time); world?.setSeason(c.season); world?.setWeather(c.weather) }
 const load = () => { try { return JSON.parse(localStorage.getItem(SAVE)) } catch { return null } }
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)) } catch { /* private mode */ } }
 // the endings reached over all games (src/tycoon/endings.js), kept when a new game replaces the save
@@ -316,11 +319,12 @@ function structure() {
       <span class="pc"><span class="cost">${eur(p.m)}</span>${p.i ? `<span class="cost infl" data-i="${p.id}"></span>` : ''}${digChip(p)}</span></button>`).join('')
 
   // shop
-  const shown = BUILD.filter(b => unlocked(S, b.id))
+  // (what is sold no more isn't there)
+  const shown = BUILD.filter(b => unlocked(S, b.id) && !stopped(S, b.id))
   const next = BUILD.find(b => !b.route && !unlocked(S, b.id))
   $('#shop').innerHTML = shown.map(b => `<button class="row" data-b="${b.id}" type="button">
       <span class="ic">${ICONS[b.id]}</span>
-      <span class="rt"><b>${b.n}</b><span>${stopped(S, b.id) ? b.stopped : b.d}</span></span>
+      <span class="rt"><b>${b.n}</b><span>${b.d}</span></span>
       <span class="rc"><span class="cost${b.id === 'dc' ? ' infl' : ''}" id="c-${b.id}"></span><span class="own" id="o-${b.id}"></span></span></button>`).join('') +
     (next ? `<div class="row locked"><span class="ic">${ICONS[next.id]}</span><span class="rt"><b>${next.n}</b><span>Låses upp av ett projekt</span></span></div>` : '')
 
@@ -355,11 +359,11 @@ function update() {
   }
   if (S.gravel.job && $('#htext')) {
     const j = S.gravel.job
-    text($('#htext'), `${j.left > GRAVEL_TRIP / 2 ? 'På väg' : 'På väg hem'}. Tillbaka om ${Math.ceil(j.left)} s: +${eur(j.pay)}`)
-    $('#hbar').style.width = `${(1 - j.left / GRAVEL_TRIP) * 100}%`
+    text($('#htext'), j.place === 'hax' ? `På väg. Framme om ${Math.ceil(j.left)} s: +${eur(j.pay)}` : `${j.left > GRAVEL_TRIP / 2 ? 'På väg' : 'På väg hem'}. Tillbaka om ${Math.ceil(j.left)} s: +${eur(j.pay)}`)
+    $('#hbar').style.width = `${(1 - j.left / gravelTrip(j.place)) * 100}%`
   } else if (S.gravel.offer && $('#htext')) {
     const o = S.gravel.offer
-    text($('#htext'), `+${eur(o.pay)} när dumpern är tillbaka. ${o.place !== 'hax' ? 'Bra väg hela vägen.' : haxRisky(S) ? `Haxvägen är full av gropar: ${Math.round(HAX_BREAK * 100)} % risk att dumpern blir skrot.` : 'Haxvägen är nyasfalterad.'} Svara inom ${Math.ceil(o.left)} s.`)
+    text($('#htext'), `+${eur(o.pay)} när ${o.place === 'hax' ? 'gruset är framme' : 'dumpern är tillbaka'}. ${o.place !== 'hax' ? 'Bra väg hela vägen.' : haxRisky(S) ? `Haxvägen är full av gropar: ${Math.round(HAX_BREAK * 100)} % risk att dumpern blir skrot.` : 'Haxvägen är nyasfalterad.'} Svara inom ${Math.ceil(o.left)} s.`)
     $('#hbar').style.width = `${o.left / GRAVEL_OFFER * 100}%`
   }
   if (S.sop.job && $('#stext')) {
@@ -460,7 +464,7 @@ function update() {
   for (const b of BUILD) {
     const c = $(`#c-${b.id}`)
     if (!c) continue
-    text(c, b.id === 'dc' ? `${dcInfl(S)} inflytande` : stopped(S, b.id) ? 'Slut' : eur(buildCost(S, b.id)))
+    text(c, b.id === 'dc' ? `${dcInfl(S)} inflytande` : eur(buildCost(S, b.id)))
     text($(`#o-${b.id}`), `${S.own[b.id]} st · +${eur(unitRate(S, b.id))}/s`)
     disabled(c.closest('button'), !canBuy(S, b.id))
   }
@@ -826,7 +830,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa.' : 'Östbanan går hela vägen till Lovisa.') }
       },
-    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...(CLOCK ? { ...RUNNING, clock: CLOCK } : PINNED), ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...worldClimate(CLOCK, heldNow()), ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -843,7 +847,7 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) { outing = outside.goOutside(world, new URLSearchParams(location.search)); await outing.ready }
+  if (OUT) { outing = outside.goOutside(world, new URLSearchParams(location.search), () => !!heldNow().time); await outing.ready }
   renderLoad(loadState.finish())
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
@@ -923,7 +927,7 @@ $('#haxjob').addEventListener('click', e => {
   if (e.target.id === 'hyes' && acceptGravel(S)) {
     const j = S.gravel.job
     sfx('buy'); news(j.place === 'hax' ? (haxRisky(S) ? 'En dumper kör grus till Hax.' : 'En dumper kör grus till Hax, på ny asfalt.') : `En dumper kör grus till ${j.where}.`)
-    if (j.place === 'hax') world?.haxGo(GRAVEL_TRIP)
+    if (j.place === 'hax') world?.haxGo(HAX_TRIP)
     afterChange()
   }
   if (e.target.id === 'hno' && declineGravel(S)) { news('Du tackar nej.'); afterChange() }
@@ -1019,6 +1023,8 @@ $('#dinner').addEventListener('click', () => {
 })
 // played again from an ending
 function restart() {
+  // (in the story the whole game begins again: story/main.js startOver)
+  if (OUT) return outside?.tellParent({ again: true })
   // a new game has the map's own roads: a board built from the player's roads is built again
   if (Object.keys(S.roads || {}).length) { S = newGame(); save(); location.reload(); return }
   world?.travel('main', true)
@@ -1542,6 +1548,7 @@ if (OUT) {
     if (prefs.dynamicRes !== dynamicRes) world?.setDynamicRes(prefs.dynamicRes)
     if (prefs.autoFollow !== autoFollow) world?.setAutoFollow(prefs.autoFollow)
     fairClouds.on = prefs.clouds
+    if (DEV) holdClimate()
     if (prefs.debug !== debug || prefs.debugStress !== debugStress) setDebug()
     if (!paused) setVols()
   })

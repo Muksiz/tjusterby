@@ -21,7 +21,7 @@ describe('the airport plot', () => {
     const ground = (x, z) => 3 + Math.sin(x / 9) * 2 + z * .01
     const { height, airH } = levelPlot(ground)
     expect(airH).toBeGreaterThan(1)
-    for (const [u, v] of [[0, 0], [-90, -80], [100, 20]]) expect(height(...fromRunway(u, v))).toBeCloseTo(airH, 6)
+    for (const [u, v] of [[0, 0], [-90, 80], [100, -20]]) expect(height(...fromRunway(u, v))).toBeCloseTo(airH, 6)
     const far = fromRunway(0, PLOT.v1 + PLOT.blend + 3)
     expect(height(...far)).toBe(ground(...far))
     const mid = fromRunway(0, PLOT.v1 + PLOT.blend / 2), g = ground(...mid), h = height(...mid)
@@ -40,7 +40,7 @@ describe("Hammars' flood on a ground in chunks", () => {
     const L = { roads: [], roadD: () => 99, railD: () => 99, height: () => 2, map: {} }
     const f = buildFlood(L, new THREE.Scene(), {
       groundCanvas: canvas, groundTex: {}, texScale: 1, board: { x0: 0, z0: 0 }, emit: { puff() {} },
-      at: [500, 500], R: 150, H: 6, sunk: null, chunks: { refresh: (...b) => boxes.push(b) },
+      at: [500, 500], R: 150, inside: (x, z) => 150 - Math.hypot(x - 500, z - 500), chunks: { refresh: (...b) => boxes.push(b) },
     })
     return { f, boxes }
   }
@@ -54,28 +54,26 @@ describe("Hammars' flood on a ground in chunks", () => {
     expect(f.done).toBe(true)
     expect(f.groundY(500, 500, 2)).toBeLessThan(0)
     expect(f.groundY(900, 500, 2)).toBe(2)
-    // (land higher than the sea rises stays)
-    expect(f.groundY(500, 500, 9)).toBe(9)
+    // (high ground too: all of it inside the line)
+    expect(f.groundY(500, 500, 9)).toBeLessThan(0)
     expect(f.wet(500, 500)).toBe(true)
     expect(f.wet(900, 900)).toBe(false)
     expect(boxes.length).toBeGreaterThan(0)
     const [x0, z0, x1, z1] = boxes.at(-1)
     expect(x0 <= 350 && z0 <= 350 && x1 >= 650 && z1 >= 650).toBe(true)
   })
-  test('an island left round the mast', () => {
-    const { f } = make()
-    const mast = new THREE.Object3D(); mast.position.set(480, 2, 500)
-    f.island(mast, 0)
+  test('a sight there sinks and is gone; of a mesh over more of the map only what stands there does', () => {
+    const { f } = make(), house = new THREE.Object3D(); house.position.set(480, 2, 500); f.add(house)
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([500, 2, 500, 900, 2, 500, 900, 2, 510], 3))
+    const lots = new THREE.Group(); lots.add(new THREE.Mesh(g)); f.melt(lots, x => x < 700)
     f.set(true, true)
-    expect(f.groundY(480, 500, 2)).toBeGreaterThan(0)
-    expect(f.groundY(480, 500, 2)).toBeLessThan(1)
-    expect(f.groundY(520, 520, 2)).toBeLessThan(0)
-    expect(mast.position.y).toBeLessThan(1)
+    const P = g.attributes.position
+    expect(house.visible).toBe(false); expect(P.getY(0)).toBeLessThan(-8); expect(P.getY(1)).toBe(2)
+    f.set(false, true)
+    expect(house.visible).toBe(true); expect(house.position.y).toBe(2); expect(P.getY(0)).toBe(2)
   })
-  test('the rowboat keeps to deep water, clear of the island left round the mast', () => {
+  test('the rowboat keeps to deep water', () => {
     const { f } = make()
-    const mast = new THREE.Object3D(); mast.position.set(500, 2, 500)
-    f.island(mast, 0)
     f.set(true, true)
     const o = f.boatLoop()
     expect(o).toBeTruthy()

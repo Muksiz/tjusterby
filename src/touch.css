@@ -15,7 +15,7 @@
 .tkeys .t-jump{grid-column:2}
 .tkeys.walk .t-use{grid-area:1/2}
 .tkeys.walk .t-crouch{grid-area:2/1}
-.tkeys .t-lights{grid-column:2}
+.tkeys.van .t-rescue{grid-column:2}
 .tkeys .t-gas{width:80px;height:80px}
 .tpause{left:calc(14px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));width:46px;height:46px;padding:0}
 .tpause::before{content:'';display:block;width:14px;height:16px;margin:auto;border:solid #fff;border-width:0 4.5px}

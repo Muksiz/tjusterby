@@ -6,6 +6,7 @@
 // cruise control, a manual mode, or anything that pops in its exhaust (plain).
 // No DOM, no three.js.
 // M5 figures (tests/m5drive.test.js): 0–100 km/h in ~3.1 s with launch control (3.8 s without), 0–200 in ~10.4 s, top speed 380 km/h (just into 8th).
+// Avant 2.8 quattro figures: 0–100 km/h in ~7.8 s, top speed 232 km/h.
 // GR Supra 3.0 figures: 0–100 km/h in ~3.6 s with launch control (4.4 s without), 0–200 in ~13.3 s, top speed 340 km/h.
 export const RATIOS = [5.0, 3.2, 2.143, 1.72, 1.313, 1.0, .823, .64]
 export const SUPRA_RATIOS = [4.714, 3.143, 2.106, 1.667, 1.285, 1.0, .839, .667]
@@ -36,6 +37,18 @@ export const SUPRA = {
   mass: 1570, power: 218e3, grip: 8.02, roll: 175, drag: .23,
 }
 
+// The Avant (B5 A4 2.8 V6 quattro): 193 horsepower without a turbo, five gears changed by hand's pace, and no stability
+// control at all (esp: false). slipShift: it changes up by how fast the wheels turn, spinning or not, and sooner when they spin, and
+// doesn't kick down for a while after. 0–100 km/h in about 7.8 s, top speed 232
+export const AVANT = {
+  id: 'avant', esp: false, slipShift: true, hybrid: false, ratios: [3.5, 1.944, 1.3, 1.029, .8], shiftTimes: [.27, .25, .24, .23],
+  shiftScale: 1, rise: 2.6, shiftBase: 2300, kickWait: .24, exhaustGain: .4,
+  top: 232, final: 3.889, wheel: 1.985, idle: 780, redline: 6600, shiftUp: 6400, kickdown: 5200, downIdle: 1500,
+  downBrake: 2300, launch: 4200, settle: .4, overrun: 1,
+  spoolEnd: 2600, minTorque: .72, plateauEnd: 4600, powerPeak: 5900, taperStart: 6250, rpmBase: 5300, motorBase: 0,
+  mass: 1590, power: 121e3, grip: 7.7, roll: 205, drag: .35,
+}
+
 // 0–100 km/h in about 14 s, top speed 150
 export const VAN = {
   id: 'van', plain: true, hybrid: false, ratios: [4.2, 2.34, 1.5, 1.05, .8], shiftTimes: [.46, .42, .38, .36],
@@ -64,7 +77,7 @@ export const TRUCK = {
   mass: 32000, power: 330e3, grip: 2.1, roll: 1700, drag: 3.2,
 }
 
-export const DRIVETRAINS = { m5: M5, supra: SUPRA, van: VAN, bike: BIKE, truck: TRUCK }
+export const DRIVETRAINS = { m5: M5, supra: SUPRA, avant: AVANT, van: VAN, bike: BIKE, truck: TRUCK }
 export const drivetrain = id => (typeof id === 'string' ? DRIVETRAINS[id] : id) ?? M5
 
 export const rpmAt = (kmh, gear, spec = M5) => {
@@ -161,7 +174,7 @@ export function driveKey(b, code, repeat = false) {
     if (code === 'KeyQ') { if (!repeat) b.honks++; return true }
     return false
   }
-  if (code === 'KeyV') {
+  if (code === 'KeyV' && drivetrain(b.spec).esp !== false) {
     if (!repeat) b.dsc = b.dsc ? 0 : 1
     return true
   }
@@ -206,14 +219,14 @@ export function cruisePedal(b, kmh, dt) {
 export const createBox = (rnd = Math.random, spec = 'm5') => {
   const S = drivetrain(spec)
   return {
-    spec: S.id, dsc: 0, manual: false, shiftReq: 0, kmh: 0,
+    spec: S.id, dsc: S.esp === false ? 1 : 0, manual: false, shiftReq: 0, kmh: 0,
     cruise: 0, cruiseI: 0,
     kick: 0, corner: 0,
     charge: S.hybrid ? .8 : 0, boost: 0, motor: 0, regen: 0, cut: 0, shiftKick: 0,
     gear: 1, age: 1, rpm: S.idle, pedal: 0, load: 0, drive: 0, steadyDrive: 0, launch: false,
     duration: 0, fromRpm: S.idle, down: false, shiftLoad: 0, torque: 1, blip: 0,
     heat: .25, history: 0, gas: false, overrun: 0, wait: 0, cluster: 0, fuel: 0,
-    limT: 0, limPopWait: 0,
+    limT: 0, limPopWait: 0, clutch: false, dump: 0,
     bangs: 0, bangAge: 1, intensity: 0, thump: false, rnd,
     lights: false, honks: 0,
   }
@@ -283,7 +296,7 @@ function shift(b, S, next) {
 
 // f is signed pedal demand. Holding the handbrake and full throttle at
 // rest preloads the clutch. A normal start never uses launch RPM.
-export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
+export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0, eager = false) {
   const S = drivetrain(b.spec)
   b.kmh = kmh
   b.age += dt
@@ -292,7 +305,15 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
   const demand = unit(back ? -f : f)
   const staging = S.launch > 0 && handbrake && kmh >= 0 && kmh < .5 && demand > .9 && b.gear === 1
   // Rate-limit the first part of a keyboard start, easing into full power.
-  const slow = !back && !staging && demand > .5 ? unit(1 - kmh / 40) : 0
+  // (eager: the wheels spin already, in a slide or a burnout: the whole of the pedal at once)
+  // The clutch (b.clutch, held down by whoever drives): nothing reaches the wheels and the engine turns as it likes. Let up with the
+  // engine faster than the gearbox, all it has turned itself up to goes into the wheels at once: b.dump, 0 to 1, a moment long
+  const open = b.clutch && !S.direct, road = rpmAt(kmh, b.gear || 1, S)
+  if (b.wasOpen && !open) b.dump = Math.max(b.dump, unit((b.rpm - Math.max(road, S.idle * 1.3)) / (S.redline * .32)) * (back ? 0 : 1))
+  else b.dump = open || b.dump < .02 ? 0 : b.dump * Math.exp(-dt / .38)
+  b.wasOpen = open
+  const slow = !back && !staging && !eager && !open && demand > .5 ? unit(1 - kmh / 40) : 0
+  const was = b.rpm
   const step = (demand - b.pedal) * (1 - Math.exp(-dt / (demand > b.pedal ? .145 : .06)))
   b.pedal += Math.min(step, dt * (S.rise + (1 - slow) ** 2 * 6))
   b.kick = demand > .76 ? b.kick + dt : 0
@@ -327,14 +348,16 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
     } else if (g > 1 && rpm < S.idle * .92 && b.age >= Math.max(S.settle, b.duration) && !(g === 2 && demand > 0)) {
       shift(b, S, g - 1)
     }
-  } else if (b.age >= Math.max(S.settle, b.duration)) {
-    const g = b.gear, rpm = rpmAt(kmh, g, S)
-    const up = S.shiftBase + (S.shiftUp - S.shiftBase) * Math.max(demand, b.pedal)
+  } else if (!open && b.age >= Math.max(S.settle, b.duration)) {
+    const spun = S.slipShift ? wheelSlipKmh : 0
+    b.slipAge = spun > 5 ? 0 : (b.slipAge ?? 9) + dt
+    const g = b.gear, rpm = rpmAt(kmh + spun, g, S)
+    const up = (spun > 5 ? .78 : 1) * ( S.shiftBase + (S.shiftUp - S.shiftBase) * Math.max(demand, b.pedal))
     const down = f < 0 ? S.downBrake : demand > .76 ? S.idle : S.downIdle
     const lower = rpmAt(kmh, g - 1, S)
     if (b.corner < .62 || rpm >= S.shiftUp || rpm < S.idle) {
       if (demand && rpm >= up && g < S.ratios.length) shift(b, S, g + 1)
-      else if (g > 1 && (rpm < down || b.kick > S.kickWait) &&
+      else if (g > 1 && (rpm < down || b.kick > S.kickWait && !(b.slipAge < 3)) &&
         lower < (demand ? up * .9 : S.kickdown)) shift(b, S, g - 1)
     }
   }
@@ -374,6 +397,7 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
     b.limT = 0
     b.limPopWait = Math.max(0, b.limPopWait - dt)
   }
+  const off = handbrake || open
   const limiter = b.gear > 0 ? unit((S.redline - rpm) / 80) : 1
   if (S.hybrid) {
     const iceW = .78 * iceTorque(effRpm, S) / S.rpmBase
@@ -383,14 +407,14 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
     const assist = unit((b.charge - .02) / .03)
     const motor = b.pedal * motShare * assist * gearEff * limiter
     const engine = b.pedal * iceShare * (.72 + .28 * b.boost) * gearEff * limiter
-    b.motor = handbrake || !demand ? 0 : motor
-    b.drive = handbrake || !demand ? 0 : engine * b.torque + motor
-    b.steadyDrive = handbrake || !demand ? 0 : engine + motor
+    b.motor = off || !demand ? 0 : motor
+    b.drive = off || !demand ? 0 : engine * b.torque + motor
+    b.steadyDrive = off || !demand ? 0 : engine + motor
   } else {
     b.motor = 0
     const engine = b.pedal * (.66 + .34 * b.boost) * gearEff * limiter
-    b.drive = handbrake || !demand ? 0 : engine * b.torque
-    b.steadyDrive = handbrake || !demand ? 0 : engine
+    b.drive = off || !demand ? 0 : engine * b.torque
+    b.steadyDrive = off || !demand ? 0 : engine
   }
   const limLoad = onLimiter ? (.3 + .65 * (.5 + .5 * limWave)) : 1
   b.load = unit(b.pedal * b.torque * limLoad + b.blip)
@@ -405,6 +429,13 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0) {
     const tau = onLimiter ? .012 : staging ? .17 : kmh < 14 ? .11 : .04
     b.rpm += (coupled - b.rpm) * (1 - Math.exp(-dt / tau))
   }
+  if (open) {
+    // (freely up against its limiter, where the fuel is cut and it falls back a little; down slower than up)
+    const free = S.idle + b.pedal * (S.redline * 1.06 - S.idle)
+    b.rpm = was + (free - was) * (1 - Math.exp(-dt / (free > was ? .2 : .42)))
+    if (b.rpm > S.redline - 40) b.rpm = S.redline - 380
+    b.load = unit(b.pedal * .55 + b.blip)
+  } else if (b.dump) b.rpm = was + (b.rpm - was) * (1 - Math.exp(-dt / .09))
   b.rpm = Math.max(S.idle, Math.min(S.redline, b.rpm))
   if (b.rpm < S.idle + .5) b.rpm = S.idle
   exhaust(b, S, !back && demand > 0, kmh, dt)

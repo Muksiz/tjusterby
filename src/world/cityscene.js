@@ -2,8 +2,10 @@
 // trees, the quays, the cemetery, Borgbacken's ramparts, Kokonbacken
 import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, cone, ball, mesh, signMesh, MAT } from './kit.js'
-import { CITY, PARKS, CEMETERY, NASE_WOODS, HILL, onHill, hillAt, KOKON, A0, xz, inPoly, ASSA, KGUPI, lotXZ } from './citydraft.js'
-import '../assets/buildings/citymodels.js'
+import { sightOf } from './sights.js'
+import { CITY, PARKS, CEMETERY, NASE_WOODS, HILL, onHill, hillAt, KOKON, A0, xz, inPoly, ASSA, KGUPI, TRACK, lotXZ } from './citydraft.js'
+import { skiLift } from '../assets/buildings/skilift.js'
+import { bayLines } from '../assets/buildings/citymodels.js'
 import '../assets/buildings/industry.js'
 
 export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD = null) {
@@ -21,7 +23,10 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD
   }
   const rect = ([u0, u1, v0, v1], color, up) => sheet((s, t) => xz(u0 + (u1 - u0) * s, v0 + (v1 - v0) * t), Math.ceil(u1 - u0), Math.ceil(v1 - v0), color, up)
   const LIME = [0x6f9f45, 0x7fae4f, 0x5f8f3f, 0x8fbb5a]
+  // (none inside Konstfabriken, by the river: its box)
+  const K = sightOf('konst'), inKonst = (x, z) => { const c = Math.cos(K.a), n = Math.sin(K.a), dx = x - K.x, dz = z - K.z; return Math.abs(dx * c - dz * n) < K.w / 2 && Math.abs(dx * n + dz * c) < K.d / 2 }
   const tree = (x, z, h = 5, col) => {
+    if (inKonst(x, z)) return
     const y = yAt(x, z), r = h * .3
     P.push(part(cyl(.13, .2, h * .5, 6), 0x5b4a38, { x, y: y - .2, z }), part(ball(r, 1), col ?? LIME[Math.floor(rnd() * 4)], { x, y: y + h * .66, z, sy: 1.15, ry: rnd() * 6 }))
   }
@@ -59,15 +64,20 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD
   if (CITY === 'b') for (const [u, v] of [[-31, -71], [-27.5, -73], [-32, -77], [-28, -82], [-33, -88], [-29, -92], [-20.4, -52.4], [-3.2, -53], [-3.2, -44], [-12, -55]]) treeUV(u, v, 4.4 + rnd())
   // the square's edge limes
   for (const u of [-9.8, 9.8]) for (const v of [22.6, 29.6]) treeUV(u, v, 4)
-  // the quay down the east bank: granite, its edge logs, bollards and lamps
-  const bank = [[2.5, -36.2], [16, -35.8], [30, -35.4], [51, -35]]
-  const edge = v => { let i = 1; while (i < bank.length - 1 && bank[i][0] < v) i++; const [a, b] = [bank[i - 1], bank[i]]; return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]) }
-  for (let v = 5; v < 49; v += 2) {
-    const e = edge(v), w = -30.1 - e, [x, z] = xz(e + w / 2, v), y = 1.75
-    P.push(part(box(w, 5, 2.02), 0xa39e93, { x, y: y - 5, z, ry: A0 }))
-    const [ex, ez] = xz(e + .15, v); P.push(part(box(.4, .3, 2.02), 0x6d5438, { x: ex, y, z: ez, ry: A0 }))
-    if (Math.round((v - 5) / 2) % 4 === 1) { const [lx, lz] = xz(-30.9, v); P.push(part(cyl(.07, .1, 3.2, 6), 0x2f3336, { x: lx, y, z: lz }), part(ball(.25, 1), 0xfff2c8, { x: lx, y: y + 3.3, z: lz })) }
+  // the quays down the east bank, between the bridges and, for the steamer, downstream of them: granite, edge logs, bollards
+  // and lamps. Each from v0 to v1, its edge at u by v
+  const quay = (v0, v1, edge) => {
+    const at = v => { let i = 1; while (i < edge.length - 1 && edge[i][0] < v) i++; const [a, b] = [edge[i - 1], edge[i]]; return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]) }, y = 1.75
+    for (let v = v0; v < v1; v += 2) {
+      const e = at(v), w = -30.1 - e, [x, z] = xz(e + w / 2, v), k = Math.round((v - v0) / 2) % 4
+      P.push(part(box(w, 5, 2.02), 0xa39e93, { x, y: y - 5, z, ry: A0 }))
+      const [ex, ez] = xz(e + .15, v); P.push(part(box(.4, .3, 2.02), 0x6d5438, { x: ex, y, z: ez, ry: A0 }))
+      if (k === 1) { const [lx, lz] = xz(-30.9, v); P.push(part(cyl(.07, .1, 3.2, 6), 0x2f3336, { x: lx, y, z: lz }), part(ball(.25, 1), 0xfff2c8, { x: lx, y: y + 3.3, z: lz })) }
+      if (k === 3) { const [bx, bz] = xz(e + .75, v); P.push(part(cyl(.14, .18, .5, 10), 0x2f3336, { x: bx, y, z: bz }), part(cyl(.2, .2, .1, 10), 0x2f3336, { x: bx, y: y + .5, z: bz })) }
+    }
   }
+  quay(5, 49, [[2.5, -36.2], [16, -35.8], [30, -35.4], [51, -35]])
+  quay(58, 82, [[56, -33.9], [84, -34.1]])
   for (const v of [22, 40, 45]) { const [x, z] = xz(-32.6, v); P.push(part(cyl(.05, .05, 2.2, 6), 0xe8e4da, { x, y: 1.75, z }), part(cone(1.4, .8, 8), [0xc8402f, 0xf1e8d2, 0x2f6b4a][v % 3], { x, y: 3.7, z }), part(cyl(.5, .5, .08, 10), 0xf1e8d2, { x, y: 2.6, z })) }
   const spruce = (x, z, h) => { const y = yAt(x, z); P.push(part(cyl(.14, .2, h * .2, 6), 0x5b4a38, { x, y: y - .2, z }), part(cone(h * .26, h * .85, 7), rnd() < .5 ? 0x2f5b34 : 0x3a6b3c, { x, y: y + h * .15, z, ry: rnd() * 6 })) }
   // Näse cemetery: a stone wall round it, rows of stones, old spruces and birches
@@ -96,19 +106,18 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD
     for (let i = 0; i < 26; i++) { const [x, z] = hillAt(rnd() * 6.28, .42 + rnd() * .5), H = 5 + rnd() * 1.5; P.push(part(cyl(.13, .2, H * .5, 6), 0x7a5236, { x, y: y(x, z) - .2, z }), part(ball(H * .27, 1), [0x3f6b3a, 0x4c7a40, 0x6f9f45][i % 3], { x, y: y(x, z) + H * .66, z, sy: 1.1 })) }
     P.push(part(cyl(.07, .1, 6, 6), 0xf0f0ee, { x: hx, y: y(hx, hz), z: hz }), part(box(1.8, 1, .06), 0xffffff, { x: hx + .95, y: y(hx, hz) + 4.8, z: hz }), part(box(1.82, .22, .08), 0x1d4f9c, { x: hx + .95, y: y(hx, hz) + 5.18, z: hz }), part(box(.24, 1.02, .08), 0x1d4f9c, { x: hx + .7, y: y(hx, hz) + 4.8, z: hz }))
   }
-  // Kokonbacken: the slope down the hill's side, its lift and hut
+  // Kokonbacken: the lift up beside the slope to below Östbanan's station, the attendant's hut at its bottom
   {
     const a = KOKON[0], b = KOKON[1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L, S = (s, w) => [a[0] + (b[0] - a[0]) * s + nx * w, a[1] + (b[1] - a[1]) * s + nz * w]
-    for (let i = 0; i <= 6; i++) { const [x, z] = S(i / 6, 7.5), y = top(x, z); P.push(part(cyl(.1, .14, 3.6, 6), 0x5b666c, { x, y, z }), part(box(.14, .14, 2), 0x5b666c, { x, y: y + 3.5, z, ry: Math.atan2(nx, nz) })) }
-    const [hx, hz] = S(1.12, 5), hy = top(hx, hz); P.push(part(box(5, 3, 3.4), 0x8c2a20, { x: hx, y: hy - .5, z: hz, ry: .3 }), part(box(5.6, .3, 4.2), 0x2e3032, { x: hx, y: hy + 2.5, z: hz, ry: .3 }))
+    P.push(...skiLift(Array.from({ length: 6 }, (_, i) => { const [x, z] = S(1.12 - i * .175, 7.5); return [x, top(x, z), z] })))
   }
   // Kokonniemi's riding track: a sand oval, white rails, grass inside
   {
-    const c = [1645, 584], a = -.86, B = 12
+    const c = [TRACK.x, TRACK.z], a = TRACK.a, B = TRACK.half
     const pt = (s, r) => { const k = Math.floor(s * 4) % 4, f = s * 4 - Math.floor(s * 4), an = k === 1 ? Math.PI / 2 - f * Math.PI : -Math.PI / 2 - f * Math.PI, [u, v] = k === 0 ? [-B + 2 * B * f, r] : k === 2 ? [B - 2 * B * f, -r] : k === 1 ? [B + Math.cos(an) * r, Math.sin(an) * r] : [-B + Math.cos(an) * r, Math.sin(an) * r]; return [c[0] + u * Math.cos(a) + v * Math.sin(a), c[1] - u * Math.sin(a) + v * Math.cos(a)] }
     const ring = (r0, r1, col, up, n) => sheet((s, t) => pt(s, r0 + (r1 - r0) * t), 80, n, col, up)
-    ring(.01, 6.6, 0x86b356, .16, 7); ring(6.4, 10, 0xd2b98a, .2, 4)
-    for (const r of [6.3, 10.1]) for (let i = 0; i < 64; i++) { const [x, z] = pt(i / 64, r); P.push(part(box(.1, .9, .1), 0xf4f4f2, { x, y: top(x, z), z })) }
+    ring(.01, TRACK.inner + .1, 0x86b356, .16, 7); ring(TRACK.inner - .1, TRACK.outer - .1, 0xd2b98a, .2, 4)
+    for (const r of [TRACK.inner - .2, TRACK.outer]) for (let i = 0; i < 64; i++) { const [x, z] = pt(i / 64, r); P.push(part(box(.1, .9, .1), 0xf4f4f2, { x, y: top(x, z), z })) }
   }
   // the big stores' asphalt, right up to the roads beside it (and in under their edges), with a kerb but where it opens
   if (lotY) for (const L of [ASSA, KGUPI]) {
@@ -120,11 +129,23 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD
       for (let i = 2; i < Q.length; i++) { const [a, b, c] = [Q[0], Q[i - 1], Q[i]], up = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); for (const p of up > 0 ? [a, c, b] : [a, b, c]) put(p) }
     }
     const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.computeVertexNormals()
-    g.add(mesh(merge([part(m, 0x6d6e70)]), MAT.lot, { shadow: false }))
+    // (its bays' lines laid on it, a piece at a time: it rises and falls to the roads beside it)
+    const lines = bayLines(L.bays).flatMap(([x, z, w, d]) => { const long = Math.max(w, d), n = Math.ceil(long / .8), l = long / n; return Array.from({ length: n }, (_, i) => {
+      const o = (i + .5) * l - long / 2, at = e => { const [X, Z] = lotXZ(L, x + (w > d ? o + e : 0), z + (w > d ? 0 : o + e)); return [X, lotY(X, Z), Z] }, [p, q] = [at(-l / 2), at(l / 2)]
+      return p[1] == null || q[1] == null ? null : part(box(l + .02, .02, .1), 0xe8e6de, { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2 - .05, z: (p[2] + q[2]) / 2, ry: -Math.atan2(q[2] - p[2], q[0] - p[0]), rz: 0 })
+    }).filter(Boolean) })
+    g.add(mesh(merge([part(m, 0x6d6e70), ...lines]), MAT.lot, { shadow: false }))
     const G = L.gates.map(q => lotXZ(L, ...q)), kerb = (x, z, ry, l, y0) => { if (G.some((q, i) => Math.hypot(q[0] - x, q[1] - z) < (L === KGUPI && i ? 7 : 4.6))) return; const y = y0 ?? lotY(x, z) ?? yAt(x, z) + .25; P.push(part(box(l, .5, .28), 0xb9b6ad, { x, y: y - .32, z, ry })) }
     const inside = (x, z) => lotY(x, z) != null
-    // (along the polygon's own open sides)
-    L.poly.forEach((a, i) => { const b = L.poly[(i + 1) % L.poly.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .8); for (let k = 0; k < n; k++) { const [x, z] = lotXZ(L, a[0] + (b[0] - a[0]) * (k + .5) / n, a[1] + (b[1] - a[1]) * (k + .5) / n), [x2, z2] = lotXZ(L, b[0], b[1]), [x1, z1] = lotXZ(L, a[0], a[1]); const [cx, cz] = lotXZ(L, (a[0] + (b[0] - a[0]) * (k + .5) / n) * .97, (a[1] + (b[1] - a[1]) * (k + .5) / n) * .97); if (roadD(x, z) > 1.3) kerb(x, z, -Math.atan2(z2 - z1, x2 - x1), .84, lotY(cx, cz)) } })
+    // (along the polygon's own open sides, right up to the roads' edges, its foot down into the ground)
+    L.poly.forEach((a, i) => {
+      const b = L.poly[(i + 1) % L.poly.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(l / .4), [x1, z1] = lotXZ(L, ...a), [x2, z2] = lotXZ(L, ...b), ry = -Math.atan2(z2 - z1, x2 - x1)
+      for (let k = 0; k < n; k++) {
+        const u = a[0] + (b[0] - a[0]) * (k + .5) / n, v = a[1] + (b[1] - a[1]) * (k + .5) / n, [x, z] = lotXZ(L, u, v)
+        if (roadD(x, z) <= .05) continue
+        const y = lotY(...lotXZ(L, u * .97, v * .97)) ?? yAt(x, z) + .25; P.push(part(box(l / n + .03, 1.9, .28), 0xb9b6ad, { x, y: y - 1.72, z, ry }))
+      }
+    })
     // (and along the roads)
     for (const s of Object.values(N.segs)) if (s.type === 'vag') for (let i = 1; i < s.pts.length; i++) {
       const [ax, az] = s.pts[i - 1], [bx, bz] = s.pts[i], l = Math.hypot(bx - ax, bz - az)

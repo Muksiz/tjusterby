@@ -1,4 +1,4 @@
-// What the insides of the player's two cars are built with (cockpit.js: the BMW's, supracabin.js: the Supra's): the colours,
+// What the insides of the player's cars are built with (cockpit.js: the BMW's, supracabin.js: the Supra's, avantcabin.js: the Avant's): the colours,
 // blocks, rounded pads, stitching and mirrors, and their shading, baked into the vertices so that nothing is lit at run
 // time. In the car's model space: +X forward, +Z the passenger's side.
 import * as THREE from 'three/webgpu'

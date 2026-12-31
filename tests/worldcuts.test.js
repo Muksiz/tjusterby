@@ -2,12 +2,11 @@
 // plot and the ones in Hammars made streets of their own, which the map hides and closes, with cones at their ways in.
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { cutOut, cutEnds, sinks } from '../src/world/cuts.js'
+import { cutOut, cutEnds, cutHammars, inHammars, HAMMARS, HAMMARS_AT, HAMMARS_R } from '../src/world/cuts.js'
 import { onPlot } from '../src/world/airport.js'
 import { useGamePlaces } from '../src/world/game.js'
-import { MAPS, fromOld } from '../src/world/scale.js'
+import { MAPS } from '../src/world/scale.js'
 import { streets } from '../src/world/roadgraph.js'
-import { HAMMARS } from '../src/world/flood.js'
 import { SITES, DC_SPOTS, TJ, OLD_AT } from '../src/world/land.js'
 import { AIR, KREPPELBY } from '../src/world/data.js'
 
@@ -44,6 +43,8 @@ describe('cutting a piece out of a street', () => {
     expect(ends[0]).toMatchObject({ x: 50, z: 0, dx: 1, dz: 0 })
     expect(ends[1]).toMatchObject({ x: 100, z: 0, dx: -1, dz: 0 })
     expect(ends[0].w).toBeGreaterThan(3)
+    // (which end of which piece, for the line across it where the asphalt left there ends)
+    expect(ends.map(e => [e.seg, e.end, e.bare])).toEqual([['s2', 0, false], ['s2', 1, false]])
   })
   test('a dead end has no way in to close', () => {
     const N = net(), c = cutOut(N, s => s.id === 's4', 'test')
@@ -57,12 +58,14 @@ describe('cutting a piece out of a street', () => {
 })
 
 describe('what goes under in Hammars', () => {
-  test('a segment well inside the flood goes, one on its edge stays', () => {
-    const take = sinks([0, 0], 100)
-    expect(take({ pts: [[0, 0], [10, 0], [20, 0]] })).toBe(true)
-    expect(take({ pts: [[30, 0], [50, 0], [70, 0], [90, 0], [110, 0]] })).toBe(true)
-    expect(take({ pts: [[55, 0], [70, 0], [90, 0], [110, 0], [130, 0]] })).toBe(false)
-    expect(take({ pts: [[200, 0], [300, 0]] })).toBe(false)
+  test('inside the line drawn round it is above nought, further in the more, and below nought outside', () => {
+    const P = [[0, 0], [100, 0], [100, 60], [0, 60]]
+    expect(inHammars(50, 30, P)).toBeCloseTo(30)
+    expect(inHammars(5, 30, P)).toBeCloseTo(5)
+    expect(inHammars(-7, 30, P)).toBeCloseTo(-7)
+    expect(inHammars(...HAMMARS_AT)).toBeGreaterThan(5)
+    // (all of it within its reach)
+    for (const p of HAMMARS) expect(Math.hypot(p[0] - HAMMARS_AT[0], p[1] - HAMMARS_AT[1])).toBeLessThan(HAMMARS_R + 8)
   })
 })
 
@@ -89,12 +92,18 @@ describe('on the map', () => {
     const ids = new Set(streets(N).filter(s => c.names.includes(s.name)).flatMap(s => s.segs))
     expect([...ids].sort()).toEqual([...c.ids].sort())
   })
-  test("Hammars' own roads go under, not the roads through the country round it", () => {
-    const o = (x, z) => fromOld(S, x, z), at = o(...HAMMARS), k = Math.hypot(o(100, 0)[0] - o(0, 0)[0], o(100, 0)[1] - o(0, 0)[1]) / 100
-    const N = read(), c = cutOut(N, sinks(at, 58 * k), 'under vattnet')
+  test("Hammars' own roads go under, cut where they cross the line, not the roads through the country round it", () => {
+    const N = read(), c = cutHammars(N)
     expect(c.ids.length).toBeGreaterThan(0)
     expect(c.names.some(n => n.startsWith('Hammarsvägen'))).toBe(true)
     expect(c.names.some(n => n.startsWith('Tolkisvägen'))).toBe(false)
-    expect(cutEnds(N, c.ids).length).toBeGreaterThan(0)
+    const cut = new Set(c.ids), on = (id, f) => N.segs[id].pts.every(p => f(inHammars(p[0], p[1])))
+    for (const id of c.ids) expect(on(id, d => d > -6)).toBe(true)
+    // (what stays reaches no further in than a stump at the line)
+    for (const id of Object.keys(N.segs)) if (!cut.has(id)) expect(on(id, d => d < 6)).toBe(true)
+    const ends = cutEnds(N, c.ids)
+    expect(ends.length).toBeGreaterThan(0)
+    // (each street ends on ground that stays as it is, before the line)
+    for (const e of ends) expect(inHammars(e.x, e.z)).toBeLessThan(-1)
   })
 })

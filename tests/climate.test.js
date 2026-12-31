@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test'
-import { LEVELS, PINNED, RUNNING, climateOf, freshClock, stepClock } from '../src/climate.js'
+import { HOLDS, LEVELS, PINNED, RUNNING, climateOf, freshClock, heldOf, stepClock, worldClimate } from '../src/climate.js'
 import { CYCLE, DAY_T, MORNING_T, NIGHT_T, SEASONS, SEASON_DAYS, TIME_MODES } from '../src/world/daytime.js'
 import { daylight } from '../src/world/sky.js'
 import { WEATHER_MODES, createWeather } from '../src/world/weather.js'
@@ -30,7 +30,22 @@ describe('the climate', () => {
     expect(seasons).toEqual(['summer', 'autumn', 'winter', 'spring']); expect(hours.size).toBe(10); expect(climateOf('ute', null, clock)).toMatchObject({ season: 'summer', weather: 'auto' })
     for (const id of Object.keys(LEVELS)) expect(climateOf(id, null, clock)).toEqual(climateOf(id))
   })
+  test('developer mode holds the hour, the season and the weather at home and on the map, each by itself, and lets them go again', () => {
+    const none = heldOf(null), snow = heldOf({ hold: { season: 'winter', weather: 'snow' } })
+    for (const id of ['home', 'ute', ...Object.keys(LEVELS)]) for (const clock of [null, freshClock()]) expect(climateOf(id, null, clock, none)).toEqual(climateOf(id, null, clock))
+    expect(climateOf('home', null, null, snow)).toEqual({ ...climateOf('home'), season: 'winter', weather: 'snow' })
+    expect(climateOf('emsalo', null, null, snow)).toEqual(climateOf('emsalo'))
+    // (the hour held stands still while the year goes on, and the other way about)
+    const night = freshClock(), winter = freshClock()
+    stepClock(night, 60, heldOf({ hold: { time: 'night' } })); expect(night).toEqual({ tod: NIGHT_T, year: 60 })
+    stepClock(winter, 60, snow); expect(winter.year).toBe(0); expect(winter.tod).toBeGreaterThan(MORNING_T)
+    expect(worldClimate(null, none)).toEqual({ ...PINNED }); expect(worldClimate(winter, snow)).toEqual({ time: 'cycle', season: 'winter', weather: 'snow', clock: winter })
+    expect(worldClimate(freshClock(), heldOf({ hold: { time: 'evening' } })).clock.tod).toBe(climateOf('ute', null, null, heldOf({ hold: { time: 'evening' } })).tod)
+    // (an unknown word, or one of another row's, holds nothing)
+    expect(heldOf({ hold: { time: 'winter', season: '', weather: 7 } })).toEqual(none)
+  })
   test('every word in it is one the world knows', () => {
+    for (const [k, all] of [['time', TIME_MODES], ['season', SEASONS], ['weather', WEATHER_MODES]]) for (const w of HOLDS[k]) expect(all).toContain(w)
     for (const c of [PINNED, RUNNING, ...Object.values(LEVELS)]) {
       if (c.time) expect(TIME_MODES).toContain(c.time)
       if (c.season) expect(SEASONS).toContain(c.season)

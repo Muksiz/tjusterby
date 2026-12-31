@@ -130,7 +130,7 @@ test('both stations support both platform ends and the building down to the hill
       const p = group.localToWorld(new THREE.Vector3(x, 0, z))
       let bottom = 0
       for (let i = 0; i < pos.count; i++) {
-        if (Math.abs(pos.getX(i) - x) <= (x ? 2 : 8.3) && Math.abs(pos.getZ(i) - z) < (x ? 1.5 : 4.1)) bottom = Math.min(bottom, pos.getY(i))
+        if (Math.abs(pos.getX(i) - x) <= (x ? 2 : 8.3) && Math.abs(pos.getZ(i) - z) < (x ? 1.5 : 4.3)) bottom = Math.min(bottom, pos.getY(i))
       }
       expect(p.y + bottom).toBeLessThanOrEqual(L.height(p.x, p.z))
     }

@@ -9,13 +9,15 @@ import { CITY, LOTS } from '../../world/citydraft.js'
 import { MODELS } from './sights.js'
 import { BAY } from './citymodels.js'
 import { crane as harbourCrane } from '../lovisa/harbourCrane.js'
+import { ROCKS, stenkrossTo } from '../machines/stenkross.js'
 import { ship } from '../lovisa/ship.js'
 import { frameParts, columnParts, pipeParts, rackParts, railing, flareStack } from './refinery.js'
-import { excavatorStatic } from '../vehicles/excavator.js'
+import { heapGeo } from '../nature/heap.js'
+import { digPose, excavatorStatic } from '../vehicles/excavator.js'
 
 const ASPHALT = 0x6d6e70, CONCRETE = 0xaeaca4, GRAVEL = 0x9b968a, DARKGRAVEL = 0x77746e, GRASS = 0x7a9f55, LINE = 0xe8e6de, DARK = 0x2f3336, STEEL = 0x7d8488
-const TEAL = 0x1f7f86, PLATE = 0xc6cdd0, PLATE2 = 0xdfe3e2, BLUE = 0x8fa6b2, YELLOW = 0xf2b630
-const DIGGER = 1.1
+const TEAL = 0x1f7f86, PLATE = 0xc6cdd0, PLATE2 = 0xdfe3e2, BLUE = 0x8fa6b2
+const DIGGER = .8
 
 // ---------- parts ----------
 // a yard's own list of parts: solid (smooth), rough (flat-shaded stone), glass, lamp, and what stands apart (signs, machines)
@@ -63,19 +65,8 @@ function hall(K, x, z, w, d, h, { wall = PLATE, band = TEAL, doors = 's', window
   for (const s of doors) { const L = side[s][2], n = Math.max(1, Math.floor(L / 3.6)); for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) * Math.min(3.6, L / n); on(s, u, 0, .05, 2.3, 2.7, 0x565d61); on(s, u, .05, .09, 2, 2.5, 0xe4e2da) } }
   for (const s of windows) { const L = side[s][2]; for (let y = 1; y < h - 1; y += 2) { on(s, 0, y - .1, .03, L - .8, 1.2, DARK); on(s, 0, y, .07, L - 1, 1, 0, glass) } }
 }
-// a heap of loose stuff, r round and h high, its sides hollowed a little and uneven, its foot below the ground
-function heap(K, x, z, r, h, color, { y = 0, seed = 1, long = 1, turn = 0, n = 18, sink = .6 } = {}) {
-  const R = rng(seed * 97 + 5), rings = 6, pos = [], idx = [], at = (i, k) => i === 0 ? 0 : 1 + (i - 1) * n + (k % n)
-  const wob = Array.from({ length: n }, () => R.range(.86, 1.1))
-  pos.push(R.range(-.06, .06) * r, h, R.range(-.06, .06) * r)
-  for (let i = 1; i <= rings; i++) for (let k = 0; k < n; k++) {
-    const t = i / rings, a = (k + (i % 2) * .5) / n * Math.PI * 2, q = r * t * (1 + (wob[k] - 1) * t) * R.range(.97, 1.03)
-    pos.push(Math.cos(a) * q * long, i === rings ? -sink : h * (1 - t) ** 1.12 * R.range(.92, 1.06), Math.sin(a) * q)
-  }
-  for (let k = 0; k < n; k++) { idx.push(0, at(1, k + 1), at(1, k)); for (let i = 1; i < rings; i++) { const a = at(i, k), b = at(i, k + 1), c = at(i + 1, k), d = at(i + 1, k + 1); if (i % 2) idx.push(a, b, c, b, d, c); else idx.push(a, d, c, a, b, d) } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
-  K.rough.push(part(g, color, { x, y, z, ry: turn }))
-}
+// a heap of loose stuff (nature/heap.js)
+function heap(K, x, z, r, h, color, { y = 0, turn = 0, ...shape } = {}) { K.rough.push(part(heapGeo(r, h, shape), color, { x, y, z, ry: turn })) }
 // stones or slabs lying on a heap and round its foot
 function lumps(K, x, z, r, h, colors, { y = 0, n = 26, size = .7, slab = false, seed = 3, out = 1.12, long = 1, turn = 0 } = {}) {
   const R = rng(seed * 131 + 7), c = Math.cos(turn), s = Math.sin(turn)
@@ -85,22 +76,20 @@ function lumps(K, x, z, r, h, colors, { y = 0, n = 26, size = .7, slab = false, 
     K.rough.push(part(g, R.pick(colors), { x: x + u * c + v * s, y: y + Math.max(0, h * Math.max(0, 1 - t) ** 1.12) + (slab ? -.05 : .1), z: z - u * s + v * c, rx: R.range(-.6, .6), ry: R.range(0, 6), rz: R.range(-.6, .6), sy: slab ? 1 : R.range(.7, 1) }))
   }
 }
-// a crusher on its tracks at (x, z), turned a: the hopper, the jaw, the engine, and a conveyor out to drop over a heap
-function crusher(K, x, z, a, { y = 0, color = YELLOW, reach = 7.5, rise = 4.6 } = {}) {
-  const c = Math.cos(a), s = Math.sin(a), at = (u, v) => ({ x: x + u * c + v * s, z: z - u * s + v * c, ry: a })
-  const put = (color, u, h, v, w, H, d, o = {}) => K.add(box(w, H, d), color, { ...at(u, v), y: y + h, ...o })
-  for (const v of [-1, 1]) { put(DARK, 0, 0, v, 5, .9, .6); put(0x55595c, 0, .15, v * 1.02, 4.4, .55, .62) }
-  put(color, 0, .9, 0, 5.4, .9, 1.7); put(color, .3, 1.8, 0, 1.7, 1.6, 1.8); put(0x4c5256, 1.8, 1.8, 0, 1.5, 1.1, 1.6); put(0x33383b, 2.1, 2.9, .4, .2, .8, .2)
-  // (the hopper: four sloping sides)
-  for (const v of [-1, 1]) K.add(box(2.6, 1.3, .14), color, { ...at(-1.8, v * 1.25), y: y + 2, rx: 0 })
-  for (const u of [-3.05, -.55]) K.add(box(.14, 1.3, 2.5), color, { ...at(u, 0), y: y + 2 })
-  // the conveyor
-  const L = Math.hypot(reach, rise), t = Math.atan2(rise, reach), belt = (w, h, up, color) => K.add(new THREE.BoxGeometry(L, h, w).rotateZ(t).translate(reach / 2, rise / 2 + up, 0).rotateY(a), color, { x: x + 2.4 * c, y: y + 1, z: z - 2.4 * s })
-  belt(.9, .22, 0, 0x5d6468); belt(.7, .08, .16, 0x26292b)
-  for (const k of [.45, .8]) { const u = 2.4 + reach * k; for (const v of [-.4, .4]) K.add(box(.12, 1 + rise * k, .12), 0x5d6468, { ...at(u, v), y }) }
+// a crusher at (x, z), turned a, its belt out over a heap `reach` from its front
+const CRUSHER = .8
+function crusher(K, x, z, a, { y = 0, color, stones, reach = 7.5 } = {}) {
+  const L = 2.4 + reach, hx = x + L * Math.cos(a), hz = z - L * Math.sin(a), o = stenkrossTo(hx, hz, a, CRUSHER, color, stones)
+  o.position.y = y; K.own.add(o)
+  // (what it has crushed since the heap was last fetched)
+  K.add(cone(2.3, 1.7, 9), color ? 0x46474a : 0xa3a19a, { x: hx, y: y - .05, z: hz, ry: a })
 }
-// a digger, still, at (x, z) turned a
-function digger(K, x, z, a, y = PAVED, pose = [-.4, .35, .3]) { const e = excavatorStatic(...pose); e.position.set(x, y, z); e.rotation.y = a; e.scale.setScalar(DIGGER); K.own.add(e) }
+// a digger, still, with its bucket in the heap [its x, z, r, h, as heap() has them], standing `off` from the heap's foot on the side
+// that lies at angle a from its middle
+function digger(K, [hx, hz, r, h], a, y = PAVED, off = 3.2) {
+  const D = r + off, x = hx + Math.cos(a) * D, z = hz - Math.sin(a) * D, e = excavatorStatic(...digPose({ D: D + .17 * DIGGER, r, h }, DIGGER).pose)
+  a += Math.PI; e.position.set(x, y, z); e.rotation.y = a; e.scale.setScalar(DIGGER); K.own.add(e)
+}
 // a site hut with a window and a door
 function hut(K, x, z, a, color, y = PAVED) {
   const c = Math.cos(a), s = Math.sin(a), at = (u, v) => ({ x: x + u * c + v * s, z: z - u * s + v * c, ry: a })
@@ -110,7 +99,7 @@ function hut(K, x, z, a, color, y = PAVED) {
 function sign(K, text, x, z, a, w, bg, y = PAVED) {
   const s = signMesh(text, w, w / 6, { w: 768, h: 128, bg, fg: '#fff', font: '800 76px Rubik, sans-serif', double: true })
   s.position.set(x, y + 2.1, z); s.rotation.y = a; K.own.add(s)
-  for (const u of [-w * .4, w * .4]) K.b(0x5b666c, x + u * Math.cos(a) - .12 * Math.sin(a), y, z - u * Math.sin(a) - .12 * Math.cos(a), .16, 2.1 + w / 12, .1, { ry: a })
+  for (const u of [-w * .4, w * .4]) K.b(0x5b666c, x + u * Math.cos(a) - .12 * Math.sin(a), y - .5, z - u * Math.sin(a) - .12 * Math.cos(a), .16, 2.6 + w / 12, .1, { ry: a })
 }
 // a wire fence along the yard's edge, open at its way in: posts and three wires
 // (skip: the edges, by number, that have none)
@@ -192,14 +181,14 @@ function norrsken() {
 }
 
 // ---------- stone, sand and gravel ----------
-const ROCK = 0x8d8b88, ROCKS = [0x9a9794, 0x7f7d7a, 0xa39c93, 0x8b7f78], SAND = 0xcdb286, SANDY = 0xbfa06f, STONE = 0xa5a39e, FINE = 0x77787a
+const ROCK = 0x8d8b88, SAND = 0xcdb286, SANDY = 0xbfa06f, STONE = 0xa5a39e, FINE = 0x77787a
 function krossus() {
   const K = yardKit('krossus'), Y = PAVED
   K.patch(K.y.poly, GRAVEL, Y, 4)
   heap(K, 14, -17, 7.6, 6.4, ROCK, { seed: 2 }); lumps(K, 14, -17, 7.6, 6.4, ROCKS, { n: 60, size: 1.3, seed: 2 })
   heap(K, -20, -13, 6, 5, STONE, { seed: 3 }); heap(K, -4, -26.5, 5, 3.6, SAND, { seed: 4, long: 1.35 })
-  crusher(K, 13, -5.6, Math.PI * .93, { y: Y, reach: 5.4, rise: 4 })
-  digger(K, 18.6, -9.6, 2.2)
+  crusher(K, 13, -5.6, Math.PI * .93, { y: Y, reach: 5.4 })
+  digger(K, [14, -17, 7.6, 6.4], -.7, PAVED, 2.4)
   hut(K, -16.4, 3.4, .1, 0xd8cfb8)
   sign(K, 'KROSSUS', -9.6, 7.4, .3, 6, '#2b3a55')
   return K.done()
@@ -223,8 +212,8 @@ function asfalt() {
   heap(K, 10, -4, 9.4, 7, 0x3d3e40, { seed: 11 }); lumps(K, 10, -4, 9.4, 7, SLABS, { n: 110, size: 1.35, slab: true, seed: 11 })
   heap(K, 10, -27, 9.6, 7.4, 0x46474a, { seed: 12, long: 1.1 }); heap(K, -9, -20.6, 5.6, 4.6, 0x333436, { seed: 13 }); heap(K, -30, 7, 5, 4, STONE, { seed: 14 })
   heap(K, -14, 11.6, 6, 4.4, 0x4a4b4d, { seed: 15 }); lumps(K, -14, 11.6, 6, 4.4, SLABS, { n: 46, size: 1.1, slab: true, seed: 15 })
-  crusher(K, -3, -8.2, Math.PI * .72, { y: Y, color: 0xd8632b, reach: 6.4, rise: 4.4 })
-  digger(K, -3.4, 2.4, .5)
+  crusher(K, -3, -8.2, Math.PI * .72, { y: Y, color: 0xd8632b, stones: SLABS, reach: 6.4 })
+  digger(K, [10, -4, 9.4, 7], Math.PI + .45)
   hut(K, 20, 40, -.17 - Math.PI / 2, 0xe4ded0)
   sign(K, 'ASFALTRETUR', 2.4, 42.4, -.2, 6.6, '#2f3336')
   return K.done()
@@ -240,13 +229,15 @@ function langmalm() {
   const big = (x, z, r, h, seed) => lumps(K, x, z, r, h, ROCKS, { y: H(x, z, r, h, ROCK, { seed }), n: 70, size: 1.6, seed, out: 1.08 })
   big(21, -3, 9, 7, 21); big(-6, 16, 7.4, 5.6, 22)
   H(3, 6, 8, 6.4, SAND, { seed: 23, long: 1.2 }); H(-13, -14, 7, 5.4, SANDY, { seed: 24 }); H(-1, -14, 6.2, 5, STONE, { seed: 25 }); H(9, 21, 6.6, 5.2, SAND, { seed: 26 }); H(24, 15, 5.6, 4.4, FINE, { seed: 27 })
-  crusher(K, -11, -2, -.3, { y: yAt(-11, -2, 3), reach: 6.6, rise: 4.8 }); digger(K, 11.6, -9.4, 2.4, yAt(11.6, -9.4, 2))
+  crusher(K, -11, -2, -.3, { y: yAt(-11, -2, 3), reach: 6.6 }); digger(K, [21, -3, 9, 7], Math.PI - .6, yAt(11.6, -9.4, 2))
   hut(K, -17, 8, 1.2, 0xd8cfb8, yAt(-17, 8, 3))
   return K.done()
 }
 
 // ---------- Tolkis: the harbour, the stone yard, the switchyard; Dansholmen ----------
 const mast = (K, x, z, h = 7) => { K.add(cyl(.08, .13, h, 6), 0x5b666c, { x, y: PAVED, z }); K.b(0xf4f4f2, x, PAVED + h, z, 1.3, .16, .4) }
+// how big Valkom's cranes are at the quay
+const QUAY_CRANE = .6
 function hamn() {
   const K = yardKit('hamn'), { b, add } = K, Y = PAVED, P = K.y.poly, R = rng(77)
   K.patch(P, ASPHALT, Y, 6)
@@ -254,9 +245,9 @@ function hamn() {
   for (let i = 10; i < 16; i++) { const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % P.length], L = Math.hypot(x1 - x0, z1 - z0), ry = -Math.atan2(z1 - z0, x1 - x0), at = t => [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t], [mx, mz] = at(.5)
     b(CONCRETE, mx, Y - 6, mz, L + .6, 6.12, .9, { ry }); b(0x6d5438, mx, Y + .1, mz, L + .4, .28, .34, { ry })
     if (i > 11 && i < 15) for (let t = 1.6; t < L; t += 3.4) { const [px, pz] = at(t / L), nx = (z1 - z0) / L, nz = -(x1 - x0) / L; if (Math.round(t / 3.4) % 2) add(cyl(.2, .26, .6, 8), DARK, { x: px - nx * .7, y: Y, z: pz - nz * .7 }); add(new THREE.TorusGeometry(.42, .17, 6, 10), 0x1d1f21, { x: px + nx * .52, y: Y - .7, z: pz + nz * .52, ry }) } }
-  for (const u of [-28.1, -23.7]) b(0x55595c, u, Y, 20, .16, .09, 38)
+  for (const u of [-2.2, 2.2]) b(0x55595c, -25.9 + u * QUAY_CRANE, Y, 20, .16, .09, 38)
   // (Valkom's cranes on their rails, their booms out over a ship as the one there, afloat: its line .9 up is the water's)
-  for (const [v, c, t] of [[7, 0x2f6fb3, .96], [25, 0xe4b45c, 1.05]]) { const o = harbourCrane(c); o.position.set(-25.9, Y, v); o.rotation.y = 0; o.userData.jib.rotation.y = Math.PI * t; K.own.add(o) }
+  for (const [v, c, t] of [[7, 0x2f6fb3, .96], [25, 0xe4b45c, 1.05]]) { const o = harbourCrane(c); o.position.set(-25.9, Y, v); o.rotation.y = 0; o.userData.jib.rotation.y = Math.PI * t; o.scale.setScalar(QUAY_CRANE); K.own.add(o) }
   { const o = ship(), { x0, x1, z0, z1 } = yardBox(K.y); o.position.set(-34.9, .9 - (groundY?.(...yardAt(K.y, (x0 + x1) / 2, (z0 + z1) / 2)) ?? 1), 13); o.rotation.y = Math.PI / 2; K.own.add(o) }
   // the sheds and halls where the real ones stand
   const H = (x, z, w, d, h, o) => hall(K, x, z, w, d, h, { band: null, vents: false, ...o })
@@ -274,7 +265,8 @@ function hamn() {
   for (let r = 0; r < 4; r++) for (let i = 0; i < 6 - r; i++) add(cyl(.38, .38, 6.4, 8), i % 3 ? 0x8a6a48 : 0x9c7a54, { x: -18.6 + i * .78 + r * .39, y: Y + .4 + r * .68, z: 44.4, rx: -Math.PI / 2 })
   for (const [u, v, n] of [[-6.6, 21, 2], [-6.6, 17.6, 1], [31.6, 8.8, 1]]) for (let y = 0; y < n; y++) { const col = R.pick([0x2f63a6, 0xb5532d, 0x4d7a4a, 0x8c8f92]); if (u < 20) { b(col, u, Y + y * 2.5, v, 2.3, 2.4, 2.9); b(0xffffff & (col - 0x0a0a0a), u, Y + y * 2.5 + .1, v + 1.47, 2, 2.2, .05) } }
   for (const [x, z] of [[-22, 1], [-21.6, 38.6], [-6.4, -2.6], [12, 9.6], [30, 9.4]]) mast(K, x, z, 8)
-  sign(K, 'TOLKIS HAMN', 37, 1.8, Math.PI / 2, 7, '#27435c')
+  // (out on the grass beside the way in, square to Tolkisvägen)
+  sign(K, 'TOLKIS HAMN', 43.2, -1.7, Math.PI / 2 - K.y.a, 7, '#27435c')
   fence(K, P, [42, 6.2], 4.6, [10, 11, 12, 13, 14, 15, 5, 6])
   return K.done()
 }
@@ -283,7 +275,7 @@ function kiviaines() {
   K.patch(K.y.poly, GRAVEL, PAVED, 4)
   hall(K, 14, -4, 6.2, 10, 5.4, { wall: 0x8fa3ad, band: null, pitched: false, doors: 'w' })
   heap(K, -20.4, 3, 7, 6, ROCK, { seed: 41 }); lumps(K, -20.4, 3, 7, 6, ROCKS, { n: 56, size: 1.3, seed: 41 }); heap(K, -11, -4.4, 4.4, 3.8, STONE, { seed: 42 }); heap(K, -4.6, 6, 3.6, 3, SAND, { seed: 43 }); heap(K, 5.4, 5.4, 3.2, 2.6, FINE, { seed: 44 })
-  crusher(K, 1.4, -5.6, Math.PI, { y: PAVED, reach: 5.6, rise: 4 }); digger(K, -10.4, 4.6, 2.8)
+  crusher(K, 1.4, -5.6, Math.PI, { y: PAVED, reach: 5.6 }); digger(K, [-20.4, 3, 7, 6], -.16)
   hut(K, 22.4, 3.6, Math.PI / 2 + .1, 0xd8cfb8); sign(K, 'KROSSUS', 27.4, -6.4, Math.PI / 2, 5, '#2b3a55')
   return K.done()
 }
