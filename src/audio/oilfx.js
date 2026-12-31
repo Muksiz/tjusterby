@@ -807,6 +807,19 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, pinkBuf, brownBuf, 
       noise({ t: t + .06, a: .12, d: .42, vol: .015, f: rand(850, 1450), q: 1.8, out })
     },
 
+    // something set down far off, a truck backing, a hatch: work going on
+    distantClank(pan = 0, vol = .5) {
+      const t = now(), out = route(pan, .7, vol)
+      if (random() < .35) { for (let i = 0; i < 6; i++) tone(1120, { type: W.warm, t: t + i * .64, a: .012, d: .26, vol: .02, out }); return }
+      const f = rand(210, 390)
+      for (const [k, v] of [[1, .07], [2.32, .04], [4.05, .018]]) tone(f * k, { type: W.warm, t, a: .003, d: .85 / k + .1, vol: v, out })
+      noise({ buf: brownBuf, t, type: 'lowpass', f: 800, d: .14, vol: .2, out })
+    },
+    // a valve letting off a little steam
+    distantPuff(pan = 0, vol = .5) {
+      noise({ t: now(), f: 1900, to: 1200, q: .6, a: .3, d: rand(.9, 2.6), vol: .1, out: route(pan, .5, vol) })
+    },
+
     distantGull(pan = 0, vol = .5) {
       const t = now(), out = route(pan, .38, vol), lp = filterNode('lowpass', 2200, .7, out)
       const base = rand(1220, 1500)

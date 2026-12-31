@@ -5,10 +5,14 @@
 // way. So moving the camera crossfades the soundscape. Three volumes (master, effects, ambience) come from
 // the settings. Nothing plays until the player has clicked or pressed a key (browsers require that), and
 // nothing at all while master volume is zero.
-let ctx = null, master = null, sfxBus = null, ambBus = null, ambDuck = null, radioBus = null, noiseBuf = null, brownBuf = null
+import { createTrafficSound } from './trafficsound.js'
+
+let ctx = null, master = null, sfxBus = null, ambBus = null, ambDuck = null, ambShut = null, radioBus = null, noiseBuf = null, brownBuf = null
 let engineBus = null, levelBus = null, paused = false
 const vol = { master: 1, sfx: 1, amb: 1, radio: .7 }
 const MASTER = .55
+// the ambience's top note out in the open, and inside a car with its windows up
+const OPEN = 20000, SHUT = 900
 // sliders are linear, ears are not
 const curve = v => v * v
 const now = () => ctx.currentTime
@@ -27,7 +31,10 @@ function init() {
   sfxBus = ctx.createGain(); sfxBus.gain.value = curve(vol.sfx); sfxBus.connect(master)
   // the ambience goes down a little while the radio plays (duckAmb)
   ambDuck = ctx.createGain(); ambDuck.connect(master)
-  ambBus = ctx.createGain(); ambBus.gain.value = curve(vol.amb); ambBus.connect(ambDuck)
+  ambBus = ctx.createGain(); ambBus.gain.value = curve(vol.amb); 
+  // (and through the car's body when one sits in it: cabin)
+  ambShut = ctx.createBiquadFilter(); ambShut.type = 'lowpass'; ambShut.frequency.value = OPEN; ambShut.Q.value = .3
+  ambBus.connect(ambShut).connect(ambDuck)
   radioBus = ctx.createGain(); radioBus.gain.value = curve(vol.radio); radioBus.connect(master)
   // white noise, and brown noise (white, integrated) for the deep rumbles; long enough not to be heard looping
   const n = ctx.sampleRate * 7
@@ -284,8 +291,46 @@ function buildBeds() {
       wobble(lp.frequency, .045, 300); wobble(k.gain, .06, .4)
       loop(noiseBuf).connect(lp).connect(k).connect(g)
     }),
+    // the air down on the ground: a breeze in the grass that comes and goes
+    breeze: bed(g => {
+      const bp = filter('bandpass', 520, .35), k = gain(.55)
+      wobble(bp.frequency, .037, 180); wobble(k.gain, .053, .3); wobble(k.gain, .021, .2)
+      loop(noiseBuf).connect(bp).connect(k).connect(g)
+    }),
+    // the meadows on a summer's day: insects by the thousand, thin and high, and grass
+    meadow: bed(g => {
+      const hum = filter('bandpass', 5200, 2.2), k = gain(.3), grass = filter('bandpass', 1900, .5)
+      wobble(k.gain, .09, .16); wobble(k.gain, 7.3, .05)
+      loop(noiseBuf).connect(hum).connect(k).connect(g); loop(noiseBuf).connect(grass).connect(gain(.22)).connect(g)
+    }),
+    // a town: the hum of traffic and fans streets away
+    town: bed(g => {
+      const k = gain(.7); wobble(k.gain, .041, .18)
+      loop(brownBuf).connect(filter('lowpass', 330)).connect(k).connect(g)
+      const far = filter('bandpass', 620, .5); wobble(far.frequency, .06, 160)
+      loop(noiseBuf).connect(far).connect(gain(.09)).connect(g)
+    }),
+    // the refinery's units: pumps, fans and what runs in the pipes, over a flare's roar
+    plant: bed(g => {
+      const throb = gain(.7); wobble(throb.gain, 11.5, .12); wobble(throb.gain, .13, .12)
+      loop(brownBuf).connect(filter('lowpass', 260)).connect(throb).connect(g)
+      const flow = filter('bandpass', 1050, .5); wobble(flow.frequency, .08, 260)
+      loop(noiseBuf).connect(flow).connect(gain(.16)).connect(g)
+      const hum = filter('lowpass', 240), a = ctx.createOscillator(); a.type = 'triangle'; a.frequency.value = 99; a.start(); a.connect(hum).connect(gain(.07)).connect(g)
+    }),
+    // a yard at work: a loader somewhere, its engine up and down
+    works: bed(g => {
+      const lp = filter('lowpass', 190), k = gain(.4), a = ctx.createOscillator()
+      a.type = 'sawtooth'; a.frequency.value = 41; wobble(a.frequency, .11, 7); wobble(k.gain, .11, .16); a.start(); a.connect(lp).connect(k).connect(g)
+      loop(brownBuf).connect(filter('lowpass', 420)).connect(gain(.5)).connect(g)
+    }),
+    // water over stones
+    rapids: bed(g => {
+      const w = filter('bandpass', 1400, .4); wobble(w.frequency, .17, 260)
+      loop(noiseBuf).connect(w).connect(gain(.5)).connect(g); loop(brownBuf).connect(filter('lowpass', 500)).connect(gain(.4)).connect(g)
+    }),
     // buses for single calls
-    gulls: bed(), birds: bed(), owls: bed(), horns: bed(),
+    gulls: bed(), birds: bed(), owls: bed(), horns: bed(), towns: bed(), fields: bed(), yards: bed(),
   }
 }
 // glide a bed towards a level and a pan; never a jump
@@ -338,6 +383,39 @@ function winterBird(out) {
     for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) tone(560 * q, { type: 'sawtooth', t: t + i * .55, a: .02, d: .3, vol: .05, to: 430 * q, glide: .3, out: bp })
   }
 }
+// a town's calls: a dog a few gardens off, jackdaws over the roofs, somebody hammering, a door
+function dog(out) {
+  const t = now(), p = panner(rand(-.7, .7), out), f = rand(300, 460), bp = filter('bandpass', f * 2.4, 1.1); bp.connect(p)
+  for (let i = 0, n = 2 + Math.floor(Math.random() * 4), s = t; i < n; i++, s += rand(.28, .62)) { tone(f, { type: 'sawtooth', t: s, a: .012, d: .11, vol: .12, to: f * .62, glide: .1, out: bp }); noise({ t: s, f: f * 3, q: 1, a: .008, d: .07, vol: .03, out: bp }) }
+}
+function jackdaw(out) {
+  const t = now(), p = panner(rand(-.7, .7), out)
+  for (let i = 0, n = 2 + Math.floor(Math.random() * 4); i < n; i++) { const s = t + i * rand(.24, .42), f = rand(1150, 1500); tone(f, { type: 'triangle', t: s, a: .01, d: .1, vol: .05, to: f * .7, glide: .1, out: p }); noise({ t: s, f: f * 1.6, q: 2, a: .01, d: .08, vol: .025, out: p }) }
+}
+function hammer(out) { const t = now(), p = panner(rand(-.8, .8), out), f = rand(520, 760), gap = rand(.36, .52); for (let i = 0, n = 4 + Math.floor(Math.random() * 5); i < n; i++) { const s = t + i * gap; tone(f, { t: s, a: .002, d: .07, vol: .06, out: p }); noise({ t: s, f: f * 3, q: 1.2, a: .001, d: .035, vol: .06, out: p }); noise({ t: s + .19, f: f * 2.4, q: 1.2, a: .001, d: .035, vol: .018, out: p }) } }
+// a lawnmower two streets away: up, back and forth, and off
+function mower(out) {
+  const t = now(), d = rand(14, 26), p = panner(rand(-.8, .8), out), g = gain(.0001), lp = filter('lowpass', 900), f = rand(88, 104)
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t)
+  for (let s = 2; s < d; s += rand(2.5, 5)) o.frequency.linearRampToValueAtTime(f * rand(.9, 1.06), t + s)
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.05, t + 1.8); g.gain.setValueAtTime(.05, t + d - 1.4); g.gain.linearRampToValueAtTime(.0001, t + d)
+  o.connect(lp).connect(g).connect(p); o.start(t); o.stop(t + d + .1)
+}
+// a church bell, over the roofs
+function bells(out) { const t = now(), p = panner(rand(-.4, .4), out); for (let i = 0, n = 3 + Math.floor(Math.random() * 4); i < n; i++) for (const [k, v, d] of [[1, .05, 3.4], [2, .03, 2.4], [2.42, .02, 1.8], [3.02, .012, 1.2]]) tone(196 * k, { t: t + i * 1.9, a: .004, d, vol: v, out: p }) }
+// the woods': a cuckoo, a woodpecker, and wood pigeons
+function wood(out) {
+  const t = now(), p = panner(rand(-.7, .7), out), k = Math.random()
+  if (k < .4) for (let i = 0, n = 3 + Math.floor(Math.random() * 4); i < n; i++) { tone(660, { t: t + i * 1.25, a: .03, d: .18, vol: .05, out: p }); tone(524, { t: t + i * 1.25 + .32, a: .03, d: .26, vol: .05, out: p }) }
+  else if (k < .7) for (let i = 0; i < 14; i++) noise({ t: t + i * .052, f: 1250, q: 5, a: .001, d: .026, vol: .14 * Math.sin((i + 1) / 15 * Math.PI), out: p })
+  else for (let i = 0, s = t; i < 5; i++) { const d = [.3, .5, .32, .2, .22][i]; tone([430, 470, 425, 420, 415][i], { t: s, a: .06, d, vol: .045, to: 400, glide: d, out: p }); s += d + .14 }
+}
+// a lark high over the fields, going on and on
+function lark(out) { const t = now(), p = panner(rand(-.7, .7), out); for (let s = 0, d = rand(3, 7); s < d; s += rand(.055, .12)) { const f = rand(2700, 5200); tone(f, { t: t + s, a: .008, d: .05, vol: .011, to: f * rand(.8, 1.25), glide: .05, out: p }) } }
+// a yard's: a bucket set down, a truck backing
+function clank(out) { const t = now(), p = panner(rand(-.7, .7), out); if (Math.random() < .45) { for (let i = 0; i < 6; i++) tone(1150, { type: 'triangle', t: t + i * .62, a: .01, d: .26, vol: .022, out: p }); return } const f = rand(240, 420); for (const [k, v] of [[1, .07], [2.32, .045], [4.1, .025]]) tone(f * k, { t, a: .002, d: .7 / k + .15, vol: v, out: p }); noise({ t, type: 'lowpass', f: 900, d: .12, vol: .16, out: p }) }
+// and steam let off
+function puff(out) { noise({ f: 2400, to: 1500, q: .5, a: .25, d: rand(1, 2.6), vol: .06, out: panner(rand(-.7, .7), out) }) }
 // a car on the E18: it swells and fades as it passes from one side to the other, its pitch rising and falling
 function car(out) {
   const t = now(), d = rand(2.2, 4), dir = Math.random() < .5 ? -1 : 1
@@ -352,8 +430,10 @@ function car(out) {
 
 // state: { night, winter (both 0 to 1, eased), trains,
 // scape (what the camera hears, from world.hear: near, sea, forest, field, road, dc and their pans; null without the map) }
+// cars: trafficear.js's slots, cabin: whether one sits in a car (0 to 1); town, plant, works, rapids: listen.js
 const NOTHING = { near: 0, sea: 0, forest: 0, field: 0, road: 0, dc: 0, pan: {} }
 let lastThunder = 0
+let traffic = null, shut = 0, townIn = 5, woodIn = 14, larkIn = 6, mowIn = 25, bellIn = 60, yardIn = 6, puffIn = 9
 let gullIn = 3, birdIn = 1, owlIn = 6, carIn = 2, trainIn = 15, dripIn = 2
 export function ambient(st, dt) {
   if (!ctx || vol.master <= 0 || document.hidden) return
@@ -392,28 +472,50 @@ export function ambient(st, dt) {
     set(B.pool, .045 * (S.pool || 0) * dry); set(B.fall, .1 * (S.fall || 0) * (.12 + .88 * dry)); set(B.under, .4 * (S.under || 0))
     if (S.pool > .25 && dry && (dripIn -= dt) <= 0) { dripIn = rand(1.2, 5); drops(now(), 1, .02 * S.pool) }
   }
+  // the cars and trucks that pass, each its own voice
+  if (S.cars) (traffic ??= createTrafficSound({ ctx, out: ambBus, noise: noiseBuf, brown: brownBuf })).update(S.cars); else traffic?.quiet()
+  const cab = S.cabin || 0
+  if (cab !== shut) { shut = cab; ambShut.frequency.setTargetAtTime(cab ? SHUT : OPEN, now(), .12) }
+  const v = k => S[k] || 0, awake = 1 - .75 * night, dry = 1 - .7 * rain
   // the sea freezes in winter
-  set(B.sea, .12 * S.sea * summer, P.sea)
-  set(B.gulls, Math.min(1, S.sea * 1.6) * day * summer, P.sea)
-  set(B.leaves, .05 * S.forest * (.8 * summer + .35 * winter), P.forest)
-  set(B.birds, Math.min(1, S.forest * 1.4) * day * (summer + .5 * winter), P.forest)
-  set(B.owls, Math.min(1, S.forest * 1.4) * night, P.forest)
-  set(B.crickets, .012 * S.field * night * summer * (1 - (S.autumn || 0)) * (1 - rain), P.field)
-  set(B.road, .06 * S.road * (1 - .6 * night), P.road)
-  set(B.dc, .09 * S.dc, P.dc)
-  set(B.wind, S.inside ? 0 : .02 * far + winter * (.012 + .03 * far), 0)
+  set(B.sea, .3 * S.sea * summer, P.sea)
+  set(B.gulls, Math.min(1.6, S.sea * 2.6) * day * summer, P.sea)
+  set(B.leaves, .17 * S.forest * (.8 * summer + .35 * winter), P.forest)
+  set(B.birds, Math.min(1.8, S.forest * 2.2 + .7 * v('town') + .5 * S.field) * day * (summer + .5 * winter), P.forest)
+  set(B.owls, Math.min(1.8, S.forest * 2.4) * night, P.forest)
+  set(B.crickets, .03 * S.field * night * summer * (1 - (S.autumn || 0)) * (1 - rain), P.field)
+  set(B.road, .13 * S.road * (1 - .6 * night), P.road)
+  set(B.dc, .15 * S.dc, P.dc)
+  set(B.wind, S.inside ? 0 : .06 * far + winter * (.03 + .06 * far), 0)
+  set(B.breeze, S.inside || S.town == null ? 0 : .1 * S.near * (1 - .45 * v('town')), 0)
+  set(B.meadow, .09 * S.field * day * summer * (1 - (S.autumn || 0)) * dry, P.field)
+  set(B.town, .2 * v('town') * (1 - .55 * night), P.town)
+  set(B.plant, .32 * v('plant'), P.plant); set(B.works, .22 * v('works') * awake, P.works); set(B.rapids, .22 * v('rapids'), P.rapids)
+  set(B.towns, Math.min(1.5, 2 * v('town')) * S.near, 0); set(B.fields, Math.min(1.5, 2 * S.field) * S.near, P.field); set(B.yards, Math.min(1.5, 1.8 * Math.max(v('plant'), v('works'))) * S.near, P.works)
   set(B.horns, 1)
   // single calls, more often the louder their bus; none while it is near silent
   const every = (lvl, a, b) => rand(a, b) / (.3 + lvl)
   if (B.gulls.v > .03 && (gullIn -= dt) <= 0) { gullIn = every(B.gulls.v, 3, 10); gull(B.gulls.g) }
   if (B.birds.v > .03 && (birdIn -= dt) <= 0) { birdIn = every(B.birds.v, .5, 2.6) * (1 + 2 * winter); (Math.random() < winter ? winterBird : bird)(B.birds.g) }
   if (B.owls.v > .03 && (owlIn -= dt) <= 0) { owlIn = every(B.owls.v, 7, 18); owl(B.owls.g) }
-  if (B.road.v > .003 && (carIn -= dt) <= 0) { carIn = every(B.road.v * 15, 1.2, 5) * (1 + 2 * night); car(B.road.g) }
+  if (S.forest > .2 && B.birds.v > .2 && (woodIn -= dt) <= 0) { woodIn = rand(16, 40) * (1 + 3 * winter); wood(B.birds.g) }
+  if (B.fields.v > .3 && day * summer * dry > .6 && (larkIn -= dt) <= 0) { larkIn = rand(7, 20); lark(B.fields.g) }
+  if (B.towns.v > .15) {
+    if ((townIn -= dt) <= 0) { townIn = every(B.towns.v, 7, 18) * (1 + 2 * night); (Math.random() < .4 || night > .6 ? dog : Math.random() < .7 ? jackdaw : hammer)(B.towns.g) }
+    if (day * summer * (1 - rain) > .7 && (mowIn -= dt) <= 0) { mowIn = rand(50, 110); mower(B.towns.g) }
+    if (S.town > .4 && (bellIn -= dt) <= 0) { bellIn = rand(150, 280); bells(B.towns.g) }
+  }
+  if (B.yards.v > .1) {
+    if ((yardIn -= dt) <= 0) { yardIn = every(B.yards.v, 6, 16) * (1 + night); clank(B.yards.g) }
+    if (v('plant') > .1 && (puffIn -= dt) <= 0) { puffIn = rand(6, 18); puff(B.yards.g) }
+  }
+  if (B.road.v > .003 && (carIn -= dt) <= 0) { carIn = every(B.road.v * 8, 1.2, 5) * (1 + 2 * night); car(B.road.g) }
   if (st.trains && (trainIn -= dt) <= 0) { trainIn = 30 + Math.random() * 40; FX.train(B.horns.g) }
 }
 // fade every shared bed down when entering a level that runs its own soundscape (audio/oilsound.js)
 export function silenceAmbient() {
   if (!B || !ctx) return
+  traffic?.quiet()
   for (const b of Object.values(B)) if (b?.g) set(b, 0, 0)
 }
 

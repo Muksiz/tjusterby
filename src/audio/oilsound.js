@@ -121,6 +121,7 @@ export function createOilAudio(getAudio = () => null) {
   let wasBraking = false
   let lastThunder = 0
   let chantStep = 0, chantLeft = 2.0
+  let gust = 0, gustIn = 1.5, clankIn = 9, puffIn = 7
   let creakIn = 18, gullIn = 11, dripIn = 5.5, relayIn = 8
 
   function glide(state, key, param, target, t, tc = .32) {
@@ -216,6 +217,23 @@ export function createOilAudio(getAudio = () => null) {
       lfo(airG.gain, 2.3, .05); lfo(airBP.frequency, .85, 110)
       loop(pink).connect(airBP).connect(airG).connect(g)
       return { subLP, airBP, airG }
+    })
+
+    // 1b. Pumps, fans and pipes by the nearest unit: a soft machine throb and what flows through it, gone a little way off
+    const plant = makeBed(g => {
+      const throbG = gain(.62); lfo(throbG.gain, 10.8, .1); lfo(throbG.gain, .12, .1)
+      loop(brown).connect(flt('lowpass', 230, .7)).connect(throbG).connect(g)
+      const flowBP = flt('bandpass', 760, .5); lfo(flowBP.frequency, .07, 190)
+      loop(pink).connect(flowBP).connect(gain(.42)).connect(g)
+      osc(waves.warm, 98).connect(flt('lowpass', 210, .8)).connect(gain(.06)).connect(g)
+      return {}
+    })
+
+    // 1c. A breeze down on the ground, in gusts with nothing between them
+    const air = makeBed(g => {
+      const bp = flt('bandpass', 430, .4); lfo(bp.frequency, .06, 130)
+      loop(pink).connect(bp).connect(gain(.8)).connect(g)
+      return {}
     })
 
     // 2. Steam Vents: soft, natural misty pink-noise release (rolled off cleanly above 3.8 kHz)
@@ -406,7 +424,7 @@ export function createOilAudio(getAudio = () => null) {
     return {
       ctx, sources, rootNodes, cache, fx,
       ambMaster, sfxMaster, reverbGains, extLPF,
-      flare, steam, cooler, sea, ship, forest, wind, rain, roofRain,
+      flare, plant, air, steam, cooler, sea, ship, forest, wind, rain, roofRain,
       truck, cult, abyss, dread, bike, tub, lift,
     }
   }
@@ -459,36 +477,42 @@ export function createOilAudio(getAudio = () => null) {
 
     // ----- 1. Flares & distillation furnace -----
     const fl = scape.flare
-    glide(c, 'fl_g', g.flare.g.gain, .34 * fl.level, t, .26)
+    glide(c, 'fl_g', g.flare.g.gain, .5 * fl.level, t, .26)
     if (g.flare.p) glide(c, 'fl_p', g.flare.p.pan, fl.pan, t, .2)
     glide(c, 'fl_f', g.flare.subLP.frequency, 180 + fl.surge * 240 + fl.furnace * 90, t, .24)
     glide(c, 'fl_a', g.flare.airG.gain, .11 + fl.surge * .16 + fl.furnace * .12, t, .24)
 
+    // ----- 1b. The nearest unit's machines, and the breeze -----
+    glide(c, 'pl_g', g.plant.g.gain, .28 * scape.plant.near, t, .4)
+    if (g.plant.p) glide(c, 'pl_p', g.plant.p.pan, scape.plant.pan, t, .3)
+    if ((gustIn -= dt) <= 0) { gust = gust ? 0 : rand(.35, 1); gustIn = gust ? rand(4, 9) : rand(3, 8) }
+    glide(c, 'ai_g', g.air.g.gain, .27 * gust * scape.air.level, t, 1.6)
+
     // ----- 2. Steam vents -----
-    glide(c, 'st_g', g.steam.g.gain, .052 * scape.steam.level, t, .28)
+    glide(c, 'st_g', g.steam.g.gain, .12 * scape.steam.level, t, .28)
     if (g.steam.p) glide(c, 'st_p', g.steam.p.pan, scape.steam.pan, t, .22)
 
     // ----- 3. Cooling towers -----
-    glide(c, 'co_g', g.cooler.g.gain, .11 * scape.cooler.level, t, .4)
+    glide(c, 'co_g', g.cooler.g.gain, .22 * scape.cooler.level, t, .4)
     if (g.cooler.p) glide(c, 'co_p', g.cooler.p.pan, scape.cooler.pan, t, .28)
 
     // ----- 4. Baltic Sea & Eagle S -----
-    glide(c, 'se_g', g.sea.g.gain, .095 * scape.sea.level, t, .5)
+    glide(c, 'se_g', g.sea.g.gain, .2 * scape.sea.level, t, .5)
     if (g.sea.p) glide(c, 'se_p', g.sea.p.pan, scape.sea.pan, t, .32)
-    glide(c, 'sh_g', g.ship.g.gain, .058 * scape.sea.ship, t, .5)
+    glide(c, 'sh_g', g.ship.g.gain, .12 * scape.sea.ship, t, .5)
     if (g.ship.p) glide(c, 'sh_p', g.ship.p.pan, scape.sea.pan, t, .32)
 
     // ----- 5. Nordic Conifer Forest -----
-    glide(c, 'fo_g', g.forest.g.gain, .052 * scape.forest.level, t, .5)
+    glide(c, 'fo_g', g.forest.g.gain, .13 * scape.forest.level, t, .5)
     if (g.forest.p) glide(c, 'fo_p', g.forest.p.pan, scape.forest.pan, t, .32)
 
     // ----- 6. Wind & High-Altitude Exposure -----
-    glide(c, 'wi_g', g.wind.g.gain, .058 * scape.wind.level, t, .45)
+    glide(c, 'wi_g', g.wind.g.gain, .1 * scape.wind.level, t, .45)
     glide(c, 'wi_h', g.wind.highG.gain, .48 * scape.wind.high, t, .45)
 
     // ----- 7. Rain & Thunder -----
-    glide(c, 'ra_g', g.rain.g.gain, .082 * scape.rain.level, t, .55)
-    glide(c, 'rr_g', g.roofRain.g.gain, .072 * scape.rain.roof, t, .4)
+    glide(c, 'ra_g', g.rain.g.gain, .12 * scape.rain.level, t, .55)
+    glide(c, 'rr_g', g.roofRain.g.gain, .11 * scape.rain.roof, t, .4)
     if (scape.rain.thunder && scape.rain.thunder !== lastThunder) {
       lastThunder = scape.rain.thunder
       if (scape.rain.level > .05 || scape.rain.roof > .05) g.fx.play('distantThunder', rand(-.55, .55))
@@ -496,7 +520,7 @@ export function createOilAudio(getAudio = () => null) {
 
     // ----- 8. Live Moving Tanker Trucks -----
     const tr = scape.truck
-    glide(c, 'tr_g', g.truck.g.gain, .125 * tr.level, t, .22)
+    glide(c, 'tr_g', g.truck.g.gain, .24 * tr.level, t, .22)
     if (g.truck.p) glide(c, 'tr_p', g.truck.p.pan, tr.pan, t, .16)
     const tFreq = 35 + tr.speed * 26
     glide(c, 'tr_f1', g.truck.o1.frequency, tFreq, t, .22)
@@ -579,6 +603,8 @@ export function createOilAudio(getAudio = () => null) {
       creakIn = rand(18, 38)
       g.fx.play('steelCreak', rand(-.75, .75), min(.5, scape.plant.level * .6))
     }
+    if (scape.plant.near > .04 && (puffIn -= dt) <= 0) { puffIn = rand(7, 18); g.fx.play('distantPuff', clamp(scape.plant.pan + rand(-.4, .4), -1, 1), .5 + .5 * scape.plant.near) }
+    if (scape.air.level > .1 && !cu.under && !cu.passage && (clankIn -= dt) <= 0) { clankIn = rand(12, 30); g.fx.play('distantClank', rand(-.8, .8), scape.air.level * (.5 + .5 * scape.plant.level)) }
     if (scape.day && scape.sea.level > .28 && (gullIn -= dt) <= 0) {
       gullIn = rand(11, 24)
       g.fx.play('distantGull', clamp(scape.sea.pan + rand(-.3, .3), -1, 1), min(.55, scape.sea.level * .75))
@@ -609,6 +635,8 @@ export function createOilAudio(getAudio = () => null) {
     return {
       space: curSpace,
       flare: +G.flare.g.gain.value.toFixed(4),
+      plant: +G.plant.g.gain.value.toFixed(4),
+      air: +G.air.g.gain.value.toFixed(4),
       steam: +G.steam.g.gain.value.toFixed(4),
       cooler: +G.cooler.g.gain.value.toFixed(4),
       sea: +G.sea.g.gain.value.toFixed(4),

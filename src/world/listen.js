@@ -2,28 +2,38 @@
 // answer into gains. At load the board is cut into cells holding how much sea, forest, farmland and E18
 // each has; hear() averages them over a soft disc round the point the camera looks at (wider the further
 // out it is) and scales them down as the camera pulls back, so every level glides as the view moves.
-// The data centres are points: each is heard by its true distance from the camera.
+// The data centres are points: each is heard by its true distance from the camera; so are places with a sound of their own
+// (heard: the refinery's units, the yards, the rapids). The houses are counted a cell as the trees are: a town's murmur.
 import { BOARD, clamp, smooth } from './geo.js'
 import { DC_SPOTS as MAIN_DCS } from './land.js'
 
 const CELL = 12
 // trees in a cell of CELL × CELL that make it a full forest
 const FULL_FOREST = 2.5
+// ... and houses in one that make it the middle of a town
+const FULL_TOWN = 2.2
+// a place's sound is silent below this share of it, or every one of them is a drone under the whole board
+const FAINT = .06
+// what places are heard as, each kind a bed of its own (audio/sound.js)
+export const HEARD = ['plant', 'works', 'rapids']
 
 // dcs: where data centres stand (Googol builds them on the main map only)
-export function buildListener(L, trees, DC_SPOTS = MAIN_DCS) {
+// houses: [{ x, z }]; heard: [{ kind (HEARD), x, z, r (its own reach: half as loud that far from its edge), size (how far out its edge is) }]
+export function buildListener(L, trees, DC_SPOTS = MAIN_DCS, { houses = [], heard = [] } = {}) {
   const GX = Math.ceil((BOARD.x1 - BOARD.x0) / CELL) + 1, GZ = Math.ceil((BOARD.z1 - BOARD.z0) / CELL) + 1
-  const sea = new Float32Array(GX * GZ), forest = new Float32Array(GX * GZ), field = new Float32Array(GX * GZ), road = new Float32Array(GX * GZ)
+  const sea = new Float32Array(GX * GZ), forest = new Float32Array(GX * GZ), field = new Float32Array(GX * GZ), road = new Float32Array(GX * GZ), town = new Float32Array(GX * GZ)
   const cx = i => BOARD.x0 + i * CELL, cz = j => BOARD.z0 + j * CELL
 
   // forest: trees per cell (each tree shared between the four cells round it, so the field has no steps)
-  for (const t of trees) {
+  const count = (grid, t) => {
     const u = (t.x - BOARD.x0) / CELL, v = (t.z - BOARD.z0) / CELL, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j
-    if (i < 0 || j < 0 || i >= GX - 1 || j >= GZ - 1) continue
-    forest[j * GX + i] += (1 - fu) * (1 - fv); forest[j * GX + i + 1] += fu * (1 - fv)
-    forest[(j + 1) * GX + i] += (1 - fu) * fv; forest[(j + 1) * GX + i + 1] += fu * fv
+    if (i < 0 || j < 0 || i >= GX - 1 || j >= GZ - 1) return
+    grid[j * GX + i] += (1 - fu) * (1 - fv); grid[j * GX + i + 1] += fu * (1 - fv)
+    grid[(j + 1) * GX + i] += (1 - fu) * fv; grid[(j + 1) * GX + i + 1] += fu * fv
   }
-  for (let k = 0; k < forest.length; k++) forest[k] = Math.min(1, forest[k] / FULL_FOREST)
+  for (const t of trees) count(forest, t)
+  for (const h of houses) count(town, h)
+  for (let k = 0; k < forest.length; k++) { forest[k] = Math.min(1, forest[k] / FULL_FOREST); town[k] = Math.min(1, town[k] / FULL_TOWN) }
 
   // sea and farmland: the share of nine points round each cell's centre
   for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) {
@@ -55,7 +65,7 @@ export function buildListener(L, trees, DC_SPOTS = MAIN_DCS) {
     return (g[k] * (1 - fu) + g[k + 1] * fu) * (1 - fv) + (g[k + GX] * (1 - fu) + g[k + GX + 1] * fu) * fv
   }
 
-  const KINDS = { sea, forest, field, road }
+  const KINDS = { sea, forest, field, road, town }
   const N = 7
   // tx, tz: where the camera looks; dist: how far it is from there; rx, rz: the screen's right in map
   // units (for the stereo pan); cam: the camera position; dc: how many data centres stand
@@ -63,7 +73,7 @@ export function buildListener(L, trees, DC_SPOTS = MAIN_DCS) {
     // 1 close up, 0 from the whole-board view
     const near = 1 - smooth(120, 900, dist)
     const R = clamp(dist * .45, 30, 260)
-    const sum = { sea: 0, forest: 0, field: 0, road: 0 }, pan = { sea: 0, forest: 0, field: 0, road: 0, dc: 0 }
+    const sum = { sea: 0, forest: 0, field: 0, road: 0, town: 0 }, pan = { sea: 0, forest: 0, field: 0, road: 0, town: 0, dc: 0 }
     let ws = 0
     for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
       const u = a / (N - 1) * 2 - 1, v = b / (N - 1) * 2 - 1, q = u * u + v * v
@@ -83,6 +93,13 @@ export function buildListener(L, trees, DC_SPOTS = MAIN_DCS) {
       d += c; dp += c * clamp((ex * rx + ez * rz) / Math.max(D, 1), -1, 1)
     }
     out.dc = Math.min(1, d); pan.dc = d > 1e-4 ? dp / d * .7 : 0
+    // the places by the nearest of their kind, the camera's height counting for less
+    for (const k of HEARD) out[k] = pan[k] = 0
+    for (const o of heard) {
+      const ex = o.x - cam[0], ez = o.z - cam[2], D = Math.hypot(ex, ez), c = 1 / (1 + (Math.hypot(Math.max(0, D - (o.size ?? 0)), cam[1] * .5) / o.r) ** 2)
+      const v = Math.max(0, (c - FAINT) / (1 - FAINT))
+      if (v > out[o.kind]) { out[o.kind] = v; pan[o.kind] = clamp((ex * rx + ez * rz) / Math.max(D, (o.size ?? 0) + 6), -1, 1) * .7 }
+    }
     return out
   }
 }

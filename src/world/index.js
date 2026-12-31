@@ -135,6 +135,8 @@ import { buildWinter, snowifyScene } from './winter.js'
 import { buildSnowGlobe } from './snowglobe.js'
 import { GLOBE_AT, GLOBE_TOP } from './globeplan.js'
 import { buildListener } from './listen.js'
+import { createTrafficEar, earReach } from './trafficear.js'
+import { soundPlaces } from './soundplaces.js'
 import { NIGHT_MATS, clipUnderLots, updateLotClips } from './kit.js'
 import { windowMats, forgetWindows } from '../assets/buildings/house.js'
 import { createWeather } from './weather.js'
@@ -1027,8 +1029,8 @@ export async function createWorld(container, hooks, opts = {}) {
     // only round the camera)
     const trees = []
     for (let z = S.z0; z < S.z1; z += 6) for (let x = S.x0; x < S.x1; x += 6) if (kindAt(x, z) === ALPHA.forest) trees.push({ x, z })
-    return buildListener({ sdf: (x, z) => natural(x, z) < 0 ? -1 : 1, farm, e18Line: L.e18Line }, trees)
-  })()
+    return buildListener({ sdf: (x, z) => natural(x, z) < 0 ? -1 : 1, farm, e18Line: L.e18Line }, trees, undefined, { houses: allHouses, heard: soundPlaces() })
+  })(), trafficEar = createTrafficEar(), heardNow = []
 
   // ---------- the game's state on the map (main.js worldState) ----------
   const shown = {}, state = { dc: 0 }
@@ -2508,6 +2510,11 @@ export async function createWorld(container, hooks, opts = {}) {
       const r = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), l = Math.hypot(r.x, r.z) || 1, p = camera.position
       const out = (where === 'lovisa' ? lv.listen : listen)(controls.target.x, controls.target.z, p.distanceTo(controls.target), r.x / l, r.z / l, [p.x, p.y, p.z], where === 'lovisa' ? 0 : dc)
       out.night = night; out.winter = winterK
+      // (the cars and trucks round the camera, and how much of it all comes into the car one sits in)
+      const dist = p.distanceTo(controls.target)
+      heardNow.length = 0; (where === 'lovisa' ? lv.vehicles : vehicles).nearVehicles(p.x, p.z, p.y, earReach(dist), heardNow, 400)
+      out.cars = trafficEar(heardNow, p, r.x / l, r.z / l, dist)
+      out.cabin = fp.active && fp.mode === 'drive' && fp.cockpit ? 1 : 0
       out.rain = weather.rain; out.thunder = weather.thunder; out.autumn = autumn.value
       return out
     },

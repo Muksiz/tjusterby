@@ -84,7 +84,8 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
     occlusion: 0, // 0 = wide open air, 1 = deep indoor/underground muffle
     day: !!day,
     // Spatialized continuous sound layers
-    plant: { level: 0 }, // how near the process units are: no sound of its own, only where the steel creaks
+    plant: { level: 0, near: 0, pan: 0 }, // how near the process units are, for where the steel creaks; near: the pumps and fans of the nearest, silent a little way off
+    air: { level: 0 }, // out in the open, down on the ground: a breeze that comes and goes
     flare: { level: 0, pan: 0, furnace: 0, surge: 0 },
     steam: { level: 0, pan: 0 },
     cooler: { level: 0, pan: 0 },
@@ -150,7 +151,7 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
     const extGain = isUnder ? 0 : 1 - occ * .72
 
     // ----- 1. Process units & industrial plant -----
-    let pSum = 0, pMax = 0
+    let pSum = 0, pMax = 0, uBest = 0, uPan = 0
     for (let i = 0; i < UNIT_SOURCES.length; i++) {
       const u = UNIT_SOURCES[i]
       const d = max(0, hypot(u.x - ex, u.z - ez) - u.r)
@@ -159,11 +160,17 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
         pSum += w
         if (w > pMax) pMax = w
       }
+      const at = reach(1 / (1 + (d / 34) * (d / 34)), .17)
+      if (at > uBest) { uBest = at; uPan = panTo(ex, ez, rightX, rightZ, u.x, u.z, 10) }
     }
     const oldZone = where === 'Gamla delen' || inWild(ex, ez)
     const plantBase = oldZone ? .12 : .24
     const plantRaw = clamp(plantBase + min(1, pMax * .85 + pSum * .18) * .76, 0, 1) * (1 - clamp((alt - 18) / 55, 0, .42))
     scape.plant.level = isUnder ? 0 : plantRaw * (inRoomFlag ? .28 : inCab ? .45 : inPassage ? (1 - occ) * .5 : 1)
+
+    scape.plant.near = isUnder || inPassage ? 0 : uBest * extGain * (oldZone ? 0 : 1) * (1 - clamp((alt - 18) / 55, 0, .6))
+    scape.plant.pan = uPan
+    scape.air.level = isUnder || inPassage || inRoomFlag ? 0 : extGain
 
     // ----- 2. Flares & distillation furnace -----
     let fBest = 0, fPan = 0
