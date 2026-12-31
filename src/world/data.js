@@ -44,7 +44,6 @@ export const SIGNS = [
 // between the two roads, facing traffic coming from the west (the intro film lingers on it, cinematics/game-intro/film/route.js)
 export const MAP_SIGNS = [
   ['Tjusterby\nTyysteri', 944.9, 415.6, -2.69, 'small'],
-  ['Tolkis\nhamn', 1222.4, 1191.4, Math.PI / 2, 'place'],
 ]
 
 export const LABELS = [
