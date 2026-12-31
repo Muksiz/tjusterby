@@ -1,6 +1,8 @@
 // Floating obstacle kit for the endurance run (story/parkour.js). One set of instances follows the runner.
 import * as T from 'three/webgpu'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { moves } from '../../world/bath/obstacles.js'
+import { parkourKit } from './parkourkit.js'
 import { part } from '../../world/kit.js'
 import { ROOMS } from '../../world/bath/bathplan.js'
 import { sections, SCALE, PASSAGE, HEAD, HALF_WIDTH } from '../../world/bath/courses.js'
@@ -58,11 +60,12 @@ export function pontoons(scene, race, rooms) {
     mesh.count = 0
     return mesh
   }
-  const floats = batch(shape, count * 3), paint = batch(new T.BoxGeometry(), count * 6 + 120)
+  const floats = batch(shape, count * 3), paint = batch(new T.BoxGeometry(), count * 21 + 150)
   const marker = batch(new T.TorusGeometry(1, .075, 6, 32), 1)
   const parts = [floats, paint, marker]
-  function put(mesh, color, x, y, z, w, h, d, yaw) {
-    layout.position.set(x, y, z); layout.scale.set(w, h, d); layout.rotation.y = yaw
+  const kit = parkourKit(scene, put, paint, count, race.reduced)
+  function put(mesh, color, x, y, z, w, h, d, yaw, pitch = 0) {
+    layout.position.set(x, y, z); layout.scale.set(w, h, d); layout.rotation.set(pitch, yaw, 0, 'YXZ')
     layout.updateMatrix()
     mesh.setMatrixAt(mesh.count, layout.matrix)
     mesh.setColorAt(mesh.count++, tint.setHex(color))
@@ -72,7 +75,8 @@ export function pontoons(scene, race, rooms) {
   function passage(r, origin) {
     const x = ROOMS[r.room].box[1] + r.dx - origin.dx + PASSAGE / 2
     const z = r.exit + r.dz - origin.dz, y = origin.y
-    const tile = 0x539d9f, cream = 0xe9efe2
+    const tile = r.index >= 27 ? 0x523888 : r.index >= 19 ? 0x3a6699 : 0x539d9f
+    const cream = r.index >= 27 ? 0x61eaff : r.index >= 19 ? 0xffc583 : 0xe9efe2
     for (const sign of [-1, 1]) {
       const wall = z + sign * (HALF_WIDTH + .05)
       put(paint, tile, x, y + HEAD / 2, wall, PASSAGE, HEAD, .1, 0)
@@ -92,6 +96,23 @@ export function pontoons(scene, race, rooms) {
   const town = new T.ClippingGroup()
   town.clipIntersection = true
   const planes = town.clippingPlanes = [new T.Plane(), new T.Plane(), new T.Plane(), new T.Plane()]
+  // A small hollow pace marker leaves the landing visible when the two runs converge.
+  const ghost = batch(new T.TorusGeometry(1, .135, 5, 16), 3)
+  const spray = batch(new T.OctahedronGeometry(1), 24)
+  function wake(r) {
+    const me = race.feet, intensity = race.spray
+    spray.count = 0
+    if (!intensity) return
+    const c = Math.cos(me.yaw), s = Math.sin(me.yaw)
+    for (let i = 0; i < 24; i++) {
+      const t = (race.elapsed * 2.7 + i * .38197) % 1
+      const d = 1.65 - t * 1.35, a = (i % 2 ? 1 : -1) * (.44 + .55*t + .04*(i%4))
+      const h = (.28 + 3.2*t*(1-t)) * intensity
+      const k = .019*(1 - t)*intensity
+      put(spray, i%3 ? 0xcaf7ff : white, (me.x+c*a-s*d)/SCALE-r.dx, (me.y+h)/SCALE+r.y, (me.z-s*a-c*d)/SCALE-r.dz, k, k*1.6, k, me.yaw)
+    }
+    spray.instanceMatrix.needsUpdate = spray.instanceColor.needsUpdate = true
+  }
   let sky, last = -1, placed
   function draw() {
     for (const mesh of parts) mesh.count = 0
@@ -105,34 +126,46 @@ export function pontoons(scene, race, rooms) {
       const p = pads[i], { yaw, kind } = p
       const x = p.cx / SCALE - r.dx, z = p.cz / SCALE - r.dz, w = p.w / SCALE, d = p.d / SCALE
       const y = p.top / SCALE + r.y, c = Math.cos(yaw), s = Math.sin(yaw), k = Math.min(w, d)
-      const color = i < at ? 0x507392 : colors[kind]
-      put(floats, dark, x, y - .23, z, w, .29, d, yaw)
-      put(floats, color, x, y - .109, z, w, .155, d, yaw)
-      put(floats, i === at + 1 ? 0xfff8d4 : white, x, y - .043, z, w * .89, .086, d * .89, yaw)
-      if (kind === 'finish') {
-        for (let a = -1; a <= 1; a += 2) {
-          put(paint, dark, x + a * w * .45 * c, y + .49, z - a * w * .45 * s, .035, 1, .035, yaw)
+      if (p.move) kit.span(p, pads[i+1], r, i < at, i === at ? race.swing : null)
+      const color = i < at ? 0x507392 : kind === '.' && p.move ? moves[p.move][1] : colors[kind]
+      const joint = p.move === pads[i-1]?.move && (p.move === 'rail' || p.move === 'ice' || p.move === 'slide' || p.move === 'wall')
+      if (p.y >= .1 && !p.banked && (!joint || kind === '+')) {
+        put(floats, dark, x, y - .23, z, w, .29, d, yaw)
+        put(floats, color, x, y - .109, z, w, .155, d, yaw)
+        put(floats, i === at + 1 ? 0xfff8d4 : white, x, y - .043, z, w * .89, .086, d * .89, yaw)
+        if (kind === 'finish') {
+          for (let a = -1; a <= 1; a += 2) {
+            put(paint, dark, x + a * w * .45 * c, y + .49, z - a * w * .45 * s, .035, 1, .035, yaw)
+          }
+          for (let j = 0; j < 10; j++) for (let row = 0; row < 2; row++) {
+            const u = (j - 4.5) * w * .09
+            put(paint, (j + row) % 2 ? dark : white, x + c * u, y + .96 - row * w * .09, z - s * u, w * .091, w * .09, .04, yaw)
+          }
+        } else {
+          const double = kind === '^'
+          for (let j = 0; j <= +double; j++) for (let a = -1; a <= 1; a += 2) {
+            const u = a * k * .13, v = double ? (j - .5) * k * .28 : 0
+            put(paint, i === at + 1 ? 0xff6317 : dark, x + c * u + s * v, y + .006, z - s * u + c * v, k * .39, .012, k * .105, yaw - a * .64)
+          }
+          if (kind === '+') for (let a = -1; a <= 1; a += 2) {
+            put(paint, color, x + a * w * .45 * c, y + .38, z - a * w * .45 * s, .085, .76, .085, yaw)
+          }
         }
-        for (let j = 0; j < 10; j++) for (let row = 0; row < 2; row++) {
-          const u = (j - 4.5) * w * .09
-          put(paint, (j + row) % 2 ? dark : white, x + c * u, y + .96 - row * w * .09, z - s * u, w * .091, w * .09, .04, yaw)
-        }
-      } else {
-        const double = kind === '^'
-        for (let j = 0; j <= +double; j++) for (let a = -1; a <= 1; a += 2) {
-          const u = a * k * .13, v = double ? (j - .5) * k * .28 : 0
-          put(paint, i === at + 1 ? 0xff6317 : dark, x + c * u + s * v, y + .006, z - s * u + c * v, k * .39, .012, k * .105, yaw - a * .64)
-        }
-        if (kind === '+') for (let a = -1; a <= 1; a += 2) {
-          put(paint, color, x + a * w * .45 * c, y + .38, z - a * w * .45 * s, .085, .76, .085, yaw)
-        }
+      }
+      if (p.banked) {
+        for (let a = -1; a <= 1; a+=2) put(paint, white, x+c*a*.065, y+.027, z-s*a*.065, .18, .018, .046, yaw-a*.61)
       }
       if (i === at + 1) {
         const r = Math.min(.22, w * .21)
         put(marker, 0xffb514, x, y + r + .09, z, r, r, r, pads[at].yaw)
       }
     }
+    kit.flush()
     for (const mesh of parts) {
+      mesh.instanceMatrix.clearUpdateRanges()
+      mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16)
+      mesh.instanceColor.clearUpdateRanges()
+      mesh.instanceColor.addUpdateRange(0, mesh.count * 3)
       mesh.instanceMatrix.needsUpdate = true
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     }
@@ -168,6 +201,18 @@ export function pontoons(scene, race, rooms) {
       if (sky) sky.visible = race.space
       if (race.at !== last || race.moving) {
         draw(); last = race.at
+      }
+      marker.material.color.setRGB(1, 1 + .34*race.flash, 1 + 2*race.flash)
+      wake(race.section)
+      const g = race.ghost
+      ghost.count = 0
+      if (g) {
+        const r = race.section
+        for (let i = 0; i < 3; i++) {
+          const k = .095 + .038*i
+          put(ghost, 0x86fff9, g.x/SCALE-r.dx, (g.y+.35+i*.32)/SCALE+r.y, g.z/SCALE-r.dz, k, k, k, 0, Math.PI/2)
+        }
+        ghost.instanceMatrix.needsUpdate = ghost.instanceColor.needsUpdate = true
       }
       return race.space
     },

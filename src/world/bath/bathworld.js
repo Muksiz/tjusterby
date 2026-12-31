@@ -134,7 +134,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   scene.fogNode = fog(haze.xyz, float(1).sub(exp(distance.mul(haze.w).negate())))
 
   const env = parkour && createBathEnv(), me = createBather()
-  const input = { f: 0, s: 0, jump: false }
+  const input = { f: 0, s: 0, jump: false, slide: false }
   parkour?.attach(me)
   const course = parkour && pontoons(scene, parkour, rooms)
   if (course) scene.add(course.town.add(town.group))
@@ -285,18 +285,20 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       input.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0)
       input.s = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0)
       input.jump = !!keys.jump
+      input.slide = !!(keys.crouch || keys.control)
       const sound = parkour.tick(dt, input, env)
       if (sound) onSound?.(sound)
       const r = parkour.section
-      eyes.set(me.x / SCALE - r.dx, (me.y + BATHER.eye) / SCALE + r.y, me.z / SCALE - r.dz)
+      eyes.set(me.x / SCALE - r.dx, (me.y + BATHER.eye - parkour.lower) / SCALE + r.y, me.z / SCALE - r.dz)
       if (sound === 'splash') ripples.drop(eyes.x, eyes.z, .9, .3)
+      if (!reduce && (sound === 'skip' || parkour.ride === 'current')) ripples.drop(eyes.x, eyes.z, .34, .085)
       space = course.update()
     } else {
       eyes.fromArray(filmCamera.at)
       me.pitch = filmCamera.pitch; me.yaw = filmCamera.yaw
     }
     camera.position.copy(eyes)
-    euler.set(me.pitch, me.yaw, 0, 'YXZ'); camera.quaternion.setFromEuler(euler)
+    euler.set(me.pitch, me.yaw, parkour?.roll ?? 0, 'YXZ'); camera.quaternion.setFromEuler(euler)
     camera.near = .07; camera.far = FAR; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     camera.layers.enable(FLOORS); camera.layers.enable(WATERS)
 
@@ -394,7 +396,8 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     scape.pool = r.id === 'hall' ? 1 : wet ? .55 : /Bastu|Omk|gang/.test(r.id) ? .12 : .3
     // (the falls: louder the nearer)
     let fall = 0; for (const f of falls) if (f[0] === r.id) fall = Math.max(fall, 1 / (1 + Math.hypot(f[1] - eye.x, f[2] - eye.z) * .16))
-    scape.fall = fall
+    scape.rush = parkour ? clamp((parkour.speed - 5) / 8, 0, 1) : 0
+    scape.fall = fall + (parkour?.ride === 'surf' || parkour?.ride === 'current' ? .55 : 0)
     scape.night = night; scape.winter = w
     scape.rain = (weather?.rain ?? 0) * (r.custom === 'glasshouse' ? .8 : .3); scape.thunder = (weather?.thunder ?? 0) * .5; scape.birds = r.id === 'vinter' ? .4 : r.id === 'djungel' ? 1 : 0
     return scape
@@ -402,7 +405,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   // (a camera handed back to the map sees what it saw)
   say(true)
   return {
-    scene, town, quitGame: parkour ? leaveRace : null, fov: BATH_FOV, update, hear, interact,
+    scene, town, quitGame: parkour ? leaveRace : null, get fov() { return BATH_FOV + (parkour?.lens ?? 0) }, update, hear, interact,
     leave(camera) { camera.layers.disable(FLOORS); camera.layers.disable(WATERS) },
     setQuality(q) { quality = q; lastSun = null; if (renderer) renderer.shadowMap.enabled = true; sky.setQuality(q); shadowBase = q === 'low' ? 2048 : 4096; mirrorShare = q === 'low' ? .3 : .5; sizeShadow() },
     setBudget(b) { shadowScale = b.shadowSize < 4096 ? .5 : 1; mirrorShare = (low() ? .3 : .5) * (b.shadowSize < 4096 ? .7 : 1); sizeShadow() },

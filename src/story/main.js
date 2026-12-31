@@ -225,6 +225,12 @@ function drawTodo() {
   $('#race').hidden = !swim
   if (swim) {
     text($('#raceScore'), swim.score)
+    text($('#raceSplit'), swim.comparison)
+    text($('#raceReward'), swim.reward)
+    $('#raceReward').hidden = !swim.reward || swim.cleared
+    $('#raceSplit').dataset.pace = swim.split == null || swim.cleared ? '' : swim.split <= 0 ? 'ahead' : 'behind'
+    $('#raceProgress').style.transform = 'scaleX(' + swim.progress + ')'
+    $('#raceFlow').style.transform = 'scaleX(' + swim.flow + ')'
     text($('#raceHint'), !swim.at && document.body.classList.contains('touching') ? 'Håll in Hoppa och styr framåt' : swim.hint)
     $('#raceArrow').hidden = swim.cleared
     $('#raceArrow').style.rotate = swim.bearing + 'rad'
@@ -597,6 +603,13 @@ const typing = e => keyTyping(e, document.activeElement, !!document.activeElemen
 addEventListener('keydown', e => {
   const p = switcher.place
   if (!p || p.frame || pc.open || busy || menuUp() || dialogUp()) return
+  if (swim && !typing(e) && !e.metaKey && !e.altKey) {
+    if (e.code === 'ControlLeft' || e.code === 'ControlRight') keys.control = true
+    if (e.code === 'Space' && (!e.ctrlKey || keys.control)) {
+      if (!e.repeat) swim.tap()
+      if (e.ctrlKey) { keys.legs({ code: 'Space' }); e.preventDefault(); return }
+    }
+  }
   if (swim && e.code === 'KeyR' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault()
     if (!e.repeat) swim.restart()

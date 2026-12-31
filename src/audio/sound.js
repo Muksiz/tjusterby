@@ -220,6 +220,14 @@ const FX = {
   drip() { drops(now(), 6, .03) },
   // shoes on stone, and bare feet on wet tiles
   step() { const t = now(); tone(rand(150, 185), { to: 80, d: .06, vol: .06, t }); noise({ f: rand(1700, 2300), q: 1.4, d: .04, vol: .03, t }) },
+  perfect() { tone(650, { to: 975, d: .085, vol: .034 }); noise({ f: 1050, to: 500, d: .065, vol: .04 }) },
+  skip() { noise({ f: 1350, to: 3800, q: .7, d: .14, vol: .09 }); drops(now()+.055, 3, .022) },
+  grind() { noise({ f: 3900, to: 1450, q: 2, d: .32, vol: .06 }); tone(835, { to: 580, d: .09, vol: .018 }) },
+  skate() { noise({ type: 'highpass', f: 2300, to: 5100, a: .045, d: .29, vol: .037 }) },
+  swing() { noise({ f: 300, to: 1600, a: .065, d: .25, q: .7, vol: .08 }) },
+  kick() { tone(165, { to: 65, d: .09, vol: .11 }); noise({ f: 830, to: 3200, d: .14, vol: .06 }) },
+  gate() { tone(820, { to: 1230, d: .14, vol: .047 }); tone(1640, { t: now()+.08, d: .22, vol: .032 }) },
+  spring() { tone(190, { to: 630, d: .21, vol: .055 }); noise({ f: 610, to: 2100, d: .17, vol: .07 }) },
   wetstep() { const t = now(), f = rand(900, 1300); noise({ type: 'lowpass', f, to: 300, d: .07, vol: .06, t }); noise({ f: f * 2.6, q: 1.6, a: .01, d: .05, vol: .018, t: t + .045 }) },
   shower() { const t = now(); noise({ type: 'highpass', f: 2400, a: .25, d: 6.4, vol: .06, t }); noise({ f: 900, q: .5, a: .25, d: 6.4, vol: .05, t }) },
   slide() { const t = now(); noise({ f: 500, to: 1900, q: .7, a: .5, d: 6.5, vol: .13, t }); noise({ type: 'lowpass', f: 380, a: .4, d: 6.5, vol: .12, t }) },
@@ -494,7 +502,7 @@ export function ambient(st, dt) {
   set(B.crickets, .03 * S.field * night * summer * (1 - (S.autumn || 0)) * (1 - rain), P.field)
   set(B.road, .13 * S.road * (1 - .6 * night), P.road)
   set(B.dc, .15 * S.dc, P.dc)
-  set(B.wind, S.inside ? 0 : .06 * far + winter * (.03 + .06 * far), 0)
+  set(B.wind, S.inside ? .23 * (S.rush || 0) : .06 * far + winter * (.03 + .06 * far), 0)
   set(B.breeze, S.inside || S.town == null ? 0 : .1 * S.near * (1 - .45 * v('town')), 0)
   set(B.meadow, .09 * S.field * day * summer * (1 - (S.autumn || 0)) * dry, P.field)
   set(B.town, .2 * v('town') * (1 - .55 * night), P.town)

@@ -94,8 +94,15 @@ export function buildSolids() {
     const e = p.c + s * p.w / 2, a = Math.min(e, e + s * .3), b = Math.max(e, e + s * .3), y = [under(p.y), p.y + p.h]
     if (p.at === 'x') box(p.lo, p.hi, a, b, ...y); else box(a, b, p.lo, p.hi, ...y)
   }
-  // (and the masonry in the upper corners of the arched ones)
-  for (const p of PORTALS) if (!p.see) for (const [a, b, y] of archCorners({ u0: p.c - p.w / 2, u1: p.c + p.w / 2, y0: p.floor, y1: p.y + p.h, arch: p.arch })) if (p.at === 'x') box(p.lo, p.hi, a, b, y); else box(a, b, p.lo, p.hi, y)
+  // The wedges fill the corners of the arch up to its lintel. An infinite
+  // column here reaches through the floor of the steam room above Blå källan.
+  for (const p of PORTALS) if (!p.see) {
+    const top = p.y + p.h
+    for (const [a, b, y] of archCorners({ u0: p.c - p.w / 2, u1: p.c + p.w / 2, y0: p.floor, y1: top, arch: p.arch })) {
+      if (p.at === 'x') box(p.lo, p.hi, a, b, y, top)
+      else box(a, b, p.lo, p.hi, y, top)
+    }
+  }
   for (const c of COLUMNS) { const y = { base: c.core ? -Infinity : under(ROOMS[c.room].y), top: c.core ? SHUT : c.top ?? (ROOMS[c.room].tall ? SHUT : ROOMS[c.room].y + ROOMS[c.room].h) }; out.push(c.r ? { x: c.x, z: c.z, r: c.r, ...y } : { x: c.x, z: c.z, w: c.w, d: c.w, a: 0, ...y }) }
   { // the arcade under the dome
     const R = ROTUNDA, step = Math.PI * 2 / R.n, half = (step * (R.r + R.thick / 2) - R.w) / 2

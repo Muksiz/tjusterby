@@ -52,7 +52,7 @@ export function createKeys() {
     for (const c of codes) { const a = KEY_ACTIONS[c]; if (a && a !== 'fast') held.add(a) }
   }
   return {
-    held,
+    held, control: false,
     get jump() { return legs.has('jump') },
     get crouch() { return legs.has('crouch') },
     // a key for the legs pressed, by somebody on foot: whether it was one (let go of in up(), as the others)
@@ -72,6 +72,7 @@ export function createKeys() {
     },
     // (a key let go is let go even with a modifier now held or a field now focused, or it would stick)
     up(e) {
+      if (!e.ctrlKey || e.code === 'ControlLeft' || e.code === 'ControlRight') this.control = false
       if (e.code in LEG_KEYS) legs.delete(LEG_KEYS[e.code])
       if (e.shiftKey === false) { codes.delete('ShiftLeft'); codes.delete('ShiftRight') }
       if (!(e.code in KEY_ACTIONS)) { sync(); return false }
@@ -85,7 +86,7 @@ export function createKeys() {
       }
     },
     // the window lost focus, hid, or opened a context menu: nothing is held any more (no keyup comes for keys let go elsewhere)
-    clear() { codes.clear(); held.clear(); legs.clear() },
+    clear() { this.control = false; codes.clear(); held.clear(); legs.clear() },
     get active() { return held.size > 0 },
   }
 }
