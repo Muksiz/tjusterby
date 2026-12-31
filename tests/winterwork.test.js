@@ -47,7 +47,7 @@ describe('dump trucks through the seasons', () => {
   beforeAll(() => { D.set(3) })
   afterAll(() => { B.vehicles.weather(0, 0); D.set(0) })
 
-  test('bought in winter: fitted out at once; summer: taken off at the yard, with gravel loads again', () => {
+  test('bought in winter: fitted out at once; summer: taken off wherever they are, with gravel loads again', () => {
     expect(D.list).toBeDefined()
     // (three bought in summer: those keep their summer kit until they are next home)
     expect(D.list.every(v => !v.gear)).toBe(true)
@@ -61,14 +61,12 @@ describe('dump trucks through the seasons', () => {
     let loaded = null
     for (let i = 0; i < 600 && !loaded; i++) { step(1); if (v.obj.userData.load.visible) loaded = v.obj.userData.carries }
     expect(loaded).toBe('sand')
-    // summer: the gear stays on until it is next home, then comes off, and the load is the gravel as drawn
+    // summer: the gear comes off at once, on the road as well, and what it carries is the gravel as drawn
     B.vehicles.weather(0, 0)
     step(1)
-    expect(v.gear).toBe(true)
+    for (const u of D.list) { expect(u.gear).toBe(false); expect(u.obj.userData.geared).toBe(false); if (u.obj.userData.load.visible) expect(u.obj.userData.carries).toBe(null) }
     expect(D.sendHome(v.obj)).toBe(true)
-    for (let i = 0; i < 600 && v.gear; i++) step(1)
-    expect(v.gear).toBe(false); expect(v.obj.userData.geared).toBe(false)
-    for (let i = 0; i < 100 && !v.obj.userData.load.visible; i++) step(1)
+    for (let i = 0; i < 700 && !v.obj.userData.load.visible; i++) step(1)
     expect(v.obj.userData.load.visible).toBe(true)
     expect(v.obj.userData.carries).toBe(null)
   })

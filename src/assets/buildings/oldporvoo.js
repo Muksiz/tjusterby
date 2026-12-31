@@ -216,22 +216,40 @@ function emitStorehouse(out, { w, d, h, rh, wall, roof }, r, world) {
   if (r() < .45) addBrickChimney(solid, world, 1.46, h + rh * .52, h + rh + .44, r.pick([-1, 1]))
 }
 
-// The Old Town Hall's salmon plaster, white pediment and clock cupola.
-function hallRoof(solid, world, w, d, h, roof, trim, wall) {
-  const z = d / 2 + .1
-  for (const x of [-1.84, 1.84]) pushBox(solid, .22, h - .8, .26, trim, x, .8, z, world)
-  pushBox(solid, 4.65, .2, .38, trim, 0, h, z, world)
-  const triangle = (half, y, depth, colour) => {
+// The Old Town Hall's salmon plaster, white-framed gable over the door (bay: a window bay's width) and clock cupola, which
+// stands in the roof (roofH: the ridge above h).
+function hallRoof(solid, world, w, d, h, roofH, bay, roof, trim, wall) {
+  const wallZ = d / 2, z = wallZ + .46, G = bay / 2 + .62, top = roofH * .74
+  // (between the door and the windows beside it)
+  for (const x of [-bay / 2, bay / 2]) pushBox(solid, .2, h - .8, .2, trim, x, .8, wallZ + .06, world)
+  // the gable: out over the eaves on a cornice, its roof running back into the main one
+  pushBox(solid, 2 * G + .12, .2, .56, trim, 0, h - .06, wallZ + .22, world)
+  const tri = (half, y0, y1, depth, colour) => {
     _c.set(colour)
-    pushTri(solid, -half, h + .2, depth, half, h + .2, depth, 0, h + y, depth, _c.r, _c.g, _c.b, world)
+    pushTri(solid, -half, y0, depth, half, y0, depth, 0, y1, depth, _c.r, _c.g, _c.b, world)
   }
-  triangle(2.42, 1.55, z + .18, trim)
-  triangle(2.03, 1.32, z + .2, wall)
-  pushQuad(solid, .36, .36, roof, 0, h + .68, z + .22, 0, world)
-  const y = h + 3.15
-  pushBox(solid, 2.4, 3.3, 2.4, wall, 0, y - .6, 0, world)
+  const foot = h + .14
+  tri(G, foot, foot + top, z, trim)
+  tri(G - .3, foot + .12, foot + top - .22, z + .02, wall)
+  pushQuad(solid, .3, .3, roof, 0, foot + top * .38, z + .04, 0, world)
+  _c.set(shade(roof, 1.07))
+  for (const s of [-1, 1]) {
+    // (slope: from the ridge out past the wall's edge, z1 its front and z0 its back, under the main roof)
+    const z1 = z + .12, z0 = .3, k = top / G, e = G + .14, ye = foot + .07 - .14 * k, yr = foot + top + .07
+    const A = [s * e, ye, z1], B = [s * e, ye, z0], C = [0, yr, z0], D = [0, yr, z1]
+    const quad = (p, q, r, t) => {
+      pushTri(solid, ...p, ...q, ...r, _c.r, _c.g, _c.b, world)
+      pushTri(solid, ...p, ...r, ...t, _c.r, _c.g, _c.b, world)
+    }
+    const low = v => [v[0], v[1] - .09, v[2]]
+    if (s > 0) { quad(A, B, C, D); quad(low(A), A, D, low(D)); quad(low(D), low(C), low(B), low(A)) }
+    else { quad(D, C, B, A); quad(low(D), D, A, low(A)); quad(low(A), low(B), low(C), low(D)) }
+  }
+  // the tower, from inside the roof up
+  const y = h + roofH + .15, foot0 = h + roofH * .3
+  pushBox(solid, 2.4, y + 2.7 - foot0, 2.4, wall, 0, foot0, 0, world)
   for (const side of [-1, 1]) for (const end of [-1, 1]) {
-    pushBox(solid, .14, 2.8, .14, trim, 1.16 * side, y, 1.16 * end, world)
+    pushBox(solid, .14, y + 2.8 - foot0, .14, trim, 1.16 * side, foot0, 1.16 * end, world)
   }
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI / 2, nx = Math.sin(a), nz = Math.cos(a)
@@ -396,15 +414,16 @@ function emitOldHouse(out, b, seed, world) {
       const ridgeL = Math.max(.8, (w / 2 + .48 - (d / 2 + .48) * .56) * 2)
       pushBox(solid, ridgeL + .2, .16, .24, shade(roofCol, .8), 0, h + roofH - .04, 0, world)
     }
-    if (style === 'hall') hallRoof(solid, world, w, d, h, roofCol, trimCol, wallCol)
-    // Roof dormers on the square side
-    const nDorm = w >= 12 ? 2 : 1
+    if (style === 'hall') hallRoof(solid, world, w, d, h, roofH, baySpan, roofCol, trimCol, wallCol)
+    // Roof dormers on the square side (the hall has its gable there)
+    const nDorm = style === 'hall' ? 0 : w >= 12 ? 2 : 1
     for (let i = 0; i < nDorm; i++) {
       const dx = nDorm === 1 ? 0 : (i === 0 ? -w * .24 : w * .24)
       addRoofDormer(out, world, { x: dx, y: h + .35, z: d * .30, side: 1, wallCol, roofCol, trimCol, lit: r() < .45 })
     }
-    addBrickChimney(solid, world, -w * .22, h + roofH * .45, h + roofH + .85, -d * .08)
-    addBrickChimney(solid, world, w * .22, h + roofH * .45, h + roofH + .85, d * .08)
+    const cx = w * (style === 'hall' ? .34 : .22) // (clear of the hall's tower)
+    addBrickChimney(solid, world, -cx, h + roofH * .45, h + roofH + .85, -d * .08)
+    addBrickChimney(solid, world, cx, h + roofH * .45, h + roofH + .85, d * .08)
     return
   }
 

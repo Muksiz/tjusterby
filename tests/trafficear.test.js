@@ -27,7 +27,7 @@ describe('the vehicles that are heard', () => {
   test('a voice is made for the first car heard, and goes down before it takes another', () => {
     const made = [], param = v => ({ value: v, setTargetAtTime(x) { expect(Number.isFinite(x)).toBe(true); this.value = x } })
     const node = () => { const n = { gain: param(1), frequency: param(0), Q: param(0), pan: param(0), playbackRate: param(1), connect: d => d, start() {} }; made.push(n); return n }
-    const ctx = { currentTime: 0, createGain: node, createBiquadFilter: node, createStereoPanner: node, createBufferSource: node, createOscillator: node }
+    const ctx = { currentTime: 0, sampleRate: 8000, createBuffer: (_, n) => ({ getChannelData: () => new Float32Array(n) }), createGain: node, createBiquadFilter: node, createStereoPanner: node, createBufferSource: node, createOscillator: node }
     const sound = createTrafficSound({ ctx, out: node(), noise: {}, brown: {} }), hear = createTrafficEar(), a = car(5, 0), b = car(6, 0)
     sound.update(hear([], eye, 1, 0)); expect(sound.size).toBe(0)
     sound.update(hear([a], eye, 1, 0)); expect(sound.size).toBe(1)

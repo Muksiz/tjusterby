@@ -4,6 +4,7 @@
 // The Avant's V6 fires as often a turn as the Supra's six in line: it runs on that one's bank, a little lower and softer, with no turbo.
 import m5Layout from './m5bank.json'
 import supraLayout from './suprabank.json'
+import { LOOP_RPM, motorBuffer } from './motorloop.js'
 import { LEAD, gain, loopVoices, parseBank } from './enginebank.js'
 import { drivetrain } from '../world/m5drive.js'
 import { carSpec, KMH } from '../world/walk.js'
@@ -12,6 +13,8 @@ const BANKS = {
   m5: parseBank(m5Layout),
   supra: parseBank(supraLayout),
 }
+// Few revs: under this many the recordings are a hum too low for most speakers, and the engine is filled out with motorloop.js's
+const FULL = 3400
 // whose recordings each car has, how much lower they are played and how far the top is taken off them
 const VOICES = { m5: { bank: 'm5' }, supra: { bank: 'supra' }, avant: { bank: 'supra', pitch: .88, soft: .55, turbo: 0 } }
 const voiceOf = kind => VOICES[kind] ?? VOICES.m5
@@ -51,6 +54,15 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
   intake.connect(master)
 
   const { blend, stop: stopLoops } = loopVoices(ctx, intake, buffer, idle, D.idle * pitch)
+
+  // (only above the recordings' own hum: two of the same strokes on top of each other take each other out)
+  const few = ctx.createBufferSource(), over = ctx.createBiquadFilter(), fewLevel = gain(ctx, intake)
+  over.type = 'highpass'
+  over.frequency.value = 170
+  few.buffer = motorBuffer(ctx, { cylinders: isSupra ? 6 : 8, body: isSupra ? 1.5 : .8 })
+  few.loop = true
+  few.connect(over).connect(fewLevel)
+  few.start()
 
   // The Supra's pops were recorded close to its pipes, with far more treble than the M5's: as they are, they crackle
   const pipe = isSupra && !cabin ? ctx.createBiquadFilter() : master
@@ -106,7 +118,7 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
       ? .68 * Math.sin(Math.PI * kmh / 24) : 0
     const squeal = Math.max(slip, chirp, car.chirp * 4)
     road.filter.frequency.setTargetAtTime((cabin ? (isSupra ? 185 : 165) : 530) * (1 + car.wet - .42 * snow), t, .12)
-    road.level.gain.setTargetAtTime(rolling * ((isSupra ? .11 : .1) + .26 * speed + .1 * car.wet), t, .15)
+    road.level.gain.setTargetAtTime(rolling ** 1.5 * 1.35 * ((isSupra ? .11 : .1) + .26 * speed + .1 * car.wet), t, .15)
     scrub.filter.frequency.setTargetAtTime(740 + 380 * squeal + 180 * speed + 35 * Math.sin(37 * t), t, .025)
     scrub.level.gain.setTargetAtTime(squeal * (loose ? .22 : 1) * (1 - .8 * snow) * (cabin ? .78 : 1.65), t, .04)
     grit.filter.frequency.setTargetAtTime((car.surface === 'ground' ? 510 : 2100) * (cabin ? .48 : 1) * (1 - .62 * snow), t, .1)
@@ -125,6 +137,8 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
     const volume = (.32 + .38 * revs + .45 * load) * (isSupra ? 1.12 : 1.2) * (1 - .45 * box.cut)
     blend(power, 0, rpm, lift > .995 ? 0 : volume * (1 - lift), t)
     blend(coast, 2, rpm, volume * lift, t)
+    few.playbackRate.setTargetAtTime(rpm / LOOP_RPM, t, .03)
+    fewLevel.gain.setTargetAtTime(Math.min(1, Math.max(0, (FULL - rpm) / (FULL - 1300))) * (isSupra ? 1.1 : 1) * (.55 + .75 * load) * (1 - .6 * box.cut), t, .05)
     if (box.bangs > bangs) pop(box, t)
     bangs = box.bangs
   }
@@ -133,6 +147,7 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
     master.gain.setTargetAtTime(0, t, .025)
     stopLoops(t + .15)
     motor?.stop(t + .15)
+    few.stop(t + .15)
     turbo.source.stop(t + .15)
     road.source.stop(t + .15)
     grit.source.stop(t + .15)
