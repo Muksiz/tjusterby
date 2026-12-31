@@ -1436,12 +1436,13 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       if (v.s <= sh + .5 && v.dir > 0) v.P = Q
       else { v.pending = Q; v.viaHome = v.dir < 0 && v.s <= sh + .5; if (v.dir > 0 && v.P.rest) turn(v, v.P, v.s, -1, true) }
     }
-    // winter gear (dumperGear): fitted or taken off at home (v.gear), and the loads it takes (dumperLoad; or kind, at a
-    // stop of the winter round)
+    // winter gear (dumperGear): fitted at home (v.gear), off again wherever it is when winter ends (thaw), and the loads it
+    // takes (dumperLoad; or kind, at a stop of the winter round: gravel there too once winter is over)
     const refit = v => { const w = withGear && dumperGear(winterNow); if (v.gear !== w) { v.gear = w; v.obj.userData.gear?.(w) } }
+    const thaw = v => { if (!v.gear || dumperGear(winterNow)) return; refit(v); if (v.obj.userData.load?.visible) v.obj.userData.loadKind?.(null) }
     const fill = (v, site, kind) => {
       const ud = v.obj.userData
-      ud.loadKind?.(kind !== undefined ? kind : withGear ? dumperLoad(winterNow, site) : null)
+      ud.loadKind?.(!withGear || !dumperGear(winterNow) ? null : kind !== undefined ? kind : dumperLoad(winterNow, site))
       ud.load.visible = true
     }
     // home: where to next (the kit: home with it, or off with it to the site, or to fetch it)
@@ -1662,6 +1663,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         const k = 1 - Math.exp(-dt * 10)
         loading = null; stopLoads = []
         list.forEach(v => {
+          thaw(v)
           if (v.stuck) return
           const o = v.obj, ud = o.userData
           const age = t - ud.born
