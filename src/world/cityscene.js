@@ -3,9 +3,9 @@
 import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, cone, ball, mesh, signMesh, MAT } from './kit.js'
 import { sightOf } from './sights.js'
-import { CITY, PARKS, CEMETERY, NASE_WOODS, HILL, onHill, hillAt, KOKON, A0, xz, inPoly, ASSA, KGUPI, lotXZ } from './citydraft.js'
+import { CITY, PARKS, CEMETERY, NASE_WOODS, HILL, onHill, hillAt, KOKON, A0, xz, inPoly, ASSA, KGUPI, TRACK, lotXZ } from './citydraft.js'
 import { skiLift } from '../assets/buildings/skilift.js'
-import '../assets/buildings/citymodels.js'
+import { bayLines } from '../assets/buildings/citymodels.js'
 import '../assets/buildings/industry.js'
 
 export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD = null) {
@@ -113,11 +113,11 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD
   }
   // Kokonniemi's riding track: a sand oval, white rails, grass inside
   {
-    const c = [1645, 584], a = -.86, B = 12
+    const c = [TRACK.x, TRACK.z], a = TRACK.a, B = TRACK.half
     const pt = (s, r) => { const k = Math.floor(s * 4) % 4, f = s * 4 - Math.floor(s * 4), an = k === 1 ? Math.PI / 2 - f * Math.PI : -Math.PI / 2 - f * Math.PI, [u, v] = k === 0 ? [-B + 2 * B * f, r] : k === 2 ? [B - 2 * B * f, -r] : k === 1 ? [B + Math.cos(an) * r, Math.sin(an) * r] : [-B + Math.cos(an) * r, Math.sin(an) * r]; return [c[0] + u * Math.cos(a) + v * Math.sin(a), c[1] - u * Math.sin(a) + v * Math.cos(a)] }
     const ring = (r0, r1, col, up, n) => sheet((s, t) => pt(s, r0 + (r1 - r0) * t), 80, n, col, up)
-    ring(.01, 6.6, 0x86b356, .16, 7); ring(6.4, 10, 0xd2b98a, .2, 4)
-    for (const r of [6.3, 10.1]) for (let i = 0; i < 64; i++) { const [x, z] = pt(i / 64, r); P.push(part(box(.1, .9, .1), 0xf4f4f2, { x, y: top(x, z), z })) }
+    ring(.01, TRACK.inner + .1, 0x86b356, .16, 7); ring(TRACK.inner - .1, TRACK.outer - .1, 0xd2b98a, .2, 4)
+    for (const r of [TRACK.inner - .2, TRACK.outer]) for (let i = 0; i < 64; i++) { const [x, z] = pt(i / 64, r); P.push(part(box(.1, .9, .1), 0xf4f4f2, { x, y: top(x, z), z })) }
   }
   // the big stores' asphalt, right up to the roads beside it (and in under their edges), with a kerb but where it opens
   if (lotY) for (const L of [ASSA, KGUPI]) {
@@ -129,11 +129,23 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD
       for (let i = 2; i < Q.length; i++) { const [a, b, c] = [Q[0], Q[i - 1], Q[i]], up = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); for (const p of up > 0 ? [a, c, b] : [a, b, c]) put(p) }
     }
     const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.computeVertexNormals()
-    g.add(mesh(merge([part(m, 0x6d6e70)]), MAT.lot, { shadow: false }))
+    // (its bays' lines laid on it, a piece at a time: it rises and falls to the roads beside it)
+    const lines = bayLines(L.bays).flatMap(([x, z, w, d]) => { const long = Math.max(w, d), n = Math.ceil(long / .8), l = long / n; return Array.from({ length: n }, (_, i) => {
+      const o = (i + .5) * l - long / 2, at = e => { const [X, Z] = lotXZ(L, x + (w > d ? o + e : 0), z + (w > d ? 0 : o + e)); return [X, lotY(X, Z), Z] }, [p, q] = [at(-l / 2), at(l / 2)]
+      return p[1] == null || q[1] == null ? null : part(box(l + .02, .02, .1), 0xe8e6de, { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2 - .05, z: (p[2] + q[2]) / 2, ry: -Math.atan2(q[2] - p[2], q[0] - p[0]), rz: 0 })
+    }).filter(Boolean) })
+    g.add(mesh(merge([part(m, 0x6d6e70), ...lines]), MAT.lot, { shadow: false }))
     const G = L.gates.map(q => lotXZ(L, ...q)), kerb = (x, z, ry, l, y0) => { if (G.some((q, i) => Math.hypot(q[0] - x, q[1] - z) < (L === KGUPI && i ? 7 : 4.6))) return; const y = y0 ?? lotY(x, z) ?? yAt(x, z) + .25; P.push(part(box(l, .5, .28), 0xb9b6ad, { x, y: y - .32, z, ry })) }
     const inside = (x, z) => lotY(x, z) != null
-    // (along the polygon's own open sides)
-    L.poly.forEach((a, i) => { const b = L.poly[(i + 1) % L.poly.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .8); for (let k = 0; k < n; k++) { const [x, z] = lotXZ(L, a[0] + (b[0] - a[0]) * (k + .5) / n, a[1] + (b[1] - a[1]) * (k + .5) / n), [x2, z2] = lotXZ(L, b[0], b[1]), [x1, z1] = lotXZ(L, a[0], a[1]); const [cx, cz] = lotXZ(L, (a[0] + (b[0] - a[0]) * (k + .5) / n) * .97, (a[1] + (b[1] - a[1]) * (k + .5) / n) * .97); if (roadD(x, z) > 1.3) kerb(x, z, -Math.atan2(z2 - z1, x2 - x1), .84, lotY(cx, cz)) } })
+    // (along the polygon's own open sides, right up to the roads' edges, its foot down into the ground)
+    L.poly.forEach((a, i) => {
+      const b = L.poly[(i + 1) % L.poly.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(l / .4), [x1, z1] = lotXZ(L, ...a), [x2, z2] = lotXZ(L, ...b), ry = -Math.atan2(z2 - z1, x2 - x1)
+      for (let k = 0; k < n; k++) {
+        const u = a[0] + (b[0] - a[0]) * (k + .5) / n, v = a[1] + (b[1] - a[1]) * (k + .5) / n, [x, z] = lotXZ(L, u, v)
+        if (roadD(x, z) <= .05) continue
+        const y = lotY(...lotXZ(L, u * .97, v * .97)) ?? yAt(x, z) + .25; P.push(part(box(l / n + .03, 1.9, .28), 0xb9b6ad, { x, y: y - 1.72, z, ry }))
+      }
+    })
     // (and along the roads)
     for (const s of Object.values(N.segs)) if (s.type === 'vag') for (let i = 1; i < s.pts.length; i++) {
       const [ax, az] = s.pts[i - 1], [bx, bz] = s.pts[i], l = Math.hypot(bx - ax, bz - az)

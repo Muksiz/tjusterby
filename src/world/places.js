@@ -37,7 +37,7 @@ import { CLOTH_STEP } from './breeze.js'
 import { ROAD_UP } from './ground.js'
 
 // sites: { name: [x, z, a] } (a: rotation.y, its front towards the nearest road)
-export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
+export function buildPlaces(scene, { sites }, yAt, { manorAt = null, lotTop = null } = {}) {
   const g = new THREE.Group()
   g.name = 'places'
   const put = (m, [x, z, a]) => { m.position.set(x, yAt(x, z), z); m.rotation.y = a; g.add(m); return m }
@@ -74,6 +74,8 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null } = {}) {
       m.updateMatrix()
       for (const c of m.userData.cars ?? []) {
         v.set(c.x, c.y, c.z).applyMatrix4(m.matrix)
+        // (on the big stores' lots, which are not level: on their asphalt)
+        v.y = lotTop?.(v.x, v.z) ?? v.y
         const k = Math.floor(v.x / PARK_CELL) * 131071 + Math.floor(v.z / PARK_CELL), it = { x: v.x, y: v.y, z: v.z, ry: c.ry + m.rotation.y, s: CAR_SIZE, color: c.color }
         if (cells.has(k)) cells.get(k).push(it); else cells.set(k, [it])
       }
@@ -309,24 +311,32 @@ const objOf = o => o.obj ?? o
 const barrierUp = (arm, trucks) => trucks.some(t => { const o = objOf(t); return o.visible !== false && Math.abs(o.position.z - arm.z) < 2.2 && Math.abs(o.position.x - arm.x) < BAR_NEAR })
 const atBay = (bay, trucks) => trucks.some(t => { const o = objOf(t); return o.visible !== false && Math.abs(o.position.z - bay.z) < 1.5 && Math.abs(o.position.x - BAY_X) < 6 })
 
-// Traffic cones and a red and white barrier across each way into a cut road (cuts.js cutEnds: [{ x, z, dx, dz, w }],
-// (dx, dz) along the cut piece), a little way into it, as the board closes its (world/infra.js). One group, hidden
-// until the road is cut.
+// Traffic cones and a red and white barrier across each way into a cut road (cuts.js cutEnds): on the street that is left
+// there, just before where it ends, with a face down that end; at a junction a little way into the cut piece, as the board
+// closes its (world/infra.js). One group, hidden until the road is cut.
 export function buildCones(scene, ends, yAt) {
   const grp = new THREE.Group()
   grp.name = 'cones'
-  const coneGeo = merge([part(cone(.45, 1.1, 10), 0xff6a1a), part(cyl(.47, .47, .18, 10), 0xf4f4f2, { y: .45 }), part(box(1.1, .12, 1.1), 0x222222)])
+  const coneGeo = merge([part(cone(.45, 1.1, 10), 0xff6a1a), part(cyl(.21, .29, .2, 10), 0xf4f4f2, { y: .45 }), part(box(1.1, .12, 1.1), 0x222222)])
   const items = []
   for (const e of ends) {
-    const nx = -e.dz, nz = e.dx, half = e.w / 2
-    const at = (along, across) => [e.x + e.dx * along + nx * across, e.z + e.dz * along + nz * across]
+    // (d back along the street that stays, across it: on its top)
+    const onRoad = (d, across) => {
+      let i = 1, s = 0, l = 1
+      for (; i < e.on.length; i++, s += l) { l = Math.hypot(e.on[i][0] - e.on[i - 1][0], e.on[i][1] - e.on[i - 1][1]) || 1e-6; if (s + l >= d || i === e.on.length - 1) break }
+      const [ax, az, ay] = e.on[i - 1], [bx, bz, by] = e.on[i], t = (d - s) / l, ux = (ax - bx) / l, uz = (az - bz) / l
+      return { x: ax + (bx - ax) * t - uz * across, y: ay + (by - ay) * t, z: az + (bz - az) * t + ux * across, ux, uz }
+    }
+    const into = (d, across) => { const x = e.x + e.dx * d - e.dz * across, z = e.z + e.dz * d + e.dx * across; return { x, y: yAt(x, z), z, ux: e.dx, uz: e.dz } }
+    const at = e.on ? (d, across) => onRoad(6.4 - d, across) : (d, across) => into(d + 4.5, across), half = e.w / 2, wide = e.on ? half - .5 : half
     // (cones across the way in, the outer ones a little further in; the barrier in front of them)
-    for (let k = -1; k <= 1.001; k += .5) { const [x, z] = at(6 + Math.abs(k) * 1.2, k * half); items.push({ x, y: yAt(x, z) + .05, z }) }
-    const [bx, bz] = at(4.5, 0), hw = Math.max(2.6, half), n = Math.max(2, Math.round(hw / .45))
+    for (let k = -1; k <= 1.001; k += .5) { const p = at(1.5 + Math.abs(k) * 1.2, k * wide); items.push({ x: p.x, y: p.y + (e.on ? 0 : .05), z: p.z }) }
+    const b = at(0, 0), hw = e.on ? half - .15 : Math.max(2.6, half), n = Math.max(2, Math.round(hw / .45))
     const barrier = mesh(merge([part(box(.2, 1.1, .2), 0x777777, { x: -hw }), part(box(.2, 1.1, .2), 0x777777, { x: hw }),
       ...Array.from({ length: n }, (_, i) => part(box(.9, .45, .12), i % 2 ? 0xffffff : 0xd63f2e, { x: -hw + .45 + (2 * hw - .9) * i / (n - 1), y: .9 }))]))
-    barrier.position.set(bx, yAt(bx, bz), bz); barrier.rotation.y = -Math.atan2(nz, nx)
+    barrier.position.set(b.x, b.y, b.z); barrier.rotation.y = -Math.atan2(b.ux, -b.uz)
     grp.add(barrier)
+    if (e.on) { const p = onRoad(.04, 0), face = mesh(box(e.w, 1.2, .08), MAT.vc); face.geometry = part(face.geometry, 0x3a3d40); face.position.set(p.x, p.y - 1.21, p.z); face.rotation.y = barrier.rotation.y; grp.add(face) }
   }
   if (items.length) grp.add(instanced(coneGeo, MAT.vc, items))
   grp.visible = false

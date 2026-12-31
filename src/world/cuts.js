@@ -20,11 +20,19 @@ export function cutOut(N, take, tag) {
 }
 
 // Where the cut pieces (ids: their segments) meet the streets that stay: [{ x, z, dx, dz, w }], each at the shared
-// node, (dx, dz) pointing from it along the piece (the way the cones face into it), w the piece's width.
+// node, (dx, dz) pointing from it along the piece (the way the cones face into it), w the piece's width, y its
+// height there; on: the points of the one street that goes on from there, from that end (what closes it stands on it), or null.
 export function cutEnds(N, ids) {
   const cut = new Set(ids), out = []
   const keptAt = new Map()
-  for (const [id, s] of Object.entries(N.segs)) if (!cut.has(id)) for (const n of [s.a, s.b]) keptAt.set(String(n), true)
+  for (const [id, s] of Object.entries(N.segs)) if (!cut.has(id)) for (const n of [s.a, s.b]) keptAt.set(String(n), [...keptAt.get(String(n)) ?? [], s])
+  // the street that goes on from node n, as it leads away from it (null: it is a junction, or too short to stand on)
+  const road = n => {
+    const k = keptAt.get(String(n))
+    if (k?.length !== 1) return null
+    const P = String(k[0].a) === String(n) ? k[0].pts : [...k[0].pts].reverse()
+    return P.some(p => Math.hypot(p[0] - P[0][0], p[1] - P[0][1]) > 8) ? P : null
+  }
   for (const id of ids) {
     const s = N.segs[id]
     if (!s) continue
@@ -33,7 +41,7 @@ export function cutEnds(N, ids) {
       // (the direction a little way in, not the first stretch only: a curve's ends are short)
       const a = P[0], k = P.findIndex(p => Math.hypot(p[0] - a[0], p[1] - a[1]) > 6), b = P[k < 0 ? P.length - 1 : k]
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-      out.push({ x: a[0], z: a[1], dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l, w: TYPES[s.type]?.w ?? 5 })
+      out.push({ x: a[0], z: a[1], dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l, w: TYPES[s.type]?.w ?? 5, y: a[2], on: road(n) })
     }
   }
   return out
@@ -54,9 +62,11 @@ export function inHammars(x, z, P = HAMMARS) {
   }
   return inn ? d : -d
 }
-// The streets of N that go under with it, each cut where it crosses the line: cutOut's { ids, names }
+// The streets of N that go under with it, each cut a little before it comes to the line (ROAD_BACK), where the ground still
+// is as it was: cutOut's { ids, names }
+const ROAD_BACK = 2.5
 export function cutHammars(N) {
-  const isIn = p => inHammars(p[0], p[1]) > 0
+  const isIn = p => inHammars(p[0], p[1]) > -ROAD_BACK
   for (const id of Object.keys(N.segs)) {
     let s = N.segs[id]
     if (!s.pts.some(p => Math.hypot(p[0] - HAMMARS_AT[0], p[1] - HAMMARS_AT[1]) < HAMMARS_R + 20)) continue

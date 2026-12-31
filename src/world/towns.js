@@ -26,8 +26,8 @@ export function kungsportenLot({ up = ROAD_UP, depth = 1.6 } = {}) {
   // front row's meet bays for the raggare's meetups)
   for (const [ri, [row, n, nose]] of KUNGS_LOT.rows.entries()) for (let k = 0; k <= n; k++) {
     // a painted line between bays, and (once per row) one across their far end, away from the aisle
-    stripes.push({ x: X0 + k * BAY, y: up + .03, z: row, sx: .2, sy: .06, sz: DEEP })
-    if (k === 0) stripes.push({ x: X0 + n * BAY / 2, y: up + .03, z: row - nose * (DEEP / 2 - .1), sx: n * BAY + .2, sy: .06, sz: .2 })
+    stripes.push({ x: X0 + k * BAY, y: up + .01, z: row, sx: .2, sy: .02, sz: DEEP })
+    if (k === 0) stripes.push({ x: X0 + n * BAY / 2, y: up + .01, z: row - nose * (DEEP / 2 - .1), sx: n * BAY + .2, sy: .02, sz: .2 })
     if (k === n || r() < .35 || (ri === 0 && (KUNGS_LOT.free.includes(k) || KUNGS_LOT.staff.includes(k))) || (ri === 1 && (KUNGS_LOT.meet.includes(k) || KUNGS_LOT.free.includes(100 + k)))) continue
     const color = r.pick([0xd8d8d4, 0x2b2f33, 0x9aa3a8, 0x8f1d1d, 0x2f4f7a, 0xf4f4f2, 0x3e5a3a])
     // the road cars' model at the road cars' size: most parked nose in, away from the aisle (ry π/2 turns its nose to -z)

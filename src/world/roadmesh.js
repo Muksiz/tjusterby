@@ -912,22 +912,24 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       (side, s) => isOpen(side, s - WALL_LAP) && isOpen(side, s + WALL_LAP))
     yield
     // a skirt down each edge, the asphalt's colour, into the ground (only down to a bridge deck's underside on a bridge;
-    // none where the edge is open onto other asphalt, a merge lane's inner edge, and it lies on the ground)
+    // none where the edge is open onto other asphalt, a merge lane's inner edge, and it lies on the ground), and on a little past its
+    // ends, so that it meets the next road's or the junction's lip
+    const lineS = lapped(S, [seg.a, seg.b].map(nid => segsAt(N(), nid).length > 1))
     for (const side of [0, 1]) {
       const sg = side ? 1 : -1, lined = [...edge[sg], ...dashed[sg]], has = s => lined.some(([a, c]) => s >= a - .6 && s <= c + .6)
       const lp = [], idx = []
-      rows.forEach((row, i) => {
-        const [x, y, z] = row[side], hh = L.height(x, z), up = y - hh
+      lineS.forEach((p, i) => {
+        const [x, y, z] = p.row[side], hh = L.height(x, z), up = y - hh, at = clamp(p.s, 0, len)
         // (a dirt road lies on its bank: a skirt only on a bridge; and none across a mouth, where the junction's asphalt runs on
         // under the road)
-        if ((seg.type === 'grus' && up <= CLEAR) || isOpen(sg, S[i].s)) { lp.push(x, y - .2, z, x, y - .2, z); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) } return }
-        const bot = up > 1.4 ? y - 1.3 : !has(S[i].s) && up < .5 ? y - .02 : Math.min(y - .45, hh - .4)
+        if ((seg.type === 'grus' && up <= CLEAR) || isOpen(sg, at)) { lp.push(x, y - .2, z, x, y - .2, z); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) } return }
+        const bot = up > 1.4 ? y - 1.3 : !has(at) && up < .5 && joins(L, x + p.rx * sg * .5, z + p.rz * sg * .5, y, own, .3) ? y - .02 : Math.min(y - .45, hh - .4)
         lp.push(x, y - .02, z, x, bot, z)
         if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
       })
       const geo = new THREE.BufferGeometry()
       geo.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); geo.setIndex(idx); geo.computeVertexNormals()
-      const sk = new THREE.Mesh(geo, T.kind === 'e18' ? M.lipE18 : seg.type === 'grus' ? M.lipGravel : seg.type === 'sten' ? M.lipCobble : M.lip); sk.receiveShadow = true
+      const sk = new THREE.Mesh(geo, T.kind === 'e18' ? M.lipE18 : seg.type === 'grus' ? M.lipGravel : seg.type === 'sten' ? M.lipCobble : M.lip); sk.receiveShadow = true; sk.userData.lip = true
       g.add(sk)
       yield
     }
@@ -1131,7 +1133,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
         ringFills.get(st).push(fm)
       }
       const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li); lg.computeVertexNormals()
-      const lm = new THREE.Mesh(lg, gravel ? M.lipGravel : cobble ? M.lipCobble : M.lip); lm.receiveShadow = true; g.add(lm)
+      const lm = new THREE.Mesh(lg, gravel ? M.lipGravel : cobble ? M.lipCobble : M.lip); lm.receiveShadow = true; lm.userData.lip = true; g.add(lm)
     }
     trimToBoard(g)
     return g

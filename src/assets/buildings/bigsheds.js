@@ -43,7 +43,7 @@ export function fireStation({ w, d }) {
   b(GRANITE, x0 + 6.2, -SK, Z, 12.5, SK + .3, 6.3)
   // the hall
   const hx = x0 + 3.9; b(BR, hx, .3, Z, 7.6, H, 6.1); for (const y of [1.6, 2.9, 4.2]) for (const [s, l, at, a] of [['b', 7.6, B + .05, hx], ['l', 6.1, hx - 3.8, Z]]) on(s, BR2, a, y, at, l, .1, .04)
-  roof(hx, Z, 7.6, 6.1, H + .3, { trim: WHITE, lights: 2 }); for (const u of [-1.8, 1.8]) { roller('f', hx + u, F - .05, 2.9, 3.7, { color: RED, frame: WHITE, panes: true }); on('f', 0xf4f1d8, hx + u, 4.15, F - .05, .5, .16, .4); b(0xf2c41d, hx + u, .12, F + 2.3, .12, .03, 3.4) }
+  roof(hx, Z, 7.6, 6.1, H + .3, { trim: WHITE, lights: 2 }); for (const u of [-1.8, 1.8]) { roller('f', hx + u, F - .05, 2.9, 3.7, { color: RED, frame: WHITE, panes: true }); on('f', 0xf4f1d8, hx + u, 4.15, F - .05, .5, .16, .4) }
   for (const u of [-3.6, 0, 3.6]) { on('f', BR2, hx + u, .3, F - .05, .36, H, .16); on('f', 0xf2c41d, hx + u, .3, F - .05, .4, .9, .2) }
   // the wing, two floors: the watch room below, all glass, the crew's above
   const wx = x0 + 9.9; b(0xe5d9ba, wx, .3, Z + .3, 4.4, 4.6, 5.4); b(BR, wx, .3, Z + .3, 4.5, .7, 5.5); roof(wx, Z + .3, 4.4, 5.4, 4.9, { trim: WHITE }); const wf = Z + 3
@@ -58,7 +58,7 @@ export function fireStation({ w, d }) {
   for (const y of [.9, 1.5]) b(0xe3a72c, hx - 3.98, y, Z, .06, .08, 4.6); for (let i = 0; i < 10; i++) b(0xe3a72c, hx - 3.98, .9, Z - 2.1 + i * .46, .05, .64, .05)
   add(cyl(.05, .08, 7, 8), 0xf0f0ee, { x: w / 2 - .9, z: d / 2 - 1 }); b(0xffffff, w / 2 - .9 - .62, 5.9, d / 2 - 1, 1.2, .8, .04); b(0x1d4f9c, w / 2 - 1.52, 6.2, d / 2 - 1, 1.22, .2, .06); b(0x1d4f9c, w / 2 - 1.2, 5.9, d / 2 - 1, .2, .82, .06)
   bin(w / 2 - .7, B + 1); { const x = -w / 2 + .6, z = d / 2 - .6; add(cyl(.07, .1, 5, 6), IRON, { x, z }); b(WHITE, x, 5, z, .9, .14, .35) }
-  const g = K.done(); g.add(mesh(merge([part(box(w, SK + .2, d), 0x6d6e70, { y: -SK })]), MAT.lot, { shadow: false }))
+  const g = K.done(); g.add(mesh(merge([part(box(w, SK + .2, d), 0x6d6e70, { y: -SK }), ...[-3.6, 0, 3.6].map(u => part(box(.12, .02, 3.6), 0xf2c41d, { x: hx + u, y: .2, z: F + 2.2 }))]), MAT.lot, { shadow: false }))
   sign(g, 'BRANDSTATIONEN', hx, H - .28, F + .16, 6.2, .72, { w: 512, h: 60, bg: '#9c4a38', fg: '#f4f0e4', font: '800 46px Rubik, sans-serif' })
   return g
 }
