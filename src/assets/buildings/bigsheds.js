@@ -122,3 +122,35 @@ export function haxShop(DOORS) {
   sign(g, 'HAX BIL & PLÅT', -1.5, H + 1.3, F + .02, 9, 1.2, { w: 512, h: 72, bg: '#2f5f8f', fg: '#f4f1ea', font: '800 50px Rubik, sans-serif' })
   return g
 }
+
+// What Snigel's station (world/sites.js snigel, in whose frame this is: U how high its asphalt lies) has round its pumps and shop: the pumps on their islands (X, zs),
+// the canopy's lamps and feet, the plant on the shop's roof (sx, sz), and where the map has room for them (more) the grill built on
+// behind it and the car wash
+export function snigelStation({ U, X, zs, posts, sx, sz, sw, more }) {
+  const g = new THREE.Group(), K = kit(), S = storeKit(K), { add, b, on, pane, clad, roof, unit, pipe, roller, door, spout, glassFront, doors, bin } = S, Y = 0xffd21f, R = 0xe1251b, PLATE = 0x4a4f54, lamps = []
+  // the pumps: a dark cabinet in a red frame with its yellow head, a screen, three nozzles in their holsters and the hoses, on each side
+  for (const z of zs) {
+    b(Y, X, .02, z, 6.5, .2, 1.4); for (const s of [-1, 1]) { b(0xf1efe8, X + s * 3, .3, z, .22, 1.1, .22); add(cyl(.09, .09, 1, 8), Y, { x: X + s * 3.5, y: 0, z }) } b(0x4d5a62, X, .3, z, .5, .95, .5); b(0x3f8f4a, X, 1.25, z, .56, .08, .56); b(PALE, X + .5, .3, z, .3, .6, .3)
+    for (const u of [-1.7, 1.7]) { const x = X + u; b(R, x, .3, z, .95, 1.75, .7); b(0x23282c, x, .42, z, .78, 1.5, .78); b(Y, x, 2.05, z, 1.08, .34, .84); for (const s of [-1, 1]) { b(0x9fd3ea, x, 1.42, z + s * .4, .5, .3, .04); for (let i = 0; i < 3; i++) { b([0x3f8f4a, 0x1d1f21, Y][i], x - .24 + i * .24, .95, z + s * .43, .12, .3, .1); add(cyl(.025, .025, .8, 5), 0x15181a, { x: x - .24 + i * .24, y: .5, z: z + s * .47 }) } } }
+  }
+  // the canopy: the posts' feet and collars, a frame and lamps under it, gutters round its top
+  for (const [x, z] of posts) { b(0xb9b6ad, x + X, .02, z, .9, .7, .9); b(Y, x + X, .72, z, .56, .3, .56); b(R, x + X, 4.4, z, .62, .5, .62) } b(0xd8d8d2, X, 4.94, 3, 16, .08, 10); for (const x of [-6, -2, 2, 6]) for (const z of [0, 3, 6]) lamps.push(part(box(1.3, .07, .7), 0xfff4cf, { x: X + x, y: 4.89, z })); b(0x7c8286, X, 5.7, 3, 16.6, .06, 10.6); for (const x of [-5, 5]) { b(STEEL, X + x, 5.72, 3, 1.2, .5, 1.2); pipe(X + x, 6, 5.6, .5, .14) }
+  // the shop: plant on its roof, a back door, the gas bottles' cage, ice, and firewood by the window
+  const top = 5 + U, fx = sx + sw / 2; unit(sx - .8, top, sz - 2.6, 1.8, 1.4, .8); unit(sx - .8, top, sz + 1.4, 1.5, 1.3, .7); pipe(sx + 1.2, top, sz - 3.8, .8); pipe(sx + 1.2, top, sz + 3.6, 1.1)
+  { const x = fx + .5, z = sz - 3.6; b(IRON, x, U, z, .7, .08, 1.7); for (const s of [-1, 1]) for (const v of [-.8, 0, .8]) b(IRON, x + s * .33, U, z + v, .05, 1.5, .05); b(IRON, x, U + 1.5, z, .74, .06, 1.7); for (let i = 0; i < 4; i++) add(cyl(.15, .15, .55, 8), i % 2 ? 0x3f8f4a : 0xe8e8e2, { x, y: U + .1, z: z - .6 + i * .4 }); for (let i = 0; i < 4; i++) add(cyl(.15, .15, .55, 8), i % 2 ? 0xe8e8e2 : 0x3f8f4a, { x, y: U + .8, z: z - .6 + i * .4 }) } b(0xdff0f7, fx + .45, U, sz - 1.9, .7, 1.3, 1.1); b(0x2f7fc8, fx + .45, U + 1.3, sz - 1.9, .74, .12, 1.14)
+  if (more) {
+    // the grill: dark plate under the red band, panes all along to the west, a little terrace with tables and parasols
+    const x = sx - sw / 2 - 2.2, L = x - 2.3, h = 3.9; b(GRANITE, x, U - 1.2, sz, 4.7, 1.35, 9.1); clad(PLATE, x, sz, 4.6, 9, h, { y0: U, step: .7, plinth: false }); roof(x, sz, 4.6, 9, h + U, { trim: R }); for (const [s, l, at, a] of [['l', 9, L, sz], ['f', 4.6, sz + 4.5, x], ['b', 4.6, sz - 4.5, x]]) { on(s, R, a, h + U - .85, at, l + .2, .75, .12); on(s, Y, a, h + U - .98, at, l + .2, .13, .16) }
+    glassFront('l', sz - 4, sz - .9, U + .5, L, 2.1); glassFront('l', sz + .9, sz + 4, U + .5, L, 2.1); doors('l', sz, L, { y: U, w: 1.5, h: 2.4, frame: R }); glassFront('f', x - 1.7, x + 1.7, U + .5, sz + 4.5, 2.1); door('b', x + 1, sz - 4.5, { y: U, step: false }); unit(x + .4, h + U, sz - 2.6, 1.7, 1.3, .8); pipe(x - 1, h + U, sz - 2.6, 1.6, .24); spout('b', L + .3, sz - 4.5, h)
+    for (const [i, z] of [-3.2, 2.8].entries()) { const tx = L - 1.3; add(cyl(.5, .5, .06, 12), 0xd9b077, { x: tx, y: U + .74, z: sz + z }); add(cyl(.05, .05, 2.2, 6), IRON, { x: tx, y: U, z: sz + z }); add(new THREE.ConeGeometry(1.1, .5, 8), i ? Y : R, { x: tx, y: U + 2.35, z: sz + z }); for (const s of [-1, 1]) { b(0xa87a4a, tx, U + .4, sz + z + s * .95, 1, .07, .32); for (const e of [-.4, .4]) b(IRON, tx + e, U, sz + z + s * .95, .06, .4, .28) } } bin(x - 1.4, sz - 5, 0x3f6b45, U)
+    // the car wash: a hall one drives through from east to west, its glass doors at either end, brushes behind the panes
+    const wx = -5.4, wz = -8, H = 4, F = wz + 2.7, B = wz - 2.7, BLUE = 0x2f7fc8; b(GRANITE, wx, U - 1.2, wz, 13.1, 1.3, 5.5); for (const z of [B + .1, F - .1]) b(0xf1efe8, wx, U, z, 13, z > wz ? .9 : H, .2); b(0xf1efe8, wx, U + 2.9, F - .1, 13, H - 2.9, .2); b(0x9aa0a3, wx, U + .02, wz, 12.8, .05, 5.2); b(0xf1efe8, wx, U + H - .15, wz, 12.9, .15, 5.3); roof(wx, wz, 13, 5.4, H + U, { trim: Y })
+    for (const [s, l, at, a] of [['f', 13, F, wx], ['b', 13, B, wx], ['r', 5.4, wx + 6.5, wz], ['l', 5.4, wx - 6.5, wz]]) on(s, R, a, U + H - .5, at, l + .2, .16, .1)
+    for (let i = 0; i < 7; i++) { const u = wx - 6.5 + (i + .5) * 13 / 7; pane('f', u, U + .95, F - .02, 13 / 7 - .24, 1.9, { frame: PALE, bars: 0, cross: false }) } for (const s of [-1, 1]) { b(0xf1efe8, wx + s * 6.4, U + 3.1, wz, .2, H - 3.1, 5.4); for (const z of [-1, 1]) b(0xf1efe8, wx + s * 6.4, U, wz + z * 2.3, .2, 3.1, .8); on(s > 0 ? 'r' : 'l', BLUE, wz, U + 3.05, wx + s * 6.5, 4.4, .3, .14); for (const z of [-1, 1]) add(cyl(.1, .1, .9, 8), Y, { x: wx + s * 7, y: 0, z: wz + z * 2.1 }) }
+    roller('l', wz, wx - 6.45, 3.6, 2.95, { y: U, color: 0xd5d9da, panes: true }); for (const [u, c] of [[-3, BLUE], [.4, R], [3.4, BLUE]]) { for (const z of [-1.5, 1.5]) { add(cyl(.42, .42, 2.3, 10), c, { x: wx + u, y: U + .1, z: wz + z }); for (let i = 0; i < 4; i++) add(cyl(.5, .5, .12, 10), S.shade(c, .8), { x: wx + u, y: U + .3 + i * .55, z: wz + z }) } add(cyl(.36, .36, 3.4, 10), c, { x: wx + u, y: U + 2.7, z: wz + 1.7, rx: -Math.PI / 2 }); b(STEEL, wx + u, U + 3.05, wz, .2, .2, 4.6) }
+    door('b', wx - 4, B, { y: U, step: false }); door('b', wx + 2, B, { y: U, step: false }); unit(wx + 3.4, H + U, wz - .8, 1.8, 1.4, .8); pipe(wx - 3, H + U, wz - 1); for (const u of [1.4, 2.6]) { b(BLUE, wx + 6.5 + u * .6, U, F + .7, .6, 1.5, .5); b(Y, wx + 6.5 + u * .6, U + 1.5, F + .7, .66, .14, .56) }
+    sign(g, 'BILTVÄTT', wx, U + H + .12, F + .2, 5, .8, { w: 384, h: 60, bg: '#2f7fc8', fg: '#ffffff', font: '800 46px Rubik, sans-serif' }); sign(g, 'GRILL', L - .15, U + h - .46, sz, 2.6, .62, { w: 256, h: 60, bg: '#e1251b', fg: '#ffd21f', font: '900 48px Rubik, sans-serif' }, -Math.PI / 2)
+  }
+  g.add(K.done(), mesh(merge(lamps), MAT.lamp, { shadow: false }))
+  return g
+}

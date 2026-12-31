@@ -19,8 +19,8 @@ import { pitLayout } from './fleet.js'
 import { carParts, STAFF_COLORS } from '../assets/vehicles/car.js'
 
 import { ledMat2, dataCentre } from '../assets/buildings/dataCentre.js'
-import { slab, glass, towerModel } from '../assets/buildings/tower.js'
-import { biltemaShed, haxShop } from '../assets/buildings/bigsheds.js'
+import { hayHq, towerModel } from '../assets/buildings/tower.js'
+import { biltemaShed, haxShop, snigelStation } from '../assets/buildings/bigsheds.js'
 import { festival } from '../assets/buildings/festival.js'
 import { snigelLogo } from '../assets/buildings/snigelLogo.js'
 import { benkku } from '../assets/buildings/benkku.js'
@@ -414,17 +414,6 @@ export function snigelApron(x, z) {
 // the price sign: on the lot's green island behind the canopy (land.js SNIGEL_YARD.grass[0]), at its +x end, wholly on it
 // (its legs and boards, turned 45°, reach 1.94 each way)
 export const SIGN = SNIGEL_SIGN
-// (the new Borgå's, citydraft.js: as the station there has them, a restaurant built on to the shop's back and a car wash on the
-// strip towards the motorway; what they stand on: land.js snigelSolids)
-function snigelMore(sx, sz, sw) {
-  const U = ROAD_UP, x = sx - sw / 2 - 2.2, out = [part(box(4.6, 3.7, 9), 0x4a4f54, { x, y: U, z: sz }), part(box(5, .35, 9.6), 0xe1251b, { x, y: 3.7 + U, z: sz }), part(box(4.4, .1, 8.8), 0x7c7f80, { x, y: 4.05 + U, z: sz })]
-  for (const o of [-2.9, 0, 2.9]) out.push(part(box(.08, 2, 2.3), 0x9fc4d6, { x: x - 2.32, y: .9 + U, z: sz + o }))
-  const wx = -5.4, wz = -8
-  out.push(part(box(13, 4, 5.4), 0xf1efe8, { x: wx, y: U, z: wz }), part(box(13.3, .55, 5.7), 0xffd21f, { x: wx, y: 3.7 + U, z: wz }), part(box(13.35, .15, 5.75), 0xe1251b, { x: wx, y: 4.25 + U, z: wz }))
-  for (const s of [-1, 1]) out.push(part(box(.1, 3, 3.4), s < 0 ? 0x2b3238 : 0x39434a, { x: wx + s * 6.52, y: U, z: wz }), part(box(.12, .3, 3.9), 0x2f7fc8, { x: wx + s * 6.53, y: 3.05 + U, z: wz }))
-  for (let i = 0; i < 4; i++) out.push(part(box(2.1, 1.5, .08), 0x9fc4d6, { x: wx - 4.6 + i * 3.05, y: 1.4 + U, z: wz + 2.72 }))
-  return out
-}
 export function snigel(L) {
   const g = new THREE.Group()
   // (what of it is in the way: not the box round it all, canopy, sign and shop, which shut the whole forecourt)
@@ -516,16 +505,12 @@ export function snigel(L) {
     // the cars fill up in the lanes either side of them)
     ...SNIGEL_POSTS.map(([x, z]) => part(box(.5, 5, .5), 0xe9e9e4, { x: x + X, z })),
     part(box(17, .7, 11), 0xf4f4f0, { x: X, y: 5, z: 3 }), part(box(17.2, .45, 11.2), Y, { x: X, y: 5.05, z: 3 }), part(box(17.3, .16, 11.3), R, { x: X, y: 5.5, z: 3 }),
-    ...SNIGEL_PUMPS.ISLANDS.flatMap(z =>
-      // (each pump: a red body, a dark display on each side, a yellow cap on top of it)
-      [-1.7, 1.7].map(x => x + X).flatMap(x => [part(box(.6, 1.3, .9), R, { x, y: .3, z }), part(box(.66, .5, .96), Y, { x, y: 1.6, z }),
-        part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z + .47 }), part(box(.4, .45, .04), 0x1d2226, { x, y: 1.05, z: z - .47 })])),
-    ...(SITES.snigelK ? snigelMore(sx, sz, sw) : []),
     // the price sign on the grass behind the canopy (SIGN; clear of where the tankers turn)
     // (on two legs either side of the boards, along them: local x turned -45°)
     ...[-2.55, 2.55].map(d => part(box(.4, 14.6, .4), 0x7c7f80, { x: SIGN[0] + d * Math.SQRT1_2, z: SIGN[1] + d * Math.SQRT1_2, ry: -Math.PI / 4 })),
     part(box(5.5, .3, .5), 0x7c7f80, { x: SIGN[0], y: 14.6, z: SIGN[1], ry: -Math.PI / 4 }),
   ])))
+  g.add(snigelStation({ U: ROAD_UP, X, zs: SNIGEL_PUMPS.ISLANDS, posts: SNIGEL_POSTS, sx, sz, sw, more: !!SITES.snigelK }))
   const logo = snigelLogo()
   // the logo on the canopy's front and back, on the shop, and at the top of the price sign
   // (the canopy's on a panel standing just clear of its rim, which reaches 8.65 and -2.65; the shop's beside its window)
@@ -984,13 +969,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     scene.add(t)
     return t
   })
-  // the headquarters that starts it all: a low glass office with the company's name, and a bale by the door
-  const hq = new THREE.Group()
-  hq.add(glass(12, 8, 9.6), mesh(merge([...slab(12, 8, 9.6), part(box(13, .5, 9), 0x9aa3a8, { y: 10.2 }),
-    part(new THREE.CylinderGeometry(1.4, 1.4, 2, 16).rotateX(Math.PI / 2), 0xd8bf6a, { x: -3, y: 1.4, z: 6 })])))
-  const hqSign = signMesh('TJUSTERBY HÖ', 10, 1.6, { w: 512, h: 80, bg: '#2f6b3a', fg: '#f4f1ea', font: '800 46px Rubik, sans-serif' })
-  hqSign.position.set(0, 12, 0)
-  hq.add(hqSign)
+  // the headquarters that starts it all
+  const hq = hayHq()
   hq.position.set(kx + 1, ky - .2, kz); hq.rotation.y = .35
   hq.visible = false
   // (and its car park between the towers and the road: krepLot)

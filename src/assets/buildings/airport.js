@@ -1,4 +1,4 @@
-// Helsingfors–Tjusterby flygplats: its terminal, its control tower, its hangar with the flying club's little plane, and what stands about
+// Helsingfors–Tjusterby flygplats: its terminal, its control tower, the flying club's hangar, and what stands about
 // on the apron. Each in a frame of its own: x along the runway, -z towards it (the airside), +z towards the car park (the
 // landside), standing on y = 0. Where they stand: world/airportsite.js.
 import * as THREE from 'three/webgpu'
@@ -85,7 +85,7 @@ export function tower() {
 }
 
 // ---------- the hangar ----------
-const ARCH = { r: 13, h: 10.4, deep: 28, open: 5 }
+const ARCH = { r: 13, h: 10.4, deep: 28 }
 const archY = x => ARCH.h * sqrt(Math.max(0, 1 - (x / ARCH.r) ** 2))
 // an upright sheet from x0 to x1 at z, from y0 up to the arch, seen from both sides
 function leaf(x0, x1, z, color, y0 = 0, drop = .2) {
@@ -94,7 +94,7 @@ function leaf(x0, x1, z, color, y0 = 0, drop = .2) {
   return part(geo, color)
 }
 export function hangar() {
-  const { r, h, deep, open } = ARCH, g = new THREE.Group(), z0 = -deep / 2, n = 16, at = i => { const a = PI * i / n; return [-cos(a) * r, sin(a) * h] }
+  const { r, h, deep } = ARCH, g = new THREE.Group(), z0 = -deep / 2, n = 16, at = i => { const a = PI * i / n; return [-cos(a) * r, sin(a) * h] }
   const P = [part(box(2 * r - .4, .12, deep - .4), 0x7d8286, {}), part(box(.5, .9, deep), concrete, { x: -r }), part(box(.5, .9, deep), concrete, { x: r })]
   // the shell, plate by plate, with a rib every few metres and rooflights along its shoulders
   for (let i = 0; i < n; i++) {
@@ -103,28 +103,19 @@ export function hangar() {
     for (let k = 0; k <= 5; k++) P.push(part(new THREE.BoxGeometry(l + .06, .3, .3).rotateZ(a).translate(m[0] - sin(a) * .16, m[1] + cos(a) * .16, z0 + .15 + k * (deep - .3) / 5), k % 5 ? 0x98a3a9 : blue))
     if (i === 4 || i === 11) for (let k = 0; k < 5; k++) P.push(part(new THREE.BoxGeometry(l - .5, .3, 3.2).rotateZ(a).translate(m[0], m[1], z0 + 2.95 + k * 5.54), 0xe4eef2))
   }
-  // the back, and the front: its doors slid apart, the leaves one behind the other on their rail, a lintel over the opening
-  for (let i = 0; i < 8; i++) P.push(leaf(-r + .1 + i * 3.225, -r + .1 + (i + 1) * 3.225, -z0 - .3, i % 2 ? 0x9aa5ab : 0xa4aeb4))
-  for (const s of [-1, 1]) for (const [i, [a, b]] of [[open, 7.7], [7.7, 10.4], [10.4, r - .1]].entries()) P.push(leaf(s < 0 ? -b : a, s < 0 ? -a : b, z0 + .3 + (i % 2) * .3, i % 2 ? 0x8d989e : 0xa7b1b6), part(box(.12, Math.min(archY(b), 7), .1), 0x7a858b, { x: s * b, z: z0 + .1 }))
-  P.push(leaf(-open, 0, z0 + .4, 0xa7b1b6, 7.2), leaf(0, open, z0 + .4, 0xa7b1b6, 7.2), part(box(18.4, .4, .7), blue, { y: 7, z: z0 + .2 }), part(box(2 * r, .06, .8), 0x4a5055, { y: .1, z: z0 + .4 }))
-  // inside, by the opening: a workbench, a tool chest, drums and steps
-  P.push(part(box(5, 1, 1), slat, { x: -7.5, z: 11 }), part(box(1.2, 1.3, .7), 0xb8261e, { x: -3.4, z: 11.2 }), ...[0, 1, 2].map(i => part(cyl(.34, .34, 1, 10), [blue, 0xb8261e, blue][i], { x: 8 + i * .8, z: 11 })), part(box(1.2, 2, 1.6), yellow, { x: 6, z: 6 }))
+  // the back, and the front: its doors shut, the leaves one behind the other on their rail, ribbed, a row of panes along them and a door for people
+  for (let i = 0; i < 8; i++) { const u = -r + .1 + i * 3.225; P.push(leaf(u, u + 3.225, -z0 - .3, i % 2 ? 0x9aa5ab : 0xa4aeb4), leaf(u, u + 3.225, z0 + .4 + (i % 2) * .16, i % 2 ? 0x9aa5ab : 0xb2bcc1), part(box(.14, Math.min(archY(u + 1.6), 7), .12), 0x7a858b, { x: u + 1.6, z: z0 + .24 }), part(box(2.2, .9, .1), dark, { x: u + 1.61, y: 3.3, z: z0 + .22 }), part(box(2, .72, .1), 0x7f97a3, { x: u + 1.61, y: 3.39, z: z0 + .18 })) }
+  P.push(part(box(24, .4, .7), blue, { y: 7, z: z0 + .2 }), part(box(2 * r, .06, .8), 0x4a5055, { y: .1, z: z0 + .4 }), part(box(1.1, 2.2, .14), blue, { x: 1.5, y: .1, z: z0 + .16 }), part(box(.1, .14, .2), pale, { x: 1.9, y: 1.1, z: z0 + .12 }))
+  // out in front: a bench by the wall, drums, steps on wheels, the little fuel bowser on its trailer, chocks and cones
+  P.push(part(box(2.6, .12, .6), slat, { x: -8.6, y: .5, z: z0 - .9 }), part(box(2.6, .5, .1), slat, { x: -8.6, y: .7, z: z0 - .6 }), ...[-1, 1].map(s => part(box(.12, .5, .5), grey, { x: -8.6 + s, z: z0 - .9 })), ...[[8.6, .8, blue], [9.4, .7, 0xb8261e], [9, 1.5, blue]].map(([x, z, c]) => part(cyl(.34, .34, 1, 10), c, { x, z: z0 - z })),
+    ...[0, 1, 2, 3].map(i => part(box(1.2, .1, .4), yellow, { x: 5.6, y: .4 + i * .4, z: z0 - 2.4 + i * .36 })), ...[-1, 1].map(s => part(box(.08, 1.7, .08), yellow, { x: 5.6 + s * .6, y: 1.2, z: z0 - 1.3 })), part(box(1.4, .2, 2), dark, { x: 5.6, y: .2, z: z0 - 1.8 }),
+    part(new THREE.CylinderGeometry(.75, .75, 2.6, 14).rotateZ(PI / 2), pale, { x: -4.4, y: 1.35, z: z0 - 2.2 }), part(box(3, .14, 1.4), dark, { x: -4.4, y: .5, z: z0 - 2.2 }), part(box(.06, .3, 1.54), 0xb8261e, { x: -4.4, y: 1.3, z: z0 - 2.2 }), part(box(1.6, .1, .12), dark, { x: -2.4, y: .5, z: z0 - 2.2 }), ...[-.7, .7].flatMap(z => [-.45, .45].map(x => part(new THREE.CylinderGeometry(.3, .3, .2, 10).rotateX(PI / 2), 0x202326, { x: -4.4 + x, y: .3, z: z0 - 2.2 + z }))),
+    ...[-6.6, 3.4, 7.4].map(x => part(new THREE.ConeGeometry(.22, .6, 8).translate(0, .3, 0), 0xe2621f, { x, z: z0 - 3 })))
   // the club's office along its west side
   P.push(part(box(5.4, 3.6, 18), pale, { x: -r - 2.6, z: 2 }), part(box(5.9, .3, 18.6), dark, { x: -r - 2.6, y: 3.6, z: 2 }), ...[-4, 0, 4, 8].map(z => part(box(.2, 1.3, 2.2), frame, { x: -r - 5.35, y: 1.3, z })), part(box(1.2, 2.2, .2), blue, { x: -r - 2.6, z: -7.1 }))
   g.add(mesh(merge(P)))
   const s = signMesh('TJUSTERBY FLYGKLUBB', 11, 1.3, { w: 512, h: 60, bg: '#2f6fb3', fg: '#ffffff', font: '700 40px Rubik, sans-serif' }); s.position.set(0, 8.15, z0 - .02); s.rotation.y = PI; g.add(s)
   return g
-}
-
-// the flying club's little high-winged plane, nose towards +x, on its three wheels
-export function clubPlane() {
-  const red = 0xc0332b
-  return mesh(merge([
-    part(cyl(.62, .5, 1.5, 10).rotateZ(-PI / 2), red, { x: 1.6, y: 1.35 }), part(box(2, 1.15, 1.15), white, { x: 0, y: .8 }), part(box(1.5, .62, 1.05), 0x27343c, { x: .05, y: 1.92 }), part(cyl(.18, .55, 3.6, 8).rotateZ(PI / 2), white, { x: -2.8, y: 1.45 }),
-    part(box(1.35, .14, 9.4), white, { x: .1, y: 2.5 }), ...[-1, 1].flatMap(s => [part(box(1.35, .15, .9), red, { x: .1, y: 2.5, z: s * 4.4 }), beam([.1, .95, s * .55], [.1, 2.5, s * 2.7], .1, .1, grey), part(cyl(.3, .3, .2, 10).rotateX(PI / 2), 0x202326, { x: -.35, y: .3, z: s * 1.1 }), beam([-.3, .9, s * .5], [-.35, .3, s * 1.05], .1, .1, grey)]),
-    part(box(.9, .1, 3), white, { x: -4.2, y: 1.6 }), part(box(.9, 1.5, .12), red, { x: -4.35, y: 1.6 }), part(cyl(.26, .26, .18, 10).rotateX(PI / 2), 0x202326, { x: 1.7, y: .26 }), beam([1.6, .9, 0], [1.7, .3, 0], .1, .1, grey),
-    part(new THREE.ConeGeometry(.2, .4, 8).rotateZ(-PI / 2), grey, { x: 2.5, y: 1.35 }), part(box(.06, 2, .16), dark, { x: 2.45, y: .35, z: 0, rx: 0 }),
-  ]))
 }
 
 // a baggage tug with its two carts, along x

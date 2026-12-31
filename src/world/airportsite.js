@@ -8,7 +8,7 @@ import { PLOT, ROAD } from './airport.js'
 import { clamp, rng, smooth } from './geo.js'
 import { MAT, asphaltLot, box, cone, cyl, instanced, merge, mesh, part } from './kit.js'
 import { BIG_SIZE, CAR_SIZE } from './vehicles.js'
-import { TERMINAL, baggageTrain, clubPlane, hangar, lampPost, terminal, tower } from '../assets/buildings/airport.js'
+import { TERMINAL, baggageTrain, hangar, lampPost, terminal, tower } from '../assets/buildings/airport.js'
 import { runwayTexture } from '../assets/buildings/runway.js'
 import { airliner } from '../assets/vehicles/airliner.js'
 import { carParts, STAFF_COLORS } from '../assets/vehicles/car.js'
@@ -82,11 +82,11 @@ export function airport(L) {
   const put = (o, [x, z], a = 0) => { o.position.set(x, 0, z); o.rotation.y = a; return o }
   const term = put(terminal(), LAYOUT.terminal), lot = carPark(), twr = put(tower(), LAYOUT.tower), hang = put(hangar(), LAYOUT.hangar)
   done.add(term, lot, twr, hang)
-  // the planes at the gates, nosed in to the terminal, the flying club's before the hangar, the baggage trains
+  // the planes at the gates, nosed in to the terminal, and the baggage trains
   // (standing on their wheels; their navigation lights on, nothing flashing: airliner.js)
   const parked = new THREE.Group()
   for (const x of gates) { const p = put(airliner({ parked: true }), [x, LAYOUT.plane], -Math.PI / 2); p.scale.setScalar(.85); parked.add(p) }
-  parked.add(put(clubPlane(), [-82, 38], 2.3), put(clubPlane(), [-72, 33], 1.2), put(mesh(baggageTrain()), [gates[0] - 5, 43], 1.5), put(mesh(baggageTrain()), [2, 49], .1))
+  parked.add(put(mesh(baggageTrain()), [gates[0] - 5, 43], 1.5), put(mesh(baggageTrain()), [2, 49], .1))
   done.add(parked)
   // runway edge lights and windsock
   const lights = []
