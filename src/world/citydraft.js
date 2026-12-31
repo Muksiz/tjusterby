@@ -148,7 +148,7 @@ if (CITY) {
   const at = (id, u, v, a, w, d) => { const s = SIGHTS.find(s => s.id === id), [x, z] = xz(u, v); Object.assign(s, { x, z, a }, w && { w, d }) }
   at('staty', -22.5, 26.1, EAST)
   at('runeberg', CITY === 'a' ? -23 : -21.6, 63.6, EAST)
-  Object.assign(SIGHTS.find(s => s.id === 'konst'), { x: 1712.5, z: 412.5, a: A0 - Math.PI / 2 - .12 })
+  Object.assign(SIGHTS.find(s => s.id === 'konst'), { x: 1712.5, z: 412.5, a: A0 - Math.PI / 2 - .12, w: 27, d: 19 }) // (room for the spruces' crowns by its black hall)
   if (CITY === 'b') {
     at('holm', -12.5, -16.9, WEST, 7.4, 4.4)
     at('sparre', 5.2, -12.6, WEST, 11.6, 8.6)

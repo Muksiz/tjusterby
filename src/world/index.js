@@ -463,7 +463,7 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const h of [...allHouses, ...SIGHTS.filter(s => !s.yard)]) beds.house(h)
   for (const l of lanes) beds.lane(l)
   L.height = L.groundY = beds.height
-  let lotY = null, aprons = null, apronMesh = null, underAprons = null, meltLots = null // (those that go under with Hammars, once its flood is built: below)
+  let lotY = null, aprons = null, apronMesh = null, depotDrive = null, underAprons = null, meltLots = null // (those that go under with Hammars, once its flood is built: below)
   // Borgå's lots and yards levelled over the ground h0, by the roads as they are now (N): the ground with them in it. Asked
   // again whenever the ground is made anew (a road edited: infra.refresh)
   const cityGround = (h0, N) => {
@@ -483,8 +483,9 @@ export async function createWorld(container, hooks, opts = {}) {
     aprons = planAprons(L, N, lotY, places, lanes)
     L.height = now
     if (!apronMesh) return
-    scene.remove(apronMesh); apronMesh.traverse(m => m.geometry?.dispose())
-    apronMesh = drawAprons(scene, aprons)
+    const on = depotDrive.visible
+    for (const g of [apronMesh, depotDrive]) { scene.remove(g); g.traverse(m => m.geometry?.dispose()) }
+    apronMesh = drawAprons(scene, aprons); depotDrive = drawAprons(scene, aprons, true); depotDrive.visible = on
     meltLots?.()
   }
   L.height = L.groundY = cityGround(L.height, N)
@@ -511,7 +512,8 @@ export async function createWorld(container, hooks, opts = {}) {
   setYardGround(L.height)
   const landmarks = buildPlaces(scene, places, L.height, { manorAt: SITES.manor })
   if (CITY) cityScene(scene, L.height, lotY, L.roadD, N, L.laneD)
-  if (aprons) apronMesh = drawAprons(scene, aprons)
+  // (Kullo åkeri's way in apart: shown once the depot is there)
+  if (aprons) { apronMesh = drawAprons(scene, aprons); depotDrive = drawAprons(scene, aprons, true); depotDrive.visible = false }
   let kungsLot = null
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
   if (places.sites?.kungsporten) {
@@ -1070,6 +1072,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // (and the road into it cut off at the streets that stay, its own going down with it)
     infra.cutRoad('flood', !!G.flood)
     sunkRoads.visible = !!G.flood
+    if (depotDrive) depotDrive.visible = !!G.depot
     if (!!G.flood !== flood.on) {
       flood.set(G.flood, !G.animate || reduce)
       plants?.refresh()
@@ -1097,6 +1100,7 @@ export async function createWorld(container, hooks, opts = {}) {
       dc: G.dc, railProgress: railState.p, railPlan: G.railPlan, airPlan: G.airPlan, air: G.air, station: G.station && railState.p >= 1,
       depot: G.depot, flood: G.flood, grav: G.grav, kross: G.kross, strom: G.strom, biltema: G.biltema, benkku: G.benkku, gupi: G.gupi, lax: G.lax, damm: G.damm, schakt: G.grav > 0, rink: G.rink, swim: G.swim, busStops: G.busStops, krepSt: G.krepSt, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, hq: G.hq, animate: G.animate,
     })
+    { const lift = scene.getObjectByName('kokonlift'); if (lift) lift.visible = !sites.borgaStGroup.visible }
     // something new built: a beacon over it, and the camera goes to have a look
     for (const k of ['depot', 'schakt', 'biltema', 'rink', 'swim', 'station', 'busStops', 'krepSt']) {
       const on = k === 'schakt' ? G.grav > 0 : G[k]

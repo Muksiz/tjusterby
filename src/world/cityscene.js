@@ -2,6 +2,7 @@
 // trees, the quays, the cemetery, Borgbacken's ramparts, Kokonbacken
 import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, cone, ball, mesh, signMesh, MAT } from './kit.js'
+import { sightOf } from './sights.js'
 import { CITY, PARKS, CEMETERY, NASE_WOODS, HILL, onHill, hillAt, KOKON, A0, xz, inPoly, ASSA, KGUPI, lotXZ } from './citydraft.js'
 import '../assets/buildings/citymodels.js'
 import '../assets/buildings/industry.js'
@@ -21,7 +22,10 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD
   }
   const rect = ([u0, u1, v0, v1], color, up) => sheet((s, t) => xz(u0 + (u1 - u0) * s, v0 + (v1 - v0) * t), Math.ceil(u1 - u0), Math.ceil(v1 - v0), color, up)
   const LIME = [0x6f9f45, 0x7fae4f, 0x5f8f3f, 0x8fbb5a]
+  // (none inside Konstfabriken, by the river: its box)
+  const K = sightOf('konst'), inKonst = (x, z) => { const c = Math.cos(K.a), n = Math.sin(K.a), dx = x - K.x, dz = z - K.z; return Math.abs(dx * c - dz * n) < K.w / 2 && Math.abs(dx * n + dz * c) < K.d / 2 }
   const tree = (x, z, h = 5, col) => {
+    if (inKonst(x, z)) return
     const y = yAt(x, z), r = h * .3
     P.push(part(cyl(.13, .2, h * .5, 6), 0x5b4a38, { x, y: y - .2, z }), part(ball(r, 1), col ?? LIME[Math.floor(rnd() * 4)], { x, y: y + h * .66, z, sy: 1.15, ry: rnd() * 6 }))
   }
@@ -101,11 +105,12 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD
     for (let i = 0; i < 26; i++) { const [x, z] = hillAt(rnd() * 6.28, .42 + rnd() * .5), H = 5 + rnd() * 1.5; P.push(part(cyl(.13, .2, H * .5, 6), 0x7a5236, { x, y: y(x, z) - .2, z }), part(ball(H * .27, 1), [0x3f6b3a, 0x4c7a40, 0x6f9f45][i % 3], { x, y: y(x, z) + H * .66, z, sy: 1.1 })) }
     P.push(part(cyl(.07, .1, 6, 6), 0xf0f0ee, { x: hx, y: y(hx, hz), z: hz }), part(box(1.8, 1, .06), 0xffffff, { x: hx + .95, y: y(hx, hz) + 4.8, z: hz }), part(box(1.82, .22, .08), 0x1d4f9c, { x: hx + .95, y: y(hx, hz) + 5.18, z: hz }), part(box(.24, 1.02, .08), 0x1d4f9c, { x: hx + .7, y: y(hx, hz) + 4.8, z: hz }))
   }
-  // Kokonbacken: the slope down the hill's side, its lift and hut
+  // Kokonbacken: the slope down the hill's side, its lift (gone once Östbanan's station stands there: index.js) and hut
+  const lift = []
   {
     const a = KOKON[0], b = KOKON[1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L, S = (s, w) => [a[0] + (b[0] - a[0]) * s + nx * w, a[1] + (b[1] - a[1]) * s + nz * w]
-    for (let i = 0; i <= 6; i++) { const [x, z] = S(i / 6, 7.5), y = top(x, z); P.push(part(cyl(.1, .14, 3.6, 6), 0x5b666c, { x, y, z }), part(box(.14, .14, 2), 0x5b666c, { x, y: y + 3.5, z, ry: Math.atan2(nx, nz) })) }
-    const [hx, hz] = S(1.12, 5), hy = top(hx, hz); P.push(part(box(5, 3, 3.4), 0x8c2a20, { x: hx, y: hy - .5, z: hz, ry: .3 }), part(box(5.6, .3, 4.2), 0x2e3032, { x: hx, y: hy + 2.5, z: hz, ry: .3 }))
+    for (let i = 0; i <= 6; i++) { const [x, z] = S(i / 6, 7.5), y = top(x, z); lift.push(part(cyl(.1, .14, 3.6, 6), 0x5b666c, { x, y, z }), part(box(.14, .14, 2), 0x5b666c, { x, y: y + 3.5, z, ry: Math.atan2(nx, nz) })) }
+    const [hx, hz] = S(1.42, 4), hy = top(hx, hz); P.push(part(box(5, 3, 3.4), 0x8c2a20, { x: hx, y: hy - .5, z: hz, ry: .3 }), part(box(5.6, .3, 4.2), 0x2e3032, { x: hx, y: hy + 2.5, z: hz, ry: .3 }))
   }
   // Kokonniemi's riding track: a sand oval, white rails, grass inside
   {
@@ -171,5 +176,6 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD
   // the big boulder on Näsebacken, where the yellow house was
   if (CITY === 'b') { const [x, z] = [1695, 334.4], y = yAt(x, z); const r = (geo, c, o) => P.push(part(geo, c, { x, y, z, ...o })); r(ball(3, 1), 0x8b8a86, { y: y + 1, sx: 1.25, sy: .85, sz: 1, ry: .5, rz: .16 }); r(ball(1.5, 1), 0x7d7c78, { x: x - 3.4, z: z + 1.6, y: y + .4, sx: 1.2, sy: .8, ry: 1.2 }); r(ball(.9, 1), 0x95938c, { x: x + 2.9, z: z + 2.2, y: y + .2, sy: .8, ry: 2 }) }
   g.add(mesh(merge(P)))
+  const l = mesh(merge(lift)); l.name = 'kokonlift'; g.add(l)
   scene.add(g)
 }

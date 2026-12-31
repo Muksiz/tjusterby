@@ -187,7 +187,7 @@ function staffCars(L, spots, [toW, at], seed) {
   }))
 }
 function depot(L) {
-  const g = new THREE.Group(), D = DEPOT_LOT, [x0, x1, z0, z1] = D.slab, ASPH = 0x55595b, LINE = 0xeeeeee
+  const g = new THREE.Group(), D = DEPOT_LOT, [x0, x1, z0, z1] = D.slab, ASPH = 0x6d6e70, LINE = 0xeeeeee
   const bx = (D.x[0] + D.x[1]) / 2, bl = D.x[1] - D.x[0]
   // an arrow painted on the asphalt at (x, z), pointing along a (rotation.y)
   const arrow = (x, z, a) => {
@@ -195,12 +195,10 @@ function depot(L) {
     return [part(box(2.8, .05, .4), LINE, { x, y: .21, z, ry: a }),
       ...[a + 2.4, a - 2.4].map(b => part(box(1.4, .05, .4), LINE, { x: tx + Math.cos(b) * .6, y: .21, z: tz - Math.sin(b) * .6, ry: b }))]
   }
+  // the lot (on its pad, level with the shed) and the forecourt in front of the doors, laid on the ground as it is (the way
+  // down to the road: cityaprons.js)
   g.add(mesh(merge([
-    // the lot (on its pad, level with the shed), the forecourt in front of the doors and the driveway down to the road:
-    // the lot flat on its pad, the rest laid on the ground as it is, up to the roads' edges and level with them there
-    drape(L, D.slab, ASPH, .5, .2, undefined, null, true),
-    drape(L, [-13, x0 + .5, 7.4, 19], ASPH, .5),
-    drape(L, [D.rear - 3.5, D.out + 3.5, z1 - .5, z1 + 9], ASPH),
+    drape(L, D.slab, ASPH, .5, .2, undefined, null, true), drape(L, [-13, x0 + .5, 7.4, 19], ASPH, .5),
     // the bays: lines between them, and a stop line at each end
     ...Array.from({ length: D.bays + 1 }, (_, k) => part(box(bl, .05, .2), LINE, { x: bx, y: .21, z: D.z0 + D.w / 2 - k * D.w })),
     ...D.x.map(x => part(box(.2, .05, D.bays * D.w), LINE, { x, y: .21, z: D.z0 + D.w / 2 - D.bays * D.w / 2 })),
@@ -208,7 +206,7 @@ function depot(L) {
     ...arrow(D.rear, 12, Math.PI / 2), ...arrow(D.rear, -14, Math.PI / 2), ...arrow(D.front, -14, -Math.PI / 2), ...arrow(D.front, 12, -Math.PI / 2), ...arrow(28, D.south, Math.PI),
     // the lamp posts
     ...[[x0 + .6, z0 + .6], [x1 - .6, z0 + .6], [x1 - .6, z1 - .6], [x0 + .6, -2]].flatMap(([x, z]) => [part(box(.3, 7, .3), 0x777777, { x, z }), part(box(1.4, .3, .5), 0x777777, { x, y: 7, z })]),
-  ])))
+  ]), MAT.lot))
   // the garage, and the diesel pump by the way out
   const pump = dieselPump(); pump.position.set(D.front + 2.6, .2, 15); g.add(garage(), pump)
   // (the workers' cars, on the apron in front of the doors, along its far edge, nosed in towards the building)

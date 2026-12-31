@@ -4,6 +4,7 @@ import { box, cyl, cone, gable, signMesh } from '../../world/kit.js'
 import { mesh, merge, part, MAT } from '../../world/kit.js'
 import { buss } from '../vehicles/bus.js'
 import { kit, hip, MODELS } from './sights.js'
+import { schoolHouse, schoolYard } from './school.js'
 import { gluckauf, msruneberg, rosteribaten } from './cityships.js'
 import { CITY, KUNGS_SHOPS, LOTS } from '../../world/citydraft.js'
 
@@ -147,7 +148,7 @@ export const BAY = 4.4
 const seeded = n => () => (n = n * 16807 % 2147483647) / 2147483647
 // a store or a works on its own asphalt lot, w x d: the building along the back, the lot and its parked cars before it
 function lot({ w, d, type = 'shop', sign, col = 0x2f63a6, big = false, seed = 5, depth, width, bays, lamps, pole, wall: wall0 }) {
-  const { add, b, win, done } = kit(), cars = [], park = (x, z, ry, y = .25) => cars.push({ x, y, z, ry: ry + (r() < .5 ? Math.PI : 0), color: CAR[Math.floor(r() * 6)] }), r = seeded(seed * 7919 + 13), bd = depth ?? Math.max(5.5, d * .56), bw = width ?? w - (type === 'ind' ? 3.4 : 1.6), Z = -d / 2 + bd / 2 + .5, F = Z + bd / 2, bx = type === 'ind' ? -1 : 0
+  const K = kit(), { add, b, win, done } = K, cars = [], park = (x, z, ry, y = .25) => cars.push({ x, y, z, ry: ry + (r() < .5 ? Math.PI : 0), color: CAR[Math.floor(r() * 6)] }), r = seeded(seed * 7919 + 13), bd = depth ?? Math.max(5.5, d * .56), bw = width ?? w - (type === 'ind' ? 3.4 : 1.6), Z = -d / 2 + bd / 2 + .5, F = Z + bd / 2, bx = type === 'ind' ? -1 : 0
   const skolgard = type === 'skola'
   let h = big ? 5.4 : type === 'ind' ? 4.6 + r() * 1.4 : skolgard ? 5.4 : 3.9 + r() * .7
   if (type === 'ind') {
@@ -162,9 +163,7 @@ function lot({ w, d, type = 'shop', sign, col = 0x2f63a6, big = false, seed = 5,
     const c2 = [0xb5532d, 0x2f63a6, 0x4d7a4a, 0x8c8f92]
     for (let i = 0; i < 2; i++) b(c2[Math.floor(r() * 4)], w / 2 - 1.2, .12, -d / 2 + 2.6 + i * 3.8, 1.7, 1.8, 3.6)
   } else if (skolgard) {
-    b(BRICK, 0, .1, Z, bw, h, bd); b(0xc79a67, -bw * .28, .1, Z + 1, bw * .3, h * .7, bd); b(DARK, 0, h + .1, Z, bw + .3, .3, bd + .3)
-    for (const y of [1, 3.4]) for (let i = 0; i < Math.floor(bw / 2); i++) { const x = -bw / 2 + 1.2 + i * 2; if (Math.abs(x + bw * .28) > bw * .15 + .8) win(x, y, F, 1.4, 1.4) }
-    b(0xd9b04a, w * .25, .12, F + 2.2, 2, .9, 2)
+    schoolHouse(K, { w: bw, d: bd - 1, z: Z - .5, look: seed, col }); schoolYard(K, { w, d, F: F - 1, col })
   } else {
     const wall = type === 'kontor' ? 0xd8d0be : [0xe4ded0, 0xd3d6d6, 0xf0ece0][Math.floor(r() * 3)]
     b(wall, bx, .1, Z, bw, h, bd); b(DARK, bx, h + .1, Z, bw + .2, .22, bd + .2)
@@ -172,7 +171,7 @@ function lot({ w, d, type = 'shop', sign, col = 0x2f63a6, big = false, seed = 5,
     if (type === 'kontor') { for (const y of [.8, 2.6]) for (let i = 0; i < Math.floor(bw / 1.9); i++) win(-bw / 2 + 1.1 + i * 1.9, y, F, 1.4, 1.1, 0, { frame: DARK, cross: false }) } else {
       // the coloured band with the name over a glass front, and an entrance under a canopy
       const t = big ? 1.9 : 1.25
-      b(col, 0, h - t + .1, F + .1, bw + .1, t, .25); for (const s of [-1, 1]) b(col, s * (bw / 2 + .04), h - t + .1, Z, .12, t, bd)
+      b(col, 0, h - t + .1, F + .1, bw + .1, t, .25); for (const s of [-1, 1]) b(col, s * (bw / 2 + .04), h - t + .1, Z, .12, t, bd); b(col, 0, h - t + .1, Z - bd / 2 - .04, bw + .2, t, .12)
       const n = Math.floor((bw - 1) / 2)
       for (let i = 0; i < n; i++) win(-bw / 2 + 1.5 + i * 2, .4, F, 1.7, Math.min(2.1, h - t - .7), 0, { frame: DARK, bars: 1, cross: false })
       b(0x2f3336, 0, h - t - .2, F + .8, big ? 5 : 2.8, .16, 1.5)
@@ -241,11 +240,9 @@ if (CITY === 'b') Object.assign(MODELS, {
   ...Object.fromEntries(LOTS.map(([id, o], i) => [id, () => lot({ ...o, seed: i + 2 })])),
 })
 function skola() {
-  const { b, win, done } = kit()
-  b(GRANITE, 0, -SK, 0, 13, SK + .3, 9); b(BRICK, 0, .3, 0, 12.6, 5.6, 6.4); b(0xc79a67, -3.6, .3, 1.4, 5, 4, 7); b(DARK, 0, 5.9, 0, 12.9, .3, 6.7); b(DARK, -3.6, 4.3, 1.4, 5.2, .2, 7.2)
-  for (const y of [1, 3.7]) for (let i = 0; i < 6; i++) { if (i > 2) win(-5 + i * 2, y, 3.2, 1.5, 1.5); win(-5 + i * 2, y, 3.2, 1.5, 1.5, Math.PI) }
-  for (const u of [-5, -3.6, -2.2]) win(u, 1, 4.9, 1, 2, 0)
-  return done()
+  const K = kit()
+  schoolHouse(K, { w: 12.6, d: 6.4, look: 0, col: 0x2f63a6 })
+  return K.done()
 }
 Object.assign(MODELS, { kraftverk, gbcentrum: () => lot({ w: 22, d: 17, sign: 'GAMMELBACKA CENTRUM', col: 0x2f7a5c, seed: 4 }), vbcentrum: () => lot({ w: 21, d: 16.5, sign: 'VÅRBERGA CENTRUM', col: 0xb5522d, seed: 6 }), vbskola: skola, bollplan1: bollplan, bollplan2: bollplan, bollplan3: bollplan, stadshuset, lundi, lukio, sportplan, bollplan, gluckauf, msruneberg, rosteribaten, station, lattahattu, kapell, ishall })
 // Haikko: the manor, white in two floors with its columned porch, its low wings; and the spa hotel beside it
