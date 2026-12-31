@@ -196,7 +196,7 @@ bun scripts/worldmap.js [main|lovisa]      # build the map into public/map/<boar
 bun scripts/intromap.js                    # cut the intro film's small map (cinematics/game-intro/map/) out of the main one again (after the map or the route changes)
 bun scripts/osm-import.js [main|lovisa] [--refetch]   # rebuild scripts/osm-tiles/ from OpenStreetMap; reuses scripts/.osm-cache/ unless --refetch
 python3 scripts/m5audio.py ~/Downloads/bmw_m5_sound.m4a  # rebuild M5 audio with NumPy and FFmpeg
-python3 scripts/supraaudio.py ~/Downloads/supra_sound.m4a  # rebuild GR Supra audio with NumPy and FFmpeg
+python3 scripts/supraaudio.py ~/Downloads/supra_sound.m4a ~/Downloads/supra_low.m4a  # rebuild GR Supra audio with NumPy and FFmpeg
 python3 scripts/vanaudio.py                # rebuild the Näste van's cabin and exterior audio from the trailer's diesel (NumPy)
 bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture/map.md)
 bun scripts/entryart.js [scene...] [--finish]   # take the loading screens' pictures into public/entry/ (docs/architecture.md, Loading screens); --finish: from the last ones taken

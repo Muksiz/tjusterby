@@ -55,14 +55,19 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
 
   const { blend, stop: stopLoops } = loopVoices(ctx, intake, buffer, idle, D.idle * pitch)
 
-  // (only above the recordings' own hum: two of the same strokes on top of each other take each other out)
-  const few = ctx.createBufferSource(), over = ctx.createBiquadFilter(), fewLevel = gain(ctx, intake)
-  over.type = 'highpass'
-  over.frequency.value = 170
-  few.buffer = motorBuffer(ctx, { cylinders: isSupra ? 6 : 8, body: isSupra ? 1.5 : .8 })
-  few.loop = true
-  few.connect(over).connect(fewLevel)
-  few.start()
+  // (M5 only: below FULL revs its recorded bank lies almost wholly below what a small speaker plays;
+  // the Supra and Avant banks already carry real low-rev inline-6 harmonics)
+  const few = isSupra ? null : ctx.createBufferSource()
+  const fewLevel = few ? gain(ctx, intake) : null
+  if (few) {
+    const over = ctx.createBiquadFilter()
+    over.type = 'highpass'
+    over.frequency.value = 170
+    few.buffer = motorBuffer(ctx, { cylinders: 8, body: .8 })
+    few.loop = true
+    few.connect(over).connect(fewLevel)
+    few.start()
+  }
 
   // The Supra's pops were recorded close to its pipes, with far more treble than the M5's: as they are, they crackle
   const pipe = isSupra && !cabin ? ctx.createBiquadFilter() : master
@@ -137,8 +142,10 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
     const volume = (.32 + .38 * revs + .45 * load) * (isSupra ? 1.12 : 1.2) * (1 - .45 * box.cut)
     blend(power, 0, rpm, lift > .995 ? 0 : volume * (1 - lift), t)
     blend(coast, 2, rpm, volume * lift, t)
-    few.playbackRate.setTargetAtTime(rpm / LOOP_RPM, t, .03)
-    fewLevel.gain.setTargetAtTime(Math.min(1, Math.max(0, (FULL - rpm) / (FULL - 1300))) * (isSupra ? 1.1 : 1) * (.55 + .75 * load) * (1 - .6 * box.cut), t, .05)
+    if (few) {
+      few.playbackRate.setTargetAtTime(rpm / LOOP_RPM, t, .03)
+      fewLevel.gain.setTargetAtTime(Math.min(1, Math.max(0, (FULL - rpm) / (FULL - 1300))) * (.55 + .75 * load) * (1 - .6 * box.cut), t, .05)
+    }
     if (box.bangs > bangs) pop(box, t)
     bangs = box.bangs
   }
@@ -147,7 +154,7 @@ function build({ ctx, out, noise }, cabin, kind, buffer, boxAtEntry, rnd) {
     master.gain.setTargetAtTime(0, t, .025)
     stopLoops(t + .15)
     motor?.stop(t + .15)
-    few.stop(t + .15)
+    few?.stop(t + .15)
     turbo.source.stop(t + .15)
     road.source.stop(t + .15)
     grit.source.stop(t + .15)

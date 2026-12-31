@@ -270,6 +270,21 @@ describe('Supra audio banks & engine sound profile', () => {
         start = end * 44100
       }
       expect(distinct.size).toBe(layers.length + supraLayout.pops)
+      // Low-rev layers (idle + 1200-2640 rpm power) carry audible inline-6 harmonics above sub-bass for small speakers
+      let pos = 0
+      const a = 1 - Math.exp(-2 * Math.PI * 120 / 44100)
+      for (const [rpm, duration] of layers.slice(0, 5)) {
+        const len = duration * 44100
+        let low = 0, all = 0, high = 0
+        for (let i = pos; i < pos + len; i++) {
+          const v = pcm[i] / 32768
+          low += (v - low) * a
+          all += v * v
+          high += (v - low) * (v - low)
+        }
+        expect(high / all, `${name} ${rpm}rpm`).toBeGreaterThan(.18)
+        pos += len
+      }
     }
   })
 
