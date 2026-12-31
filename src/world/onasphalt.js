@@ -9,6 +9,7 @@ import { nodeTriangles, segShape } from './roadgeom.js'
 
 const CELL = 4
 const IN = .08                 // asphalt counts from this far in from its edge (what borders it is not on it)
+const LOW = 1.6
 const LEVEL = 1.6              // ... and only at about the height asked about: not a bridge's deck over it
 const key = (i, j) => i * 100003 + j
 
@@ -162,8 +163,8 @@ export function asphaltOn(L, rings) {
   const tips = Object.values(nodes).filter(nd => nd.over), tip = (x, z) => tips.some(nd => Math.hypot(nd.x - x, nd.z - z) < nd.over + .5)
   const cut = cutCorners(L)
   // (by the roads that lie on the ground alone: L.beds has the junctions' wide pads too, which L.roadD, 0 under a bridge's deck, let
-  // through there)
-  const low = roadBeds(L.roads, 1, L.height)
+  // through there. LOW: how far over the ground as drawn one may stand and still count, at a bridge's foot)
+  const low = roadBeds(L.roads, 1, (x, z) => L.height(x, z) + LOW)
   const on = (x, z) => (L.roadD(x, z) <= 0 && L.beds.distAt(x, z) <= 0 && low.distAt(x, z) <= 0 && !past(x, z) && !tip(x, z) && !cut(x, z)) || fills.at(x, z, L.height(x, z)) || rings.some(n => Math.abs(n.x - x) < n.ring.ro && Math.hypot(n.x - x, n.z - z) < n.ring.ro)
   // whether the road nearest (x, z) has asphalt: a dirt road's edge has none to blend into
   const bare = r => ['grus', 'sten'].includes(segs[r.segs?.[0]]?.type), some = b => roadBeds(L.roads.filter(r => bare(r) === b), 12)
