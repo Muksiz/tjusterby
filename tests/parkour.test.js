@@ -261,10 +261,12 @@ test('wall kicks push away from the tiles, a missed skip splashes and a slip cat
   steps(near, 74)
   near.me.z = track[1].z + track[1].w/2 + .26
   steps(near, 5)
-  expect(near.race.at).toBe(1)
+  expect(near.race.at).toBe(0)
+  expect(near.race.hint).toBe('Grepp!')
   expect(near.race.chain).toBe(0)
   expect(near.me.y).toBeLessThan(track[1].y)
   steps(near, 32, idle)
+  expect(near.race.at).toBe(1)
   expect(near.me.y).toBeCloseTo(track[1].y)
 })
 
@@ -292,4 +294,28 @@ test('timing a slide jump helps once, without a permanent bonus for holding slid
   expect(g.race.reward).toBe('Glidhopp')
   steps(g, 110, { ...forward, slide: true })
   expect(g.race.reward).not.toBe('Glidhopp')
+})
+
+test('a timed run beats held jump through exactly the same gates and sets a new ghost', () => {
+  const g = setup(), { me, race, record } = g
+  run(g, 60)
+  const prior = record.best, path = record.pace.path
+  const gates = g.saves.slice()
+  race.restart()
+  g.saves.length = 0
+  let y = me.y
+  for (let i=0; i<40000 && !race.cleared; i++) {
+    const p = race.pads[race.at], q = race.pads[race.at+1]
+    const d = Math.hypot(me.x-q.cx, me.z-q.cz)
+    if (d > .15) me.yaw = Math.atan2(me.x-q.cx, me.z-q.cz)
+    const descending = me.y < y && me.y > q.y && me.y-q.y < .46
+    const jump = !!p.move || !me.legs.up || descending
+    y = me.y
+    if (race.tick(1/60, { f: d > .18 ? 1 : 0, s: 0, jump }, env) === 'splash') throw Error('Missed gate after '+race.at)
+  }
+  expect(race.cleared).toBe(true)
+  expect(g.saves).toEqual(gates)
+  expect(record.best).toBeLessThan(prior)
+  expect(record.pace.path).not.toBe(path)
+  expect(race.comparison.startsWith('−')).toBe(true)
 })

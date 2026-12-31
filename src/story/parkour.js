@@ -69,16 +69,16 @@ export function createParkour(record, save, reduce = false) {
     chain = streak = flow = 0
     boost = at === checkpoint ? min(5, at) : 0
   }
-  function land(p, q) {
+  function land(p, q, caught = false) {
     const impact = -vy
     if (impact > 6) dip = min(.16, (impact - 6) * .026)
     if (p.y > q.y + .32) flow = min(1, flow + min(.24, (p.y - q.y) * .14))
     if (ride === 'wall') wallTime = .15
     if (p.move === 'skim' || p.move === 'current' || p.move === 'surf') burst = .26
     // A held jump chains reliably. A fresh press just before a clean landing earns a faster takeoff.
-    beat = buffer > 0 && !pull && on(q, -.18) && !ride ? .11 : 0
+    beat = buffer > 0 && !caught && on(q, -.18) && !ride ? .11 : 0
     if (beat) reward('Perfekt tajming!', .14)
-    if (!pull && on(q, -min(.38, q.w * .2))) {
+    if (!caught && on(q, -min(.38, q.w * .2))) {
       streak++
       flow = min(1, flow + .05)
       if (streak % 10 === 0) reward(streak + ' mitt i prick!', .2)
@@ -90,8 +90,9 @@ export function createParkour(record, save, reduce = false) {
     ride = null
     rest = sunk = edge = charge = 0
     p.top = p.y
-    at++; chain++
-    longest = max(longest, chain)
+    at++
+    if (caught) clearChain()
+    else longest = max(longest, ++chain)
     if (q.kind === '+') {
       checkpoint = at
       pace.gate(at / INTERVAL, elapsed)
@@ -101,6 +102,7 @@ export function createParkour(record, save, reduce = false) {
       return 'gate'
     }
     if (q.kind === 'finish') { finish(); return 'key' }
+    if (caught) return 'step'
     return beat ? 'perfect' : sounds[p.move] ?? (streak && streak % 10 === 0 ? 'gate' : 'wetstep')
   }
   // Between the jambs the new open passage replaces the old floor plan's exterior walls.
@@ -242,10 +244,12 @@ export function createParkour(record, save, reduce = false) {
     buffer = max(0, buffer - step)
     wallTime = max(0, wallTime - step)
     if (pull > 0) {
+      // Only award the gate (including the finish) once both feet reach it.
       const t = min(1, step / pull)
-      me.x += (p.cx - me.x) * t; me.z += (p.cz - me.z) * t
-      me.y += (p.y - me.y) * t
-      pull -= step
+      me.x += (q.cx - me.x) * t; me.z += (q.cz - me.z) * t
+      me.y += (q.y - me.y) * t
+      pull = max(0, pull - step)
+      if (!pull) return land(p, q, true)
       return
     }
     const c = cos(me.yaw), b = sin(me.yaw)
@@ -295,19 +299,18 @@ export function createParkour(record, save, reduce = false) {
     if (blocked(p.section, env)) return miss()
     if (!air) {
       if (on(p)) edge = 0
-      else if ((edge += step) > .1) return miss()
+      else if ((edge += step) > (p.move === 'kick' ? .15 : .1)) return miss()
       return
     }
     if (vy < 0) {
       if (prev >= q.y && me.y <= q.y) {
         if (on(q)) return land(p, q)
         // Catch a near miss going towards the lip. Pulling up takes time and breaks flow.
-        if (on(q, .36) && want && along > .25) {
+        if (q.y >= .1 && !q.banked && on(q, .36) && want && along > .25) {
           pull = .26
-          land(p, q)
           clearChain()
-          me.y -= .32
-          vx = vz = 0
+          me.y = q.y - .32
+          vx = vy = vz = 0
           return 'step'
         }
       }
@@ -388,8 +391,8 @@ export function createParkour(record, save, reduce = false) {
     get hint() {
       if (cleared) return (fresh ? 'Nytt rekord!' : 'I mål!') + '   ·   ' + misses + ' missar'
       if (wait > 0) return 'Försök igen!'
-      if (!at) return 'Håll W och mellanslag för att kedjehoppa'
       if (pull > 0) return 'Grepp!'
+      if (!at) return 'Håll W och mellanslag för att kedjehoppa'
       if (charge > 0) return charge < .12 ? 'Ladda…' : 'Släpp!'
       const p = pads[at], q = pads[at+1], move = moves[p.move ?? q.move]
       if (p.kind === '^' || q.kind === '^') return hints['^']
