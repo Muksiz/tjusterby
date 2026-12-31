@@ -14,7 +14,7 @@ export const STEP = .8, GAP = 9
 export const DRIFT = 1 / 900, SHOWER = 1 / 80
 const LIFT = .03
 // where the rear wheels are (units from the car's middle: back, to the side) and the track's half width, rims included
-const WHEELS = { m5: [-1.27, .76, .27], supra: [-1.07, .72, .25], avant: [-1.19, .67, .2], van: [-1.35, .756, .2] }
+const WHEELS = { m5: [-1.27, .76, .27], supra: [-1.07, .72, .25], avant: [-1.19, .67, .2], s1000rr: [-.65, 0, .14], van: [-1.35, .756, .2] }
 
 // how much of a track shows at (x, z) on a surface at height y, 0..1. winter: the snow on the ground 0..1;
 // roadSnow: the paved roads' (roadsnow.js), null if none
@@ -95,6 +95,7 @@ export function createSnowTracks(scene) {
       const fx = Math.cos(car.h), fz = -Math.sin(car.h)
       let laid = 0
       for (const w of wheels) {
+        if (!out && w.side > 0) { w.has = w.edge = false; continue }
         const x = car.x + fx * back - fz * out * w.side, z = car.z + fz * back + fx * out * w.side
         const d = w.has ? Math.hypot(x - w.x, z - w.z) : 0
         if (w.has && d < STEP) continue

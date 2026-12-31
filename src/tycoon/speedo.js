@@ -14,6 +14,6 @@ export function speedo(kmh, box, inside) {
   return {
     speed: String(Math.round(Math.abs(kmh))),
     gear: box.manual ? `${gear} · ${Math.round(box.rpm / 100) * 100} varv/min` : gear,
-    systems: `${!box.manual && box.cruise > 0 ? `Farthållare ${box.cruise} · ` : ''}${drivetrain(box.spec).esp === false ? 'Fyrhjulsdrift' : `${box.spec === 'supra' ? 'VSC' : 'DSC'} ${box.dsc ? 'av' : 'på'}`}`,
+    systems: `${!box.manual && box.cruise > 0 ? `Farthållare ${box.cruise} · ` : ''}${drivetrain(box.spec).esp === false ? 'Fyrhjulsdrift' : `${box.spec === 'supra' ? 'VSC' : box.spec === 's1000rr' ? 'DTC' : 'DSC'} ${box.dsc ? 'av' : 'på'}`}`,
   }
 }

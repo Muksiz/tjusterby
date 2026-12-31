@@ -1,6 +1,7 @@
-// Player car drivetrains: the BMW M5 (G90) plug-in hybrid V8 (fixed Sport Plus) and Toyota GR Supra (A90)
-// 3.0L turbo inline-6 (fixed Sport), in real units. 8-speed automatic/manual (R toggles, starts automatic),
-// with Q/E cruise control (−/+) in automatic, Q/E paddle shift down/up in manual, and DSC/VSC on V.
+// Player car drivetrains: the BMW M5 (G90) plug-in hybrid V8 (fixed Sport Plus), Toyota GR Supra (A90)
+// 3.0L turbo inline-6 (fixed Sport), Audi A4 Avant 2.8 quattro (B5) and BMW S1000RR (K67) 999cc inline-4 superbike,
+// in real units. 8-speed (6-speed on the S1000RR, 5-speed on the Avant) automatic/manual (R toggles, starts automatic),
+// with Q/E cruise control (−/+) in automatic, Q/E paddle/quickshifter down/up in manual, and DSC/VSC/DTC on V.
 // Näste's van and bicycle (VAN, BIKE), which the player can bring home from the refinery, go through the same gearbox: a slow
 // diesel in five gears, and somebody's legs (direct: no gears and no revs, only a power). Neither has launch control (launch: 0),
 // cruise control, a manual mode, or anything that pops in its exhaust (plain).
@@ -8,13 +9,17 @@
 // M5 figures (tests/m5drive.test.js): 0–100 km/h in ~3.1 s with launch control (3.8 s without), 0–200 in ~10.4 s, top speed 380 km/h (just into 8th).
 // Avant 2.8 quattro figures: 0–100 km/h in ~7.8 s, top speed 232 km/h.
 // GR Supra 3.0 figures: 0–100 km/h in ~3.6 s with launch control (4.4 s without), 0–200 in ~13.3 s, top speed 340 km/h.
+// BMW S1000RR figures (tests/s1000rr.test.js): 0–100 km/h in ~3.0 s, 0–200 in ~7.4 s, top speed 310 km/h, 14,600 rpm redline.
 export const RATIOS = [5.0, 3.2, 2.143, 1.72, 1.313, 1.0, .823, .64]
 export const SUPRA_RATIOS = [4.714, 3.143, 2.106, 1.667, 1.285, 1.0, .839, .667]
+export const S1000RR_RATIOS = [2.6, 2.0, 1.667, 1.444, 1.304, 1.208]
 export const DSC = ['DSC ON', 'DSC OFF']
 export const SUPRA_DSC = ['VSC ON', 'VSC OFF']
+export const S1000RR_DSC = ['DTC ON', 'DTC OFF']
 
 const SHIFT = [.164, .148, .134, .124, .116, .11, .106]
 const SUPRA_SHIFT = [.142, .128, .118, .11, .104, .098, .094]
+const S1000RR_SHIFT = [.092, .085, .080, .076, .074]
 
 export const M5 = {
   id: 'm5', hybrid: true, ratios: RATIOS, shiftTimes: SHIFT,
@@ -81,7 +86,20 @@ export const TRUCK = {
   mass: 32000, power: 330e3, grip: 2.1, roll: 1700, drag: 3.2,
 }
 
-export const DRIVETRAINS = { m5: M5, supra: SUPRA, avant: AVANT, van: VAN, bike: BIKE, truck: TRUCK }
+// BMW S1000RR (K67): 999cc ShiftCam inline-4 (210 hp, 14,600 rpm redline), 6-speed close-ratio quickshifter,
+// primary 1.652 x final 46/17 = 4.47, 190/55 ZR17 rear tyre (1.98 m). 0-100 in ~3.0 s, 0-200 in ~7.4 s, top speed 310 km/h.
+export const S1000RR = {
+  id: 's1000rr', moto: true, hybrid: false, ratios: S1000RR_RATIOS, shiftTimes: S1000RR_SHIFT,
+  shiftScale: 1, rise: 4.5, shiftBase: 5500, kickWait: .12, exhaustGain: 1.25,
+  top: 310, final: 4.47, wheel: 1.98, idle: 1300, redline: 14600, shiftUp: 14100, kickdown: 11500, downIdle: 3200,
+  downBrake: 5500, launch: 7500, settle: .18, overrun: 1.9,
+  spoolEnd: 5500, minTorque: .52, plateauEnd: 10500, powerPeak: 13200, taperStart: 14200, rpmBase: 11200, motorBase: 0,
+  mass: 277, power: 142e3, grip: 9.8, roll: 55, drag: .21,
+  stall1: 4200, stall2: 3100, minExhaustRpm: 4500, overrunMinRpm: 3500, downPopRpm: 7200,
+  bounceDrop: 420, blipRpm: 950, idleRise: 1800,
+}
+
+export const DRIVETRAINS = { m5: M5, supra: SUPRA, avant: AVANT, s1000rr: S1000RR, van: VAN, bike: BIKE, truck: TRUCK }
 export const drivetrain = id => (typeof id === 'string' ? DRIVETRAINS[id] : id) ?? M5
 
 export const rpmAt = (kmh, gear, spec = M5) => {
@@ -110,8 +128,8 @@ function iceTorque(rpm, S) {
 // Gearbox-integrated electric motor (M5): constant torque from 0 RPM to motorBase, constant power above.
 const motorTorque = (rpm, S) => rpm <= S.motorBase ? 1 : S.motorBase / rpm
 
-// Effective engine speed including torque-converter stall slip at standing starts (1st and 2nd).
-const converterRpm = (rpm, gear, S) => Math.max(rpm, gear === 1 ? 2400 : gear === 2 ? 1700 : S.idle)
+// Effective engine speed including torque-converter / clutch slip at standing starts (1st and 2nd).
+const converterRpm = (rpm, gear, S) => Math.max(rpm, gear === 1 ? (S.stall1 ?? 2400) : gear === 2 ? (S.stall2 ?? 1700) : S.idle)
 
 // Full-throttle tractive acceleration (m/s²) available in a forward gear at road speed kmh (capped by tyre grip).
 export function gearTractive(kmh, gear, spec = M5) {
@@ -122,7 +140,8 @@ export function gearTractive(kmh, gear, spec = M5) {
   const ratio = S.ratios[g - 1]
   const rpm = rpmAt(kmh, g, S)
   const effRpm = converterRpm(rpm, g, S)
-  const convSlip = g === 2 && rpm < 1700 ? .70 + .30 * (rpm / 1700) : 1
+  const stall2 = S.stall2 ?? 1700
+  const convSlip = g === 2 && rpm < stall2 ? .70 + .30 * (rpm / stall2) : 1
   const scale = (S.power / S.mass) * (60 * S.final / S.wheel) * ratio * convSlip
   const iceW = iceTorque(effRpm, S) / S.rpmBase
   const aWheel = S.hybrid
@@ -249,9 +268,10 @@ function exhaust(b, S, gas, kmh, dt) {
   // fuel in the pipes. Heat builds faster under load and cools slowly.
   const load = b.load * (1 - b.cut)
   b.heat += (.14 + .86 * load - b.heat) * (1 - Math.exp(-dt / (load > .5 ? 9 : 60)))
-  const minRpm = S.hybrid ? 2500 : 2300
+  const minRpm = S.minExhaustRpm ?? (S.hybrid ? 2500 : 2300)
+  const rpmSpan = S.moto ? 7200 : 3600
   if (b.gas && !gas && kmh > 15 && b.rpm > minRpm) {
-    b.fuel = b.history * (.18 + .82 * b.heat) * unit((b.rpm - (minRpm - 300)) / 3600) * S.exhaustGain
+    b.fuel = b.history * (.18 + .82 * b.heat) * unit((b.rpm - (minRpm - 300)) / rpmSpan) * S.exhaustGain
     if (b.rnd() < .9 * Math.sqrt(Math.min(1, b.fuel))) {
       b.overrun = S.overrun * (.35 + .65 * Math.min(1, b.fuel))
       b.wait = .05 + .13 * b.rnd()
@@ -260,7 +280,7 @@ function exhaust(b, S, gas, kmh, dt) {
   }
   b.history += (load - b.history) * (1 - Math.exp(-dt * 3))
   b.gas = gas
-  if (gas || b.rpm < 1800 || kmh < 10) b.overrun = 0
+  if (gas || b.rpm < (S.overrunMinRpm ?? 1800) || kmh < 10) b.overrun = 0
   if (b.overrun <= 0) return
   b.overrun = Math.max(0, b.overrun - dt)
   b.wait -= dt
@@ -281,13 +301,14 @@ function shift(b, S, next) {
   b.fromRpm = b.rpm
   b.gear = next
   b.age = 0
-  if (!b.down && b.pedal > .62) {
+  if (!b.down && b.pedal > (S.moto ? .52 : .62)) {
     bang(b, b.pedal * (.77 + .23 * b.rnd()), true)
   } else if (b.down && b.heat > .42 && b.kmh > 20) {
     const nextRpm = rpmAt(b.kmh, next, S)
-    if (nextRpm > 3900) {
+    const downPop = S.downPopRpm ?? 3900
+    if (nextRpm > downPop) {
       const heatK = unit((b.heat - .3) / .7)
-      const rpmK = unit((nextRpm - 3600) / 2800)
+      const rpmK = unit((nextRpm - (downPop - 300)) / (S.moto ? 5600 : 2800))
       bang(b, (.45 + .50 * b.rnd()) * (.45 + .55 * heatK) * (.55 + .45 * rpmK) * S.exhaustGain, false)
       if (!b.gas) {
         b.fuel = Math.max(b.fuel, (.48 + .42 * heatK) * rpmK * S.exhaustGain)
@@ -427,13 +448,13 @@ export function boxStep(b, kmh, f, dt, handbrake = false, wheelSlipKmh = 0, eage
   }
   const limLoad = onLimiter ? (.3 + .65 * (.5 + .5 * limWave)) : 1
   b.load = unit(b.pedal * b.torque * limLoad + b.blip)
-  const floor = staging || b.launch ? S.launch : S.idle + b.pedal * (back ? 650 : b.gear === 2 ? 850 : 1050)
+  const floor = staging || b.launch ? S.launch : S.idle + b.pedal * (back ? 650 : b.gear === 2 ? (S.idleRise ? S.idleRise * .8 : 850) : (S.idleRise ?? 1050))
   // A spinning driven axle flares engine revs without ordering a shift; manual rev-limiter bounces revs cleanly.
-  const bounceDrop = onLimiter ? (1 - (.5 + .5 * limWave)) * 220 : 0
+  const bounceDrop = onLimiter ? (1 - (.5 + .5 * limWave)) * (S.bounceDrop ?? 220) : 0
   const coupled = S.direct ? rpm : Math.max(floor, Math.min(S.redline, rpm + rpmAt(wheelSlipKmh * (S.slipShift ? 1 : .55), b.gear, S)) - bounceDrop)
   if (b.duration && b.age - dt < b.duration) {
     const blend = phase * phase * (3 - 2 * phase)
-    b.rpm = b.fromRpm + (coupled - b.fromRpm) * blend + b.blip * (S.hybrid ? 480 : 560)
+    b.rpm = b.fromRpm + (coupled - b.fromRpm) * blend + b.blip * (S.blipRpm ?? (S.hybrid ? 480 : 560))
   } else {
     const tau = onLimiter ? .012 : staging ? .17 : kmh < 14 ? .11 : .04
     b.rpm += (coupled - b.rpm) * (1 - Math.exp(-dt / tau))

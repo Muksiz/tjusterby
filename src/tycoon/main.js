@@ -40,7 +40,7 @@ import { freshPaper, note, publish } from './paper.js'
 import { TYCOON_SAVE, face, paperPage } from './bladet.js'
 import { darkness } from '../story/regions.js'
 import { storyTimers } from '../story/timers.js'
-import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio } from '../audio/sound.js'
+import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio, preloadCrashAudio } from '../audio/sound.js'
 import { createEngineSound } from '../audio/enginesound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from '../audio/radio.js'
 import { createLoadState, isMapLoading } from './loader.js'
@@ -688,16 +688,16 @@ function walkUI(st) {
   }
   const crashed = st?.mode === 'crash'
   steering = st?.mode ?? null
-  // (Näste's van and bicycle have the buttons they have at the refinery: touch.js)
-  if (steering === 'drive') steering = { van: 'van', truck: 'van', bike: 'ride' }[st.carKind] ?? steering
+  // (Näste's van and bicycle have the buttons they have at the refinery; S1000RR has Wheelie instead of clutch: touch.js)
+  if (steering === 'drive') steering = { van: 'van', truck: 'van', bike: 'ride', s1000rr: 'moto' }[st.carKind] ?? steering
   touchUI()
   const drive = st?.mode === 'drive'
   // (on foot only beside a car of one's own; a crash shows no words at all)
   $('#fpbar').hidden = crashed || !drive && !st?.near
   if (!st || crashed) return
   $('#fpcar').setAttribute('aria-pressed', String(drive))
-  const bike = (drive ? st.carKind : st.near) === 'bike'
-  $('#fpcart').textContent = drive ? bike ? 'Kliv av' : 'Kliv ur' : bike ? 'Cykla' : 'Kör'
+  const kind = drive ? st.carKind : st.near, bike = kind === 'bike', moto = kind === 's1000rr'
+  $('#fpcart').textContent = drive ? (bike || moto) ? 'Kliv av' : 'Kliv ur' : bike ? 'Cykla' : 'Kör'
   // (both E and F get in; only F gets out)
   $('#fpcare').hidden = drive
 }
@@ -792,6 +792,7 @@ async function boot() {
       onDoor: doorUI,
       onRecover: recoverUI,
       onDrive: (car, cockpit, distance) => {
+        if (car) preloadCrashAudio()
         const ride = car && drivetrain(car.kind).plain
         rideSound(ride ? car : null, cockpit, distance)
         engine.update(ride ? null : car, cockpit || (cabinAudio && !distance), distance)

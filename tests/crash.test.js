@@ -1,11 +1,16 @@
 // Solid vehicle collisions, speed-scaled impact response, damage, and GTA-style slow-motion crash camera (issue #347).
+import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import * as THREE from 'three/webgpu'
 import {
   WALKER, CRASH, KMH, solidGrid, createSurface, createWalker, walkStep, freeSpot, exitSpot,
   createCar, driveStep, createCrashCam, crashCamStep,
 } from '../src/world/walk.js'
 import { damageCar, resetCarDamage } from '../src/assets/vehicles/playercar.js'
+import { createDebris } from '../src/world/debris.js'
+import { createCrashSound, parseCrashBank } from '../src/audio/crashsound.js'
+import crashLayout from '../src/audio/crashbank.json'
 
 const flat = () => 0
 const DT = 1 / 60
@@ -311,4 +316,90 @@ test('the crash camera stays on the clear side of a wall closer than 35% of its 
       expect(env.solids.hit(cam.x, cam.z, .25)).toBe(false)
     }
   }
+})
+
+describe('5. brutal rollover physics, all-vehicle deformation, and real crash audio bank', () => {
+  test('high-speed fatal wreck tumbles past 45 degrees and records ground-slam bounce severity', () => {
+    const env = envOf({ solids: [{ x: 16, z: 0, w: 4, d: 20, a: 0 }] })
+    const car = createCar(0, 0, 0, 0, 'supra')
+    car.v = 140 / KMH
+    let maxRoll = 0, maxBounceSev = 0
+    run(240, () => {
+      driveStep(car, { f: 1, s: 0 }, DT, env)
+      maxRoll = Math.max(maxRoll, Math.abs(car.rollOff))
+      maxBounceSev = Math.max(maxBounceSev, car.bounceSev)
+    })
+    expect(car.crashed).toBe(true)
+    expect(maxRoll).toBeGreaterThan(.85)
+    expect(maxBounceSev).toBeGreaterThan(.2)
+  })
+
+  test('Näste van and truck cab deform on impact, restore cleanly, and spawn debris palettes', async () => {
+    const { RIDES } = await import('../src/assets/vehicles/nasterides.js')
+    const scene = new THREE.Scene(), debris = createDebris(scene)
+    for (const kind of ['van', 'truck']) {
+      const m = RIDES[kind]()
+      const mesh0 = m.userData.damageMeshes[0]
+      expect(mesh0).toBeTruthy()
+      const before = new Float32Array(mesh0.geometry.attributes.position.array)
+      damageCar(m, { lx: 2.2, lz: .2, severity: .95, fatal: true }, { front: 1, rear: 0, left: 0, right: 0, total: 1 })
+      let moved = 0
+      const after = mesh0.geometry.attributes.position.array
+      for (let i = 0; i < before.length; i++) if (Math.abs(after[i] - before[i]) > 1e-4) moved++
+      expect(moved, kind).toBeGreaterThan(20)
+      resetCarDamage(m)
+      expect(m.userData.damaged, kind).toBe(false)
+      for (let i = 0; i < before.length; i++) expect(mesh0.geometry.attributes.position.array[i]).toBeCloseTo(before[i], 5)
+      debris.burst(0, 0, 0, 1, 0, 12, 12, kind)
+    }
+    debris.update(DT, flat)
+    expect(scene.children[0].visible).toBe(true)
+  })
+
+  test('local crashes.wav fits crashbank.json with distinct, non-clipped clips starting on impact', () => {
+    const bank = parseCrashBank(crashLayout)
+    expect(bank.fatal.length).toBeGreaterThanOrEqual(4)
+    expect(bank.bump.length).toBeGreaterThanOrEqual(4)
+    const wav = readFileSync(new URL('../public/audio/crashes.wav', import.meta.url))
+    expect(wav.readUInt32LE(24)).toBe(44100)
+    const pcm = new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.length - 44) / 2)
+    expect(pcm.length).toBe(Math.round(bank.total * 44100))
+    const distinct = new Set()
+    for (const clip of [...bank.fatal, ...bank.bump]) {
+      const s0 = Math.round(clip.start * 44100), len = Math.round(clip.duration * 44100)
+      distinct.add(Bun.hash(pcm.subarray(s0, s0 + len)))
+      let peak = 0, onsetPeak = 0
+      for (let i = s0; i < s0 + len; i++) peak = Math.max(peak, Math.abs(pcm[i]))
+      for (let i = s0; i < s0 + Math.round(.25 * 44100); i++) onsetPeak = Math.max(onsetPeak, Math.abs(pcm[i]))
+      expect(peak).toBeGreaterThan(15000)
+      expect(peak).toBeLessThan(32767)
+      expect(onsetPeak).toBeGreaterThan(4000) // immediate impact, no dead lead-in
+    }
+    expect(distinct.size).toBe(bank.fatal.length + bank.bump.length)
+  })
+
+  test('crashsound preloads lazily, avoids consecutive repeats, and falls back before decode', async () => {
+    const played = [], oscs = []
+    let loads = 0
+    const param = () => ({ value: 0, setValueAtTime(v) { this.value = v }, exponentialRampToValueAtTime() {} })
+    const node = kind => ({
+      kind, gain: param(), frequency: param(), playbackRate: param(),
+      connect(to) { this.to = to; return to },
+      start(...args) { (kind === 'osc' ? oscs : played).push({ node: this, args }) },
+      stop() {},
+    })
+    const ctx = { currentTime: 1, createGain: () => node('gain'), createBiquadFilter: () => node('filter'), createBufferSource: () => node('src'), createOscillator: () => node('osc') }
+    const cs = createCrashSound(() => ({ ctx, out: {} }), async () => { loads++; return 'crashes-buf' }, () => .5)
+    expect(cs.play('fatal', 1)).toBe(false)
+    expect(loads).toBe(1)
+    await Promise.resolve()
+    expect(cs.play('fatal', 1)).toBe(true)
+    expect(cs.play('fatal', 1)).toBe(true)
+    expect(played[0].args[1]).not.toBe(played[1].args[1])
+    expect(oscs.length).toBe(2)
+    expect(cs.play('bump', .3)).toBe(true)
+    expect(cs.play('bump', .9)).toBe(true)
+    expect(played[2].args[1]).not.toBe(played[3].args[1])
+    expect(played[3].node.to.frequency.value).toBeGreaterThan(played[2].node.to.frequency.value)
+  })
 })

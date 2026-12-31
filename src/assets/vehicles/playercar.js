@@ -31,7 +31,7 @@ export function panel(c, s, ...points) {
 // A reflective plate reading TJ- and three figures, facing forward (dir 1) or back (-1): strokes that share the trim's draw
 // call. size: { h, w, band: the blue end's width, row, line, first, step, col } in metres
 const SEGMENTS = [[0, 1, 4, 1], [0, 0, 4, 1], [0, -1, 4, 1], [1, .5, 1, 3], [1, -.5, 1, 3], [0, 0, 1, 5], [-1, .5, 1, 3], [-1, -.5, 1, 3]]
-const FIGURES = { 0: [0, 2, 3, 4, 6, 7], 2: [0, 1, 2, 3, 7], 5: [0, 1, 2, 4, 6], 9: [0, 1, 2, 3, 4, 6] }
+const FIGURES = { 0: [0, 2, 3, 4, 6, 7], 1: [3, 4], 2: [0, 1, 2, 3, 7], 5: [0, 1, 2, 4, 6], 9: [0, 1, 2, 3, 4, 6] }
 export function plate(parts, x, y, dir, figures, { h, w, band, at, row, line, first, step, col }) {
   const glyphs = [[0, 5], [2, 3, 4], [1], ...[...figures].map(f => FIGURES[f])]
   parts.push(block(0xe2e6df, x, y, 0, .008, h, w),
@@ -164,40 +164,50 @@ function ensureRest(car) {
   })
 }
 
-// Crumple the car's exterior panels around an impact point (lx, lz in world car units), skewing the nearest wheel
-// and darkening scuffed paint. Runs only on impact events, never per frame.
+// Crumple the car's exterior panels around an impact point (lx, lz in world car units), skewing nearby wheels
+// and charring/scuffing crushed paint. Runs only on impact events, never per frame.
 export function damageCar(car, impact, damageState) {
   if (!car?.userData?.damageMeshes || !impact) return
   ensureRest(car)
+  const fatal = !!impact.fatal
   const sev = Math.min(1, Math.max(.12, impact.severity ?? .5))
   const { halfLen, roofY } = car.userData
-  // Model space (+X forward, +Z right; car is scaled by CAR_SIZE = 0.9)
-  const mx = Math.max(-halfLen, Math.min(halfLen, (impact.lx ?? 2.0) / .9))
-  const mz = Math.max(-.98, Math.min(.98, (impact.lz ?? 0) / .9))
-  const R = .85 + sev * 1.05, R2 = R * R
-  const depth = .14 + sev * .44
+  const x0 = car.userData.damageCenterX ?? 0
+  const scale = car.userData.damageScale ?? .9
+  const halfW = car.userData.damageHalfW ?? .98
+  // Model space (+X forward, +Z right)
+  const mx = x0 + Math.max(-halfLen, Math.min(halfLen, (impact.lx ?? 2.0) / scale))
+  const mz = Math.max(-halfW, Math.min(halfW, (impact.lz ?? 0) / scale))
+  const my = impact.zone === 'roof' ? roofY : .72
+  const R = (1.0 + sev * (fatal ? 1.5 : 1.15)) * (halfW / .98), R2 = R * R
+  const depth = (.18 + sev * (fatal ? .72 : .48)) * (halfW / .98)
+  const relMx = mx - x0
   for (const m of car.userData.damageMeshes) {
     const g = m.geometry, pos = g.attributes.position, col = g.attributes.color
     let dirty = false
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
-      // Protect cabin roof/glass slightly unless extreme crash
-      if (y > roofY && sev < .75) continue
-      const dx = x - mx, dy = (y - .68) * .8, dz = z - mz
+      // Protect cabin roof/glass only on light taps; heavy & fatal wrecks cave pillars and roof too
+      if (y > roofY && !fatal && sev < .62 && impact.zone !== 'roof') continue
+      const dx = x - mx, dy = (y - my) * .72, dz = z - mz
       const d2 = dx * dx + dy * dy + dz * dz
       if (d2 >= R2) continue
       dirty = true
-      const f = (1 - Math.sqrt(d2) / R) ** 1.55
-      const w = Math.sin(x * 11.3 + z * 7.7) * .5 + Math.cos(y * 14.9 - x * 8.3) * .5
-      const push = f * depth * (.68 + .32 * Math.abs(w))
-      // Push inward toward car core, with bonnet/boot buckling slightly upward
-      const nx = x - Math.sign(x || mx) * push * (Math.abs(mx) > 1.0 ? 1.0 : .42)
-      const nz = z - Math.sign(z || mz) * push * (Math.abs(mz) > .45 ? .9 : .36)
-      const buckle = (x > .95 || x < -1.15) && y > .68 ? f * depth * .32 * (.55 + .45 * w) : -f * depth * .08 * w
-      const ny = Math.max(.14, y + buckle)
+      const f = (1 - Math.sqrt(d2) / R) ** 1.38
+      // Multi-octave jagged folds so crushed sheet metal looks torn and mangled instead of softly dented
+      const w = Math.sin(x * 11.3 + z * 7.7) * .45 + Math.cos(y * 15.7 - x * 9.1) * .35 + Math.sin((x + y - z) * 23.1) * .2
+      const push = f * depth * (.62 + .48 * Math.abs(w))
+      const rx = x - x0
+      // Push inward toward car core, with dramatic bonnet/boot accordion buckling and roof cave-in on fatal/rollover hits
+      const nx = x - Math.sign(rx || relMx) * push * (Math.abs(relMx) > halfLen * .38 ? 1.15 : .48)
+      const nz = z - Math.sign(z || mz) * push * (Math.abs(mz) > halfW * .42 ? 1.05 : .42)
+      const roofCrush = (impact.zone === 'roof' || (fatal && y > roofY * .88)) ? -f * depth * .42 : 0
+      const buckle = (rx > halfLen * .36 || rx < -halfLen * .44) && y > .62 && !roofCrush
+        ? f * depth * .54 * (.55 + .45 * w) : -f * depth * .14 * w
+      const ny = Math.max(.12, y + buckle + roofCrush)
       pos.setXYZ(i, nx, ny, nz)
-      if (col && f > .22) {
-        const scuff = 1 - Math.min(.62, f * (.42 + .35 * sev))
+      if (col && f > .16) {
+        const scuff = 1 - Math.min(.76, f * (.48 + .42 * sev + (fatal ? .15 : 0)))
         col.setXYZ(i, col.getX(i) * scuff, col.getY(i) * scuff, col.getZ(i) * scuff)
       }
     }
@@ -207,23 +217,23 @@ export function damageCar(car, impact, damageState) {
       g.computeVertexNormals()
     }
   }
-  // Skew nearest wheel on heavy impact
-  if (sev > .35) {
-    let best = null, bestD = Infinity
+  // Collapse and splay nearby wheels on heavy/fatal impacts so axles look visibly snapped
+  if (sev > .3 || fatal) {
+    const wx = (impact.lx ?? 2.0) / (car.scale.x || .9), wz = (impact.lz ?? 0) / (car.scale.x || .9)
+    const reach = fatal ? 3.4 : 2.3
     for (const wheel of car.userData.wheels) {
-      const d = Math.hypot(wheel.position.x - mx, wheel.position.z - mz)
-      if (d < bestD) { bestD = d; best = wheel }
-    }
-    if (best && bestD < 2.2) {
-      const side = Math.sign(best.position.z) || 1
-      best.rotation.x = Math.max(-.32, Math.min(.32, best.rotation.x + side * sev * .24))
-      best.rotation.z = Math.max(-.18, Math.min(.18, best.rotation.z + (best.position.x > 0 ? 1 : -1) * sev * .14))
+      const d = Math.hypot(wheel.position.x - wx, wheel.position.z - wz)
+      if (d >= reach) continue
+      const k = (1 - d / reach) * (fatal ? 1 : .7)
+      const side = Math.sign(wheel.position.z) || 1
+      wheel.rotation.x = Math.max(-.58, Math.min(.58, wheel.rotation.x + side * (sev * .42 + (fatal ? .22 : 0)) * k))
+      wheel.rotation.z = Math.max(-.34, Math.min(.34, wheel.rotation.z + (wheel.position.x > 0 ? 1 : -1) * (sev * .26 + (fatal ? .14 : 0)) * k))
     }
   }
   car.userData.damaged = true
   if (damageState) {
-    car.userData.brokenFront = damageState.front > .45
-    car.userData.brokenRear = damageState.rear > .45
+    car.userData.brokenFront = damageState.front > .4
+    car.userData.brokenRear = damageState.rear > .4
   }
 }
 

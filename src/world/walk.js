@@ -21,7 +21,7 @@ import { UP, topAt, glideStep } from './carride.js'
 import { rock } from './rocking.js'
 import { angleOf, behind, follow, seat, straight, wrap } from './oil/oilhaul.js'
 import { freshWheelie } from './oil/oilwheelie.js'
-import { AVANT, BIKE, M5, SUPRA, TRUCK, VAN, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
+import { AVANT, BIKE, M5, S1000RR, SUPRA, TRUCK, VAN, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
 import { castor, tyreStep } from './tyres.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
@@ -65,9 +65,18 @@ export const VAN_CAR = {
   coast: 1.2, drag: .003, steer: .6, steerV: 8, grip: 8.6, steerQuick: .72, rideScale: .8, squatScale: 0, rollScale: 0,
   grade: .7, step: .4, drop: 1.6, bounce: .2, side: .76, wheels: [1.548, -1.35, .756], belly: .16,
 }
-// and the bicycle (leans: into the bends; it is not wrecked by anything). out: how far to its side one gets off
+// BMW S1000RR (K67): 999cc inline-4 superbike. Leans deep into corners, carves cleanly (rolls: true in tyreStep
+// so it does not drift sideways like a four-wheel car), pops controllable wheelies on Shift (motowheelie.js),
+// and supports rear wheelspin/burnouts with DTC OFF as well as crash recovery.
+export const S1000RR_CAR = {
+  id: 's1000rr', awd: false, leans: true, moto: true, rolls: true, out: 1.05,
+  r: .38, axle: .65, wheelbase: 1.314, top: S1000RR.top / KMH, back: 1.6, rev: 1.8, brake: 16.0 * 3.6 / KMH, brakeFade: .00007,
+  coast: .85, drag: .0023, steer: .62, steerV: 11.8, grip: 18.2, steerQuick: 1.45, rideScale: 1.3, squatScale: 1.55, rollScale: 0,
+  grade: .75, step: .4, drop: 1.6, bounce: .18, side: .28, wheels: [.666, -.648, .14], belly: .16,
+}
+// and the bicycle (leans: into the bends; noCrash: it is not wrecked by anything). out: how far to its side one gets off
 export const BIKE_CAR = {
-  id: 'bike', awd: false, leans: true, rolls: true, out: .95,
+  id: 'bike', awd: false, leans: true, noCrash: true, rolls: true, out: .95,
   r: .34, axle: .46, wheelbase: 1.008, top: BIKE.top / KMH, back: 1.1, rev: 1.6, brake: 6.5 * 3.6 / KMH, brakeFade: 0,
   coast: .5, drag: .002, steer: .72, steerV: 4.6, grip: 5, steerQuick: 1.2, rideScale: 1.3, squatScale: 0, rollScale: 0,
   grade: .7, step: .4, drop: 1.6, bounce: .1, side: .1, wheels: [.504, -.504, .1], belly: .2,
@@ -83,8 +92,8 @@ export const TRUCK_CAR = {
   H: { pin: -1.73 * SIZE, axle: 10.97 * SIZE, nose: 1.2 * SIZE, tail: 13.1 * SIZE, most: 1.35, track: 1.42 * SIZE, r: 1.6 * SIZE, body: [1.4, 3.7, 6, 8.3, 10.4, 11.5].map(d => d * SIZE) },
 }
 // how big each is round its middle, for what meets it (trailer: what the truck pulls)
-export const SIZES = { m5: { half: 2.3, hw: .95, mass: 1.5 }, supra: { half: 2.3, hw: .95, mass: 1.5 }, avant: { half: 2.15, hw: .88, mass: 1.5 }, van: { half: 2.4, hw: .92, mass: 2.3 }, bike: { half: .82, hw: .25, mass: .1 }, truck: { half: 3.8 * SIZE, hw: 1.7 * SIZE, mass: 7 }, trailer: { half: 7.15 * SIZE, hw: 1.7 * SIZE, mass: 7 } }
-export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR, avant: AVANT_CAR, van: VAN_CAR, bike: BIKE_CAR, truck: TRUCK_CAR }
+export const SIZES = { m5: { half: 2.3, hw: .95, mass: 1.5 }, supra: { half: 2.3, hw: .95, mass: 1.5 }, avant: { half: 2.15, hw: .88, mass: 1.5 }, s1000rr: { half: .98, hw: .36, mass: .28 }, van: { half: 2.4, hw: .92, mass: 2.3 }, bike: { half: .82, hw: .25, mass: .1 }, truck: { half: 3.8 * SIZE, hw: 1.7 * SIZE, mass: 7 }, trailer: { half: 7.15 * SIZE, hw: 1.7 * SIZE, mass: 7 } }
+export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR, avant: AVANT_CAR, s1000rr: S1000RR_CAR, van: VAN_CAR, bike: BIKE_CAR, truck: TRUCK_CAR }
 export const carSpec = car => CAR_SPECS[typeof car === 'string' ? car : car?.kind] ?? CAR
 // The follow camera: how far behind and above the car (back a little further at speed: far), the point it looks
 // at (up from the car's middle and ahead of it), how fast it swings round behind the car as it turns (1/s), how fast
@@ -95,6 +104,8 @@ export const carSpec = car => CAR_SPECS[typeof car === 'string' ? car : car?.kin
 // the road's line has corners.
 // (tilt: how far the mouse lowers and raises it, rad; low: its height over a car on the bottom, so that it goes under with it)
 export const CHASE = { back: 6.2, far: .2, up: 2.4, low: 1.3, look: 1.3, ahead: 2.5, turn: 5, out: 1.5, clear: .45, r: .3, rise: 12, ride: 8, tilt: [-.15, .9] }
+// behind the motorcycle: tighter and slightly lower so the superbike and wheelies fill the frame
+export const MOTO_CHASE = { ...CHASE, back: 3.9, far: .22, up: 1.68, low: .95, look: 1.02, ahead: 2.5, turn: 6.8 }
 // behind the truck: from back over its trailer, round the middle of the whole of it (mid behind the tractor's)
 export const TRUCK_CHASE = { ...CHASE, back: 12.5, up: 4.4, look: 1.7, ahead: 3.5, turn: 3, mid: 4.5 * SIZE }
 // the speed (km/h) from which it sits no further back
@@ -109,16 +120,16 @@ export const CRASH = {
   wallFatalKmh: 55,
   bumpKmh: 30, // slower than this never wrecks it, however battered it is
   scaleKmh: 85,
-  hitstop: .065,
+  hitstop: .085,
   slowMo: .18,
   gravity: 16,
-  duration: 3.9,
+  duration: 4.3,
   skipAfter: .9,
-  dist: 6.2,
-  pullBack: 2.5,
+  dist: 5.8,
+  pullBack: 3.1,
   height: 1.35,
-  orbitRate: .44,
-  tilt: .065,
+  orbitRate: .52,
+  tilt: .105,
 }
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -576,9 +587,9 @@ export const createCar = (x, z, y, h = 0, kind = 'm5', th = null) => hitchUp({
   x, y, z, h, v: 0, accel: 0, gSmooth: 0, latG: 0, wheelKmh: 0, abs: false, launched: false, split: 0, bump: 0, crossfall: 0, chirp: 0, slip: 0, skid: 0, spin: 0, surface: 'asphalt', wet: 0, winter: 0, grip: 1, lock: 0, steer: 0,
   pitch: 0, roll: 0, ride: [0, 0, 0, 0], vy: 0, vp: 0, vr: 0, hit: 0, blocked: false, throttle: 0, box: createBox(Math.random, kind),
   impVx: 0, impVz: 0, yawRate: 0, loose: 0, beta: 0, turning: 0, castor: 0, workF: 0, workR: 0,
-  lean: 0, ...freshWheelie(), crank: 0, gone: 0, dive: 0, diveV: 0, sway: 0, swayV: 0,
+  lean: 0, ...freshWheelie(), wheelieT: 0, crank: 0, gone: 0, dive: 0, diveV: 0, sway: 0, swayV: 0,
   ...CAR_SPECS[kind]?.H && { th: h, tx: 0, tz: 0, ty: y, tp: 0, tr: 0, tsway: 0, hauled: 0, haul: { kind: 'trailer', x, y, z, h, v: 0, pitch: 0, board: null } },
-  airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false,
+  airY: 0, airVy: 0, pitchOff: 0, rollOff: 0, pitchRate: 0, rollRate: 0, bounced: false, bounceSev: 0, scrape: 0,
   damage: { total: 0, front: 0, rear: 0, left: 0, right: 0 },
   crashed: false,
   impact: null,
@@ -615,9 +626,10 @@ export function steerStep(car, key, v, dt, handbrake = false) {
   const self = v > 3 && !C.rolls ? castor(car.slip) * (handbrake ? .35 : 1) : 0
   car.castor += (self - car.castor) * (1 - Math.exp(-dt * 9))
   if (Math.abs(car.castor) < 1e-4 && !self) car.castor = 0
-  // (and in a slide they have as much to say at any speed)
+  // (and in a slide they have as much to say at any speed; during a high motorcycle wheelie steering softens slightly)
   const slid = clamp((Math.abs(car.castor) - .05) / .3, 0, 1), most = steerMax(v, C)
-  car.steer = clamp(rack * (most + (.13 - most) * slid) + car.castor, -SLIDE_LOCK, SLIDE_LOCK)
+  const wheelieSteer = C.moto && car.up > .05 ? 1 - .52 * clamp(car.up / .75, 0, 1) : 1
+  car.steer = clamp(rack * (most + (.13 - most) * slid) * wheelieSteer + car.castor, -SLIDE_LOCK, SLIDE_LOCK)
 }
 
 // the acceleration for input { f (1 gas, -1 brake or reverse) } at speed v (units: a unit is 3.6 / KMH metres)
@@ -706,7 +718,7 @@ function applyImpact(car, env, v, fx, fz, vx, vz, nx, nz, cx, cz, obs) {
   let fatal = false
   // (what is much lighter than it is hardly felt)
   const felt = C.mass ? closingKmh * Math.min(1, massRatio * 2) : closingKmh
-  if (felt >= CRASH.minKmh && !C.leans) {
+  if (felt >= CRASH.minKmh && !C.noCrash) {
     const dmg = Math.min(1, ((felt - CRASH.minKmh) / CRASH.scaleKmh) ** 1.35 * (.65 + .55 * massRatio))
     car.damage[zone] = Math.min(1, car.damage[zone] + dmg)
     car.damage.total = Math.min(1, car.damage.total + dmg * .85)
@@ -716,14 +728,16 @@ function applyImpact(car, env, v, fx, fz, vx, vz, nx, nz, cx, cz, obs) {
       car.crashed = true
       car.damage[zone] = Math.max(car.damage[zone], Math.min(1, .55 + closingKmh / 160))
       car.damage.total = 1
-      // Dramatic spin, airborne kick, and pitch/roll tumble on fatal crash (Burnout/GTA style)
+      // Brutal spin, airborne launch, and barrel-roll / end-over-end tumble on fatal crash
+      // (heavier vehicles like the tanker launch lower and roll with weighty momentum)
+      const heavy = C.mass ? Math.min(1, 2.2 / C.mass) : 1
       const spinDir = tau ? Math.sign(tau) : (lz >= 0 ? -1 : 1)
-      car.yawRate = clamp(car.yawRate + spinDir * (1.2 + sev * 1.9), -6.5, 6.5)
-      car.airVy = Math.max(car.airVy, Math.min(7.5, 2.2 + sev * 4.2))
-      car.pitchRate = clamp(car.pitchRate + lnf * (1.4 + sev * 2.4), -4.5, 4.5)
-      const rollSign = Math.abs(lnr) > .25 ? Math.sign(lnr) : (lz >= 0 ? -1 : 1)
-      car.rollRate = clamp(car.rollRate + rollSign * (1.5 + sev * 2.8), -5.0, 5.0)
-      car.vy += 1.4 + sev * 1.6
+      car.yawRate = clamp(car.yawRate + spinDir * (2.0 + sev * 3.4) * (.55 + .45 * heavy), -8.5, 8.5)
+      car.airVy = Math.max(car.airVy, Math.min(9.6, (3.2 + sev * 5.8) * (.5 + .5 * heavy)))
+      car.pitchRate = clamp(car.pitchRate + lnf * (2.4 + sev * 3.6) * (.55 + .45 * heavy), -6.5, 6.5)
+      const rollSign = Math.abs(lnr) > .2 ? Math.sign(lnr) : (lz >= 0 ? -1 : 1)
+      car.rollRate = clamp(car.rollRate + rollSign * (2.8 + sev * 5.0) * (.55 + .45 * heavy), -8.5, 8.5)
+      car.vy += (2.0 + sev * 2.2) * (.6 + .4 * heavy)
     }
   }
   if (!car.impact || closingKmh > car.impact.speed || fatal) {
@@ -804,7 +818,7 @@ function moveStep(car, input, dt, env) {
   // Gas and brake together (input.brake): the brakes hold the front wheels and the engine spins the rear ones, a burnout standing
   // still and a slide kept alive while it slows; with stability control on the brakes win. wild: the rear wheels spin or slide on the
   // gas; spun: they do while the car goes backwards, after half a turn
-  const both = !crashed && fIn > 0 && !!input.brake && !C.rolls, free = !!b.dsc && !C.rolls
+  const both = !crashed && fIn > 0 && !!input.brake && (!C.rolls || C.moto), free = !!b.dsc && (!C.rolls || C.moto)
   b.clutch = !crashed && !!input.clutch && !C.rolls
   const wild = free && fIn > 0 && (both || b.dump > .1 || Math.abs(car.slip) > .14), spun = free && fIn > 0 && v < -1.5
   // Actual road speed drives shift decisions even when the tyres are spinning (in a slide on the gas it may change down).
@@ -1094,48 +1108,62 @@ export function standCar(car, env, top = Infinity) {
 function settle(car, env, dt, C = CAR) {
   stand(car, env, C)
   const y = _s.y
-  // Longitudinal weight transfer (squat/dive) and lateral cornering body roll (heavier M5 leans more than stiffer Supra)
-  const squat = car.crashed ? 0 : clamp((car.gSmooth || 0) * .0075 * C.squatScale, -.045, .04)
+  // Longitudinal weight transfer (squat/dive; motorcycles dive noticeably harder on front brakes) and lateral cornering body roll
+  const squat = car.crashed ? 0 : clamp((car.gSmooth || 0) * .0075 * C.squatScale, C.moto ? -.075 : -.045, C.moto ? .06 : .04)
   const bodyRoll = car.crashed ? 0 : clamp(-(car.latG || 0) * .0038 * (C.rollScale ?? 1), -.068, .068)
   const pitch = Math.atan(_s.along) + squat
-  // (a bicycle's own lean, car.lean, is what its bend asks for, whatever the ground's slope to its side; standing, on its stand)
-  const roll = C.leans ? Math.atan((car.latG || 0) * 1.35 / 9.8) - (Math.abs(car.v) < .3 ? .09 : 0) : Math.atan(_s.across) + bodyRoll
+  // (a bicycle's or motorcycle's own lean, car.lean, is what its bend asks for, whatever the ground's slope to its side; standing, on its stand)
+  const rawLean = C.leans ? Math.atan((car.latG || 0) * 1.35 / 9.8) - (Math.abs(car.v) < .3 ? (C.moto ? .11 : .09) : 0) : Math.atan(_s.across) + bodyRoll
+  const roll = C.moto ? clamp(rawLean, -.88, .88) * (1 - .72 * clamp((car.up || 0) / .85, 0, 1)) : rawLean
   car.bounced = false
+  car.bounceSev = 0
+  car.scrape = 0
   if (!(dt > 0)) { car.y = y; car.pitch = pitch; car.roll = C.leans ? 0 : roll; car.lean = C.leans ? roll : 0; car.vy = car.vp = car.vr = car.dive = car.diveV = car.sway = car.swayV = 0; rideOn(car, C); if (C.H) { car.tsway = 0; levelHaul(car, env, C.H, 1) } return }
   const stiffness = 1.08 * C.rideScale, ax = C.wheelbase / 2, fx = Math.cos(car.h), fz = -Math.sin(car.h), top = car.y - car.airY + C.step + 1
   const grade = (env.surface.at(car.x + fx * ax, car.z + fz * ax, top) - env.surface.at(car.x - fx * ax, car.z - fz * ax, top)) / C.wheelbase
   const baseY = spring(car.y - car.airY, car.vy, y, car.v * grade, RIDE.y * stiffness, dt); car.vy = _sp.v
   const baseP = spring(car.pitch - car.pitchOff, car.vp, pitch, 0, RIDE.tilt * stiffness, dt); car.vp = _sp.v
   const baseR = spring(C.leans ? car.lean : car.roll - car.rollOff, car.vr, roll, 0, RIDE.tilt * stiffness, dt); car.vr = _sp.v
+  let wreckLift = 0
   if (car.crashed && (car.airY > 0 || car.airVy > 0 || Math.abs(car.pitchOff) > .003 || Math.abs(car.rollOff) > .003 || Math.abs(car.pitchRate) > .01 || Math.abs(car.rollRate) > .01)) {
     car.airVy -= CRASH.gravity * dt
     car.airY += car.airVy * dt
     if (car.airY <= 0) {
       car.airY = 0
-      if (car.airVy < -1.8) {
+      if (car.airVy < -1.4) {
         car.bounced = true
-        car.airVy = -car.airVy * .34
-        car.pitchRate *= .45
-        car.rollRate *= .45
+        car.bounceSev = clamp((-car.airVy - 1.2) / 7.5, .22, 1)
+        car.airVy = -car.airVy * .42
+        car.pitchRate *= .55
+        car.rollRate *= .62
       } else {
         car.airVy = 0
-        car.pitchRate *= Math.exp(-dt * 8)
-        car.rollRate *= Math.exp(-dt * 8)
+        car.pitchRate *= Math.exp(-dt * 7)
+        car.rollRate *= Math.exp(-dt * 6)
       }
     }
-    car.pitchOff = clamp(car.pitchOff + car.pitchRate * dt, -.55, .55)
-    car.rollOff = clamp(car.rollOff + car.rollRate * dt, -.75, .75)
+    car.pitchOff = clamp(car.pitchOff + car.pitchRate * dt, -1.35, 1.35)
+    // Unrestricted barrel rolls while airborne; on the ground settle onto nearest natural side/roof/wheels
+    car.rollOff += car.rollRate * dt
     if (car.airY === 0) {
-      const rest = Math.exp(-dt * 5.5)
-      car.pitchOff *= rest
-      car.rollOff *= rest
+      const wrapped = Math.atan2(Math.sin(car.rollOff), Math.cos(car.rollOff))
+      const targetRoll = Math.round(wrapped / (Math.PI / 2)) * (Math.PI / 2)
+      car.rollOff = wrapped + (targetRoll - wrapped) * (1 - Math.exp(-dt * 5.2))
+      car.pitchOff *= Math.exp(-dt * 5.2)
+    }
+    // Keep a rolled/inverted car's side or crushed roof resting on top of the road instead of sinking into it
+    const sinR = Math.abs(Math.sin(car.rollOff)), inv = Math.max(0, -Math.cos(car.rollOff))
+    wreckLift = (sinR * .55 + inv * .95) * (C.size ?? .9)
+    if (car.airY === 0 && (sinR > .55 || inv > .3)) {
+      const slideSpd = Math.hypot(car.v, car.impVx, car.impVz)
+      car.scrape = clamp(slideSpd / 6, 0, 1)
     }
   }
   // (the body of one that rocks, over its wheels: car.dive, car.sway)
   if (C.rocks) rock(car, (car.gSmooth || 0) * 1.35, (car.latG || 0) * 1.35, car.surface !== 'asphalt', dt, Math.abs(car.v) * 1.35)
   // (what is in the tank goes over after the cab)
   if (C.H) { car.tsway += (car.sway * .8 - car.tsway) * (1 - Math.exp(-3 * dt)); levelHaul(car, env, C.H, 1 - Math.exp(-12 * dt)) }
-  car.y = baseY + car.airY
+  car.y = baseY + car.airY + wreckLift
   car.pitch = baseP + car.pitchOff
   if (C.leans) car.lean = baseR; else car.roll = baseR + car.rollOff
   if (car.airY > 0) car.ride.fill(-TRAVEL[1]); else rideOn(car, C)
@@ -1224,8 +1252,8 @@ export function createCrashCam(car, impact = null, reduce = false) {
     t: 0, dur: reduce ? 1.8 : CRASH.duration, angle, dir: -side,
     x: car.x, y: car.y + CRASH.height, z: car.z,
     tx: car.x, ty: car.y + .85, tz: car.z,
-    roll: 0, shake: reduce ? 0 : 1, fov: reduce ? 52 : 46,
-    timeScale: reduce ? .5 : .03, done: false,
+    roll: 0, shake: reduce ? 0 : 1, jolt: 0, fov: reduce ? 52 : 44,
+    timeScale: reduce ? .5 : .02, done: false,
     zone: impact?.zone ?? 'front',
   }
 }
@@ -1233,12 +1261,12 @@ export function crashCamStep(cam, car, dt, env, reduce = false) {
   cam.t += Math.max(0, dt)
   const u = clamp(cam.t / cam.dur, 0, 1)
   const smoothU = u * u * (3 - 2 * u)
-  // Burnout-style brief hitstop freeze right on impact, then silky slow motion
-  cam.timeScale = reduce ? .5 : (cam.t < CRASH.hitstop ? .03 : CRASH.slowMo + .14 * smoothU * smoothU)
-  cam.fov = reduce ? 52 : 46 + 8 * smoothU
+  // Burnout-style impact hitstop freeze, then silky slow motion
+  cam.timeScale = reduce ? .5 : (cam.t < CRASH.hitstop ? .02 : CRASH.slowMo + .15 * smoothU * smoothU)
+  cam.fov = reduce ? 52 : 44 + 11 * smoothU
   if (!reduce && cam.t >= CRASH.hitstop) cam.angle += cam.dir * CRASH.orbitRate * dt
   const dist = CRASH.dist + CRASH.pullBack * smoothU
-  const height = CRASH.height + 1.35 * smoothU
+  const height = CRASH.height + 1.55 * smoothU
   const fx = Math.cos(car.h), fz = -Math.sin(car.h)
   const focusShift = cam.zone === 'front' ? .7 : cam.zone === 'rear' ? -.7 : 0
   const px = car.x + fx * focusShift, py = car.y + .85, pz = car.z + fz * focusShift
@@ -1257,8 +1285,9 @@ export function crashCamStep(cam, car, dt, env, reduce = false) {
   const floor = env.surface.at(cam.x, cam.z, cam.y + 1) + CHASE.clear
   if (cam.y < floor) cam.y = floor
   cam.tx = px; cam.ty = py; cam.tz = pz
-  cam.shake = reduce ? 0 : Math.max(0, 1 - cam.t * 2.8)
-  cam.roll = reduce ? 0 : CRASH.tilt * cam.dir * Math.min(1, cam.t * 1.5)
+  cam.shake = reduce ? 0 : Math.max(0, 1 - cam.t * 1.9)
+  cam.jolt = reduce ? 0 : Math.max(0, (cam.jolt || 0) - dt * 2.8)
+  cam.roll = reduce ? 0 : CRASH.tilt * cam.dir * Math.min(1, cam.t * 1.8)
   if (cam.t >= cam.dur) cam.done = true
   return cam
 }

@@ -84,7 +84,7 @@ export function createSkidMarks(scene) {
       breakTrails()
       return 0
     }
-    const { awd, wheels: [frontX, rearX, halfTrack] } = carSpec(car)
+    const { awd, moto, wheels: [frontX, rearX, halfTrack] } = carSpec(car)
     const slip = Math.abs(car.slip || 0)
     const spin = car.spin || 0
     const hardBrake = braking && car.abs ? .85 : braking && Math.abs(car.accel || 0) > 6 ? .55 : 0
@@ -103,16 +103,18 @@ export function createSkidMarks(scene) {
     const maxA = snow ? .48 : loose ? .44 : wet ? .34 : .58
 
     const fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
-    const width = { m5: .31, supra: .29, avant: .22, van: .2 }[car.kind] ?? .3
+    const width = { m5: .31, supra: .29, avant: .22, s1000rr: .2, van: .2 }[car.kind] ?? .3
 
     let stamped = 0
     for (let i = 0; i < 4; i++) {
+      if (moto && (i & 1)) { prev[i].has = false; continue }
       const isFront = i >= 2
+      if (moto && isFront && (car.up || 0) > .08) { prev[i].has = false; continue }
       const inten = isFront ? frontI : rearI
       const p = prev[i]
       if (inten <= (isFront ? .14 : .12)) { p.has = false; continue }
       const ax = isFront ? frontX : rearX
-      const side = (i & 1) ? halfTrack : -halfTrack
+      const side = moto ? 0 : ((i & 1) ? halfTrack : -halfTrack)
       const wx = car.x + fx * ax + rx * side
       const wz = car.z + fz * ax + rz * side
       const wy = surface ? surface.wheel(wx, wz, car.y + 1) : car.y

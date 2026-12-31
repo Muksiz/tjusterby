@@ -10,17 +10,18 @@ const ROOT = join(import.meta.dir, '..'), OUT = join(ROOT, 'public/garage'), kin
 
 // (in the page, so nothing from outside it)
 async function take(W, THREE, kind) {
-  const [{ supraCar }, { avantCar }, { RIDES }] = await Promise.all(['supra', 'avant', 'nasterides'].map(f => import(`/src/assets/vehicles/${f}.js`)))
+  const [{ supraCar }, { avantCar }, { s1000rrBike }, { RIDES }] = await Promise.all(['supra', 'avant', 's1000rr', 'nasterides'].map(f => import(`/src/assets/vehicles/${f}.js`)))
   const [w, h] = [720, 480], renderer = new THREE.WebGPURenderer({ alpha: true, antialias: true, forceWebGL: true })
   await renderer.init()
   renderer.setSize(w, h, false); renderer.setClearColor(0, 0); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace
-  const scene = new THREE.Scene(), car = ({ supra: supraCar, avant: avantCar }[kind] ?? RIDES[kind])(), sun = new THREE.DirectionalLight(0xfff4e4, 3.4), side = new THREE.DirectionalLight(0xcfe2ff, 1.3)
+  const scene = new THREE.Scene(), car = ({ supra: supraCar, avant: avantCar, s1000rr: s1000rrBike }[kind] ?? RIDES[kind])(), sun = new THREE.DirectionalLight(0xfff4e4, 3.4), side = new THREE.DirectionalLight(0xcfe2ff, 1.3)
   sun.position.set(5, 9, -4); side.position.set(8, 3, 6)
   scene.add(car, sun, side, new THREE.HemisphereLight(0xe8f1fa, 0x8d8a80, 2.2))
   for (const o of [...car.userData.beam ?? [], ...car.userData.flare ?? []]) o.visible = false
   // (the truck is so long that it is seen more from ahead; its trailer turned out a little)
   const long = kind === 'truck', a = long ? .62 : .72
   if (long) car.userData.haul.rotation.y = .16
+  if (kind === 's1000rr') { car.userData.tilt({ lean: -.11, tip: 0, up: 0 }); car.userData.roll(0, .24, false) }
   const eye = new THREE.Vector3(Math.cos(a), .3, -Math.sin(a)).normalize(), camera = new THREE.PerspectiveCamera(16, w / h, .1, 400), box = new THREE.Box3()
   // as near as all of it is seen from, in the middle of the picture
   car.updateMatrixWorld(true)

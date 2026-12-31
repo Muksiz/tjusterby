@@ -25,7 +25,7 @@ const _nose = new THREE.Vector3(), _up = new THREE.Vector3()
 // plants'. A car in another scene or not shown presses nothing
 export function pressPlants(models, scene) {
   for (let i = 0; i < slots.length; i++) {
-    const m = models[i], { at, plane, size } = slots[i], bike = m?.userData.ride === 'bike'
+    const m = models[i], { at, plane, size } = slots[i], bike = m?.userData.ride === 'bike' || m?.userData.moto
     _up.set(0, 1, 0)
     if (m) _up.applyQuaternion(m.quaternion)
     // (one on its side or its roof has no floor to press with)
