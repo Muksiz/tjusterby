@@ -38,6 +38,10 @@ in [optimisations_tricks.md](optimisations_tricks.md).
 - **The GPU's memory is not garbage collected.** See "Give back what the GPU holds" in optimisations_tricks.md. A place left for good goes
   through `emptyScene` or `freeSteps` (`unload.js`).
 
+- **Instance colours before compilation.** The place switch compiles materials before the first update. Allocate
+  instance colours with the mesh, even when its count starts at zero. Waiting for the first frame left all
+  the simhall platforms white even though their colour buffer held the right values (`pontoons.js`).
+
 ## Numbers
 
 - **A step longer than what it can hit.** A slow frame moves a runner further than a wall is thick. Split the movement into

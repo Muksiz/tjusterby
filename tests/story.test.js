@@ -7,7 +7,6 @@ import { uniform } from 'three/tsl'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gridAt, pack, unpack } from '../src/story/pack.js'
-import { GAMES } from '../src/story/swimgames.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
 import { journalOf } from '../src/story/journal.js'
@@ -108,7 +107,7 @@ describe('the map', () => {
   })
   test('all of it opens as the player has slept after the first mission, and nothing else opens any', () => {
     const S = freshStory(), { naste, simmaren } = S.missions, left = ['vast', 'skoldvik']
-    naste.begun = naste.done = true; simmaren.begun = true; simmaren.cleared = GAMES.map(g => g.id); expect(openOf(S)).toEqual(left)
+    naste.begun = naste.done = true; simmaren.begun = true; simmaren.done = true; expect(openOf(S)).toEqual(left)
     wake(S); expect(REGIONS.every(r => openOf(S).includes(r.id))).toBe(true)
     // (a story kept from when regions were found by going there)
     expect(openOf(restoreStory({ ...freshStory(), open: ['vast', 'borga', 'emsalo'] }))).toEqual(left)

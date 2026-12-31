@@ -1,9 +1,6 @@
-// Light and water in the simhall's air (issue #427): shafts of sun from the skylights, rays that wander down through the
-// pools round a diver, dust and plankton, flames, a rainbow in the falls' mist, and the drops left before the eye by a
-// dive. All of it moves in its shaders; a frame costs the processor a few numbers. Nothing here is in a mirror or a room's
-// picture (layer WATERS).
+// Sun shafts, motes, flames and rainbow mist for the swimming hall and the film camera.
 import * as THREE from 'three/webgpu'
-import { attribute, cameraPosition, cameraWorldMatrix, exp, float, floor, fract, max, mix, positionGeometry, positionView, positionWorld, screenUV, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4, viewportTexture } from 'three/tsl'
+import { attribute, cameraPosition, cameraWorldMatrix, float, fract, mix, positionGeometry, positionView, positionWorld, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { ROOMS, ROOM_IDS, ROTUNDA } from '../../world/bath/bathplan.js'
 import { LAMPS } from '../../world/bath/bathlight.js'
 import { HALL_ROOF } from './shell.js'
@@ -22,8 +19,8 @@ export function openings() {
   return out
 }
 
-export function buildEffects(S) {
-  const group = new THREE.Group(), rooms = {}, own = [], low = S.quality === 'low', u = S.uniforms, { time } = u, dim = uniform(1)
+export function buildEffects(S, models) {
+  const group = new THREE.Group(), rooms = {}, own = [], low = S.quality === 'low', u = S.uniforms, { time } = u
   const keep = o => { own.push(o); return o }
   const room = id => rooms[id] ??= (() => { const g = new THREE.Group(); group.add(g); return g })() // (seen until the first frame, so that its shaders are made behind the veil and not at the first turn of the head)
   const put = (g, geo, m, name, order) => { const o = new THREE.Mesh(geo, m); o.name = name; o.renderOrder = order; o.frustumCulled = false; o.layers.set(WATERS); o.matrixAutoUpdate = false; g.add(o); return o }
@@ -44,21 +41,6 @@ export function buildEffects(S) {
     const across = p.x.mul(p.x.oneMinus()).mul(4).clamp(0, 1), dust = texture(S.waveTex, vec2(p.x.mul(wide).mul(.13).add(time.mul(.006)), p.y.mul(.32).sub(time.mul(.008)))).r.mul(.6).add(texture(S.waveTex, vec2(p.x.mul(wide).mul(.05).sub(time.mul(.004)), p.y.mul(.1))).g.mul(.55))
     m.colorNode = vec4(u.sunLight.mul(k).mul(across.pow(1.4)).mul(p.y.oneMinus().pow(.7)).mul(dust).mul(smoothstep(.05, .45, slant)).mul(smoothstep(.6, 4, positionView.z.negate())).mul(smoothstep(.12, .35, way.y)).mul(low ? .034 : .017).mul(u.under.oneMinus()), 1)
     for (const [id, L] of Object.entries(lists)) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.pos, 3)); g.setAttribute('end', new THREE.Float32BufferAttribute(L.end, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(L.uv, 2)); g.setIndex(L.idx); put(room(id), g, m, 'shafts', 9) }
-  }
-
-  // ---------- under the water: curtains of light, a sheet a step farther off, each lit where the net over it lets sun in ----------
-  const eye = new THREE.Group(); group.add(eye); eye.matrixAutoUpdate = false
-  let rays
-  {
-    const n = low ? 6 : 16, pos = [], idx = []
-    for (let i = 0; i < n; i++) { const d = .9 * 1.22 ** i, w = d * 2.4, b = pos.length / 3; pos.push(-w, -w, -d, w, -w, -d, w, w, -d, -w, w, -d); idx.push(b, b + 1, b + 2, b, b + 2, b + 3) }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx)
-    const m = haze(), deep = u.eyeLevel.sub(positionWorld.y), at = positionWorld.xz.add(u.sunWay.xz.mul(.55).mul(deep)), far = positionView.z.negate()
-    // (soft and wide: what the swells gather, not the fine net on the floor)
-    const W = (k, a, b) => texture(S.waveTex, at.mul(k).add(vec2(time.mul(a), time.mul(b)))).r, beam = smoothstep(.5, .86, W(.055, .006, -.004).mul(.55).add(W(.13, -.011, .009).mul(.45))).pow(1.3)
-    const light = u.sunLight.mul(.016).add(u.skyLight.mul(.011)).add(u.murk.xyz.mul(u.glow).mul(.22))
-    m.colorNode = vec4(light.mul(mix(vec3(1), u.murk.xyz.add(.35), .6)).mul(beam).mul(exp(deep.mul(-.42))).mul(exp(far.mul(-.09))).mul(smoothstep(0, .12, deep)).mul(low ? 3.4 : 1.5), 1)
-    rays = put(eye, g, m, 'rays', 9)
   }
 
   // ---------- what floats: dust in the sun, motes and bubbles in the water, fireflies in the forest at night ----------
@@ -100,44 +82,20 @@ export function buildEffects(S) {
     for (const [id, x, y, z, ry, w] of [['hall', -41, -.1, -28.6, 0, 9], ['djungel', -104.6, -.1, -86.6, 0, 6.4]]) { const o = put(room(id), new THREE.PlaneGeometry(w, w / 2).translate(0, w / 4, 0), m, 'rainbow', 9); o.position.set(x, y, z); o.rotation.y = ry; o.updateMatrix() }
   }
 
-  // ---------- drops before the eye, that run and dry ----------
-  const wetness = uniform(0)
-  let lens
-  {
-    const m = keep(new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false })), p = positionGeometry.xy.mul(vec2(1.75, 1))
-    m.vertexNode = vec4(positionGeometry.xy, 0, 1)
-    const rnd = (c, k) => fract(sin(c.x.mul(127.1).add(c.y.mul(311.7)).add(k)).mul(43758.5453))
-    let bend = vec2(0), cover = float(0)
-    for (const [size, run, keepIn] of [[2.6, .16, .42], [5.2, .035, .5], [9, 0, .6]]) {
-      const q0 = p.mul(size).add(vec2(size * 3.1, 0)), lane = floor(q0.x), q = vec2(q0.x, q0.y.add(time.mul(run * size).mul(rnd(vec2(lane, 3), 1).add(.35)))), c = floor(q), f = fract(q).sub(.5), at = vec2(rnd(c, 1), rnd(c, 2)).sub(.5).mul(.5), R = rnd(c, 5).mul(.17).add(.07)
-      const d = f.sub(at).mul(vec2(1, .78)), on = rnd(c, 9).lessThan(wetness.mul(keepIn)).select(1, 0), k = smoothstep(R, R.mul(.62), d.length()).mul(on)
-      bend = bend.add(d.div(R).mul(k).mul(.05)); cover = max(cover, k)
-    }
-    const seen = viewportTexture(screenUV.sub(bend.mul(vec2(1, -1))).clamp(.002, .998)).rgb, rim = bend.y.mul(5)
-    m.colorNode = vec4(seen.mul(rim.add(1.06)).add(rim.max(0).mul(.14).mul(dim)), 1); m.opacityNode = cover.mul(.92)
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
-    lens = put(group, g, m, 'lens', 60);
-  }
-
-  let was = false, drops = 0
   return {
-    group, openings, dry() { drops = 0; was = false },
+    group, openings,
     // bright: how much light the eye's own room holds, 0..; room: where it is
-    update(dt, camera, { seen, under, bright, night, here, showering, sun }) {
-      for (const id in rooms) rooms[id].visible = seen.has(id)
-      rays.visible = under
-      if (under) { eye.matrix.copy(camera.matrixWorld); eye.matrixWorldNeedsUpdate = true }
-      if (was && !under) drops = 1
-      was = under
-      if (showering > 0) drops = Math.max(drops, .55)
-      drops = under ? 0 : Math.max(0, drops - dt / 3.4)
-      wetness.value = drops; lens.visible = drops > .02; dim.value = bright
+    update({ seen, bright, night, here, sun }) {
+      for (const id in rooms) {
+        rooms[id].visible = seen.has(id)
+        if (rooms[id].visible && models) rooms[id].position.copy(models[id].group.position)
+      }
       // (dust shows where the sun comes in; pollen and moths where it is green)
       const green = here === 'djungel' || here === 'vinter'
-      airy.value = under ? .8 : clamp(sun * .9 + .12, 0, 1) * (green ? 1.5 : .8)
-      glint.value.setRGB(1, .97, .88).multiplyScalar(clamp(bright, .15, 2) * (under ? .32 : .4))
-      flies.value = here === 'djungel' && !under ? clamp(night * 1.4 - .3, 0, 1) : 0
-      motes.visible = under || sun > .05 || green
+      airy.value = clamp(sun * .9 + .12, 0, 1) * (green ? 1.5 : .8)
+      glint.value.setRGB(1, .97, .88).multiplyScalar(clamp(bright, .15, 2) * .4)
+      flies.value = here === 'djungel' ? clamp(night * 1.4 - .3, 0, 1) : 0
+      motes.visible = sun > .05 || green
     },
     dispose() { for (const o of own) o.dispose() },
   }

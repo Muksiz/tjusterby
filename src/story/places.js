@@ -21,7 +21,7 @@ export const PLACES = {
     // (o.day: it is day there; developers get there by day with ?dag)
     async load() { const [m, q, land] = await Promise.all([import('../world/oil/oilworld.js'), import('./nasteworld.js'), loadLand().catch(err => { console.error(err); return null })]); return o => { const day = !!o.day || dag(); return m.buildOilWorld({ ...o, day, skyMaps: day ? skyMaps() : null, surroundings: land && landView(land), mission: o.hooks.ready(q.createNasteWorld(o.naste, { ...o.hooks, day })) }) } },
   },
-  // the simhall in the morning, with what goes on there (swimroute.js)
+  // the simhall endurance run (parkour.js)
   simmaren: { at: MISSIONS.simmaren.at, entering: 'Du går in i Borgå Simhall…', async load() { const [m, land] = await Promise.all([import('../world/bath/bathworld.js'), loadTown()]); return o => m.buildBathWorld({ ...o, surroundings: land && { ...land, season: climateOf('simmaren').season } }) } },
   // (the map in a frame: at: where one comes out)
   ute: { entering: 'Går ut…', async load() { const m = await import('./outing.js'); return o => m.openOuting(o) } },

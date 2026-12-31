@@ -5,7 +5,8 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import * as THREE from 'three/webgpu'
-import { ITEMS, POOLS, PORTALS, SPIRAL, depthIn, ROOMS, ROOM_IDS, SPAWN, SPOTS, UP, WATER, createBather, floorAt, inPool, poolAt, roomAt, stepBather, waterAt, wayOut } from '../src/world/bath/bathplan.js'
+import { ITEMS, POOLS, PORTALS, SPIRAL, depthIn, ROOMS, ROOM_IDS, UP, WATER, floorAt, inPool, poolAt, roomAt, waterAt } from '../src/world/bath/bathplan.js'
+import { SPAWN, createBather, stepBather, wayOut } from './bathwalker.js'
 import { roomsSeen } from '../src/world/bath/bathsight.js'
 import { createBathEnv } from '../src/world/bath/bathsolids.js'
 import { LAMPS, LIGHT_COUNT, LIGHT_ROOMS, PACKED, brightAt, eyeAdapt, eyeLight, unpackLight } from '../src/world/bath/bathlight.js'
@@ -38,8 +39,8 @@ describe('the plan', () => {
     expect(ROOM_IDS.filter(id => !met.has(id))).toEqual([])
   })
   // the walker itself sent out in eight directions from every place it comes to: walls, stairs, rails, water and all
-  test('a walker gets to every room, into every pool and to every spot, and never out of the building', () => {
-    const q = [[SPAWN.x, SPAWN.y, SPAWN.z]], key = (x, y, z) => `${Math.round(x)},${Math.round(z)},${Math.round(y * .8)}`, seen = new Set([key(...q[0])]), rooms = new Set(), pools = new Set(), near = new Set()
+  test('a walker gets to every room and into every pool, and never out of the building', () => {
+    const q = [[SPAWN.x, SPAWN.y, SPAWN.z]], key = (x, y, z) => `${Math.round(x)},${Math.round(z)},${Math.round(y * .8)}`, seen = new Set([key(...q[0])]), rooms = new Set(), pools = new Set()
     const add = (x, y, z) => { const k = key(x, y, z); if (!seen.has(k)) { seen.add(k); q.push([x, y, z]) } }
     let out = 0
     while (q.length) {
@@ -48,7 +49,6 @@ describe('the plan', () => {
       // (in a doorway, in the thickness of the wall, one is in no room)
       if (!r && !PORTALS.some(({ box: [a, b, c, d] }) => x > a - .3 && x < b + .3 && z > c - .3 && z < d + .3)) { out++; continue }
       if (r) rooms.add(r.id); if (p) pools.add(p.id)
-      for (const s of SPOTS) if (Math.hypot(x - s.x, z - s.z) < s.r + .6 && Math.abs(y - (s.y ?? ROOMS[s.room].y)) < 2.7) near.add(s.id)
       for (let i = 0; i < 8; i++) {
         const me = { ...createBather({ x, y, z }), yaw: i * Math.PI / 4 }
         if (go(me, { f: 1 }, .4).includes('exit')) continue
@@ -59,7 +59,6 @@ describe('the plan', () => {
     expect(out).toBe(0)
     expect(ROOM_IDS.filter(id => !rooms.has(id))).toEqual([])
     expect(POOLS.filter(p => !pools.has(p.id)).map(p => p.id)).toEqual([])
-    expect(SPOTS.filter(s => !near.has(s.id)).map(s => s.id)).toEqual([])
   }, 120000)
   test('men and women have rooms of their own: lockers, showers, a sauna and a steam sauna', () => {
     for (const w of ['d', 'h']) for (const k of ['Omk', 'Dusch', 'Bastu', 'Anga']) expect(ROOMS[w + k]).toBeDefined()
@@ -205,45 +204,29 @@ describe('the model', () => {
     buildEffects(S).group.traverse(check); buildSpray(S).group.traverse(check)
     expect(bad).toEqual([])
     expect(tris).toBeLessThan(3e6)
-    // the player's own locker opens, and shuts
-    const { locker, update } = rooms.dOmk.extra
-    locker.toggle(); for (let i = 0; i < 90; i++) update(0, 1 / 30)
-    expect(locker.open).toBe(1)
-    locker.toggle(); for (let i = 0; i < 90; i++) update(0, 1 / 30)
-    expect(locker.open).toBe(0)
   }, 120000)
 })
 
 describe('the simhall as a place (bathworld.js)', () => {
   globalThis.requestAnimationFrame ??= fn => setTimeout(fn, 0)
-  test('it is entered in the aula, tells of its spots, is heard, and is let go of', async () => {
+  test('the hall starts on the course and resumes from a checkpoint across a room boundary', async () => {
     const { buildBathWorld } = await import('../src/world/bath/bathworld.js')
-    const states = [], sounds = []
-    const w = await buildBathWorld({ el: new EventTarget(), keys: { held: new Set(), fast: false }, quality: 'low', onState: s => states.push(s), onSound: n => sounds.push(n) })
+    const { sections, track } = await import('../src/world/bath/courses.js')
+    const keys = { held: new Set(['fwd']), jump: true }
+    const w = await buildBathWorld({ el: new EventTarget(), keys, quality: 'low' })
     const cam = new THREE.PerspectiveCamera(70, 1.8, .07, 400), day = daylight(.5)
     const cond = { tod: .5, night: day.night, twilight: day.twilight, sun: day.dir, winterK: 0, weather: { mode: 'clear', cloud: 0 }, snowFall: 0, autumn: 0, spring: 0 }
-    const run = n => { for (let i = 0; i < n; i++) w.update(i / 30, 1 / 30, cam, cond) }
-    run(3)
-    expect(w.state().room).toBe('aula')
-    expect(states.at(-1).hint).toBeUndefined()
-    const s = SPOTS.find(q => q.kind === 'locker')
-    w.look(s.x, s.z, 0, 0, UP); run(3)
-    expect(states.at(-1).prompt).toBe(s.label)
-    w.interact(); expect(sounds).toContain('locker')
-    expect({ ...w.hear(cam.position, {}) }.pool).toBeLessThan(.2)
-    // sitting down says so; getting up is by E, and nothing says it
-    const sofa = SPOTS.find(q => q.id === 'soffa')
-    w.look(sofa.x, sofa.z, 0, 0, UP); run(3); expect(states.at(-1).prompt).toBe('Sätt dig')
-    w.interact(); run(3); expect(states.at(-1)).toMatchObject({ sitting: 'soffa', prompt: null })
-    w.interact(); expect(w.sitting).toBe(null)
-    // the saunas' water: from inside them only
-    for (const q of SPOTS.filter(s => s.kind === 'loyly')) { const [x0, x1, z0, z1] = ROOMS[q.room].box; expect(Math.min(q.x - x0, x1 - q.x, q.z - z0, z1 - q.z)).toBeGreaterThan(q.r) }
-    // over the race pool: heard, and one falls in with a splash of rings
-    const p = POOLS.find(q => q.room === 'hall'), x = (p.bounds.x0 + p.bounds.x1) / 2, z = (p.bounds.z0 + p.bounds.z1) / 2
-    w.look(x, z, 0, 0, 0); run(5)
-    const h = w.hear(cam.position, { night: .4, winter: 1 })
-    expect(h.pool).toBe(1); expect(h.night).toBe(.4); expect(h.inside).toBe(1)
-    // the map's camera sees only what it saw
+    const frame = i => w.update(i / 30, 1 / 30, cam, cond)
+    frame(0)
+    expect(w.state().room).toBe(sections[0].room)
+    expect(w.state().seen).toContain(sections[1].room)
+    for (let i = 1; i < 360 && w.state().room === sections[0].room; i++) frame(i)
+    expect(w.state().room).toBe(sections[1].room)
+    const k = JSON.parse(JSON.stringify(w.keep()))
+    expect(k.parkour.checkpoint).toBeGreaterThan(0)
+    w.back(k)
+    expect(w.state().room).toBe(track[k.parkour.checkpoint].section.room)
+    expect(w.keep()).toEqual(k)
     w.leave(cam); expect(cam.layers.mask).toBe(1)
     w.dispose()
     expect(w.scene.children.length).toBe(0)
