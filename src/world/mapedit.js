@@ -569,10 +569,12 @@ function weld(N, nid) {
   delete N.segs[t.id]; delete N.nodes[nid]
   return true
 }
+const RING_MIN = 40
 function mergeNodes(N, e) {
   const nd = nodeNear(N, e.at), to = nodeNear(N, e.into)
   if (!nd || !to || nd === to) return null
-  for (const s of segsAt(N, nd.id)) if (s.a === to.id || s.b === to.id) delete N.segs[s.id]
+  // (a short piece between them goes; a road that runs from the one round to the other is closed to a ring, in two pieces)
+  for (const s of segsAt(N, nd.id)) if (s.a === to.id || s.b === to.id) { if (lenOf(s.pts) > RING_MIN) splitSeg(N, s.id, pointAlongLine(s.pts, lenOf(s.pts) / 2)); else delete N.segs[s.id] }
   moveNode(N, nd, to.x - nd.x, to.z - nd.z)
   const mine = segsAt(N, nd.id)
   for (const s of mine) {
@@ -589,7 +591,8 @@ function joinRoad(N, e) {
   if (!hit || !nd || (hit.seg.a !== nd.id && hit.seg.b !== nd.id)) return null
   const seg = hit.seg, on = roadNear(N, e.to, s => s === seg ? 0 : halfOf(s))
   if (!on) return null
-  const node = nodeNear(N, e.to) ?? splitSeg(N, on.seg.id, e.to), first = seg.a === nd.id, P = seg.pts
+  // (a road that already ends right beside the other: not on its own end)
+  const by = nodeNear(N, e.to), node = by && by !== nd ? by : splitSeg(N, on.seg.id, e.to), first = seg.a === nd.id, P = seg.pts
   // (its end drawn to the new node, eased as a moved node's: on a node of its own meanwhile, so the others stay)
   const own = { id: nd.id, x: nd.x, z: nd.z }
   moveNode({ segs: { [seg.id]: seg } }, own, node.x - nd.x, node.z - nd.z)

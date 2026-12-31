@@ -1100,7 +1100,6 @@ export async function createWorld(container, hooks, opts = {}) {
       dc: G.dc, railProgress: railState.p, railPlan: G.railPlan, airPlan: G.airPlan, air: G.air, station: G.station && railState.p >= 1,
       depot: G.depot, flood: G.flood, grav: G.grav, kross: G.kross, strom: G.strom, biltema: G.biltema, benkku: G.benkku, gupi: G.gupi, lax: G.lax, damm: G.damm, schakt: G.grav > 0, rink: G.rink, swim: G.swim, busStops: G.busStops, krepSt: G.krepSt, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, hq: G.hq, animate: G.animate,
     })
-    { const lift = scene.getObjectByName('kokonlift'); if (lift) lift.visible = !sites.borgaStGroup.visible }
     // something new built: a beacon over it, and the camera goes to have a look
     for (const k of ['depot', 'schakt', 'biltema', 'rink', 'swim', 'station', 'busStops', 'krepSt']) {
       const on = k === 'schakt' ? G.grav > 0 : G[k]
@@ -2422,7 +2421,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get budget() { return { step: budget.step, fps: Math.round(budget.fps), on: budgetOn, ...budget.settings } },
     meta, N, L,
     get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { L, TIPS, weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan, signs, surroundings, labels: places.labels } : null,
+    debug: import.meta.env.DEV ? { L, TIPS, weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan, signs, surroundings, labels: places.labels, landmarks, trees: localTrees, aprons: () => aprons } : null,
     setView,
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
     // does), into the car or out of it, and back to the map

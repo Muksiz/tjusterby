@@ -179,6 +179,8 @@ if (CITY) {
     for (const [id, b] of LOTS) SIGHTS.push({ id, name: b.sign ? signName(b.sign) : { ind: 'Industrihall', skola: 'Skola', kontor: 'Kontor', parkering: 'Simhallens parkering' }[b.type], tip: b.sign ? SHOP_TIPS[b.sign] ?? '' : b.type === 'ind' ? 'Något tillverkas här.' : '', x: b.x, z: b.z, a: b.a, w: b.w, d: b.d, by: b.by })
     addXZ('haikkogard', 'Haikko gård', 'Kejsare har sovit här.', 1473.5, 909, -Math.PI / 2 - .06, 17, 11)
     addXZ('haikkospa', 'Haikko spa', '', 1480.5, 929, -Math.PI / 2 - .06, 21, 9.4)
+    // (on ground of its own, level: the slope down to the sea falls 4 across it)
+    Object.assign(SIGHTS.at(-1), { level: 2.5, plot: [-12, 12, -6.5, 8.5] })
     addXZ('tolkisbruk', 'Tolkis bruk', 'Sågen har gått sedan 1898', 1178, 1153, 1.05, 27, 19)
     addXZ('vbcentrum', 'Vårberga centrum', 'Allt man behöver', 1988.7, 428, NORTH, 21, 16.5)
     addXZ('vbskola', 'Vårberga skola', '', 2007, 446, A0 + Math.PI / 2, 13, 9)

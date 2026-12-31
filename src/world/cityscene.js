@@ -106,11 +106,10 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD
     for (let i = 0; i < 26; i++) { const [x, z] = hillAt(rnd() * 6.28, .42 + rnd() * .5), H = 5 + rnd() * 1.5; P.push(part(cyl(.13, .2, H * .5, 6), 0x7a5236, { x, y: y(x, z) - .2, z }), part(ball(H * .27, 1), [0x3f6b3a, 0x4c7a40, 0x6f9f45][i % 3], { x, y: y(x, z) + H * .66, z, sy: 1.1 })) }
     P.push(part(cyl(.07, .1, 6, 6), 0xf0f0ee, { x: hx, y: y(hx, hz), z: hz }), part(box(1.8, 1, .06), 0xffffff, { x: hx + .95, y: y(hx, hz) + 4.8, z: hz }), part(box(1.82, .22, .08), 0x1d4f9c, { x: hx + .95, y: y(hx, hz) + 5.18, z: hz }), part(box(.24, 1.02, .08), 0x1d4f9c, { x: hx + .7, y: y(hx, hz) + 4.8, z: hz }))
   }
-  // Kokonbacken: the lift up beside the slope, the attendant's hut at its bottom (gone once Östbanan's station stands there: index.js)
-  const lift = []
+  // Kokonbacken: the lift up beside the slope to below Östbanan's station, the attendant's hut at its bottom
   {
     const a = KOKON[0], b = KOKON[1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L, S = (s, w) => [a[0] + (b[0] - a[0]) * s + nx * w, a[1] + (b[1] - a[1]) * s + nz * w]
-    lift.push(...skiLift(Array.from({ length: 7 }, (_, i) => { const [x, z] = S(1.12 - i * 1.12 / 6, 7.5); return [x, top(x, z), z] })))
+    P.push(...skiLift(Array.from({ length: 6 }, (_, i) => { const [x, z] = S(1.12 - i * .175, 7.5); return [x, top(x, z), z] })))
   }
   // Kokonniemi's riding track: a sand oval, white rails, grass inside
   {
@@ -176,6 +175,5 @@ export function cityScene(scene, yAt, lotY = null, roadD = null, N = null, laneD
   // the big boulder on Näsebacken, where the yellow house was
   if (CITY === 'b') { const [x, z] = [1695, 334.4], y = yAt(x, z); const r = (geo, c, o) => P.push(part(geo, c, { x, y, z, ...o })); r(ball(3, 1), 0x8b8a86, { y: y + 1, sx: 1.25, sy: .85, sz: 1, ry: .5, rz: .16 }); r(ball(1.5, 1), 0x7d7c78, { x: x - 3.4, z: z + 1.6, y: y + .4, sx: 1.2, sy: .8, ry: 1.2 }); r(ball(.9, 1), 0x95938c, { x: x + 2.9, z: z + 2.2, y: y + .2, sy: .8, ry: 2 }) }
   g.add(mesh(merge(P)))
-  const l = mesh(merge(lift)); l.name = 'kokonlift'; g.add(l)
   scene.add(g)
 }
