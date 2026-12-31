@@ -3298,10 +3298,11 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     }
     return T
   }
-  function nearVehicles(x, z, y, r, out) {
+  // (tall: those this far over and under y too: what is heard, not only what is in the way)
+  function nearVehicles(x, z, y, r, out, tall = 2.6) {
     let n = 0
     const add = (bx, by, bz, hx, hz, half, hw, vx, vz, mass, kind, ref, obj, rise) => {
-      if (Math.abs(by - y) >= 2.6) return
+      if (Math.abs(by - y) >= tall) return
       const reach = r + half + 1.5
       if (Math.abs(bx - x) > reach || Math.abs(bz - z) > reach) return
       let b = nvPool[n]
