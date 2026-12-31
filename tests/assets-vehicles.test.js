@@ -3,6 +3,7 @@
 import '../scripts/lib/canvas-stub.js'
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three'
+import { RAIL_K } from '../src/world/rail.js'
 import { MODELS as ASSETS } from '../src/assets/vehicles/models.js'
 import { sopbil } from '../src/assets/vehicles/rubbishTruck.js'
 // (with the rubbish truck, which only Lovisa loads)
@@ -41,7 +42,7 @@ describe('vehicle assets', () => {
     expect(BOARD.traktor().scale.x).toBeCloseTo(BIG_SIZE)
     expect(BOARD.ville().scale.x).toBeCloseTo(CAR_SIZE)
     expect(MODELS.traktor().scale.x).toBe(1)
-    expect(BOARD.tagCar).toBe(MODELS.tagCar)
+    expect(BOARD.tagCar('vagn').scale.x).toBeCloseTo(RAIL_K); expect(MODELS.tagCar('vagn').scale.x).toBe(1)
   })
   test('the road car (the Oktania): its paint and the rest apart, so the tint stays off the wheels; lamps at its ends, the right indicators only (mirrored for the left)', async () => {
     const { carRestGeo, carParkedGeo, carLamps, carBlinkGeo, CAR_HEAD, carParts } = await import('../src/assets/vehicles/car.js')
