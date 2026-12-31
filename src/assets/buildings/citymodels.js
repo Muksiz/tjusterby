@@ -9,7 +9,7 @@ import { storeKit } from './storekit.js'
 import { shopHouse, marketHouse, workHouse, officeHouse, container } from './lothouses.js'
 import { stadshuset, lundi, lukio, kapell, kraftverk, bokhus, haikkospa, depa } from './civic.js'
 import { gluckauf, msruneberg, rosteribaten } from './cityships.js'
-import { CITY, KUNGS_SHOPS, LOTS } from '../../world/citydraft.js'
+import { ASSA, CITY, KGUPI, KUNGS_SHOPS, LOTS } from '../../world/citydraft.js'
 
 const WHITE = 0xf4f0e4, GRANITE = 0x8b8880, TIN = 0x5d666c, DARK = 0x2f3336, SK = 2.5
 
@@ -74,33 +74,38 @@ const hexs = c => '#' + c.toString(16).padStart(6, '0')
 // Cars parked on a lot: model.userData.cars, [{ x, y, z, ry, color }] in the model's own frame, their noses along +x turned
 // by ry; drawn all together, the road cars' own models (world/places.js parkOnLots). BAY: how deep a parking bay is
 export const BAY = 4.4
+// the lines of a big lot's rows of bays: [x, z, w, d] in its own frame
+export const bayLines = bays => bays.flatMap(([x0, z0, n, turn, two]) => {
+  const L = two ? BAY * 2 : BAY, out = Array.from({ length: n + 1 }, (_, i) => turn ? [x0, z0 + i * 2.2, L, .1] : [x0 + i * 2.2, z0, .1, L])
+  if (two) out.push(turn ? [x0, z0 + n * 1.1, .1, n * 2.2] : [x0 + n * 1.1, z0, n * 2.2, .1])
+  return out
+})
 const seeded = n => () => (n = n * 16807 % 2147483647) / 2147483647
 // a store or a works on its own asphalt lot, w x d: the building along the back, the lot and its parked cars before it
 function lot({ w, d, type = 'shop', sign, col = 0x2f63a6, big = false, seed = 5, depth, width, bays, lamps, pole, wall: wall0 }) {
-  const K = kit(), { add, b, done } = K, cars = [], park = (x, z, ry, y = .25) => cars.push({ x, y, z, ry: ry + (r() < .5 ? Math.PI : 0), color: CAR[Math.floor(r() * 6)] }), r = seeded(seed * 7919 + 13), bd = depth ?? Math.max(5.5, d * .56), bw = width ?? w - (type === 'ind' ? 3.4 : 1.6), Z = -d / 2 + bd / 2 + .5, F = Z + bd / 2, bx = type === 'ind' ? -1 : 0
+  const K = kit(), { add, b, done } = K, cars = [], marks = [], line = (x, z, w, d) => marks.push(part(box(w, .02, d), LINE, { x, y: .2, z })), park = (x, z, ry, y = .2) => cars.push({ x, y, z, ry: ry + (r() < .5 ? Math.PI : 0), color: CAR[Math.floor(r() * 6)] }), r = seeded(seed * 7919 + 13), bd = depth ?? Math.max(5.5, d * .56), bw = width ?? w - (type === 'ind' ? 3.4 : 1.6), Z = -d / 2 + bd / 2 + .5, F = Z + bd / 2, bx = type === 'ind' ? -1 : 0
   const skolgard = type === 'skola'
   let h = big ? 5.4 : type === 'ind' ? 4.6 + r() * 1.4 : 4.3 + r() * .5
   const S = storeKit(K), o = { x: bx, z: Z, w: bw, d: bd, h, col, seed, sign, wall: wall0 }
   if (type === 'ind') { workHouse(S, o); const c = [0xb5532d, 0x2f63a6, 0x4d7a4a, 0x8c8f92]; for (let i = 0; i < 2; i++) container(S, w / 2 - 1.15, -d / 2 + 2.6 + i * 3.9, .1, c[Math.floor(r() * 4)]) } else if (skolgard) { schoolHouse(K, { w: bw, d: bd - 1, z: Z - .5, look: seed, col }); schoolYard(K, { w, d, F: F - 1, col }) } else if (type === 'kontor') officeHouse(S, o); else if (big) marketHouse(S, o); else shopHouse(S, o)
-  // the bays along the front edge, and between them and the store on the big lots
+  // the bays along the front edge (on the big lots, whose asphalt is not level, world/cityscene.js paints them: bayLines)
   // (a big lot's rows: [x, z, n, turn, side]: n bays from x, z on along the row, the cars across it; 2: two rows back to back)
   if (bays) for (const [x0, z0, n, turn, two] of bays) for (let i = 0; i <= n; i++) {
-    const u = i * 2.2, at = (a, c) => turn ? [x0 + c, z0 + a] : [x0 + a, z0 + c], L = two ? BAY * 2 : BAY, [lx, lz] = at(u, 0)
-    b(LINE, lx, .33, lz, turn ? L : .1, .03, turn ? .1 : L)
-    if (i === n) { if (two) { const [mx, mz] = at(u / 2, 0); b(LINE, mx, .33, mz, turn ? .1 : u, .03, turn ? u : .1) } continue }
-    for (const c of two ? [-BAY / 2, BAY / 2] : [0]) if (r() < .5) { const [cx, cz] = at(u + 1.1, c); park(cx, cz, turn ? 0 : Math.PI / 2, .31) }
+    const u = i * 2.2, at = (a, c) => turn ? [x0 + c, z0 + a] : [x0 + a, z0 + c]
+    if (i === n) continue
+    for (const c of two ? [-BAY / 2, BAY / 2] : [0]) if (r() < .5) { const [cx, cz] = at(u + 1.1, c); park(cx, cz, turn ? 0 : Math.PI / 2) }
   }
   const rows = [[d / 2 - BAY / 2 - .2, 0]]
   if (type !== 'ind' && !skolgard && !big) for (const [z] of rows) for (let x = -w / 2 + 1.2; x <= w / 2 - 1; x += 2.1) {
     if (Math.abs(x + 1.05) < 2) continue
-    b(LINE, x, .27, z, .1, .02, BAY); if (x + 2.1 <= w / 2 - 1 && r() < .55) park(x + 1.05, z, Math.PI / 2)
+    line(x, z, .1, BAY); if (x + 2.1 <= w / 2 - 1 && r() < .55) park(x + 1.05, z, Math.PI / 2)
   }
   for (const [x, z] of lamps ?? [[-w / 2 + .6, d / 2 - .6], [w / 2 - .6, d / 2 - .6]]) { add(cyl(.07, .1, 5, 6), 0x5b666c, { x, z }); b(0xf4f4f2, x, 5, z, .9, .14, .35) }
   const [px, pz] = pole ?? [-w / 2 + 3.4, d / 2 - .75]
   if (big) for (const dx of [-2.2, 2.2]) b(0x5b666c, px + dx, .1, pz, .25, 8, .2)
   const g = done()
   if (cars.length) g.userData.cars = cars
-  if (!big) g.add(slab(w, d))
+  if (!big) g.add(slab(w, d, marks))
   if (sign) { const sw = big ? 7.4 : Math.min(bw * .8, 1.1 * sign.length * .75 + 1.5), sh = big ? 1.1 : .95, s = signMesh(sign, sw, sh, { w: Math.round(72 * sw / sh), h: 72, bg: hexs(col), fg: '#fff', font: `800 ${Math.min(56, Math.floor(72 * sw / sh * 1.35 / sign.length))}px Rubik, sans-serif` }); s.position.set(bx, big ? h + .1 : h - .52, F + (big ? .82 : .26)); g.add(s) }
   if (big) {
     // the tall sign by the road
@@ -110,13 +115,13 @@ function lot({ w, d, type = 'shop', sign, col = 0x2f63a6, big = false, seed = 5,
   return g
 }
 // a lot's asphalt, the roads' own
-const slab = (w, d) => mesh(merge([part(box(w, SK + .2, d), ASPHALT, { y: -SK })]), MAT.lot, { shadow: false })
+const slab = (w, d, marks = []) => mesh(merge([part(box(w, SK + .2, d), ASPHALT, { y: -SK }), ...marks]), MAT.lot, { shadow: false })
 // (up: how far it is lifted, where the street before it climbs)
 const scaled = (f, k, up = 0) => () => { const g = new THREE.Group(), m = f(); m.scale.setScalar(k); m.position.y = up; g.add(m); return g }
 if (CITY === 'b') Object.assign(MODELS, {
   depa, holm: scaled(MODELS.holm, .68), sparre: scaled(MODELS.sparre, .82), bibliotek: scaled(MODELS.bibliotek, .68), bokhus: scaled(bokhus, .87, .7),
-  assa: () => lot({ w: 27, d: 32, width: 23, depth: 11, sign: 'ÄSSÄ-market', col: 0x1d7a3c, big: true, seed: 3, bays: [[-11.2, 3.4, 9, 0, 1], [-11.2, 12.7, 9, 0, 0]], lamps: [[-11.8, 3.4], [9.2, 3.4], [-11.8, 12.7], [9.2, 12.7]], pole: [-9.4, 15.4] }),
-  kgupi: () => lot({ w: 29, d: 21, width: 27.4, depth: 11.3, sign: 'K-gupimarket', col: 0xe0761f, big: true, seed: 8, bays: [[-13.8, 8.2, 3, 0, 0], [-1.6, 8.2, 7, 0, 0], [16.7, -6.6, 6, 1, 0]], lamps: [[14.6, 9.4], [-14, 6.4], [16.6, 7.4]], pole: [-11, 11.4] }),
+  assa: () => lot({ w: 27, d: 32, width: 23, depth: 11, sign: 'ÄSSÄ-market', col: 0x1d7a3c, big: true, seed: 3, bays: ASSA.bays, lamps: [[-11.8, 3.4], [9.2, 3.4], [-11.8, 12.7], [9.2, 12.7]], pole: [-9.4, 15.4] }),
+  kgupi: () => lot({ w: 29, d: 21, width: 27.4, depth: 11.3, sign: 'K-gupimarket', col: 0xe0761f, big: true, seed: 8, bays: KGUPI.bays, lamps: [[14.6, 9.4], [-14, 6.4], [16.6, 7.4]], pole: [-11, 11.4] }),
   gupikulma: () => lot({ w: 20, d: 16, sign: 'GUPIKULMA', col: 0x1f5fae, seed: 12 }),
   ...Object.fromEntries(KUNGS_SHOPS.map((o, i) => [o.id, () => o.type === 'brand' ? fireStation(o) : lot({ ...o, seed: i + 40 })])),
   ...Object.fromEntries(LOTS.map(([id, o], i) => [id, () => lot({ ...o, seed: i + 2 })])),
@@ -141,7 +146,8 @@ function haikkogard() {
   for (const y of [1.2, 4.1]) for (const u of [-4.9, -3.3, -1.6, 0, 1.6, 3.3, 4.9]) { if (y > 2 || Math.abs(u) > .5) win(u, y, 4, .9, 1.7); win(u, y, 4, .9, 1.7, Math.PI) }
   b(0x5b3a26, 0, .7, 4.02, 1.2, 2.4, .12)
   for (const y of [4.1]) for (const u of [-2.6, 0, 2.6]) for (const ry of [-Math.PI / 2, Math.PI / 2]) win(u, y, 6, .9, 1.7, ry)
-  for (const s of [-1, 1]) for (const v of [7.6, 9.4]) add(cone(.55, 1.7, 8), 0x3f6b3a, { x: s * 3.6, y: -.1, z: v })
+  // (clipped trees in stone tubs along the front, down into the ground however it slopes)
+  for (const s of [-1, 1]) for (const u of [4.2, 5.9]) { b(GRANITE, s * u, -SK, 5.1, .9, SK + .5, .9); add(cone(.5, 1.7, 8), 0x3f6b3a, { x: s * u, y: .45, z: 5.1 }) }
   return done()
 }
 // Tolkis: the mill by the water: the long saw hall and the boiler house with its chimney, sheds, timber in stacks

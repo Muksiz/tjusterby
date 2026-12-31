@@ -12,7 +12,7 @@ import { airport } from './airportsite.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
 import { part, merge, box, cyl, MAT, mesh, instanced, signMesh, twoSided, lotMesh, asphaltLot } from './kit.js'
-import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, KREP_LOT, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
+import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, KREP, RINK_A, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { HALL_TURN } from './bathentry.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { pitLayout } from './fleet.js'
@@ -349,21 +349,31 @@ function schakt(L) {
   }
 }
 
-// The car park of Kreppelby's headquarters (KREP_LOT in land.js: its ground is levelled, index.js): two rows of bays with an aisle
-// between them, a drive down to the road, and a path to the office. More cars with the first tower (userData.more)
-function krepLot(L) {
-  const { at: [ox, oz], slab, rows, x: [b0, b1], w, drive } = KREP_LOT, g = new THREE.Group(), toW = (x, z) => [ox + x, oz + z], fr = [toW, KREP_LOT.at], LINE = 0xeeeeee, KERB = 0xaaa79d
-  g.position.set(ox, L.height(ox, oz), oz)
-  const n = Math.round((b1 - b0) / w), r = rng(47), cars = [], P = [], way = (k, x, m) => k && x > drive[0] - m && x < drive[1] + m
-  g.add(mesh(merge([drape(L, slab, 0x55595c, .5, .16, fr, null, true), drape(L, drive, 0x55595c, .5, .12, fr)]), MAT.lot, { shadow: false }), mesh(drape(L, [slab[0] - 5.4, slab[0] + .2, -1, 1], 0xb7b2a6, .5, .14, fr)))
-  for (const [k, [a, b]] of rows.entries()) {
-    const z = k ? b + .3 : a - .3
-    for (let i = 0; i <= n; i++) if (!way(k, b0 + i * w, -.2)) P.push(part(box(.12, .02, b - a), LINE, { x: b0 + i * w, y: .165, z: (a + b) / 2 }))
-    // (no bays nor kerb where the drive comes in)
-    for (const [p, q] of k ? [[b0 - .3, drive[0]], [drive[1], b1 + .3]] : [[b0 - .3, b1 + .3]]) P.push(part(box(q - p, .22, .3), KERB, { x: (p + q) / 2, y: .1, z }))
-    for (let i = 0; i < n; i++) if (r() < .75 && !way(k, b0 + (i + .5) * w, 1)) cars.push({ x: b0 + (i + .5) * w + r.range(-.1, .1), y: .17, z: (a + b) / 2 + r.range(-.2, .2), ry: (k ? -1 : 1) * Math.PI / 2 * (r() < .8 ? 1 : -1) + r.range(-.03, .03), s: CAR_SIZE, color: STAFF_COLORS[Math.floor(r() * STAFF_COLORS.length)] })
+// The ground of the metropolis in Kreppelby (KREP in land.js: levelled, index.js), in its towers' frame: the concrete they stand on, its slabs'
+// joints and its kerb, and the car park beside it (its drive down to the road: cityaprons.js). More cars with the first tower
+// (userData.more)
+function krepGround(L) {
+  const { slab, rows, x: [b0, b1], w, gate, path } = KREP.lot, g = new THREE.Group(), LINE = 0xeeeeee, KERB = 0xaaa79d, CONC = 0xb7b2a6, JOINT = 0xa19c90
+  g.position.set(KREPPELBY[0], L.height(...KREPPELBY), KREPPELBY[1]); g.rotation.y = KREP.a
+  // (a slab's side of it, down into the ground)
+  const P = [], M = [], side = (x0, x1, z0, z1, top, color, h = 1.2) => part(box(x1 - x0, h, z1 - z0), color, { x: (x0 + x1) / 2, y: top - h, z: (z0 + z1) / 2 }), T = .2, S = 3.2
+  for (const [x0, x1, z0, z1] of KREP.plaza) {
+    M.push(side(x0, x1, z0, z1, T, CONC))
+    for (let x = Math.ceil((x0 + .5) / S) * S; x < x1 - .5; x += S) P.push(part(box(.07, .01, z1 - z0), JOINT, { x, y: T, z: (z0 + z1) / 2 }))
+    for (let z = Math.ceil((z0 + .5) / S) * S; z < z1 - .5; z += S) P.push(part(box(x1 - x0, .01, .07), JOINT, { x: (x0 + x1) / 2, y: T, z }))
   }
-  for (const [x, z] of [[slab[0] + .5, slab[2] + .5], [slab[1] - .5, slab[2] + .5], [slab[0] + .5, slab[3] - .5], [slab[1] - .5, slab[3] - .5]]) P.push(part(cyl(.1, .14, 6, 6), 0x777777, { x, z }), part(box(1.3, .14, .4), 0x777777, { x: x - Math.sign(x) * .5, y: 6, z }))
+  // (in the car park's mesh, whose top is walked and driven on, lotfloor.js: only its grey takes the asphalt's picture)
+  M.push(side(...path, .17, CONC), side(...slab, .18, 0x55595c))
+  const n = Math.round((b1 - b0) / w), r = rng(47), cars = [], way = (x, k) => k && x > b1 - w * 1.1
+  for (const [k, [a, b]] of rows.entries()) {
+    for (let i = 0; i <= n; i++) if (!way(b0 + (i - .5) * w, k)) M.push(part(box(.12, .01, b - a), LINE, { x: b0 + i * w, y: .18, z: (a + b) / 2 }))
+    for (let i = 0; i < n; i++) if (r() < .75 && !way(b0 + (i + .5) * w, k)) cars.push({ x: b0 + (i + .5) * w + r.range(-.1, .1), y: .18, z: (a + b) / 2 + r.range(-.2, .2), ry: (k ? -1 : 1) * Math.PI / 2 * (r() < .8 ? 1 : -1) + r.range(-.03, .03), s: CAR_SIZE, color: STAFF_COLORS[Math.floor(r() * STAFF_COLORS.length)] })
+  }
+  g.add(mesh(merge(M), MAT.lot, { shadow: false }))
+  // the kerb round the car park, but across its drive
+  const [x0, x1, z0, z1] = slab, kerb = (a, b, c, d) => P.push(part(box(b - a, .32, d - c), KERB, { x: (a + b) / 2, y: 0, z: (c + d) / 2 }))
+  kerb(x0, x1, z0, z0 + .25); kerb(x0, x1, z1 - .25, z1); kerb(x0, x0 + .25, z0, z1); kerb(x1 - .25, x1, z0, gate[0] - gate[1]); kerb(x1 - .25, x1, gate[0] + gate[1], z1)
+  for (const [x, z] of [[x0 + .6, z0 + .6], [x1 - .6, z0 + .6], [x0 + .6, z1 - .6], [x1 - .6, z1 - .6]]) P.push(part(cyl(.1, .14, 6, 6), 0x777777, { x, z }), part(box(1.3, .14, .4), 0x777777, { x: x - Math.sign(x - (x0 + x1) / 2) * .5, y: 6, z }))
   g.add(mesh(merge(P)))
   const some = cars.filter((_, i) => i % 3 === 0), more = carParts(cars.filter((_, i) => i % 3)); more.visible = false
   g.add(carParts(some), more); g.userData.more = more
@@ -802,7 +812,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
 
   // one-off sites
   const depotObj = at(depot(L), ...SITES.depot, SITES.depotA); depotObj.visible = false
-  const rinkObj = at(rink(), ...SITES.rink, .1, .05); rinkObj.visible = false
+  const rinkObj = at(rink(), ...SITES.rink, RINK_A, .05); rinkObj.visible = false
   // both of Tolkis's pitches in one group, so they hover and pick as one place
   const footballObj = new THREE.Group(), pitches = SITES.football.map(([x, z]) => {
     const p = pitch(); p.position.set(x, L.height(...SITES.footballMid), z); p.rotation.y = SITES.footballA; footballObj.add(p); return p
@@ -813,7 +823,8 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const roundStops = Object.entries(vehicles.stops ?? {}).filter(([id]) => !id.startsWith('tip:')).map(([id, st]) => { const q = stopSite(L, id, st.sp, st.end); scene.add(q.group); return q })
   const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
   const biltemaObj = at(biltema(), ...SITES.biltema, SITES.biltemaA); biltemaObj.visible = false
-  const statue = benkku(), benkkuObj = at(statue.group, ...SITES.benkku, .4); benkkuObj.visible = false
+  // (turned so that it falls back over the open grass beside it, not onto the neighbours' house)
+  const statue = benkku(), BENKKU_A = 2.09, benkkuObj = at(statue.group, ...SITES.benkku, BENKKU_A); benkkuObj.visible = false
   const gupi = gupiMast(), gupiObj = at(gupi.group, ...SITES.tele, 2.3); gupiObj.visible = false
   const gupiLow = gupiHut(L, [SITES.tele[0], gupiObj.position.y + 6, SITES.tele[1]]); gupiLow.visible = false; scene.add(gupiLow)
   const snigelObj = at(snigel(L), ...SITES.snigel, SITES.snigelFace)
@@ -962,7 +973,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const KSPOTS = [[-13, 9], [9, 12], [-10, -12], [11, -9]]
   const towers = KSPOTS.map(([dx, dz], k) => {
     const t = towerModel(k)
-    t.position.set(kx + dx, ky - .3, kz + dz); t.rotation.y = .35
+    t.position.set(kx + dx, ky + .18, kz + dz); t.rotation.y = .35
     // a diorama skyscraper: tall next to the farms, not taller than the board is wide
     t.scale.setScalar(.6); t.userData.s = .6
     t.visible = false
@@ -971,10 +982,10 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   })
   // the headquarters that starts it all
   const hq = hayHq()
-  hq.position.set(kx + 1, ky - .2, kz); hq.rotation.y = .35
+  hq.position.set(kx + 1, ky + .18, kz); hq.rotation.y = .35
   hq.visible = false
-  // (and its car park between the towers and the road: krepLot)
-  const klot = krepLot(L)
+  // (and the concrete under it all and its car park: krepGround)
+  const klot = krepGround(L)
   klot.visible = false; scene.add(klot)
   hq.userData.kind = 'hq'
   scene.add(hq)
@@ -1141,7 +1152,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     benkkuFall() {
       statue.set(true, true)
       const [x, z] = SITES.benkku
-      emit.burst(x, L.height(x, z) + 1, z - 6, 30, { color: 0xc9b99a, size: 3, grow: 8, life: 2, rise: 3, speed: 10, alpha: .7 })
+      emit.burst(x - Math.sin(BENKKU_A) * 6, L.height(x, z) + 1, z - Math.cos(BENKKU_A) * 6, 30, { color: 0xc9b99a, size: 3, grow: 8, life: 2, rise: 3, speed: 10, alpha: .7 })
     },
     update(t, dt, night, still, winter = 0, elapsed = dt) {
       boats.visible = summerBoats(winter)

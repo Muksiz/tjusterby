@@ -99,7 +99,7 @@ function hut(K, x, z, a, color, y = PAVED) {
 function sign(K, text, x, z, a, w, bg, y = PAVED) {
   const s = signMesh(text, w, w / 6, { w: 768, h: 128, bg, fg: '#fff', font: '800 76px Rubik, sans-serif', double: true })
   s.position.set(x, y + 2.1, z); s.rotation.y = a; K.own.add(s)
-  for (const u of [-w * .4, w * .4]) K.b(0x5b666c, x + u * Math.cos(a) - .12 * Math.sin(a), y, z - u * Math.sin(a) - .12 * Math.cos(a), .16, 2.1 + w / 12, .1, { ry: a })
+  for (const u of [-w * .4, w * .4]) K.b(0x5b666c, x + u * Math.cos(a) - .12 * Math.sin(a), y - .5, z - u * Math.sin(a) - .12 * Math.cos(a), .16, 2.6 + w / 12, .1, { ry: a })
 }
 // a wire fence along the yard's edge, open at its way in: posts and three wires
 // (skip: the edges, by number, that have none)
@@ -265,7 +265,8 @@ function hamn() {
   for (let r = 0; r < 4; r++) for (let i = 0; i < 6 - r; i++) add(cyl(.38, .38, 6.4, 8), i % 3 ? 0x8a6a48 : 0x9c7a54, { x: -18.6 + i * .78 + r * .39, y: Y + .4 + r * .68, z: 44.4, rx: -Math.PI / 2 })
   for (const [u, v, n] of [[-6.6, 21, 2], [-6.6, 17.6, 1], [31.6, 8.8, 1]]) for (let y = 0; y < n; y++) { const col = R.pick([0x2f63a6, 0xb5532d, 0x4d7a4a, 0x8c8f92]); if (u < 20) { b(col, u, Y + y * 2.5, v, 2.3, 2.4, 2.9); b(0xffffff & (col - 0x0a0a0a), u, Y + y * 2.5 + .1, v + 1.47, 2, 2.2, .05) } }
   for (const [x, z] of [[-22, 1], [-21.6, 38.6], [-6.4, -2.6], [12, 9.6], [30, 9.4]]) mast(K, x, z, 8)
-  sign(K, 'TOLKIS HAMN', 37, 1.8, Math.PI / 2, 7, '#27435c')
+  // (out on the grass beside the way in, square to Tolkisvägen)
+  sign(K, 'TOLKIS HAMN', 43.2, -1.7, Math.PI / 2 - K.y.a, 7, '#27435c')
   fence(K, P, [42, 6.2], 4.6, [10, 11, 12, 13, 14, 15, 5, 6])
   return K.done()
 }

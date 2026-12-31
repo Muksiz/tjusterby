@@ -100,6 +100,7 @@ export const MAT = {
 const ASPHALT_LOTS = new Set()
 let lotLook = null
 export function asphaltLot(m) { ASPHALT_LOTS.add(m); lotLook?.(m); return m }
+export const isLotAsphalt = m => ASPHALT_LOTS.has(m)
 export function setLotAsphalt(look) { lotLook = look; for (const m of ASPHALT_LOTS) look(m) }
 asphaltLot(MAT.lot)
 // what drives about carries no snow on it, whatever lies on the ground and on what is parked: bareMat(m) is one of the painted

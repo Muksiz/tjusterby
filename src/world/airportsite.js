@@ -16,6 +16,8 @@ import { excavatorStatic } from '../assets/vehicles/excavator.js'
 import { crane } from '../assets/machines/crane.js'
 
 // where each stands: [x, z]; the taxiway's middle; the apron and the hangar's pad [x0, x1, z0, z1]
+// (how high over the plot the apron's concrete lies, which the planes at the gates stand on)
+const APRON = .15
 export const LAYOUT = { taxi: 20, apron: [-40, 44, 24, 55.5], pad: [-93, -63, 16, 47], terminal: [2, 63], tower: [68, 60], hangar: [-78, 60], plane: 41 }
 // the car park: the drive before the terminal's doors, two rows of bays with an aisle between them, and the lane along its south
 // edge that the road comes in on. slab: all of its asphalt; rows: [the bays' far end, their near end], the cars nosed in
@@ -74,7 +76,7 @@ export function airport(L) {
   const lawn = flat(len + 2 * PLOT.du - 4, across - 4, standardMat({ color: 0x9ec46e, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), 0, mid, .06)
   const [a0, a1, b0, b1] = LAYOUT.apron, [p0, p1, q0, q1] = LAYOUT.pad, T = LAYOUT.taxi, apron = new THREE.Group()
   apron.add(flat(147, 8, asphalt, -19.5, T, .14), flat(8, T - 7, asphalt, -88, (T + 7) / 2, .13), flat(8, T - 7, asphalt, 50, (T + 7) / 2, .13),
-    flat(a1 - a0, b1 - b0, concrete, (a0 + a1) / 2, (b0 + b1) / 2, .15), flat(p1 - p0, q1 - q0, asphalt, (p0 + p1) / 2, (q0 + q1) / 2, .13), flat(25.6, 27.6, concrete, ...LAYOUT.hangar, .15))
+    flat(a1 - a0, b1 - b0, concrete, (a0 + a1) / 2, (b0 + b1) / 2, APRON), flat(p1 - p0, q1 - q0, asphalt, (p0 + p1) / 2, (q0 + q1) / 2, .13), flat(25.6, 27.6, concrete, ...LAYOUT.hangar, .15))
   // the yellow lines the planes follow: along the taxiway, off it onto the runway, and in to each gate
   const Yl = 0xf0c22a, gates = TERMINAL.gates.map(x => LAYOUT.terminal[0] + x), mark = (w, d, x, z) => part(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, .17, z), Yl)
   apron.add(mesh(merge([mark(146, .25, -19.5, T), mark(.25, T - 9, -88, T / 2 + 4.5), mark(.25, T - 9, 50, T / 2 + 4.5), mark(.25, 18, -78, T + 9), ...gates.flatMap(x => [mark(.25, 30, x, T + 15), mark(3, .25, x, T + 30)])]), standardMat({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }), { shadow: false }))
@@ -85,8 +87,8 @@ export function airport(L) {
   // the planes at the gates, nosed in to the terminal, and the baggage trains
   // (standing on their wheels; their navigation lights on, nothing flashing: airliner.js)
   const parked = new THREE.Group()
-  for (const x of gates) { const p = put(airliner({ parked: true }), [x, LAYOUT.plane], -Math.PI / 2); p.scale.setScalar(.85); parked.add(p) }
-  parked.add(put(mesh(baggageTrain()), [gates[0] - 5, 43], 1.5), put(mesh(baggageTrain()), [2, 49], .1))
+  for (const x of gates) { const p = put(airliner({ parked: true }), [x, LAYOUT.plane], -Math.PI / 2); p.scale.setScalar(.85); p.position.y = APRON; parked.add(p) }
+  for (const [at, a] of [[[gates[0] - 5, 43], 1.5], [[2, 49], .1]]) { const b = put(mesh(baggageTrain()), at, a); b.position.y = APRON; parked.add(b) }
   done.add(parked)
   // runway edge lights and windsock
   const lights = []

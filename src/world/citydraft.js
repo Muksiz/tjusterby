@@ -69,6 +69,13 @@ export const centre = (x, z) => { const p = uv(x, z); return (CITY === 'b' && (i
 export const oldTown = (x, z) => CITY !== 'b' && uv(x, z)[1] < 1 && (x >= 1696 || z < 272) && (Math.hypot(x - 1754, z - 265) <= 78 || (x >= 1672 && x <= 1834 && z >= 160 && z <= 284))
 // level grounds the districts' houses keep off: pitches
 export const PADS = [{ x: 1645, z: 584, w: 47, d: 23, a: -.86 }]
+// Kokonniemi's riding track: its middle, how it is turned, half its straights' length, how wide its grass and how far out its rail are
+export const TRACK = { x: 1645, z: 584, a: -.86, half: 12, inner: 6.5, outer: 10.1 }
+// whether (x, z) is on it, or within pad of it
+export const onTrack = (x, z, pad = 0) => {
+  const { a, half, outer } = TRACK, dx = x - TRACK.x, dz = z - TRACK.z, u = dx * Math.cos(a) - dz * Math.sin(a), v = dx * Math.sin(a) + dz * Math.cos(a)
+  return CITY === 'b' && Math.hypot(Math.max(0, Math.abs(u) - half), v) < outer + pad
+}
 
 // parks, squares: [u0, u1, v0, v1]
 export const PARKS = {
@@ -88,11 +95,13 @@ export const NASE_WOODS = [
 export const CEMETERY = [[1646, 341], [1655, 339], [1662, 341], [1663.5, 347], [1654, 355.5], [1641, 362], [1630, 366], [1628.5, 361], [1634, 351.5]]
 // The two big stores' lots, laid out to the roads beside them: at, a: the lot's middle and turn (its front, +z, to the
 // parking); w, d: the ground kept clear; poly: the asphalt in its own frame, run in under the roads' edges; gates: where
-// it opens onto them, as the real shops' do
+// it opens onto them, as the real shops' do; bays: its rows of parking bays, [x, z, n, turn, side] (citymodels.js lot)
 export const ASSA = { at: [1680.6, 433.6], a: -1.373, w: 27, d: 34,
-  poly: [[-17.5, 20], [-17.5, -15.6], [13, -15.6], [13, 24], [-6, 23]], gates: [[-13.6, 9], [9.4, 19.4]] }
+  poly: [[-17.5, 20], [-17.5, -15.6], [13, -15.6], [13, 24], [-6, 23]], gates: [[-13.6, 9], [9.4, 19.4]],
+  bays: [[-11.2, 3.4, 9, 0, 1], [-11.2, 12.7, 9, 0, 0]] }
 export const KGUPI = { at: [1916.5, 238.6], a: -2.256, w: 29, d: 21,
-  poly: [[-14.6, 16.5], [15, 17], [19.6, 10.6], [23.6, 6], [26.4, 0], [27, -6], [24, -10.6], [15, -14.6], [14.6, -10.6], [-14.6, -10.6]], gates: [[-5, 13], [21.6, -6.6]] }
+  poly: [[-14.6, 16.5], [15, 17], [19.6, 10.6], [23.6, 6], [26.4, 0], [27, -6], [24, -10.6], [15, -14.6], [14.6, -10.6], [-14.6, -10.6]], gates: [[-5, 13], [21.6, -6.6]],
+  bays: [[-13.8, 8.2, 3, 0, 0], [-1.6, 8.2, 7, 0, 0], [16.7, -6.6, 6, 1, 0]] }
 export const lotXZ = (L, x, z) => { const c = Math.cos(L.a), n = Math.sin(L.a); return [L.at[0] + x * c + z * n, L.at[1] - x * n + z * c] }
 const lotUV = (L, x, z) => { const c = Math.cos(L.a), n = Math.sin(L.a), dx = x - L.at[0], dz = z - L.at[1]; return [dx * c - dz * n, dx * n + dz * c] }
 export const onBigLot = (x, z) => [ASSA, KGUPI].some(L => Math.hypot(x - L.at[0], z - L.at[1]) < 45 && inPoly(...lotUV(L, x, z), L.poly))
@@ -118,7 +127,8 @@ export const onHill = (x, z) => { const c = Math.cos(HILL.a), n = Math.sin(HILL.
 // a point r out on it (as above) at angle t round it
 export const hillAt = (t, r) => { const c = Math.cos(HILL.a), n = Math.sin(HILL.a), u = Math.cos(t) * r * HILL.rx, v = Math.sin(t) * r * HILL.rz; return [HILL.x + u * c + v * n, HILL.z - u * n + v * c] }
 // the brook that ran out from under Biltema's car park to the motorway: gone, woods where it was
-const DRIED = [[1312, 428], [1332, 428], [1372, 494], [1384, 512], [1362, 522], [1312, 480]]
+// (and the puddle on the lawn before Haikko gård: PUDDLE [x0, x1, z0, z1])
+const PUDDLE = [1462, 1476, 907, 919], DRIED = [[1312, 428], [1332, 428], [1372, 494], [1384, 512], [1362, 522], [1312, 480]]
 
 if (CITY) {
   STRANDBODAR.splice(-4)
@@ -452,6 +462,10 @@ export function draftGround(idx, G, KIND, wlev, W, moves = {}) {
   if (CITY === 'b') {
     if (wlev) for (let j = Math.floor(428 - W.z0); j < 522 - W.z0; j++) for (let i = Math.floor(1312 - W.x0); i < 1384 - W.x0; i++) if (inPoly(W.x0 + i + .5, W.z0 + j + .5, DRIED)) wlev[j * W.w + i] = -32768
     for (let z = 428; z < 522; z++) for (let x = 1312; x < 1384; x++) { const i = (z - G.z0 | 0) * G.w + (x - G.x0 | 0); if (wet.has(idx[i]) && inPoly(x + .5, z + .5, DRIED)) idx[i] = KIND.forest }
+  }
+  if (CITY === 'b') {
+    const [x0, x1, z0, z1] = PUDDLE
+    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const i = (z - G.z0 | 0) * G.w + (x - G.x0 | 0); if (wet.has(idx[i])) idx[i] = KIND.meadow; if (wlev) wlev[Math.floor(z - W.z0) * W.w + Math.floor(x - W.x0)] = -32768 }
   }
   // (no grain on the bus depot's asphalt)
   if (CITY === 'b') for (const L of SIGHTS.filter(s => !moves[s.id]?.gone).map(s => ({ ...s, ...moves[s.id] }))) if (/^(biz|kp|gupikulma|gbcentrum|vbcentrum|depa|assa|kgupi)/.test(L.id)) {

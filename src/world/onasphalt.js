@@ -9,6 +9,7 @@ import { nodeTriangles, segShape } from './roadgeom.js'
 
 const CELL = 4
 const IN = .08                 // asphalt counts from this far in from its edge (what borders it is not on it)
+const LOW = 1.6
 const LEVEL = 1.6              // ... and only at about the height asked about: not a bridge's deck over it
 const key = (i, j) => i * 100003 + j
 
@@ -128,8 +129,8 @@ function cutCorners(L) {
     for (const [s, x0, x1, z0, z1] of boxes) {
       if (x < x0 - far || x > x1 + far || z < z0 - far || z > z1 + far) continue
       if (s.a === J.nid || s.b === J.nid) addRoad(J.set, segShape(N, s.id, shapes).S, [[x, z]], J.r + 6)
-      // (another road close by has asphalt of its own there)
-      else if (s.pts.some(p => Math.hypot(p[0] - x, p[1] - z) < far)) J.by.push({ pts: s.pts, w: TYPES[s.type]?.w ?? 5 })
+      // (another road close by has asphalt of its own there, but not one up on a bridge)
+      else if (s.pts.some(p => Math.hypot(p[0] - x, p[1] - z) < far && !(p[2] - L.height(p[0], p[1]) > 1.4))) J.by.push({ pts: s.pts, w: TYPES[s.type]?.w ?? 5 })
     }
   }
   return (x, z) => {
@@ -148,6 +149,7 @@ function cutCorners(L) {
 export function asphaltOn(L, rings) {
   const fills = asphaltSet(), { shapes, N: { segs, nodes } } = L.net, at = new Map()
   for (const sh of Object.values(shapes)) addFills(fills, sh)
+  // (a junction's only where it lies on the ground: not one up on a bridge that the lane runs under)
   // (a dead end is cut square, where the distances above go round it: a lane that carries straight on from one starts
   // at the road, not half its width off, K97; not where another road lies there. Its place, and the way on past it)
   for (const s of Object.values(segs)) for (const [nid, P] of [[s.a, s.pts], [s.b, [...s.pts].reverse()]]) at.set(nid, at.has(nid) ? null : P)
@@ -160,7 +162,10 @@ export function asphaltOn(L, rings) {
   // (a small road that a dirt road's end narrows to runs on under the end, which fades out over it: roadends.js)
   const tips = Object.values(nodes).filter(nd => nd.over), tip = (x, z) => tips.some(nd => Math.hypot(nd.x - x, nd.z - z) < nd.over + .5)
   const cut = cutCorners(L)
-  const on = (x, z) => (L.roadD(x, z) <= 0 && L.beds.distAt(x, z) <= 0 && !past(x, z) && !tip(x, z) && !cut(x, z)) || fills.at(x, z) || rings.some(n => Math.abs(n.x - x) < n.ring.ro && Math.hypot(n.x - x, n.z - z) < n.ring.ro)
+  // (by the roads that lie on the ground alone: L.beds has the junctions' wide pads too, which L.roadD, 0 under a bridge's deck, let
+  // through there. LOW: how far over the ground as drawn one may stand and still count, at a bridge's foot)
+  const low = roadBeds(L.roads, 1, (x, z) => L.height(x, z) + LOW)
+  const on = (x, z) => (L.roadD(x, z) <= 0 && L.beds.distAt(x, z) <= 0 && low.distAt(x, z) <= 0 && !past(x, z) && !tip(x, z) && !cut(x, z)) || fills.at(x, z, L.height(x, z)) || rings.some(n => Math.abs(n.x - x) < n.ring.ro && Math.hypot(n.x - x, n.z - z) < n.ring.ro)
   // whether the road nearest (x, z) has asphalt: a dirt road's edge has none to blend into
   const bare = r => ['grus', 'sten'].includes(segs[r.segs?.[0]]?.type), some = b => roadBeds(L.roads.filter(r => bare(r) === b), 12)
   let dirt = null, tar = null

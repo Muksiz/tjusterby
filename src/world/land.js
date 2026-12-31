@@ -1,6 +1,6 @@
 // The game's places in the old board's units (the map moves them with oldAt, OLD_AT, scale.js fromOld): the sites,
 // the car parks, the depot, the tips and digs, the bus stops and Östbanan's tunnel. No three.js here.
-import { ROADS, AIR } from './data.js'
+import { ROADS, AIR, KREPPELBY } from './data.js'
 import { clamp, lerp, smooth, sampleCurve } from './geo.js'
 import { TYPES } from './roadgraph.js'
 
@@ -252,11 +252,26 @@ export const SCHAKT_HEAPS = [
   { x: SCHAKT_YARD.heap[0], z: SCHAKT_YARD.heap[1], r: 4.4, h: 4, n: 9, color: 0xa08960 },
   { x: -12, z: -1, r: 4, h: 3.6, n: 9, color: 0x9a9a92, kross: true },
 ]
-// Kreppelby's car park (sites.js krepLot), on the main map: its middle there; slab [x0, x1, z0, z1] round it, its two rows of bays [z0, z1]
-// along x, each bay w wide, and the drive [x0, x1, z0, z1] from its south edge down to the road (index.js: 'v85')
-export const KREP_LOT = { at: [2788.5, -118], slab: [-12, 12, -9, 9], rows: [[-8.2, -3.6], [3.6, 8.2]], x: [-10.8, 10.8], w: 2.4, drive: [-.6, 5.8, 8.8, 18] }
-// (its ground levelled, a little below the towers': level.js levelPads)
-export const krepPads = () => { const { at: [x, z], slab: [a, b, c, d] } = KREP_LOT, out = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) out.push({ x: x + a + 4 + (b - a - 8) * i / 3, z: z + c + 4 + (d - c - 8) * j / 2, r: 6, key: 'krepLot' }); return out }
+// Kreppelby's ground, in a frame turned with its towers round KREPPELBY (krepAt: from there out on the map): plaza, the concrete the
+// towers and the headquarters stand on, [x0, x1, z0, z1] each; lot, the car park's slab beside it, with two rows of bays along x ([z0, z1]
+// each), w wide a bay, from x[0] to x[1]; gate: where its drive leaves its +x side [z, half as wide], to: where by the road that ends
+// (cityaprons.js), and path, over the grass to the plaza
+export const KREP = { a: .35, plaza: [[-22, 21, -22, 9.4], [-4, 14.5, 9.4, 19]],
+  lot: { slab: [-31, -7, 11.2, 28.4], rows: [[11.6, 16.2], [23.4, 28]], x: [-29.8, -10.6], w: 2.4, gate: [22, 2.6], to: [22, 29], path: [-16.6, -14.4, 9, 11.4] } }
+export const krepAt = (x, z) => { const c = Math.cos(KREP.a), s = Math.sin(KREP.a); return [KREPPELBY[0] + x * c + z * s, KREPPELBY[1] - x * s + z * c] }
+// (all of it levelled as one with the towers: level.js levelPads)
+export const krepPads = () => [...KREP.plaza, KREP.lot.slab].flatMap(([a, b, c, d]) => {
+  const r = 6, n = Math.ceil((b - a - r) / 9), m = Math.ceil((d - c - r) / 9), out = []
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const [x, z] = krepAt(a + r / 2 + (b - a - r) * i / n, c + r / 2 + (d - c - r) * j / m); out.push({ x, z, r, key: 'kreppelby' }) }
+  return out
+})
+// The hockey rink's boards, its lamps and the stand beside it, in its own frame (turned RINK_A): its ground levelled under all of it
+export const RINK_A = .1, RINK = [-15.2, 15.2, -8.2, 11.8]
+export const rinkPads = () => {
+  const [a, b, c, d] = RINK, C = Math.cos(RINK_A), S = Math.sin(RINK_A), [X, Z] = SITES.rink, out = []
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { const x = a + 3 + (b - a - 6) * i / 4, z = c + 3 + (d - c - 6) * j / 3; out.push({ x: X + x * C + z * S, z: Z - x * S + z * C, r: 5, key: 'rink' }) }
+  return out
+}
 export const SCHAKT_CRUSHER = [-1.4, 5.9, -10.5, -7.6]
 export const SCHAKT_MACHINES = [[11.5, 6, 2.15, [0, 0, 0, 0]], [6.5, -3.5, .15, [.4, .9, 1.4, .6]], [-12, 12.5, .3, [0, 0, 0, 0]], [-5, -2.6, 2.5, [-.2, 1.5, .8, -.3]], [10.2, -9.5, Math.PI, [.2, .5, .3, 0]]]
 export const schaktAt = (lx, lz) => {
@@ -422,7 +437,7 @@ export const SNIGEL_MEET = {
 // (+x); grass: the islands [x0, x1, z0, z1], clear of every way across the lot
 // (behind the canopy, where the shop stood; the lot's front west corner beside the raggare's way out; a strip between
 // the tankers' ways in and out along the front)
-export const SNIGEL_YARD = { shop: { c: [-27.5, .4], size: [5, 11] }, grass: [[-13.8, 13, -11.5, -4.5], [-50, -45, 9, 20], [-25, -3, 14.4, 16.2]] }
+export const SNIGEL_YARD = { shop: { c: [-27.5, .4], size: [5, 11] }, grass: [[6.6, 13, -11.5, -4.5], [-50, -45, 9, 20], [-25, -3, 14.4, 16.2]] }
 // Snigel's pumps (sites.js snigel(), its frame): two islands along x (at z ISLANDS), a pump at each end of each side, and
 // three lanes past them (LANES), the canopy's middle at x X (west of the lot's middle, towards the raggare's bays);
 // r23 comes in from +x level with them. A car leaves r23 short of its end, drives in on the
