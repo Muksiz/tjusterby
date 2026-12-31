@@ -64,7 +64,7 @@ function updateRisers(list, dt) {
 
 // ---------- stations on Östbanan (Tjusterby C, Borgå) ----------
 const HOUSE_K = .8, HOUSE_Z = 9.6 // (the house beside the smaller trains, and how far from the line its middle is)
-// lot: with a car park behind the house (railway.js STATION_LOT), this far along the platforms
+// lot: with a car park beside the house (railway.js STATION_LOT), this far along the platforms
 export function station(L, rail, site, name, wall, lot = null) {
   // nearest point on the rail line
   let best = 0, bd = 1e9
@@ -111,13 +111,12 @@ export function station(L, rail, site, name, wall, lot = null) {
   const s3 = s1.clone(); s3.position.set(-14, 3.2 * K, 6.2 * K)
   g.add(s1, s2, s3)
   if (lot != null) {
-    const { slab: [x0, x1, z0, z1], rows, x, w } = STATION_LOT, M = [], P = [], Y = L.height(p.x + c * lot + sn * 25, p.z - sn * lot + c * 25) - g.position.y, zm = (rows[0][1] + rows[1][0]) / 2
-    // (its way in towards the nearer road)
-    const road = e => L.roadD(p.x + c * (lot + e * 25) + sn * zm, p.z - sn * (lot + e * 25) + c * zm)
-    const cars = carPark(M, P, { slab: [x0 + lot, x1 + lot, z0, z1], rows, x: x.map(v => v + lot), w, gate: [zm, 3.1], gateAt: road(1) <= road(-1) ? 1 : -1, seed: Math.round(p.x) })
-    // the path from the house's steps
-    const walk = (a, b, d, e) => M.push(part(box(b - a, 1.2, e - d), 0xb7b2a6, { x: (a + b) / 2, y: .16 - 1.2, z: (d + e) / 2 }))
-    walk(-1.3, 1.3, 14, lot ? 19 : z0); if (lot) walk(1.3, x0 + lot, z0, 19)
+    const { slab: [x0, x1, z0, z1], rows, x, w } = STATION_LOT, M = [], P = [], Y = L.height(p.x + c * lot + sn * 17, p.z - sn * lot + c * 17) - g.position.y, zm = (rows[0][1] + rows[1][0]) / 2
+    // (its way in at the end away from the house)
+    const out = Math.sign(lot), cars = carPark(M, P, { slab: [x0 + lot, x1 + lot, z0, z1], rows, x: x.map(v => v + lot), w, gate: [zm, 3.1], gateAt: out, seed: Math.round(p.x) })
+    // the path from the house's steps to its near end
+    const walk = (a, b, d, e) => M.push(part(box(Math.abs(b - a), 1.2, e - d), 0xb7b2a6, { x: (a + b) / 2, y: .16 - 1.2, z: (d + e) / 2 }))
+    walk(-1.3, 1.3, 14, zm + 1.2); walk(1.3 * out, lot + (out > 0 ? x0 : x1), zm - 1.2, zm + 1.2)
     const park = new THREE.Group()
     park.position.y = Y; park.add(mesh(merge(M), MAT.lot, { shadow: false }), mesh(merge(P)), carParts(cars)); g.add(park)
   }

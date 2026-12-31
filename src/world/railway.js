@@ -12,13 +12,13 @@ export const LINE = [
   [2700, 106], [2780, 96], [2840, 91.5], [2880, 90], [2920, 88.5], [2965, 80], [3010, 56], [3046, 18], [3074, -24], [3108, -62], [3146, -80], [3182, -85], [3250, -85],
 ]
 // the stations: at (the middle of the platforms), y the height their ground is levelled to, and on which side of the line the house stands
-// (1: to the right going east), with a car park behind it (STATION_LOT; lot: how far along the platforms its middle is, going
-// away from the house's left)
+// (1: to the right going east), with a car park beside it (STATION_LOT; lot: how far along the platforms its middle is, going
+// away from the house's left; on: how much further than the platforms the line stays level past it, where it would climb)
 export const STATIONS = {
-  station: { at: [855, 687], y: 3, side: 1, lot: 0 }, borgaSt: { at: [1432, 216], y: 2.4, side: -1, lot: 0 }, krepSt: { at: [2880, 90], y: 1.2, side: 1, lot: 30 },
+  station: { at: [855, 687], y: 3, side: -1, lot: 26, on: 16 }, borgaSt: { at: [1432, 216], y: 2.4, side: 1, lot: -26 }, krepSt: { at: [2880, 90], y: 1.2, side: -1, lot: 26 },
 }
-// the car park in the station's frame (x along the platforms, z out past the house): its asphalt, two rows of bays, the bays' x and width
-export const STATION_LOT = { slab: [-14.9, 14.9, 17, 33.4], rows: [[17.4, 22], [28.4, 33]], x: [-13.2, 13.2], w: 2.4 }
+// the car park in the station's frame (x along the platforms, z out from the line): its asphalt, two rows of bays, the bays' x and width
+export const STATION_LOT = { slab: [-14.9, 14.9, 9, 25.4], rows: [[9.4, 14], [20.4, 25]], x: [-13.2, 13.2], w: 2.4 }
 // the tunnels: roughly where each goes in and comes out
 export const TUNNELS = [
   [[100, 706], [440, 651]], [[928, 661], [1118, 374]], [[1262, 276], [1369, 249]], [[1489, 177], [1820, -60]],
@@ -47,7 +47,7 @@ export function railway({ ground, wetAt = () => false }) {
   const inTunnel = i => tunnels.some(t => i > t.i1 && i < t.i2)
   const ease = (A, r) => { const o = new Float64Array(n); let sum = 0, a = 0, b = 0; for (let i = 0; i < n; i++) { while (b < n && s[b] <= s[i] + r) sum += A[b++]; while (s[a] < s[i] - r) sum -= A[a++]; o[i] = sum / (b - a) } return o }
   const want = ease(ease(g, 28), 28), stations = Object.entries(STATIONS).map(([id, o]) => { const i = nearest(...o.at, 60); return { id, ...o, i, y: o.y ?? want[i] } })
-  const flat = i => stations.find(q => Math.abs(s[i] - s[q.i]) < PLATFORM)
+  const flat = i => stations.find(q => { const d = (s[i] - s[q.i]) * q.side * Math.sign(q.lot); return d > -PLATFORM && d < PLATFORM + (q.on ?? 0) })
   // its height: near the ground where it is open, under it in the tunnels (a mouth may stand a little out of the ground: MOUTH), level at the
   // stations, no steeper than GRADE and bending gently. Least squares, what is broken weighed more each time round
   const MOUTH = 3.6
@@ -119,15 +119,19 @@ export function railway({ ground, wetAt = () => false }) {
     const [x0, x1, z0, z1] = STATION_LOT.slab
     for (const q of lots) {
       const dx = x - q.x, dz = z - q.z; if (Math.abs(dx) > 80 || Math.abs(dz) > 80) continue
-      const v = dx * q.rx + dz * q.rz, u = dx * q.rz - dz * q.rx - q.u, e = Math.hypot(Math.max(0, x0 - 1 - u, u - x1 - 1), Math.max(0, z0 - 4 - v, v - z1 - 1))
+      const v = dx * q.rx + dz * q.rz, u = dx * q.rz - dz * q.rx - q.u, e = Math.hypot(Math.max(0, x0 - 1 - u, u - x1 - 1), Math.max(0, z0 - 1 - v, v - z1 - 1))
+      // (the lot itself level whatever the line does beside it)
+      if (e <= 0) return { h: q.b, lot: true }
       if (e < 30) h = clamp(h, q.b - e * FILL, q.b + e * CUT)
     }
-    return h
+    return { h, lot: false }
   }
   const height = h0 => (x, z) => {
     let h = h0(x, z)
     if (!some.has(key(x, z)) || wetAt(x, z)) return h
-    h = lotGround(x, z, h)
+    const g = lotGround(x, z, h)
+    if (g.lot) return g.h
+    h = g.h
     const f = frame(x, z, 44)
     if (!f) return h
     const { i, o } = f, d = Math.abs(o)
