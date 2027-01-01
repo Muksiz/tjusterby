@@ -1,4 +1,4 @@
-// What the player's cars (m5.js, supra.js, avant.js) are built with and how both are driven: the pieces, their plates, wheels, paint
+// What the player's cars (m5.js, supra.js, avant.js, passat.js) are built with and how both are driven: the pieces, their plates, wheels, paint
 // and reflections, the whole car put together, and its lights, wheels, dents and backfires (facets.js draws their bodies).
 // +X forward, +Z right, in metres.
 import * as THREE from 'three/webgpu'

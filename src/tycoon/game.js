@@ -4,6 +4,7 @@
 // put data centres in Tjusterby (the bad route, with no ending for now). Googol builds for free, but
 // every data centre needs the council's blessing, paid for in influence.
 import { MAP_CAP } from './caps.js'
+import { freshMine } from './extras.js'
 
 export const BUILD = [
   // req: the project that opens it. need: how many of other buildings it takes besides (past: the step, or the fork, after
@@ -446,6 +447,7 @@ export const fresh = () => ({
   sop: { offer: null, job: null, next: 40, jobs: 0 }, // rubbish contracts in Lovisa (see sopStep)
   gravel: { offer: null, job: null, next: 60, jobs: 0, broke: 0 }, // gravel orders (see gravelStep) // Jokerit's dump trucks (see jokeritStep)
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
+  mine: freshMine(), // what the player has bought for themselves (extras.js)
   roads: {}, // what the player has done to the roads: a list of actions (build, upgrade, bulldoze) by board (world/roadgraph.js), free for now
 })
 

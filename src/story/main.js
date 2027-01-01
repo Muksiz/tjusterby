@@ -35,7 +35,7 @@ import '../touch.css'
 import '../tycoon/bladet.css'
 import { hasCamera } from './bensa.js'
 import { createNaste, overText } from './naste.js'
-import { CAR, CARS, CAR_NAMES, arrive, carHome, choose, has, place, recall, take } from './cars.js'
+import { CAR, CARS, CAR_NAMES, arrive, carHome, choose, give, has, place, recall, take } from './cars.js'
 import { OIL_OUT } from '../world/oilentry.js'
 import { PLACES } from './places.js'
 import { createKeeper, roomForBoth } from './keeper.js'
@@ -448,6 +448,8 @@ function heardOutside(m) {
   if (m.film === 'play') { for (const k in m.cars) place(S, k, m.cars[k]); nightfall.play() }
   // (one of Näste's has come all the way to Tjusterby: the player's now)
   if (m.arrived) { const fresh = arrive(S, m.arrived); save(); if (fresh) line(['', `Nu är ${CAR_NAMES[m.arrived]} din. Byt fordon i garaget.`]) }
+  // (one bought in Tycoon: in the garage's catalogue)
+  if (m.bought && give(S, m.bought)) { save(); line(['', `Nu är ${CAR_NAMES[m.bought]} din. Byt fordon i garaget.`]) }
   if (m.boat) S.boat = readBoat(m.boat) ?? S.boat
   if (m.clock) S.clock = readClock(m.clock) ?? S.clock
   if (m.tod !== undefined) S.tod = m.tod

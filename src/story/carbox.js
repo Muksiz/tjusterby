@@ -6,7 +6,7 @@ import { CAR, CAR_NAMES } from './cars.js'
 
 // kind: the car (cars.js CARS), which decides its name and what its stability control is called; touch: by touch
 export function carKeys(kind = CAR, touch = false) {
-  const supra = kind === 'supra', avant = kind === 'avant', moto = kind === 's1000rr', title = `Så kör du ${CAR_NAMES[kind] ?? 'M5:an'}`
+  const avant = kind === 'avant', moto = kind === 's1000rr', title = `Så kör du ${CAR_NAMES[kind] ?? 'M5:an'}`
   if (touch) return {
     title,
     groups: [
@@ -40,7 +40,7 @@ export function carKeys(kind = CAR, touch = false) {
         [['A', 'D', '←', '→'], 'Styr'],
         [['Mellanslag'], moto ? 'Bakbroms' : 'Handbroms'],
         [['Shift'], moto ? 'Wheelie: håll ner medan du kör för att lyfta framhjulet' : 'Koppling: håll ner, gasa och släpp, så släpper bakhjulen'],
-        ...avant ? [[['W', 'S'], 'Gas och broms samtidigt: bromsa mitt i sladden']] : [[['V'], `${moto ? 'Antispinn (DTC)' : `Antisladd (${supra ? 'VSC' : 'DSC'})`} av och på`], [['W', 'S'], `Gas och broms samtidigt: bränn gummi (med ${moto ? 'antispinn' : 'antisladden'} av)`]],
+        ...avant ? [[['W', 'S'], 'Gas och broms samtidigt: bromsa mitt i sladden']] : [[['V'], `${moto ? 'Antispinn (DTC)' : `Antisladd (${{ supra: 'VSC', passat: 'ESC' }[kind] ?? 'DSC'})`} av och på`], [['W', 'S'], `Gas och broms samtidigt: bränn gummi (med ${moto ? 'antispinn' : 'antisladden'} av)`]],
         [['Mellanslag', 'W'], `Snabbstart: håll båda när ${moto ? 'motorcykeln' : 'bilen'} står still och släpp sedan mellanslag`],
       ]],
       ['Växellåda', [

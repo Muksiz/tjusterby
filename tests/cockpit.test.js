@@ -5,7 +5,7 @@ import { createCockpit } from '../src/assets/vehicles/cockpit.js'
 import { createWindscreen } from '../src/assets/vehicles/windscreen.js'
 import { createCar } from '../src/world/walk.js'
 
-for (const kind of ['m5', 'supra', 'avant']) {
+for (const kind of ['m5', 'supra', 'avant', 'passat']) {
   test(`${kind}: no way to see out through the car when looking back over either shoulder`, () => {
     const { group, eye } = createCockpit(kind), ray = new THREE.Raycaster(), at = new THREE.Vector3(...eye), rad = Math.PI / 180
     group.updateMatrixWorld()

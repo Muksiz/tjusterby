@@ -110,7 +110,7 @@ describe('the player in it', () => {
     expect(fp.drive('supra', true)).toBe(true); expect(fp.mode).toBe('walk'); expect(-g(fp.state().me.x)).toBeLessThan(DEEP)
   })
   test('there still when the map is opened again, until it is recalled', () => {
-    const { fp, swim, run } = setup(), S = { cars: freshCars(), garage: freshGarage() }
+    const { fp, swim, run } = setup(), S = { cars: freshCars(), garage: { ...freshGarage(), chosen: 'supra' } }
     swim(); fp.leave(true)
     place(S, 'supra', fp.cars().supra)
     expect(S.cars.supra.sunk).toBe(true)
