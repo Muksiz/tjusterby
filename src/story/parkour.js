@@ -345,6 +345,7 @@ export function createParkour(record, save, reduce = false, pay = () => 0) {
     },
     tap() { buffer = .12 },
     restart() { restart(); record.run = null; save() },
+    sections,
     get pads() { return pads }, get at() { return at },
     get section() { return pads[at].section },
     get index() { return this.section.index },
