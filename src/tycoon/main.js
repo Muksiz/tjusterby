@@ -929,7 +929,14 @@ async function boot() {
   // (drawn for the first time now, which holds up the page for a moment, only if nobody notices)
   if (AHEAD && paused && pace >= UNSEEN) { world.paused = false; await drawn(2); world.paused = paused }
   // (the first picture of the way here, whole, before anybody sees it)
-  if (arriving) { const t0 = performance.now(); await drawn(4); while (world.info.waiting && performance.now() - t0 < 2e4) await drawn(2); if (arriving && paused) world.paused = true }
+  if (arriving) {
+    const t0 = performance.now(), over = () => performance.now() - t0
+    await drawn(4); while (world.info.waiting && over() < 2e4) await drawn(2)
+    // (and the forest as it is close up, where the camera comes to and then here: none of it grows once it is seen)
+    const most = over() + GROW
+    for (const end of [true, false]) { if (arriving) hover(end); await drawn(3); while (arriving && world.info.planting && over() < most) await drawn(2) }
+    if (arriving && paused) world.paused = true
+  }
   renderLoad(loadState.finish())
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
@@ -1715,8 +1722,9 @@ const homeAt = () => world.homePose({ cover: mapCover(prefs.panel !== false || !
 const seeing = v => ({ target: [v.x, v.y, v.z], dist: v.dist, phi: v.phi, theta: v.theta })
 const glide = s => { world.setLens(lensAt(s, world.aspect)); return seeing(glideAt(s, world.homePose({ w: SHAPE, h: 1 }), homeAt())) }
 const rise = s => seeing(riseAt(s, outing.you(), homeAt()))
-// held at its first picture, until land()
-function hover() { const at = arriving === 'rise' ? rise(0) : glide(TAKEOVER); world.cinematic(() => at) }
+// held at its first picture, until land(); or where it ends, ms at most for the trees to grow there and here
+const GROW = 6000
+function hover(end = false) { const at = arriving === 'rise' ? rise(end ? RISE : 0) : glide(end ? REST : TAKEOVER); world.cinematic(() => at) }
 // s: how far into the film's last scene the film has come
 function land(s) {
   const up = arriving === 'rise', way = up ? rise : glide, end = up ? RISE : REST, menuAt = up ? RISE_MENU_AT : MENU_AT

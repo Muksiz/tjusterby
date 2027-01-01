@@ -1576,7 +1576,7 @@ export async function createWorld(container, hooks, opts = {}) {
   resize()
 
   // ---------- every frame ----------
-  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, clock = 0, cpuAt = 0, cpuSum = 0, checkStill = null, stillAt = 0
+  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, planting = 0, clock = 0, cpuAt = 0, cpuSum = 0, checkStill = null, stillAt = 0
   const off = new THREE.Vector3()
   // what moves on the main map, and what is built round the camera there: the refinery (animated flare, day/night workers
   // and stacks), the sea (tanker, boats, gulls, anglers), the fleets, the terrain and the forest
@@ -1608,7 +1608,7 @@ export async function createWorld(container, hooks, opts = {}) {
     hindharMan.update(clock, night, reduce)
     houseMesh.updateDetails(camera.position)
     waiting = terrain.update(camera.position)
-    forest.update(controls.target, dist, camera)
+    planting = forest.update(controls.target, dist, camera)
     crops?.drive(vehicles.tractors.round, vehicles.tractors.starts)
     plants?.update(controls.target, dist, winterK > .5)
     yards?.update(camera.position)
@@ -2621,7 +2621,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // the frame budget's step (budget.js STEPS: 0, all of it) and its frame rate
     get budget() { return { step: budget.step, fps: Math.round(budget.fps), on: budgetOn, ...budget.settings } },
     meta, N, L,
-    get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
+    get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, planting, trees: forest.count } },
     debug: import.meta.env.DEV ? { protests, roadblocks, placing: () => (placing ??= makePlacing()), L, lanes, TIPS, weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan, signs, surroundings, labels: places.labels, landmarks, lotFloor, trees: localTrees, aprons: () => aprons } : null,
     setView,
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in

@@ -27,7 +27,7 @@ export async function init({ width, height }) {
   // a step of the world without a picture of it, ms on
   const step = ms => { world.noRender = true; world.captureFrame(now += ms); world.noRender = false }
   // the ground and the forest near the camera are built by workers: on until nothing is on its way
-  async function settle(least) { for (let i = 0; i < 400 && (i < least || world.info.waiting); i++) { await pause(6); step(.01) } }
+  async function settle(least) { for (let i = 0; i < 400 && (i < least || world.info.waiting || world.info.planting); i++) { await pause(6); step(.01) } }
   // (the whole way once before it is filmed, so that what is near it is there already)
   for (at = FILMED; at > 0; at -= .4) { step(STEP); await settle(6) }
   at = 0

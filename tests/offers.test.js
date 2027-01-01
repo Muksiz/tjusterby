@@ -1,12 +1,13 @@
 // What the Tycoon menu offers (src/tycoon/game.js visibleProjects, nextStep, unlocked): one step of the way at a time and a few
 // other projects, the next opened by what has been bought, so nothing floods the menu and no save gets stuck
 import { describe, expect, test } from 'bun:test'
-import { BUILD, PROJECTS, SIDE_MAX, DESK_EVERY, FIRST_EARNED, fresh, restore, tick, buy, project, unlocked, visibleProjects, nextStep, canProject } from '../src/tycoon/game.js'
+import { BUILD, PROJECTS, SIDE_MAX, DESK_EVERY, FIRST_EARNED, fresh, restore, tick, buy, project, unlocked, visibleProjects, nextStep, canProject, nasteDue } from '../src/tycoon/game.js'
 import { play } from '../scripts/lib/simplayer.js'
 
+const past = S => Object.assign(S, { naste: true })
 const ids = S => visibleProjects(S).map(p => p.id)
 const side = S => visibleProjects(S).filter(p => S.desk.includes(p.id)).map(p => p.id)
-const rich = (S = fresh()) => Object.assign(S, { money: 1e12, earned: 1e12, infl: 1e6 })
+const rich = (S = past(fresh())) => Object.assign(S, { money: 1e12, earned: 1e12, infl: 1e6 })
 const wait = (S, s) => { for (let t = 0; t < s; t++) tick(S, 1) }
 
 describe('the way through the game', () => {
@@ -28,7 +29,7 @@ describe('the way through the game', () => {
   })
 
   test('the locked row says what opens it: money first, then the step before, then how many', () => {
-    const S = fresh()
+    const S = past(fresh())
     expect(nextStep(S)).toEqual({ id: 'p_lastbil', after: null, need: null })
     S.earned = FIRST_EARNED
     expect(ids(S)).toContain('p_lastbil'); expect(nextStep(S)).toEqual({ id: 'p_schakt', after: 'p_lastbil', need: null })
@@ -37,6 +38,22 @@ describe('the way through the game', () => {
     expect(nextStep(S)).toMatchObject({ id: 'p_godstag', after: 'p_station' })
     S.done.p_station = true
     expect(ids(S)).toContain('p_godstag')
+  })
+})
+
+describe('the first mission', () => {
+  test('is asked for with four tractors and the press, and nothing new is sold until it is done', () => {
+    const S = Object.assign(rich(fresh()), { kuvert: 9 })
+    expect(nextStep(S)).toEqual({ id: 'naste', after: null, need: ['traktor', 4] }); wait(S, 300); expect(ids(S)).toEqual([])
+    for (let n = 0; n < 4; n++) buy(S, 'traktor')
+    wait(S, DESK_EVERY + 1); expect(ids(S)).toEqual(['p_press']); expect(nextStep(S)).toEqual({ id: 'naste', after: 'p_press', need: null }); expect(nasteDue(S)).toBe(false)
+    project(S, 'p_press'); expect(nasteDue(S)).toBe(true); expect(nextStep(S)).toBe(null)
+    for (let n = 0; n < 4; n++) expect(buy(S, 'traktor')).toBe(true)
+    wait(S, 300); expect(ids(S)).toEqual([]); expect(project(S, 'p_lastbil')).toBe(false)
+    S.naste = true; expect(nasteDue(S)).toBe(false); expect(ids(S)).toContain('p_lastbil'); wait(S, DESK_EVERY + 1); expect(ids(S)).toContain('p_turbo')
+  })
+  test('a save that was past it before there was one is not asked', () => {
+    for (const kept of [{ done: { p_lastbil: true } }, { route: 'googol' }]) expect(nasteDue(restore(fresh(), { own: { traktor: 6 }, ...kept, done: { p_press: true, ...kept.done } }))).toBe(false)
   })
 })
 
