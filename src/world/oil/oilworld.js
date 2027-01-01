@@ -5,6 +5,7 @@ import { viewHeight } from '../viewheight.js'
 import { emptyScene } from '../unload.js'
 import * as THREE from 'three/webgpu'
 import { createAir } from '../../assets/oil/air.js'
+import { buildDrums } from '../../assets/oil/drums.js'
 import { bakeModel, bufGeometry, softGeometry } from '../../assets/oil/geometry.js'
 import { buildSky } from '../../assets/oil/sky.js'
 import { buildGround, buildVista, createLand } from '../../assets/oil/land.js'
@@ -138,6 +139,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       if (pieces.length % 12 === 0) await breathe()
     }
   }
+  // warehouse 5's drums
+  const drums = site.drums?.length ? buildDrums(air, site.drums) : null; if (drums) { scene.add(drums.group); throws.push(drums) }
   await piece(site.chunks, scene); await piece(harbour.chunks, quay); await piece(ship.chunks, eagle)
 
   progress('Målar in Sköldvik i horisonten…'); await breathe()
@@ -549,6 +552,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
 
     // Offline cameras keep the complete site, including other floors, throughout their moves.
     if (!fullDetail) for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; const on = !under && (!p.near || d < p.near) && !(p.room && otherStorey(p.room)); if (p.main) p.main.visible = on; if (p.fine) p.fine.visible = on && d < fineFar; if (p.grate) p.grate.visible = on && d < 700; if (p.soft) p.soft.visible = on && d < 60 }
+    drums?.update(camera, under)
     socks.update(clock, eyes, reduce, under, fullDetail)
     plants.update(eyes, u.winter.value, fullDetail); if (day) cars?.update(dt, 0); else cars.update(dt, eyes, land.y)
     sky.follow(eyes, clock, conditions, under)

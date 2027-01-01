@@ -56,8 +56,8 @@ beats fade out with the return to the Supra.
 - `set.js` adds the turnout, vegetation, gravel, pipes, warehouse fittings and practical lights. It supplies
   a wooded coast beyond the fence. The turnout follows the final tangent of road `s77` in the main map,
   with the car parked just short of node `n112`. The level provides the ship, vehicles, buildings, signs and machinery.
-- `freight.js` builds four reusable pallet models for the warehouse and ship, and draws the Lager 5 and ARSENIK signs
-  on dedicated textures. The warehouse aisle is lit from overhead.
+- `freight.js` sets out the level's pallets (`src/assets/oil/drums.js`) at full detail in the warehouse and on the ship, and
+  draws the Lager 5 and ARSENIK signs on dedicated textures. The warehouse aisle, its lamps and pipes are the level's own.
 - `eagle.js` adds bridge and deck fittings. In the film a severed chain hangs from each hawse pipe.
 - `flare.js` traces the camera rays through a moving volume of hot gas and smoke at each flare tip.
 - `vessels.js` dresses the reactors with flanges, bolts, inspection covers and instrumentation.
