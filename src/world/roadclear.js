@@ -6,6 +6,7 @@
 // before anything reads it (index.js, scripts/lib/mainmap.js, with junctiontune.js tuneNet). No DOM, no three.js.
 import { TYPES, farFrom, nearestOn } from './roadgraph.js'
 import { moveNode } from './junctiontune.js'
+import { finish } from './slices.js'
 
 export const GAP = 6           // between the two asphalts' edges: a strip of ground, and
                                // a strip of grass between
@@ -117,14 +118,18 @@ export function strandedLanes(lanes, { gone, made }) {
 
 // Pushes every road (not the motorway, nor its ramps) clear of the motorway where it runs alongside it too close, as
 // above, but for where it crosses the motorway soon after (SWING). Returns the ids of the junctions and segments moved.
-export function clearOfMotorway(N) {
+export function clearOfMotorway(...of) { return finish(clearOfMotorwaySteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* clearOfMotorwaySteps(N) {
   const M = Object.values(N.segs).filter(s => s.type === 'motorvag'), moved = []
   if (!M.length) return moved
   // first the junctions themselves (K105, where Helsingforsvägen leaves the E18's side): one too close to the motorway at
   // its level is moved straight out from it, its roads bent along (junctiontune.js moveNode); then the roads between
   const segsAt = {}
   for (const s of Object.values(N.segs)) for (const id of [s.a, s.b]) (segsAt[id] ??= []).push(s)
+  let n = 0
   for (const nd of Object.values(N.nodes)) {
+    if (++n % 64 === 0) yield
     const own = segsAt[nd.id] ?? []
     if (nd.kind === 'ring' || !own.length || own.some(s => s.type === 'motorvag' || s.type === 'ramp')) continue
     const p = [nd.x, nd.z], w = Math.max(...own.map(half))
@@ -142,6 +147,7 @@ export function clearOfMotorway(N) {
   const boxes = M.map(boxOf)
   for (const s of Object.values(N.segs)) {
     if (s.type === 'motorvag' || s.type === 'ramp' || s.pts.length < 3) continue
+    if (++n % 32 === 0) yield
     // (twice: one push out from the nearest point may leave it a little short where the motorway bends)
     let any = false
     for (let pass = 0; pass < 2; pass++) {

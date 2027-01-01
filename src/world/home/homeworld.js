@@ -1,5 +1,5 @@
 // Dedicated lazy-loaded 3D scene for the player's starting house & fenced backyard: a first-person place (fpplaces.js).
-// Built when the player walks in and disposed of on the way out; the map is unloaded while it is on show (index.js).
+// Built when the player first walks in, and kept while they are out on the map (story/keeper.js); disposed of before a level.
 // 1 unit = 1 metre. Owns its own scene, sunlit skylight shadow lighting, first-person walking/sitting
 // controls, interactive multi-person backyard swing, sunlit hammock, sauna löyly steam, and the dog’s daily routine.
 import { viewHeight } from '../viewheight.js'
@@ -670,6 +670,19 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     sitting = 'bed'
     Object.assign(seat, { x: BED_EYE.x, y: BED_EYE.y, z: BED_EYE.z }); me.yaw = BED_EYE.yaw; me.pitch = BED_EYE.pitch
   }
+  function keep() { return { x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting === 'computer' ? null : sitting, doors: Object.keys(env.doors).filter(k => env.doors[k].open), blinds, wardrobe: wardrobe.open } }
+  function back(k) {
+    for (const d in env.doors) { env.doors[d].open = k.doors.includes(d); arch.shut(d, !env.doors[d].open, true) }
+    blinds = k.blinds; arch.shut('blinds', blinds, true); wardrobe.open = k.wardrobe
+    standUp(true)
+    Object.assign(me, { x: k.x, z: k.z, y: env.floorAt(k.x, k.z, k.y) })
+    if (k.sitting === 'bed') layInBed()
+    else if (k.sitting) { const it = HOME_INTERACTABLES.filter(o => o.id === k.sitting).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; if (it) take(it, true, true) }
+    me.yaw = k.yaw; me.pitch = k.pitch
+    pushState(true)
+  }
+  // (as it is for whoever comes in: again)
+  const fresh = keep()
   if (start === 'hammock') {
     // (where the walker is meanwhile: beside it)
     Object.assign(me, { x: HOME_LAYOUT.hammock.x - .75, z: HOME_LAYOUT.hammock.z + 1.35 })
@@ -698,16 +711,15 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       Object.assign(me, { x, z, y: env.floorAt(x, z, y), yaw, pitch })
     },
     // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
-    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting === 'computer' ? null : sitting, doors: Object.keys(env.doors).filter(k => env.doors[k].open), blinds, wardrobe: wardrobe.open }),
-    back(k) {
-      for (const d in env.doors) { env.doors[d].open = k.doors.includes(d); arch.shut(d, !env.doors[d].open, true) }
-      blinds = k.blinds; arch.shut('blinds', blinds, true); wardrobe.open = k.wardrobe
-      standUp(true)
-      Object.assign(me, { x: k.x, z: k.z, y: env.floorAt(k.x, k.z, k.y) })
-      if (k.sitting === 'bed') layInBed()
-      else if (k.sitting) { const it = HOME_INTERACTABLES.filter(o => o.id === k.sitting).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; if (it) take(it, true, true) }
-      me.yaw = k.yaw; me.pitch = k.pitch
-      pushState(true)
+    keep, back,
+    // the house was kept while the player was out on the map (story/keeper.js): in again, as if it were built now. car: as above
+    sleep() {},
+    async again(car) {
+      exiting = false; mine = car.kind
+      await park(mine)
+      for (const c of CARS) { env.cars[c].home = c === mine && car.home; if (parked[c]) parked[c].visible = env.cars[c].home }
+      sun.shadow.needsUpdate = true
+      back(fresh)
     },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting, dog: { x: dog.x, z: dog.z, mode: dog.mode }, swingAngle: swing.angle, haze: thick.value }),
     dispose,

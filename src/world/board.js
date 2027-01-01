@@ -4,7 +4,7 @@
 import { heightBytes } from '../map/store.js'
 import { MAPS } from './scale.js'
 import { makeGrid, fieldAt } from './ground.js'
-import { boardData, boardHeights, boardWetness } from './boarddata.js'
+import { boardJob, boardHeights, boardWetness } from './boarddata.js'
 import { paintColours, KIND_ALPHA, KINDS } from './paint.js'
 import { ALPHA } from '../map/style.js'
 import { railProfile, pointGrid, spaced } from './rail.js'
@@ -22,20 +22,21 @@ function loadImage(url) {
 // wlev (the lakes' and rivers' levels, Int16 hundredths), G (the ground picture's frame), idx (its kinds, paint.js
 // KINDS, a byte a pixel: change them before paintBoard), cv (the canvas it is painted on) }
 // breathe (slices.js): the board is loaded while the game runs: the array work in a worker of its own, the rest a band of
-// the picture at a time. Its ground must not be changed before paintBoard, as its colours come with it
+// the picture at a time. Its ground must not be changed before paintLoaded, as its colours come with it; edited: it will be (the
+// main map's), and paintEdited works the colours out when it has been
 const BAND = 64
 function inWorker(job) {
-  if (typeof Worker === 'undefined') return Promise.resolve(boardData(job))
+  if (typeof Worker === 'undefined') return Promise.resolve(boardJob(job))
   return new Promise(ok => {
     const w = new Worker(new URL('./boardworker.js', import.meta.url), { type: 'module' })
     w.onmessage = e => { w.terminate(); ok(e.data) }
     // (no worker after all: here, with the frames it costs)
-    w.onerror = w.onmessageerror = () => { w.terminate(); ok(boardData(job)) }
+    w.onerror = w.onmessageerror = () => { w.terminate(); ok(boardJob(job)) }
     w.postMessage(job)
   })
 }
 // (rect, base: the board's frame and where its files are, for a map that isn't one of MAPS, the intro film's strip of the main one: cinematics/game-intro/film/world.js)
-export async function loadBoard(id, onFile, { breathe = null, rect = null, base = import.meta.env.BASE_URL + 'map/' + id + '/' } = {}) {
+export async function loadBoard(id, onFile, { breathe = null, edited = false, rect = null, base = import.meta.env.BASE_URL + 'map/' + id + '/' } = {}) {
   const S = rect ?? MAPS[id]
   async function file(name) {
     const response = await fetch(base + name)
@@ -69,7 +70,7 @@ export async function loadBoard(id, onFile, { breathe = null, rect = null, base 
       for (let k = 0, o = j * G.w; k < n * G.w; k++) idx[o + k] = px[k * 4]
       await breathe()
     }
-    const data = await inWorker({ meta, height, wlev, idx })
+    const data = await inWorker({ part: edited ? 'heights' : 'all', meta, height, wlev, idx: edited ? null : idx })
     return { S, meta, N, hlist, lanes, places, ground0: makeGrid(H, data.heights, .01).at, wlev, G, idx, cv, cx, data }
   }
   const ground0 = makeGrid(H, boardHeights(meta, height, wlev), .01).at
@@ -94,6 +95,10 @@ export function paintBoard(B, depth) {
   return boardGround(B, boardWetness(idx, G))
 }
 // (the same for a board loaded with breathe: its colours laid on the canvas a band at a time)
+export async function paintEdited(B, breathe) {
+  Object.assign(B.data, await inWorker({ part: 'paint', meta: B.meta, heights: B.data.heights, idx: B.idx }))
+  return paintLoaded(B, breathe)
+}
 export async function paintLoaded(B, breathe) {
   const { G, cx, data } = B
   for (let j = 0; j < G.h; j += BAND) {

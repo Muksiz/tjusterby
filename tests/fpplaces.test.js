@@ -202,6 +202,17 @@ describe('the house as a place (homeworld.js)', () => {
   }
   afterAll(() => shared?.place.dispose())
 
+  test('kept while the player was out on the map, it is as new to whoever comes in, with the vehicle that is there now', async () => {
+    const { place } = await home(), start = place.keep()
+    place.look(0, 0, 1, .2); place.back({ ...place.keep(), doors: [], blinds: !start.blinds })
+    place.sleep()
+    await place.again({ kind: 'supra', home: false })
+    expect(place.keep()).toEqual(start)
+    const seen = () => new Set(place.scene.children.filter(o => o.visible)), away = seen()
+    await place.again({ kind: 'supra', home: true })
+    expect([...seen()].filter(o => !away.has(o)).length).toBe(1)
+  })
+
   test('its lens and HUD texts come with it', async () => {
     const { place, states } = await home()
     expect(place.fov).toBe(HOME_FOV)
