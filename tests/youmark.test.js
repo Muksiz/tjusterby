@@ -60,7 +60,7 @@ describe('out on the map (src/story/outside.js)', () => {
     const said = [], asked = [], world = {
       host(make) { this.guest = make({ scene: { add() {} }, emit: { add: () => ({}) }, ground: () => 0, board: () => 'main', renew() {} }) },
       enterWalk: (...a) => { asked.push(['walk', ...a]); return true }, driveCar: (...a) => { asked.push(['car', ...a]); return world.can },
-      can: true, prepareCars() {}, setCars(c) { world.stand = c }, cars: () => world.stand, walking: null, filming: false, wait: null, readyFor: board => { world.board = board; return world.wait },
+      can: true, prepareCars() {}, setCars(c) { world.stand = c }, cars: () => world.stand, setBoat(b) { world.sea = b }, boat: () => world.sea, takeBoat: (...a) => { asked.push(['boat', ...a]); return !!world.sea }, walking: null, filming: false, wait: null, readyFor: board => { world.board = board; return world.wait },
     }
     const parentWas = globalThis.parent, windowWas = globalThis.window, locationWas = globalThis.location
     globalThis.window = {}; globalThis.parent = { postMessage: m => said.push(m) }; globalThis.location = { origin: '' }
@@ -69,6 +69,17 @@ describe('out on the map (src/story/outside.js)', () => {
     const step = (mode, x = 0, z = 0) => world.guest.update(.25, { mode, carKind: 'supra', body: mode === 'walk' || mode === 'drive' || mode === 'crash' ? { x, y: 0, z, h: 1, driving: mode === 'drive' } : null, state: () => ({ mode, me: { x, z, yaw: 2 }, car: { h: 1 } }) })
     return { o, said, asked, step, done, world }
   }
+  test('away from the cabin one comes out at the motor of its boat, and the page is told where it is left lying', async () => {
+    const t = await out('bat', { boat: '{"x":1131,"z":1723,"h":3}' })
+    try {
+      expect(t.asked).toEqual([['boat', true]]); expect(t.world.sea).toEqual({ x: 1131, z: 1723, h: 3 })
+      const at = v => t.world.guest.update(.25, { mode: 'boat', boat: { x: 900.2, z: 1700, h: 1, v }, body: { x: 900.2, y: 0, z: 1700, h: 1, driving: false }, state: () => ({ mode: 'boat', me: { x: 900.2, z: 1700, yaw: 1 } }) })
+      for (let i = 0; i < 20; i++) at(9)
+      expect(t.said.some(m => m.boat)).toBe(false)
+      for (let i = 0; i < 20; i++) at(0)
+      expect(t.said.findLast(m => m.boat).boat).toEqual({ x: 900, z: 1700, h: 1 })
+    } finally { t.done() }
+  })
   test('to Tycoon from home the map is seen from above, and first person begins before the house, by the car, not in it', async () => {
     const t = await out('hem', { cars: JSON.stringify(OUT) }), { x, z, yaw } = START.hem
     try {

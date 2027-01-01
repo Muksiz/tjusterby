@@ -1,6 +1,6 @@
-// The cabin on Emsalö (docs/story-mode.md, "Det som blir kvar"): a first-person place (fpplaces.js) for the story, built when
-// one travels there and disposed of on the way out. Its plan is cabinplan.js, its models are in assets/cabin/. The place
-// only: nothing to be done in it yet but to walk about and to leave. 1 unit = 1 metre.
+// The cabin on Emsalö (docs/story-mode.md, "Den som var här före dig"): a first-person place (fpplaces.js) for the story, built when
+// one travels there and disposed of on the way out. Its plan is cabinplan.js, its models are in assets/cabin/. What there is
+// to do in it is the escape room: its rules are story/emsalo.js's, what moves for it is cabinescape.js's. 1 unit = 1 metre.
 //
 // How it holds so many things: they are packed into one mesh a room for each kind of material (cabin/kit.js), all of them
 // share one set of surfaces and one sheet of prints, nothing in them moves, their shadows are drawn once, and only the
@@ -31,6 +31,7 @@ import {
   nearestCabinInteractable, stepBoat, stepCabinHammock,
 } from './cabinanim.js'
 import { CABIN_COUNT } from './cabinlight.js'
+import { PUT_OUT, createCabinPuzzles, putOut } from './cabinescape.js'
 import { CHIMNEY, HEARTH, HOUSE, ROOMS, SAUNA, SPAWN, WATER, YARD, groundAt, roomAt } from './cabinplan.js'
 import { WALKER, createEnv, stepWalk } from './cabinwalk.js'
 import { CARS } from '../home/homelayout.js'
@@ -53,7 +54,9 @@ const FAR = 3900
 // how far from a room its small things are still drawn, by quality
 const SMALL = { high: 11, low: 5 }
 
-export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, surroundings = null, skerries, car = CARS[0], onExit, onState, onSound }) {
+// escape: the mission (story/main.js): { M (emsalo.js), promptAt(M, id), use(id) → what came of E there (emsalo.js use), which has been
+// told the player already, away(): the boat is out from the jetty }, or null
+export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, surroundings = null, skerries, car = CARS[0], escape = null, onExit, onState, onSound }) {
   const low = quality === 'low', breath = () => new Promise(r => setTimeout(r))
   // (a generator run in slices, so the page lives on behind the veil)
   const spread = async g => { let s, t = performance.now(); do { s = g.next(); if (performance.now() - t > 40) { await breath(); t = performance.now() } } while (!s.done); return s.value }
@@ -130,6 +133,14 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
   const yardHammock = buildYardHammock(M, { low }), mooredBoat = buildMooredBoat(M, { low })
   scene.add(yardHammock.root, mooredBoat.root)
 
+  const puzzles = escape && createCabinPuzzles({ scene, materials: M, time, low, reduce, M: escape.M, motorOnBoat: mooredBoat.motor, settled: () => { lastSun = null } })
+  // (come back after having left with the boat: it is gone)
+  const gone = !!escape?.M.done
+  mooredBoat.root.visible = !gone; if (gone) puzzles.untie()
+  // (the boat under way: s since its motor started, or null)
+  let leaving = null
+  const off = { x: 0, z: 0, turn: 0 }
+
   // ---------- the walker & interactive hammock / moored boat ----------
   const env = createEnv(trunks(), car), me = { ...SPAWN }, input = { f: 0, s: 0, run: false, jump: false, crouch: false }
   const euler = new THREE.Euler(0, 0, 0, 'YXZ'), tilt = new THREE.Quaternion(), pitchTilt = new THREE.Quaternion()
@@ -146,11 +157,13 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
   }
   el.addEventListener('pointerdown', onDown); addEventListener('pointerup', onUp); addEventListener('pointermove', onMove); addEventListener('blur', onBlur)
   function tell(force = false) {
-    near = sitting ? null : nearestCabinInteractable(me.x, me.z, me.y, { exit: !!onExit })
-    const key = sitting ? (anim.kind ?? sitting) : near
+    near = sitting ? null : puzzles?.near(me, escape.promptAt) ?? nearestCabinInteractable(me.x, me.z, me.y, { exit: !!onExit && (!escape || escape.M.done) })
+    if (gone && near === 'boat') near = null
+    const say = !near ? null : near === 'boat' && escape ? escape.promptAt(escape.M, 'bat') : CABIN_PROMPTS[near] ?? escape.promptAt(escape.M, near)
+    const key = sitting ? (anim.kind ?? sitting) : near && near + say
     if (!force && key === told) return
     told = key
-    onState?.({ sitting, prompt: sitting ? null : near ? CABIN_PROMPTS[near] : null, promptId: sitting ? (anim.kind ? null : 'stand') : near, exit: '← Kör hem' })
+    onState?.({ sitting, prompt: say, promptId: sitting ? (anim.kind ? null : 'stand') : near, exit: '← Kör hem' })
   }
   function standUp(now = reduce) {
     if (!sitting) return false
@@ -203,9 +216,17 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
     tell(true)
   }
   function interact() {
-    if (exiting) return false
+    if (exiting || leaving !== null) return false
     if (sitting) return standUp()
     if (!near) return false
+    if (escape && (near === 'boat' || !CABIN_PROMPTS[near])) {
+      const r = escape.use(near === 'boat' ? 'bat' : near)
+      if (!r) return false
+      if (r.moved) puzzles.changed(r)
+      if (r.leave) { leaving = 0; puzzles.untie() }
+      if (r.sit || r.leave) beginBoat(); else tell(true)
+      return true
+    }
     if (near === 'exit') { exiting = true; onExit(); return true }
     if (near === 'hammock') { beginHammock(); return true }
     if (near === 'boat') { beginBoat(); return true }
@@ -291,8 +312,16 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
     }
 
     yardHammock.swing.rotation.x = hmPose.angle
-    mooredBoat.root.position.y = WATER + boatPose.heave
-    mooredBoat.root.rotation.set(boatPose.pitch, CABIN_BOAT.ry, boatPose.roll, 'YXZ')
+    if (leaving !== null && !anim.kind) {
+      if (!leaving) { onSound?.('outboard'); escape.away(PUT_OUT) }
+      leaving += dt
+      const was = off.turn, { x, z, turn } = putOut(leaving, off), dx = camera.position.x - CABIN_BOAT.x, dz = camera.position.z - CABIN_BOAT.z, c = Math.cos(turn), q = Math.sin(turn)
+      camera.position.x = CABIN_BOAT.x + x + dx * c + dz * q; camera.position.z = CABIN_BOAT.z + z - dx * q + dz * c
+      me.yaw += turn - was
+    }
+    mooredBoat.root.position.set(CABIN_BOAT.x + off.x, WATER + boatPose.heave, CABIN_BOAT.z + off.z)
+    mooredBoat.root.rotation.set(boatPose.pitch, CABIN_BOAT.ry + off.turn, boatPose.roll, 'YXZ')
+    puzzles?.update(dt, liveClock, me)
 
     const headRoll = anim.kind ? anim.now.roll : 0
     camera.quaternion.setFromEuler(euler.set(me.pitch, me.yaw, headRoll, 'YXZ'))
@@ -362,6 +391,8 @@ thick.value = 1 / ((2600 - cloud * 1100) * (1 - mist) ** 2 + 24 * mist)
   tell(true)
   return {
     scene, fov: CABIN_FOV, update, hear, interact, dispose,
+    // (a dialog of the puzzles has changed the mission: main.js)
+    changed() { puzzles?.changed(); tell(true) },
     get sitting() { return sitting },
     things: B.things,
     standUp: () => standUp(),

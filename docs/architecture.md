@@ -22,8 +22,8 @@ Read the page your task touches, not all of them:
 | `src/story/` | the game's page (`index.html`): `start.js`, `main.js`, the pause menu, the missions. **The game starts here** |
 | `src/tycoon/` | the map's page (`map.html`): `main.js` (panel, saves), `game.js` (the rules), the newspaper, the endings |
 | `src/world/` | the 3D map; `data.js` and `data-lovisa.js` hold hand-placed coordinates |
-| `src/world/home/`, `oil/` (the refinery), `bath/`, `cabin/`, `datacenter/` | each first-person place: its plan, light, walking and scene. What the map shows of them stays in `src/world/` (`playerhome.js`, `refinery.js`, `oilentry.js`, `bathentry.js`) |
-| `src/assets/` | the models, by family; a place's own under `home/`, `oil/`, `bath/`, `cabin/`, `datacenter/` |
+| `src/world/home/`, `oil/` (the refinery), `bath/`, `cabin/`, `datacenter/`, `boardgame/` | each first-person place: its plan, light, walking and scene (`boardgame/`: the board game's board, rules and scene). What the map shows of them stays in `src/world/` (`playerhome.js`, `refinery.js`, `oilentry.js`, `bathentry.js`) |
+| `src/assets/` | the models, by family; a place's own under `home/`, `oil/`, `bath/`, `cabin/`, `datacenter/`, `boardgame/` |
 | `src/audio/` | sound effects, the radio, the cars' engines |
 | `src/devtools/` | debug mode, the junction editor, the map check |
 | `src/editor/` | the asset editor (`editor.html`) |
@@ -42,7 +42,7 @@ Utvecklarverktyg in the pause menu in developer mode (`src/story/devtools.js`). 
 
 | Address | What |
 |---|---|
-| `/?dev&place=home` | straight to a place, without the film: `home`, `raffinaderi` (`&dag`: by day), `simmaren`, `emsalo`, `datacenter` or `ute` (out on the map) |
+| `/?dev&place=home` | straight to a place, without the film: `home`, `raffinaderi` (`&dag`: by day), `simmaren`, `emsalo`, `datacenter`, `karnan` (the board game) or `ute` (out on the map) |
 | `/?dev&karta`, `/?dev&korsningar` | the map check and the junction editor (`=K12` opens that junction); they lead to `map.html` |
 | `map.html?dev&stad=0` | the map as `public/map/main/` has it, without the new Borgå laid over it (`src/world/citydraft.js`) |
 | `/editor.html` | the asset editor |

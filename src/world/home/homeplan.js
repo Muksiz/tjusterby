@@ -56,6 +56,7 @@ export const HOME_INTERACTABLES = [
   { id: 'bed', x: HOME_LAYOUT.bed.x - .4, z: HOME_LAYOUT.bed.z + .1, r: 1.95, aim: true, label: 'Sov' },
   { id: 'bag', x: HOME_LAYOUT.bag.x, z: HOME_LAYOUT.bag.z, r: 1.5, label: 'Ta väskan' },
   { id: 'book', x: HOME_LAYOUT.book.x, z: HOME_LAYOUT.book.z, r: 1.5, aim: true, label: 'Öppna' },
+  { id: 'board', x: HOME_LAYOUT.board.x, z: HOME_LAYOUT.board.z, r: 1.35, aim: true, label: 'Spela' },
   { id: 'computer', x: HOME_LAYOUT.desk.x, z: HOME_LAYOUT.desk.z, r: 1.7, aim: true, label: 'Sätt dig' },
   { id: 'wardrobe', x: HOME_LAYOUT.wardrobe.x - .3, z: HOME_LAYOUT.wardrobe.z, r: 1.7, aim: true, label: OPEN_SHUT },
   // (the player's vehicles: one longer than the first is got into from all along it)

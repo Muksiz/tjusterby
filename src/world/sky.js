@@ -2,6 +2,7 @@
 // stars that go with them. sunAt and moonAt have no three.js, for the tests.
 import { atmosphere, MOON_RADIUS } from './atmosphere.js'
 import { fireballLight } from './nightevents.js'
+import { setMirror } from './skymirror.js'
 import * as THREE from 'three/webgpu'
 import { instancedBufferAttribute, texture, varying, materialOpacity, uniform, renderGroup, float, vec3, positionGeometry, smoothstep } from 'three/tsl'
 import { clamp, smooth, lerp, rng } from './geo.js'
@@ -171,6 +172,7 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
       dome.mesh.visible = !!eye
       if (eye) dome.apply(s, at, eye, far, weather, winter, autumn, clock, dn, red)
       if (scene.fog) scene.fog.color.copy(bg)
+      setMirror({ ...dome.look(), sun: s.dir, up: Math.max(0, s.sinE), day: (1 - night) * (1 - deep), cloud, rain: weather.rain, land: hemi.groundColor, moon: night * (1 - cloud) })
       // The moon comes up as the sky darkens.
       const moonUp = smooth(.25, .85, night)
       moonShown.value = moonUp * (1 - cloud)

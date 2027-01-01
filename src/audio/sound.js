@@ -235,6 +235,19 @@ const FX = {
   grass() { const t = now(); noise({ f: rand(2600, 3800), q: .8, a: .02, d: .1, vol: .028, t }); noise({ type: 'lowpass', f: 320, d: .07, vol: .05, t }) },
   // ----- the story (story/main.js): the computer's mail and keys, a text message, a hall getting up -----
   mail() { const t = now(); tone(784, { type: 'triangle', d: .22, vol: .1, t }); tone(1175, { type: 'triangle', d: .5, vol: .1, t: t + .13 }) },
+  // a white key of the cabin's piano (n: 0..7, C to C; .5 between two: the black one there)
+  piano(n = 0) {
+    const t = now(), at = [0, 2, 4, 5, 7, 9, 11, 12], semi = n % 1 ? at[Math.floor(n)] + 1 : at[n], f = 261.63 * 2 ** (semi / 12)
+    for (const [k, v, d] of [[1, .2, 1.5], [2, .07, 1], [3, .035, .6], [4.02, .015, .35]]) tone(f * k, { type: k === 1 ? 'triangle' : 'sine', d, vol: v, t, detune: k === 1 ? 4 : 0 })
+    noise({ f: 1800, q: 1.2, d: .02, vol: .05, t })
+  },
+  // the boat's outboard motor is pulled going, and runs as it puts out
+  outboard() {
+    const t = now()
+    for (const k of [0, .55]) noise({ f: 900, to: 2600, q: .9, a: .04, d: .22, vol: .11, t: t + k })
+    const l = lowpass(700); tone(46, { type: 'sawtooth', t: t + .8, a: .15, d: 4.2, to: 92, glide: 2.6, vol: .3, out: l }); tone(69, { type: 'square', t: t + .8, a: .2, d: 4.2, to: 138, glide: 2.6, vol: .09, out: l })
+    noise({ type: 'lowpass', f: 500, to: 900, a: .6, d: 3.8, vol: .16, t: t + .8 })
+  },
   key() { noise({ f: rand(2300, 3100), q: 2, d: .025, vol: .06 }) },
   page() { const t = now(); noise({ f: 3200, q: .7, d: .09, vol: .09, t }); noise({ f: 4600, q: .8, d: .12, vol: .07, t: t + .08 }) },
   sms() { const t = now(); for (const k of [0, .16]) tone(1480, { type: 'square', d: .07, vol: .025, t: t + k }) },
@@ -242,6 +255,9 @@ const FX = {
   // ----- shared mechanical / UI accents (datacenter, tycoon, simhall) -----
   bell() { const t = now(); for (let i = 0; i < 7; i++) { tone(2210, { t: t + i * .055, d: .5, vol: .02 }); tone(3680, { t: t + i * .055, d: .3, vol: .012 }) } },
   bump(k = 1) { const t = now(); noise({ type: 'lowpass', f: 380, d: .16, vol: .14 + .3 * k, t }); tone(70, { to: 40, d: .2, vol: .1 + .2 * k, t }); if (k > .3) noise({ f: 1700, q: .8, d: .12, vol: .16 * k, t }) },
+  // a die on a board, and a piece set down on it
+  dice() { const t = now();[0, .17, .31, .42, .5, .56].forEach((at, i) => { noise({ f: rand(1500, 2300), q: 2.2, d: .03, vol: .2 - i * .025, t: t + .15 + at }); tone(rand(330, 420), { to: 190, d: .04, vol: .08 - i * .01, t: t + .15 + at }) }) },
+  tap() { const t = now(); noise({ f: rand(1100, 1500), q: 1.8, d: .025, vol: .11, t }); tone(rand(240, 280), { to: 150, d: .045, vol: .07, t }) },
   tick() { noise({ f: 3900, q: 5, d: .012, vol: .03 }) },
   win() { const t = now();[523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, { type: 'triangle', t: t + i * .14, d: i === 5 ? 1.2 : .25, vol: .12 })) },
 }

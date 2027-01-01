@@ -10,7 +10,7 @@ import { gridAt, pack, unpack } from '../src/story/pack.js'
 import { REGIONS, RECT, explored, regionAt } from '../src/story/regions.js'
 import { createMapCam, MAX } from '../src/story/mapcam.js'
 import { journalOf } from '../src/story/journal.js'
-import { SAVE, eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, byDay, hourOf, inbox, lootOf, mailOf, missionsOf, newGamePlus, newTycoon, nightAt, openOf, readMail, restoreStory, skipNaste, tickStory, tycoonOn, unread, wake } from '../src/story/state.js'
+import { SAVE, eraseAll, MAILS, MISSIONS, TIP_AT, freshStory, byDay, hourOf, inbox, lootOf, mailOf, missionsOf, newGamePlus, newTycoon, nightAt, openOf, payCabin, readMail, restoreStory, skipNaste, tickStory, tycoonOn, unread, wake } from '../src/story/state.js'
 import { LINES, STEPS, createNaste, freshNaste, nasteGoal } from '../src/story/naste.js'
 import { FADE, HOLE as MAP_HOLE, OIL_PARKED, SMOKERS, START, START_T, HOLE_PARKED, createOuting, inHole, waitsByHole } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
@@ -560,4 +560,12 @@ test("developer mode's way past the first mission leaves the story as it is the 
   expect(tycoonOn(S)).toBe(true); expect(hourOf(S)).toBe(null); expect(S.clock).toBeTruthy(); expect(byDay(S)).toBe(true)
   // (nothing of it is lost in a save, and the cult writes as soon as one is up)
   expect(restoreStory(JSON.parse(JSON.stringify(S))).missions).toEqual(S.missions); tickStory(S, 1); expect(S.mails.gava).toEqual({ read: false })
+})
+
+test('the cabin is lent by mail once Tycoon has been gone out to, pays once one is out, and its boat is kept where it lies', () => {
+  const S = freshStory(); S.missions.naste.slept = true; tickStory(S, TIP_AT * 4); expect(S.mails.stugan).toBeUndefined()
+  S.started = true; expect(tickStory(S, .1, true).map(m => m.id)).not.toContain('stugan'); expect(tickStory(S, .1).map(m => m.id)).toContain('stugan'); expect(missionsOf(S).map(m => m.id)).toContain('emsalo')
+  expect(payCabin(S, null)).toBeGreaterThan(0); expect(S.prizes).toBeGreaterThan(0)
+  const back = () => restoreStory(JSON.parse(JSON.stringify(S))).boat
+  expect(back()).toBeNull(); S.boat = { x: 1000, z: 1700, h: 2 }; expect(back()).toEqual(S.boat); S.boat = { x: 'x' }; expect(back()).toBeNull()
 })

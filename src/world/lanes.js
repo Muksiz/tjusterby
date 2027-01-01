@@ -58,7 +58,7 @@ export function laneIndex(lanes, far = 99) {
 export const SQUARE = 512 // the meshes' squares, units
 const STEP = 1.2 // between a ribbon's cross-sections
 const TUCK = .5
-const TILE = 12 // the texture's length along a lane
+export const TILE = 12 // the texture's length along a lane
 export const LIFT = .09
 
 // which square each lane's pieces lie in: Map "i,j" -> [{ kind, pts }] (a lane cut where it leaves a square, the two
@@ -106,7 +106,7 @@ function sections(pts) {
 // the last FLARE, so its mouth has no square corners)
 export const FLARE = 3.5, FLARE_W = 1, TIP_FADE = 1.4
 export function ribbons(list, height, on = null) {
-  const pos = [], uv = [], idx = [], lifts = [], runs = [], tip = []
+  const pos = [], uv = [], idx = [], lifts = [], runs = [], tip = [], wide = []
   for (const { kind, pts, ends = [false, false] } of list) {
     const { w, tex } = KINDS[kind], S = sections(pts)
     if (S.length < 2) continue
@@ -120,6 +120,7 @@ export function ribbons(list, height, on = null) {
       pos.push(x, height(x, z) + lift, z)
       uv.push((tex + .5 + o * .97) / STRIPS, c.s / TILE)
       lifts.push(lift)
+      wide.push(ww)
       tip.push(tex === 2 ? 1 : Math.min(1, ends[0] ? c.s / TIP_FADE : 1, ends[1] ? (len - c.s) / TIP_FADE : 1))
     } })
     runs.push({ base, n, s: S.map(c => c.s) })
@@ -128,7 +129,7 @@ export function ribbons(list, height, on = null) {
       idx.push(a, a + 1, b, a + 1, b + 1, b)
     }
   }
-  return { pos: new Float32Array(pos), uv: new Float32Array(uv), idx: new Uint32Array(idx), lift: new Float32Array(lifts), tip: new Float32Array(tip), runs }
+  return { pos: new Float32Array(pos), uv: new Float32Array(uv), idx: new Uint32Array(idx), lift: new Float32Array(lifts), tip: new Float32Array(tip), wide: new Float32Array(wide), runs }
 }
 // how much wider each side a lane is at each of its cross-sections, for the roads it runs onto
 function flares(S, on) {

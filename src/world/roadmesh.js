@@ -23,6 +23,7 @@ import { nodeShape, segShape, nodeTriangles, fillY } from './roadgeom.js'
 import { ringMouths, FLARE_REACH } from './ringflare.js'
 import { createRoadFloor } from './roadfloor.js'
 import { islandMesh } from './islandmesh.js'
+import { cobbled } from './cobblemat.js'
 import { designOf, KERB } from './roundabouts.js'
 import { islandGeometry } from '../assets/buildings/roundabouts.js'
 import { wayAt } from './islands.js'
@@ -242,21 +243,11 @@ export function gravelMaterial() {
   m.colorNode = materialColor.rgb
   return fading(m)
 }
-// a cobbled street (kullersten): rows of grey granite setts, each a little different, in dark joints, and a band of
-// long kerb stones down each edge (plain: none, for a junction). Each row is offset half a sett from the one before
-function cobbleTexture(plain = false) {
+// the kerb stones down each edge of a cobbled street (kullersten); cobblemat.js lays the setts between them
+function kerbTexture() {
   const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
-  const g = cv.getContext('2d'), r = rng(51), SW = 9, SH = 7
-  g.fillStyle = '#4a4744'; g.fillRect(0, 0, W, H)
-  for (let row = 0, y = 0; y < H; row++, y += SH) {
-    for (let x = row % 2 ? -SW / 2 : 0; x < W; x += SW) {
-      const v = Math.round(r.range(-14, 14)), warm = r() < .25 ? 8 : 0
-      g.fillStyle = `rgb(${128 + v + warm},${124 + v},${118 + v - warm})`
-      g.fillRect(x + 1, y + 1, SW - 2, SH - 2)
-      g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 1.5, y + 1.2, SW - 3, 1.2)
-    }
-  }
-  if (!plain) for (const x0 of [0, W - 7]) for (let y = 0; y < H; y += 20) {
+  const g = cv.getContext('2d'), r = rng(51)
+  for (const x0 of [0, W - 7]) for (let y = 0; y < H; y += 20) {
     const v = Math.round(r.range(-10, 10))
     g.fillStyle = '#3e3b38'; g.fillRect(x0, y, 7, 20)
     g.fillStyle = `rgb(${150 + v},${147 + v},${140 + v})`; g.fillRect(x0 + 1, y + 1, 5, 18)
@@ -288,8 +279,9 @@ export function mats() {
     // (the roads' carriageway, roadsurface.js; a street's own is still its picture's)
     carriage: paved(worn(.9, -4)), 
     surface: { gata: asphalt('gata') },
-    cobble: paved(standardMat({ map: cobbleTexture(), roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
-    cobbleNode: paved(standardMat({ map: cobbleTexture(true), roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
+    // (a cobbled road: the setts of cobbles.js between its picture's rows of kerb stones)
+    cobble: paved(cobbled(standardMat({ map: kerbTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), vec2(uv().x.mul(TYPES.sten.w), uv().y.mul(24)), step(.5 - 7 / 128, uv().x.sub(.5).abs()))),
+    cobbleNode: paved(cobbled(standardMat({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), positionWorld.xz)),
     gravel: gravelMaterial(),
     // a junction's own asphalt, the road through it's (plain: no lines), under the roads that meet there
     node: Object.fromEntries(['road', 'gata', 'e18'].map(k => [k, paved(standardMat({ map: roadTexture(k), roughness: .88, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))])),

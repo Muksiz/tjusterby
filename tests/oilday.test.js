@@ -4,7 +4,7 @@ import { json, make, near, run } from './resumeworlds.js'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { FLARE_AT, indoorsAt } from '../src/world/oil/oilplan.js'
 
-// (the trucks on their rounds the same each time: none by the parked one that is taken)
+// (the trucks on their rounds the same each time)
 let a, was = Math.random
 beforeAll(async () => { let s = 7; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; a = await make('../src/world/oil/oilworld.js', 'buildOilWorld', { day: true }) }, 180e3)
 afterAll(() => { Math.random = was; a.dispose() })
@@ -30,7 +30,11 @@ test('a van has its shadow under it, where it is driven too', () => {
 })
 test('a parked truck that is taken gets its shadow with it, tractor and trailer', () => {
   const shade = every(o => o.name === 'vehicle shades')[0], q = a.rides.list.find(q => q.kind === 'truck'), big = shade.geometry.attributes.iBig
-  const long = () => { let n = 0; for (let i = 0; i < big.count; i++) if (big.getX(i) > 5.3 && Math.hypot(spots(shade)[i][0] - q.x, spots(shade)[i][2] - q.z) < 12) n++; return n }
+  // (on its own line, from its nose to its trailer's tail: a truck on its round may pass beside it)
+  const long = () => spots(shade).filter(([x, , z], i) => {
+    const dx = x - q.x, dz = z - q.z, c = Math.cos(q.h), s = Math.sin(q.h), along = dx * c - dz * s
+    return big.getX(i) > 5.3 && Math.abs(dx * s + dz * c) < 1.5 && along > -12 && along < 6
+  }).length
   // (in its place it is in the picture of what stands: day.js drawShadows)
   a.look(q.x + 4, q.z + 4, 0, 0); run(a); expect(long()).toBe(0)
   a.ride('truck', 0); run(a); expect(long()).toBe(2)

@@ -1,4 +1,4 @@
-// The cabin on Emsalö (docs/story-mode.md, "Det som blir kvar"): its plan, which everything else reads. 1 unit = 1 metre,
+// The cabin on Emsalö (docs/story-mode.md, "Den som var här före dig"): its plan, which everything else reads. 1 unit = 1 metre,
 // y 0 is the house's floor, north (the sea) is -z, the yard and the road are south (+z). The rooms, the openings in their
 // walls, the lamps and the fires, the ground outside, the floors and ceilings. What a walker meets and climbs: cabinwalk.js.
 // No DOM, no three.js (tests/cabin.test.js). The models are in src/assets/cabin/, the scene is cabinworld.js.

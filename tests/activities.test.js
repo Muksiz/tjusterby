@@ -39,8 +39,8 @@ describe('the refinery', () => {
   })
 })
 
-test('the data center tells only of the mazes one has been in, the cabin of nothing', () => {
-  const S = freshStory(); expect(activitiesOf('datacenter', S)).toEqual([]); expect(activitiesOf('emsalo', S)).toEqual([]); expect(activitiesOf('home', S)).toEqual([])
+test('the data center tells only of the mazes one has been in', () => {
+  const S = freshStory(); expect(activitiesOf('datacenter', S)).toEqual([]); expect(activitiesOf('home', S)).toEqual([])
   S.maps.seen.datacenter = ['skog', 'papper', 'hall']; expect(ids('datacenter', S)).toEqual(['hall', 'papper']); whole(activitiesOf('datacenter', S))
 })
 
@@ -66,4 +66,12 @@ describe('the marks', () => {
     for (const [i, a] of out.entries()) { expect(far(a, still)).toBeGreaterThan(19); for (const b of out.slice(i + 1)) expect(far(a, b)).toBeGreaterThan(19) }
     expect(out[4]).toEqual([200, 0]); expect(still).toEqual([50, 50])
   })
+})
+
+test('the cabin tells of its mission, and of the clues only as they are come across, where they were', () => {
+  const S = freshStory(), M = S.missions.emsalo, all = () => { const list = activitiesOf('emsalo', S); whole(list); return list }
+  expect(all().map(a => a.kind)).toEqual(['main'])
+  M.bok = M.burkar = true; expect(all().filter(a => a.kind === 'clue').map(a => a.id)).toEqual(['bok', 'burkar'])
+  for (const a of all().slice(1)) expect([a.at.x, a.at.z].every(Number.isFinite)).toBe(true)
+  M.panel = true; expect(all().find(a => a.id === 'bok').done).toBe(true)
 })

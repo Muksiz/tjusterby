@@ -43,6 +43,7 @@ import { eur, nf0, nf1 } from './euro.js'
 import { darkness } from '../story/regions.js'
 import { storyTimers } from '../story/timers.js'
 import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio, preloadCrashAudio } from '../audio/sound.js'
+import { BOAT } from '../world/boatride.js'
 import { createEngineSound } from '../audio/enginesound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from '../audio/radio.js'
 import { createLoadState, isMapLoading } from './loader.js'
@@ -710,13 +711,15 @@ function walkUI(st) {
   steering = st?.mode ?? null
   // (Näste's van and bicycle have the buttons they have at the refinery; S1000RR has Wheelie instead of clutch: touch.js)
   if (steering === 'drive') steering = { van: 'van', truck: 'van', bike: 'ride', s1000rr: 'moto' }[st.carKind] ?? steering
+  if (steering === 'boat') steering = 'bat'
   touchUI()
-  const drive = st?.mode === 'drive'
+  const boat = st?.mode === 'boat', drive = st?.mode === 'drive' || boat
   // (on foot only beside a car of one's own; a crash shows no words at all)
-  $('#fpbar').hidden = crashed || !drive && !st?.near
+  // (out of the boat only by the shore)
+  $('#fpbar').hidden = crashed || (boat || !drive) && !st?.near
   if (!st || crashed) return
   $('#fpcar').setAttribute('aria-pressed', String(drive))
-  const kind = drive ? st.carKind : st.near, bike = kind === 'bike', moto = kind === 's1000rr'
+  const kind = boat ? 'bat' : drive ? st.carKind : st.near, bike = kind === 'bike', moto = kind === 's1000rr'
   $('#fpcart').textContent = drive ? (bike || moto) ? 'Kliv av' : 'Kliv ur' : bike ? 'Cykla' : 'Kör'
   // (both E and F get in; only F gets out)
   $('#fpcare').hidden = drive
@@ -779,7 +782,7 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(r))
 const engine = createEngineSound(engineAudio)
 // Näste's own out on the map sound as they do at the refinery: the diesel (loaded with the van or the truck), the horn, the
 // bell, the air brake and the freewheel (ridesound.js, loaded with any of them)
-let diesel = null, rides = null
+let diesel = null, rides = null, boatSound = null
 const motor = { rpm: 0, load: 0, speed: 0, slack: 0, outside: false, pitch: 1 }
 function rideSound(car, cockpit, distance) {
   const mine = car && !distance ? car : null, truck = mine?.kind === 'truck', van = truck || mine?.kind === 'van'
@@ -820,6 +823,10 @@ async function boot() {
         const ride = car && drivetrain(car.kind).plain
         rideSound(ride ? car : null, cockpit, distance)
         engine.update(ride ? null : car, cockpit || (cabinAudio && !distance), distance)
+      },
+      onBoat: boat => {
+        if (boat && !boatSound) boatSound = import('../audio/boatsound.js').then(m => { boatSound = m.createBoatSound(engineAudio) })
+        boatSound?.update?.(boat, BOAT.top)
       },
       onImpact: imp => sfx(imp.fatal ? 'carCrash' : 'carBump', imp.severity),
       onSplash: k => sfx('carSplash', k),
