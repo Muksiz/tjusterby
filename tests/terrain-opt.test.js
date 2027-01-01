@@ -115,6 +115,15 @@ describe('zero-allocation roadBeds hot paths (heightAt & distAt)', () => {
   })
 })
 
+test('between two level beds at different heights the ground runs smooth, each level by itself', () => {
+  const bed = (x0, x1, y) => ({ line: [P(x0, 0, y + ROAD_UP, 6), P(x1, 0, y + ROAD_UP, 6)], w: 6, disc: true })
+  for (const nat of [2, 3.5, 5]) {
+    const beds = roadBeds([bed(0, 20, 2), bed(36, 50, 4.5)]), h = x => beds.heightAt(nat, x, 0)
+    expect(h(10)).toBeCloseTo(2, 6); expect(h(40)).toBeCloseTo(4.5, 6)
+    for (let x = -30; x < 80; x += .1) expect(Math.abs(h(x + .1) - h(x))).toBeLessThan(.12)
+  }
+})
+
 describe('terrain LOD (High vs Low and TERRAIN_SUPER)', () => {
   test('High returns 0.5 close up and transitions 0.5 -> 1 -> 2 -> 4 -> 8', () => {
     const cam = { x: 64, y: 50, z: 64 }
@@ -140,6 +149,17 @@ describe('terrain LOD (High vs Low and TERRAIN_SUPER)', () => {
     expect(chunkLod(2, 0, { x: 64, y: 50, z: 64 }, true)).toBe(4)
     expect(chunkLod(5, 0, { x: 64, y: 50, z: 64 }, true)).toBe(8)
   })
+})
+
+test('a chunk\'s hanging edges face out, where a gap to its neighbour is seen from', () => {
+  const g = chunkGeometry(0, 0, 8, () => 3, { x0: 0, z0: 0, x1: 512, z1: 512 }, { x0: 0, z0: 0, w: 512, h: 512 }), p = g.attributes.position, I = g.index
+  const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()); let seen = 0
+  for (let k = 0; k < I.count; k += 3) {
+    [a, b, c].forEach((v, i) => v.fromBufferAttribute(p, I.getX(k + i)))
+    const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize(); if (Math.abs(n.y) > .5) continue
+    seen++; expect(n.dot(a.clone().add(b).add(c).divideScalar(3).sub(new THREE.Vector3(CHUNK / 2, 3, CHUNK / 2)))).toBeGreaterThan(0)
+  }
+  expect(seen).toBeGreaterThan(50)
 })
 
 describe('pre-allocated TypedArrays in regionGeometry / chunkGeometry', () => {

@@ -12,6 +12,7 @@ import { kmh, VEHICLE_MAX } from './speeds.js'
 import { roundCorners } from './corners.js'
 import { WIRE, WIRE_ARM, RAIL_K as K, TRACK } from './rail.js'
 import { PITCH } from '../assets/vehicles/train.js'
+import { FOOTBRIDGE, STATIONS } from './railway.js'
 import { laneBy, nearIsle } from './islands.js'
 
 function ballastTexture() {
@@ -486,7 +487,11 @@ export function* railSteps(L, scene) {
     part(box(.18, A - WIRE + .1, .18), 0x5a5f62, { y: WIRE - .05, z: -2.4 }), part(box(.18, A - WIRE + .1, .18), 0x5a5f62, { y: WIRE - .05, z: 2.4 }),
   ]).scale(K, K, K)
   const masts = [], mastIdx = []
-  for (let k = 6; k < S.length; k += 17) {
+  // (nor one in a station's footbridge: a little further on)
+  const over = L.tunnel ? Object.values(STATIONS).map(q => S.reduce((b, p) => Math.hypot(p.x - q.at[0], p.z - q.at[1]) < Math.hypot(b.x - q.at[0], b.z - q.at[1]) ? p : b).s + q.side * FOOTBRIDGE) : []
+  for (let at = 6; at < S.length; at += 17) {
+    let k = at
+    while (k < S.length - 1 && over.some(s => Math.abs(S[k].s - s) < 2.5)) k++
     const p = S[k]
     // no mast on a road, under a bridge or in the way of one: the wires run on under the bridge on their own
     if ([-6.4, -3.2, 0, 3.2, 6.4].some(o => L.roadD(p.x + p.rx * o * K, p.z + p.rz * o * K) < 6)) continue
@@ -532,7 +537,9 @@ export function* railSteps(L, scene) {
     for (const side of [-1, 1]) {
       const pos = [], idx = []
       R.forEach((p, i) => {
-        const top = Math.max(...[CW, CW + .4, CW + .9].map(o => groundAt(p, side * o))) + .2, bot = p.y - .9
+        // (the highest of it half way to the next points too: the ground is drawn straight between its own, a little over the slope's foot)
+        const by = [p, ...[R[i - 1], R[i + 1]].filter(Boolean).map(q => ({ x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, rx: p.rx, rz: p.rz }))]
+        const top = Math.max(...by.flatMap(q => [CW, CW + .4, CW + .9].map(o => groundAt(q, side * o)))) + .3, bot = p.y - .9
         for (const [o, y] of [[CW, bot], [CW, top], [CW + .5, top], [CW + .5, bot]]) pos.push(p.x + p.rx * side * o, y, p.z + p.rz * side * o)
         if (i) for (let k = 0; k < 3; k++) { const q = (i - 1) * 4 + k, r = i * 4 + k; idx.push(q, r, q + 1, q + 1, r, r + 1) }
       })
@@ -563,8 +570,10 @@ export function* railSteps(L, scene) {
     const rects = []
     for (const [a, b] of runsK) {
       // on to the mouth's middle (runsK: one sample further each way): the headwall closes the end
+      // (and at the end out in the open a little short of the walls', or the floor showed past them)
+      const open = k => (k === a || k === b - 1) && !(tun[k] && L.inTunnel(tun[k].s)), between = (p, q) => ({ x: p.x + (q.x - p.x) * .6, z: p.z + (q.z - p.z) * .6 })
       for (let i = a; i < b - 1; i += 11) {
-        const j = Math.min(b - 1, i + 12), A = S[i], B = S[j], l = Math.hypot(B.x - A.x, B.z - A.z)
+        const j = Math.min(b - 1, i + 12), A = open(i) ? between(S[i], S[i + 1]) : S[i], B = open(j) ? between(S[j], S[j - 1]) : S[j], l = Math.hypot(B.x - A.x, B.z - A.z)
         rects.push(new THREE.Vector4((A.x + B.x) / 2, (A.z + B.z) / 2, (B.x - A.x) / l, (B.z - A.z) / l), new THREE.Vector4(l / 2, CW + .05, 0, 0))
       }
     }

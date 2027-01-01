@@ -35,7 +35,7 @@ import { crane } from '../assets/machines/crane.js'
 import { stenkrossTo } from '../assets/machines/stenkross.js'
 import { dam, dieselPump, fenceParts, garage, gupiStudio, pipeStack, siteOffice, toolStore } from '../assets/buildings/works.js'
 import { RAIL_K as K } from './rail.js'
-import { STATIONS, STATION_LOT, stationGate } from './railway.js'
+import { FOOTBRIDGE, STATIONS, STATION_LOT } from './railway.js'
 import { stationHouse } from '../assets/buildings/railstation.js'
 import { heapGeo } from '../assets/nature/heap.js'
 import { digPose, excavatorStatic, excavatorLoader } from '../assets/vehicles/excavator.js'
@@ -85,8 +85,8 @@ export function station(L, rail, site, name, wall, opts = {}) {
     // canopies
     ...[-1, 1].flatMap(sd => [slab(30, .4, 3.6, 0x7a2f2a, { y: 4.6, z: sd * 5.9 }), ...[-12, -4, 4, 12].map(x => slab(.22, 3.6, .3, 0x5d6468, { x, y: 1.1, z: sd * 6.2 }))]),
     // footbridge
-    slab(2.2, .6, 22, 0x9aa0a3, { x: 22, y: 8.4 }), slab(2.4, 1.2, .2, 0x9aa0a3, { x: 22, y: 9, z: 11 }),
-    slab(2.2, 9, 3, 0xbdb8ac, { x: 22, z: 9.8 }), slab(2.2, 9, 3, 0xbdb8ac, { x: 22, z: -9.8 }),
+    slab(2.2, .6, 22, 0x9aa0a3, { x: FOOTBRIDGE, y: 8.4 }), slab(2.4, 1.2, .2, 0x9aa0a3, { x: FOOTBRIDGE, y: 9, z: 11 }),
+    slab(2.2, 9, 3, 0xbdb8ac, { x: FOOTBRIDGE, z: 9.8 }), slab(2.2, 9, 3, 0xbdb8ac, { x: FOOTBRIDGE, z: -9.8 }),
   ]
   // The straight platforms overhang the sloping rail bank. Carry each end,
   // both stair towers and the station house down to the local terrain.
@@ -101,7 +101,7 @@ export function station(L, rail, site, name, wall, opts = {}) {
   }
   for (const side of [-1, 1]) {
     for (let x = -26; x <= 26; x += 4) base(x, side * 5.7 * K, 4, 2.8 * K)
-    base(22, side * 9.8 * K, 2.15, 2.95 * K)
+    base(FOOTBRIDGE, side * 9.8 * K, 2.15, 2.95 * K)
   }
   base(0, HOUSE_Z, 16.4 * HOUSE_K, 8.4 * HOUSE_K)
   g.add(mesh(merge(parts)))
@@ -114,9 +114,8 @@ export function station(L, rail, site, name, wall, opts = {}) {
   g.add(s1, s2, s3)
   if (lot != null) {
     const { slab: [x0, x1, z0, z1], rows, x, w } = STATION_LOT, M = [], P = [], Y = L.height(p.x + c * lot + sn * 17, p.z - sn * lot + c * 17) - g.position.y, zm = (rows[0][1] + rows[1][0]) / 2
-    // (its way in where its road comes, railway.js stationGate)
-    const out = Math.sign(lot), way = stationGate(opts), front = way.out[1] ? [way.at[0], STATION_LOT.gate] : null
-    const cars = carPark(M, P, { slab: [x0 + lot, x1 + lot, z0, z1], rows, x: x.map(v => v + lot), w, gate: [zm, STATION_LOT.gate - .4], gateAt: front ? 0 : out, front, way: (x, k) => !!front && k === 1 && Math.abs(x - front[0]) < front[1] + .6, seed: Math.round(p.x) })
+    // (its way in at the end away from the house, where its road comes: railway.js stationGate)
+    const out = Math.sign(lot), cars = carPark(M, P, { slab: [x0 + lot, x1 + lot, z0, z1], rows, x: x.map(v => v + lot), w, gate: [zm, STATION_LOT.gate - .4], gateAt: out, seed: Math.round(p.x) })
     // the path from the house's steps to its near end
     const walk = (a, b, d, e) => M.push(part(box(Math.abs(b - a), 1.2, e - d), 0xb7b2a6, { x: (a + b) / 2, y: .16 - 1.2, z: (d + e) / 2 }))
     walk(-1.3, 1.3, 14, zm + 1.2); walk(1.3 * out, lot + (out > 0 ? x0 : x1), zm - 1.2, zm + 1.2)
@@ -370,8 +369,8 @@ function schakt(L) {
 
 // A car park of rows of bays (Kreppelby's and the stations'): its asphalt and lines into M (a mesh whose top is walked and driven on, lotfloor.js: only
 // its grey takes the asphalt's picture), its kerb and lamps into P; returns the cars on it. slab: [x0, x1, z0, z1]; rows: each [z0, z1]; x: where
-// the bays run from and to, w wide; gate: [z, half] the way in, on its x1 side (or x0's: gateAt -1, or none: 0); front: [x, half], a way in on its z1 side; way(x, row): kept clear
-function carPark(M, P, { slab, rows, x: [b0, b1], w, gate, gateAt = 1, front = null, way = () => false, seed = 47 }) {
+// the bays run from and to, w wide; gate: [z, half] the way in, on its x1 side (or x0's: gateAt -1); way(x, row): kept clear
+function carPark(M, P, { slab, rows, x: [b0, b1], w, gate, gateAt = 1, way = () => false, seed = 47 }) {
   const LINE = 0xeeeeee, KERB = 0xaaa79d, [x0, x1, z0, z1] = slab, cx = (x0 + x1) / 2
   M.push(part(box(x1 - x0, 1.2, z1 - z0), 0x55595c, { x: cx, y: .18 - 1.2, z: (z0 + z1) / 2 }))
   const n = Math.round((b1 - b0) / w), r = rng(seed), cars = []
@@ -381,8 +380,7 @@ function carPark(M, P, { slab, rows, x: [b0, b1], w, gate, gateAt = 1, front = n
   }
   // the kerb round it, but across its drive
   const kerb = (a, b, c, d) => P.push(part(box(b - a, .32, d - c), KERB, { x: (a + b) / 2, y: 0, z: (c + d) / 2 }))
-  kerb(x0, x1, z0, z0 + .25)
-  if (front) { kerb(x0, front[0] - front[1], z1 - .25, z1); kerb(front[0] + front[1], x1, z1 - .25, z1) } else kerb(x0, x1, z1 - .25, z1)
+  kerb(x0, x1, z0, z0 + .25); kerb(x0, x1, z1 - .25, z1)
   for (const [e, a, b] of [[-1, x0, x0 + .25], [1, x1 - .25, x1]]) if (e === gateAt) { kerb(a, b, z0, gate[0] - gate[1]); kerb(a, b, gate[0] + gate[1], z1) } else kerb(a, b, z0, z1)
   for (const [x, z] of [[x0 + .6, z0 + .6], [x1 - .6, z0 + .6], [x0 + .6, z1 - .6], [x1 - .6, z1 - .6]]) P.push(part(cyl(.1, .14, 6, 6), 0x777777, { x, z }), part(box(1.3, .14, .4), 0x777777, { x: x - Math.sign(x - cx) * .5, y: 6, z }))
   return cars

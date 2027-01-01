@@ -96,10 +96,11 @@ function meet(p, d, q, e) {
   return [cross2(w, e) / den, cross2(w, d) / den]
 }
 
-// the segments at a node in order round it (anticlockwise seen from above, by angle), each with its way out (d)
+// the segments at a node in order round it (anticlockwise seen from above, by angle), each with its way out (d); not one that
+// isn't built yet (seg.off: roads.js setBuilt), so the road it will leave runs past as if it weren't there
 function around(N, nid) {
   const nd = N.nodes[nid]
-  return segsAt(N, nid).map(seg => {
+  return segsAt(N, nid).filter(s => !s.off).map(seg => {
     // (a segment that starts and ends at this node, a loop, is taken at its start only)
     const d = outDir(seg, nid)
     return { seg, d, h: half(seg), a: Math.atan2(d[1], d[0]) }

@@ -108,8 +108,9 @@ export function buildRegionBuffers(x0, z0, w, d, q, H, rect, tex) {
     }
     for (let m = 0; m < count - 1; m++) {
       const a = start + m * step, b = a + step, c = o + m
-      idx[ii++] = a; idx[ii++] = c; idx[ii++] = b
-      idx[ii++] = b; idx[ii++] = c; idx[ii++] = c + 1
+      // (facing out: a gap is seen from the neighbour's side)
+      idx[ii++] = a; idx[ii++] = b; idx[ii++] = c
+      idx[ii++] = b; idx[ii++] = c + 1; idx[ii++] = c
     }
   }
   addEdge(0, 1, nx)

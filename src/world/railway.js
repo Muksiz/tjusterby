@@ -6,25 +6,22 @@ import { pointGrid } from './rail.js'
 
 // the line from Helsingfors in the west to Kotka in the east (sampleCurve's points), cut off at the map's edges as the roads are
 export const LINE = [
-  [-300, 694], [-227, 694], [-150, 700], [-60, 709], [40, 706], [180, 706], [300, 690], [410, 658], [490, 643], [570, 638], [640, 652], [700, 676], [760, 691], [810, 693], [855, 687], [900, 675],
-  [950, 648], [1000, 602], [1045, 535], [1080, 460], [1112, 385], [1155, 325], [1215, 287], [1290, 270], [1360, 253], [1410, 230], [1447, 207], [1482, 182],
+  [-300, 694], [-227, 694], [-150, 700], [-60, 709], [40, 706], [180, 706], [300, 690], [410, 658], [490, 643], [570, 638], [640, 652], [700, 676], [755, 691], [790, 696], [821.5, 692.8], [838, 689.9], [855, 687], [872, 684.1], [888.5, 681.2], [918, 670],
+  [950, 648], [1000, 602], [1045, 535], [1080, 460], [1112, 385], [1155, 325], [1215, 287], [1290, 270], [1360, 253], [1403.8, 234.9], [1418, 225.4], [1432, 216], [1446, 206.6], [1460.2, 197.1], [1484, 180],
   [1560, 122], [1660, 42], [1755, -28], [1820, -60], [1880, -70], [1950, -62], [2050, -48], [2150, -42], [2240, -30], [2310, 0], [2370, 45], [2440, 82], [2520, 100], [2610, 112],
-  [2700, 106], [2780, 96], [2840, 91.5], [2880, 90], [2920, 88.5], [2965, 80], [3010, 56], [3046, 18], [3074, -24], [3108, -62], [3146, -80], [3182, -85], [3250, -85],
+  [2700, 106], [2780, 96], [2846, 91.4], [2863, 90.7], [2880, 90], [2897, 89.3], [2914, 88.6], [2965, 80], [3010, 56], [3046, 18], [3074, -24], [3108, -62], [3146, -80], [3182, -85], [3250, -85],
 ]
 // the stations: at (the middle of the platforms), y the height their ground is levelled to, and on which side of the line the house stands
 // (1: to the right going east), with a car park beside it (STATION_LOT; lot: how far along the platforms its middle is, going
 // away from the house's left; on: how much further than the platforms the line stays level past it, where it would climb).
-// gate: its way in, this far along, on its side away from the line (none: at its end away from the house)
+// area: ground levelled with its car park besides, a polygon on the map
 export const STATIONS = {
-  station: { at: [855, 687], y: 3, side: -1, lot: 26, on: 16, gate: 26 }, borgaSt: { at: [1432, 216], y: 2.4, side: 1, lot: -26 }, krepSt: { at: [2880, 90], y: 1.2, side: -1, lot: 26 },
+  station: { at: [855, 687], y: 3, side: -1, lot: 26, on: 36, area: [[821, 646], [809, 640], [797, 642], [785, 652], [777, 665], [779, 676], [787, 683], [814, 680], [814, 662]] }, borgaSt: { at: [1432, 216], y: 2.4, side: 1, lot: -26 }, krepSt: { at: [2880, 90], y: 1.2, side: -1, lot: 26 },
 }
 // the car park in the station's frame (x along the platforms, z out from the line): its asphalt, two rows of bays, the bays' x and width, half its way in
 export const STATION_LOT = { slab: [-14.9, 14.9, 9, 25.4], rows: [[9.4, 14], [20.4, 25]], x: [-13.2, 13.2], w: 2.4, gate: 3.6 }
-// where a station's road comes in to its car park, in the station's frame: [x, z], and the way out of it there
-export function stationGate({ lot, gate = null }) {
-  const { slab: [x0, x1, , z1], rows } = STATION_LOT, out = Math.sign(lot)
-  return gate == null ? { at: [lot + (out > 0 ? x1 : x0), (rows[0][1] + rows[1][0]) / 2], out: [out, 0] } : { at: [gate, z1], out: [0, 1] }
-}
+// where a station's road comes in to its car park, in the station's frame: at its end away from the house
+export const stationGate = ({ lot }) => { const { slab: [x0, x1], rows } = STATION_LOT; return [lot + (lot > 0 ? x1 : x0), (rows[0][1] + rows[1][0]) / 2] }
 // the tunnels: roughly where each goes in and comes out
 export const TUNNELS = [
   [[100, 706], [440, 651]], [[928, 661], [1118, 374]], [[1262, 276], [1369, 249]], [[1489, 177], [1820, -60]],
@@ -37,12 +34,13 @@ export function visitDrained({ x0, z0, w }, offset, visit) {
   const [a, b, c, d] = DRAINED
   for (let z = b; z <= d; z++) for (let x = a; x <= c; x++) visit(Math.round(z - z0 - offset) * w + Math.round(x - x0 - offset))
 }
+export const FOOTBRIDGE = 22 // a station's footbridge: how far along its platforms it crosses, in its frame
 export const PLATFORM = 30 // half of what stays level at a station
 const GRADE = .115, COVER = 5.2 // the steepest it climbs; how much of ground a tunnel has over the track
 const STEP = 1.5
 
 export function railway({ ground, wetAt = () => false }) {
-  const P = sampleCurve(LINE, STEP), n = P.length, s = new Float64Array(n)
+  const P = straightened(sampleCurve(LINE, STEP)), n = P.length, s = new Float64Array(n)
   for (let i = 1; i < n; i++) s[i] = s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])
   const near = pointGrid(P), nearest = (x, z, r) => { let b = -1, bd = r * r; near(x, z, r, k => { const d = (P[k][0] - x) ** 2 + (P[k][1] - z) ** 2; if (d < bd) { bd = d; b = k } }); return b }
   const side = i => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] }
@@ -116,7 +114,7 @@ export function railway({ ground, wetAt = () => false }) {
     return { i, o: dx * rx + dz * rz, a: dx * rz - dz * rx }
   }
   // the ground with the line's bed in it, over the ground h0 before it
-  const lots = stations.map(q => { const [rx, rz] = side(q.i), [x, z] = P[q.i]; return { x, z, rx: rx * q.side, rz: rz * q.side, u: q.lot, b: q.y - UNDER } })
+  const lots = stations.map(q => { const [rx, rz] = side(q.i), [x, z] = P[q.i]; return { x, z, rx: rx * q.side, rz: rz * q.side, u: q.lot, b: q.y - UNDER, area: q.area } })
   // (a point of a station's frame on the map, and how high its road's end is at the car park)
   for (const [k, q] of lots.entries()) { stations[k].frame = (x, z) => [q.x + q.rx * z + q.rz * x, q.z + q.rz * z - q.rx * x]; stations[k].ground = q.b }
   for (const [k, q] of lots.entries()) { const [, , z0, z1] = STATION_LOT.slab, m = (z0 + z1) / 2; stations[k].lotAt = [q.x + q.rx * m + q.rz * q.u, q.z + q.rz * m - q.rx * q.u] }
@@ -124,11 +122,13 @@ export function railway({ ground, wetAt = () => false }) {
   const lotGround = (x, z, h) => {
     const [x0, x1, z0, z1] = STATION_LOT.slab
     for (const q of lots) {
-      const dx = x - q.x, dz = z - q.z; if (Math.abs(dx) > 80 || Math.abs(dz) > 80) continue
+      const dx = x - q.x, dz = z - q.z; if (Math.abs(dx) > 120 || Math.abs(dz) > 120) continue
       const v = dx * q.rx + dz * q.rz, u = dx * q.rz - dz * q.rx - q.u, e = Math.hypot(Math.max(0, x0 - 1 - u, u - x1 - 1), Math.max(0, z0 - 1 - v, v - z1 - 1))
+      const a = q.area ? outside(q.area, x, z) : Infinity
       // (the lot itself level whatever the line does beside it)
-      if (e <= 0) return { h: q.b, lot: true }
-      if (e < 30) h = clamp(h, q.b - e * FILL, q.b + e * CUT)
+      if (e <= 0 || a <= 0) return { h: q.b, lot: true }
+      const d = Math.min(e, a)
+      if (d < 30) h = clamp(h, q.b - d * FILL, q.b + d * CUT)
     }
     return { h, lot: false }
   }
@@ -175,3 +175,26 @@ export function placeStations(game) {
   }
 }
 export const isStation = key => key in STATIONS
+// the line dead straight along each station's platforms, which are, and back on its curve EASE further on
+const EASE = 34
+function straightened(P) {
+  const Q = P.map(p => [p[0], p[1]])
+  for (const { at: [x, z] } of Object.values(STATIONS)) {
+    const i = P.reduce((b, p, k) => Math.hypot(p[0] - x, p[1] - z) < Math.hypot(P[b][0] - x, P[b][1] - z) ? k : b, 0), a = P[i - 8], b = P[i + 8], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l
+    P.forEach((p, k) => {
+      const dx = p[0] - P[i][0], dz = p[1] - P[i][1], off = dz * ux - dx * uz, t = clamp((Math.hypot(dx, dz) - PLATFORM) / EASE, 0, 1), w = 1 - t * t * (3 - 2 * t)
+      if (w > 0) Q[k] = [p[0] + uz * off * w, p[1] - ux * off * w]
+    })
+  }
+  return Q
+}
+// how far outside polygon P ([x, z] each) a point is, 0 or less in it
+function outside(P, x, z) {
+  let d = Infinity, in_ = false
+  P.forEach((b, i) => {
+    const a = P.at(i - 1), dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1)
+    d = Math.min(d, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z))
+    if ((a[1] > z) !== (b[1] > z) && x < a[0] + (z - a[1]) / dz * dx) in_ = !in_
+  })
+  return in_ ? 0 : d
+}

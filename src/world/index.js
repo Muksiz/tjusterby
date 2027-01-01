@@ -710,11 +710,12 @@ export async function createWorld(container, hooks, opts = {}) {
       for (const id of c.streets) { roads.setVisible(id, !on); close(id, !!on) }
       c.cones.visible = !!on
     },
-    // a street shown and open, or hidden and closed (Biltema's road, before Biltema is built)
+    // a street built and open, or not there yet and closed (Biltema's road before Biltema, the stations' before those)
     showRoad(id, on) {
       if (shownNow[id] === !!on || !L.roads.some(r => r.id === id)) return
       shownNow[id] = !!on
-      roads.setVisible(id, on); close(id, !on)
+      roads.setBuilt(id, on)
+      close(id, !on)
     },
     // the gravel roads the game paves: each of PAVES' streets a paved road while on[key], else as the map has it (once drawn, only the
     // ones that change are drawn again). Returns the segments changed
