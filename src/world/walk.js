@@ -43,10 +43,11 @@ export const CAR = {
   grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8, wheels: [1.44, -1.265, .75], belly: .13,
 }
 // Toyota GR Supra 3.0 (A90): shorter wheelbase, lighter RWD coupe, sharper brakes and cornering grip.
+// press: how much harder the air presses it on to the road at speed, as a share of its grip in bends (gripAt)
 export const SUPRA_CAR = {
   id: 'supra', awd: false,
   r: .88, axle: 1.11, wheelbase: 2.223, top: SUPRA.top / KMH, back: 7, rev: 4.5, brake: 15.8 * 3.6 / KMH, brakeFade: .00009,
-  coast: 1.05, drag: .0022, steer: .65, steerV: 10.5, grip: 17.5, steerQuick: 1.22, rideScale: 1.16, squatScale: .72, rollScale: .68,
+  coast: 1.05, drag: .0022, steer: .65, steerV: 10.5, grip: 17.5, press: .25, steerQuick: 1.22, rideScale: 1.16, squatScale: .72, rollScale: .68,
   grade: .7, step: .4, drop: 1.6, bounce: .2, side: .74, wheels: [1.152, -1.071, .72], belly: .12,
 }
 // The Avant (B5 A4 quattro): narrower tyres and a little softer springs than the Supra's, its steering nearly as quick. quattro: the same pull at both ends, always; on the road they hold, and on
@@ -598,11 +599,15 @@ export const createCar = (x, z, y, h = 0, kind = 'm5', th = null) => hitchUp({
 export const carHeading = yaw => yaw + Math.PI / 2
 export const walkerYaw = h => h - Math.PI / 2
 
+// the grip in bends at speed v: a car with press gets more of it from PRESS[0] km/h, all of it at PRESS[1]
+const PRESS = [70, 160]
+export const gripAt = (v, C) => C.press ? C.grip * (1 + C.press * clamp((Math.abs(v) * KMH - PRESS[0]) / (PRESS[1] - PRESS[0]), 0, 1)) : C.grip
+
 // the most the front wheels turn at speed v: less the faster it goes, and at speed no more than the grip allows (a turn
 // of radius wheelbase / tan(steer) at v asks for v² / radius sideways)
 export const steerMax = (v, spec = CAR) => {
   const C = typeof spec === 'string' ? carSpec(spec) : spec
-  return Math.min(C.steer / (1 + Math.abs(v) / C.steerV), Math.atan(C.wheelbase * C.grip / (v * v)))
+  return Math.min(C.steer / (1 + Math.abs(v) / C.steerV), Math.atan(C.wheelbase * gripAt(v, C) / (v * v)))
 }
 
 // how far the front wheels turn at most when they follow a slide (more than the keys alone turn them)
@@ -814,7 +819,7 @@ function moveStep(car, input, dt, env) {
     if (b.cruise > 0) cancelCruise(b)
   }
   const pedal = fIn !== 0 ? fIn : cruisePedal(b, v * KMH, dt)
-  const corner = Math.min(1, Math.max(Math.abs(car.latG) / (C.grip * car.grip), b.dsc ? (car.workR - .8) * .9 : 0))
+  const corner = Math.min(1, Math.max(Math.abs(car.latG) / (gripAt(v, C) * car.grip), b.dsc ? (car.workR - .8) * .9 : 0))
   // Gas and brake together (input.brake): the brakes hold the front wheels and the engine spins the rear ones, a burnout standing
   // still and a slide kept alive while it slows; with stability control on the brakes win. wild: the rear wheels spin or slide on the
   // gas; spun: they do while the car goes backwards, after half a turn
@@ -870,7 +875,7 @@ function moveStep(car, input, dt, env) {
   v = clamp(v, Math.min(-C.back, was), C.top)
   const dmgPullSteer = !crashed && car.damage.total > .35 ? (car.damage.right - car.damage.left) * .08 : 0
   steerStep(car, sIn + dmgPullSteer, v, dt, hand)
-  const speed = Math.abs(v), grip = C.grip * car.grip
+  const speed = Math.abs(v), grip = gripAt(v, C) * car.grip
   // Trail braking transfers load forward onto the front axle for sharper turn-in bite;
   // lifting off the throttle after accelerating mid-corner gently tucks the nose in too.
   const brakeDive = braking && speed > 3 ? clamp(-car.gSmooth / C.brake, 0, 1) : 0

@@ -128,6 +128,33 @@ describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
     expect(supraSnow).toBeGreaterThan(supraWet)
   })
 
+  // (steer hard right for two seconds, and how far it has turned, in degrees)
+  function bend(kind, kmh, { f = .36, wet = 0, winter = 0, dsc = 0 } = {}) {
+    const car = createCar(0, 0, 0, 0, kind)
+    car.box.dsc = dsc
+    car.v = kmh / KMH
+    let slip = 0
+    for (let i = 0; i < 120; i++) {
+      driveStep(car, { f, s: 1 }, DT, { ...env, wet, winter })
+      slip = Math.max(slip, Math.abs(car.slip))
+    }
+    return { turned: Math.abs(car.h) * 180 / Math.PI, slip }
+  }
+
+  test('turns clearly tighter than the heavy M5 in bends at high speed, on any road', () => {
+    for (const kmh of [150, 200, 260]) for (const [wet, winter] of [[0, 0], [1, 0], [0, 1]]) {
+      expect(bend('supra', kmh, { wet, winter }).turned).toBeGreaterThan(bend('m5', kmh, { wet, winter }).turned * 1.3)
+    }
+  })
+
+  test('its tail stays in line in those bends: on the gas, off it and on the brakes, with VSC off on dry asphalt too', () => {
+    for (const kmh of [120, 160, 200, 260]) for (const f of [1, 0, -1]) {
+      expect(bend('supra', kmh, { f }).slip).toBeLessThan(f < 0 ? .16 : .12)
+      expect(bend('supra', kmh, { f, wet: 1 }).slip).toBeLessThan(.17)
+      if (f >= 0) expect(bend('supra', kmh, { f, dsc: 1 }).slip).toBeLessThan(.12)
+    }
+  })
+
   test('pure turbocharged ICE: builds boost with no hybrid battery or regen', () => {
     const car = createCar(0, 0, 0, 0, 'supra')
     expect(car.box.charge).toBe(0)
