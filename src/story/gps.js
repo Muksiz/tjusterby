@@ -42,7 +42,7 @@ function boxOf(p, m) {
   return { x0: x0 - m, x1: x1 + m, z0: z0 - m, z1: z1 + m }
 }
 
-// root: what it is put in; map: index.js host's map(). Returns { update(dt, car, to), hide() }
+// root: what it is put in; map: index.js host's map(). Returns { update(dt, car, to), hide(), dispose() }
 export function createGps(root, map) {
   const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { alpha: false }), guide = createGuide(map)
   cv.className = 'gps'; cv.setAttribute('aria-hidden', 'true'); root.append(cv)
@@ -50,7 +50,7 @@ export function createGps(root, map) {
   let ink = null, dpr = 1, wait = 0, shown = false, scale = NEAR, stale = true, tick = 0
   const measure = () => { if (!cv.clientWidth) return; size.w = cv.clientWidth; size.h = cv.clientHeight; const d = min(2, devicePixelRatio || 1); if (d !== dpr) tiles.clear(); dpr = d; cv.width = Math.round(size.w * dpr); cv.height = Math.round(size.h * dpr); stale = true }
   // (told of its size, never asking for it in a frame)
-  new ResizeObserver(measure).observe(cv)
+  const sized = new ResizeObserver(measure); sized.observe(cv)
 
   function tile(i, j) {
     ink ??= inkOf(map)
@@ -113,6 +113,7 @@ export function createGps(root, map) {
   function show(on) { if (on === shown) return; shown = on; cv.classList.toggle('on', on); if (on) stale = true; else tiles.clear() }
 
   return {
+    dispose() { sized.disconnect(); cv.remove(); tiles.clear() },
     // every frame at the wheel. car: { x, z, h, v }; to: { x, z } where the player is going, or null
     update(dt, car, to) {
       wait -= dt

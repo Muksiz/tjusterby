@@ -4,6 +4,7 @@ import '../scripts/lib/canvas-stub.js'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { createKeeper, roomForBoth } from '../src/story/keeper.js'
 import { createFrame, outingKey, outingQuery } from '../src/story/outing.js'
+import { createGps } from '../src/story/gps.js'
 import { goOutside } from '../src/story/outside.js'
 import { freshStory, wake } from '../src/story/state.js'
 import { createPlaceSwitch } from '../src/world/fpplaces.js'
@@ -84,7 +85,7 @@ describe("the map's frame (outing.js)", () => {
     put('document', { createElement() { const sent = []; return frame = { dataset: {}, style: {}, sent, contentWindow: { postMessage: m => sent.push(m), focus() {} }, focus() {}, blur() {}, remove() { frame.removed = true } } } })
   })
   afterEach(() => { for (const n of NAMES) if (was[n]) Object.defineProperty(globalThis, n, was[n]); else delete globalThis[n] })
-  const say = m => { for (const f of [...hears]) f({ source: frame.contentWindow, origin: 'x', data: { ute: true, ...m } }) }
+  const say = m => { for (const f of hears) f({ source: frame.contentWindow, origin: 'x', data: { ute: true, ...m } }) }
   const open = more => { const told = [], S = freshStory(); return { told, S, ...createFrame({ box: { append() {} }, S, at: 'hem', dev: false, tell: ({ ute: _u, ...m }) => told.push(m), ...more }) } }
 
   test('asleep it is hidden, stands still and is not listened to; again, it is told how the player comes out', async () => {
@@ -161,4 +162,16 @@ test('out again on the same map: the clock as it is by now, and the one before i
   expect([things.size, smoke.size]).toEqual(n)
   expect(clocks).toEqual([{ tod: .2, year: 10 }, { tod: .4, year: 500 }])
   expect(old.travels('refinery')).toBe(false)
+})
+
+test("the car's GPS goes with the time out it was made for", () => {
+  const had = globalThis.ResizeObserver, make = document.createElement, watched = new Set(), box = new Set()
+  globalThis.ResizeObserver = class { observe(o) { watched.add(o); this.o = o } disconnect() { watched.delete(this.o) } }
+  document.createElement = (...a) => Object.assign(make(...a), { setAttribute() {}, remove() { box.delete(this) } })
+  try {
+    const gps = createGps({ append: c => box.add(c) }, { roads: [], lanes: [], ways: { roads: [] } })
+    expect([box.size, watched.size]).toEqual([1, 1])
+    gps.dispose()
+    expect([box.size, watched.size]).toEqual([0, 0])
+  } finally { globalThis.ResizeObserver = had; document.createElement = make }
 })
