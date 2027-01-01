@@ -14,7 +14,7 @@ import { held, freeSteps } from './unload.js'
 import { spread, finish, createBreather } from './slices.js'
 import { ROAD_OUT, ROAD_IN } from './tripends.js'
 import { tuneNet, keyOf, moveNode, movedPlaces, nodeAt, junctionList, evenNodes } from './junctiontune.js'
-import { acrossRail, ANGLE_OUT, endHeading, turnEnd, turnsWith, editNetSteps, editHouses, editLanesSteps, lateRoadsSteps, joinEdits, applyRoadEdit, nodeNear, roadNear, laneNear, bendLane, halfOf, freeOf as openPart, reachIn, pointsOn, dropPoint, netSnap, netDiff, putBack, curveThrough, besideRoad } from './mapedit.js'
+import { acrossRail, ANGLE_OUT, endHeading, turnEnd, turnsWith, editNetSteps, editHouses, editLanesSteps, lateRoadsSteps, lastRoads, joinEdits, applyRoadEdit, nodeNear, roadNear, laneNear, bendLane, halfOf, freeOf as openPart, reachIn, pointsOn, dropPoint, netSnap, netDiff, putBack, curveThrough, besideRoad } from './mapedit.js'
 import { mapChunks, CHUNK } from './mapchunks.js'
 import { createMapMarks } from './mapmarks.js'
 import EDITS from './mapedits.json'
@@ -95,7 +95,7 @@ import { faceStreets, gateTracks, placeDirtSteps, dirtLevel, stopLevel, pitPatch
 import { createRoadblocks } from './protestplan.js'
 import { createProtests } from './protest.js'
 import { placeStop, busRoutesSteps } from './buses.js'
-import { BAY } from './land.js'
+import { BAY, BILTEMA_LOT } from './land.js'
 import { TIPS, HAULS, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIP_R, snowEnd, tipEnd, haulEnd } from './land.js'
 import { clipToBoard } from './geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGround, snigelLevel, krepPads, rinkPads } from './land.js'
@@ -427,7 +427,7 @@ export async function createWorld(container, hooks, opts = {}) {
   thinEnds(N, lanes)
   progress('Lägger vägarna…', .48)
   await paint()
-  const roads = await run(buildRoadsSteps(scene, N, { natural, water, wet }))
+  const roads = await run(buildRoadsSteps(scene, N, { natural, water, wet, graded: () => missedEdits.push(...lastRoads(N, board, mapEdits)) }))
   roads.setQuality(curQuality === 'low')
   const L = roads.L
   // (how far (x, z) is from the nearest small road's edge: nothing grows or is built on one)
@@ -510,12 +510,12 @@ export async function createWorld(container, hooks, opts = {}) {
   const cityGround = (h0, N) => {
     if (CITY !== 'b') return h0
     lotY = lotSurface(Object.values(N.segs).flatMap(s => s.pts))
-    // (and Kungsporten's car park kept clear of the bank of the street beside it)
-    const [kx, kz, ka] = places.sites.kungsporten, kc = Math.cos(ka), kn = Math.sin(ka), ky = h0(kx, kz)
-    const kungs = (x, z) => { const dx = x - kx, dz = z - kz, u = dx * kc - dz * kn, v = dx * kn + dz * kc; return u > -23 && u < 19.5 && v > -14 && v < 15.5 }
-    underAprons = (x, z) => { const y = lotY(x, z); return y != null ? y - .25 : kungs(x, z) ? Math.min(ky, h0(x, z)) : h0(x, z) }
+    // (and Kungsporten's car park, and Biltema's, kept clear of the banks of the streets and the slopes round the shops beside them)
+    const lotOf = ([x0, z0], a, [u0, u1, v0, v1]) => { const c = Math.cos(a), n = Math.sin(a), y = h0(x0, z0); return { y, off: (x, z) => { const dx = x - x0, dz = z - z0, u = dx * c - dz * n, v = dx * n + dz * c; return Math.hypot(Math.max(0, u0 - u, u - u1), Math.max(0, v0 - v, v - v1)) } } }
+    const [kx, kz, ka] = places.sites.kungsporten, kungs = lotOf([kx, kz], ka, [-23, 19.5, -14, 15.5]), flat = [kungs, lotOf(SITES.biltema, SITES.biltemaA, BILTEMA_LOT)]
+    underAprons = (x, z) => { const y = lotY(x, z); return y != null ? y - .25 : kungs.off(x, z) === 0 ? Math.min(kungs.y, h0(x, z)) : h0(x, z) }
     layLots(N)
-    return (x, z) => aprons.height(x, z)
+    return (x, z) => { let y = aprons.height(x, z); for (const l of flat) if (y > l.y) { const d = l.off(x, z) - 1; if (d < 4) y = Math.min(y, l.y + Math.max(0, d) * .5) } return y }
   }
   const drawLots = shown => finish(drawLotsSteps(shown))
   function* drawLotsSteps(shown) {
@@ -543,8 +543,8 @@ export async function createWorld(container, hooks, opts = {}) {
   await rest()
   const laneBridges = createLaneBridges(lanes, { height: drawnY, fast: fastAt })
   scene.add(laneBridges.group)
-  // (the lots' asphalt and their ways in as well as the roads')
-  const withLots = road => { const on = (x, z) => road(x, z) || !!aprons?.tar(x, z); on.paved = (x, z) => !!aprons?.tar(x, z, 4) || road.paved(x, z); return on }
+  // (the lots' asphalt and their ways in as well as the roads', and the slim bridges' decks)
+  const withLots = road => { const on = (x, z) => road(x, z) || !!aprons?.tar(x, z) || laneBridges.onDeck(x, z); on.paved = (x, z) => laneBridges.onDeck(x, z) || !!aprons?.tar(x, z, 4) || road.paved(x, z); on.deck = laneBridges.onDeck; return on }
   const laneMesh = await run(buildLanesSteps(scene, lanes, { height: (x, z) => laneBridges.deckY(x, z) ?? drawnY(x, z), asphalt: () => withLots(asphaltOn(L, rings)), drawn: list => drawnLanes(L.net.N, list) }))
   let oldMesh = null
   function drawOldHouses() {
@@ -2204,6 +2204,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function roadEdit(e, env = undefined) {
     // (done last when the map loads, on the network as it stands now: mapedit.js lateRoads)
     if (e.op !== 'remove' && e.op !== 'build') e.late = true
+    if (e.op === 'lift') e.last = true
     const N = L.net.N, was = netSnap(N), join = (a, b = []) => [...new Set([...a, ...b])]
     let own = null
     applyRoad(() => {

@@ -13,7 +13,7 @@ import { kmh, VEHICLE_MAX } from './speeds.js'
 import { roundCorners } from './corners.js'
 import { WIRE, WIRE_ARM, RAIL_K as K, TRACK } from './rail.js'
 import { PITCH } from '../assets/vehicles/train.js'
-import { FOOTBRIDGE, STATIONS } from './railway.js'
+import { STATIONS, UNDERPASS } from './railway.js'
 import { laneBy, nearIsle } from './islands.js'
 
 // The route builder (buildRoads, and the map: src/world/fleet.js): a vehicle route as a Path through pieces of
@@ -478,11 +478,11 @@ export function* railSteps(L, scene) {
     part(box(.18, A - WIRE + .1, .18), 0x5a5f62, { y: WIRE - .05, z: -2.4 }), part(box(.18, A - WIRE + .1, .18), 0x5a5f62, { y: WIRE - .05, z: 2.4 }),
   ]).scale(K, K, K)
   const masts = [], mastIdx = []
-  // (nor one in a station's footbridge: a little further on)
-  const over = L.tunnel ? Object.values(STATIONS).map(q => S.reduce((b, p) => Math.hypot(p.x - q.at[0], p.z - q.at[1]) < Math.hypot(b.x - q.at[0], b.z - q.at[1]) ? p : b).s + q.side * FOOTBRIDGE) : []
+  // (nor one before the way in to a station's underpass: a little further on)
+  const over = L.tunnel ? Object.values(STATIONS).map(q => S.reduce((b, p) => Math.hypot(p.x - q.at[0], p.z - q.at[1]) < Math.hypot(b.x - q.at[0], b.z - q.at[1]) ? p : b).s + q.side * (UNDERPASS + .9)) : []
   for (let at = 6; at < S.length; at += 17) {
     let k = at
-    while (k < S.length - 1 && over.some(s => Math.abs(S[k].s - s) < 2.5)) k++
+    while (k < S.length - 1 && over.some(s => Math.abs(S[k].s - s) < 1.6)) k++
     const p = S[k]
     // no mast on a road, under a bridge or in the way of one: the wires run on under the bridge on their own
     if ([-6.4, -3.2, 0, 3.2, 6.4].some(o => L.roadD(p.x + p.rx * o * K, p.z + p.rz * o * K) < 6)) continue
@@ -565,7 +565,9 @@ export function* railSteps(L, scene) {
       const open = k => (k === a || k === b - 1) && !(tun[k] && L.inTunnel(tun[k].s)), between = (p, q) => ({ x: p.x + (q.x - p.x) * .6, z: p.z + (q.z - p.z) * .6 })
       for (let i = a; i < b - 1; i += 11) {
         const j = Math.min(b - 1, i + 12), A = open(i) ? between(S[i], S[i + 1]) : S[i], B = open(j) ? between(S[j], S[j - 1]) : S[j], l = Math.hypot(B.x - A.x, B.z - A.z)
-        rects.push(new THREE.Vector4((A.x + B.x) / 2, (A.z + B.z) / 2, (B.x - A.x) / l, (B.z - A.z) / l), new THREE.Vector4(l / 2, CW + .05, 0, 0))
+        // (half way from its chord to the curve, so that its edges stay inside the walls' thickness on both sides)
+        const M = S[(i + j) >> 1]
+        rects.push(new THREE.Vector4((A.x + B.x) / 4 + M.x / 2, (A.z + B.z) / 4 + M.z / 2, (B.x - A.x) / l, (B.z - A.z) / l), new THREE.Vector4(l / 2, CW + .25, 0, 0))
       }
     }
     const N = rects.length / 2, uCut = uniform(0).setGroup(renderGroup), uCutR = uniformArray(rects, 'vec4').setGroup(renderGroup)
@@ -613,8 +615,8 @@ export function* railSteps(L, scene) {
   scene.add(group)
 
   const path = new Path(line, L.railY)
-  // (a car leaves the map once its middle is this far in from an end: vehicles.js)
-  const portalS = S[0].s + 7 + PITCH * K / 2
+  // (a car is gone once it is wholly past an end, its middle HID short of this far in: vehicles.js, which cuts it off at the map's edge)
+  const portalS = S[0].s + 7 - PITCH * K / 2
   let progress = 0
   const setProgress = p => {
     progress = p

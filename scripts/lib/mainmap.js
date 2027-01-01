@@ -25,7 +25,7 @@ import { layAll, parksOn, tuckRingArms } from '../../src/world/lots.js'
 import { roadLand } from '../../src/world/roadland.js'
 import { levelJunctions } from '../../src/world/junctiongrade.js'
 import { tuneNet, movedPlaces } from '../../src/world/junctiontune.js'
-import { editNet, editHouses, editLanes, lateRoads } from '../../src/world/mapedit.js'
+import { editNet, editHouses, editLanes, lateRoads, lastRoads } from '../../src/world/mapedit.js'
 import { clearOfMotorway, reroute, strandedLanes } from '../../src/world/roadclear.js'
 import { easeKinks, followRoads } from '../../src/world/roadkinks.js'
 import { levelPads, padsOf } from '../../src/world/level.js'
@@ -135,6 +135,7 @@ export function buildMain({ actions = [] } = {}) {
   replay(N, actions, env)
   // (as roads.js buildRoads: every junction levelled before the streets are read)
   levelJunctions(N)
+  lastRoads(N, 'main')
   const L = roadLand(N, streets(N), { natural, water })
   // Östbanan's line where the game lays it (index.js), what a road can't be built across but over its tunnels
   L.railLine = clipToBoard(line.line, 0)

@@ -2805,6 +2805,11 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   yield
   // ----- trains on Östbanan -----
   const trains = []
+  // (cut off at the map's edges, where the track is: they slide out and in there)
+  const onMap = new THREE.ClippingGroup(), ends = rail?.path ? [rail.path.at(0), rail.path.at(rail.path.len)].map(q => q[0]).sort((a, b) => a - b) : null
+  onMap.clipShadows = true
+  if (ends) onMap.clippingPlanes = [new THREE.Plane(new THREE.Vector3(1, 0, 0), -ends[0]), new THREE.Plane(new THREE.Vector3(-1, 0, 0), ends[1])]
+  root.add(onMap)
   // (CAR: the cars' middles apart, coupled: train.js PITCH)
   const CAR = PITCH * RAIL_K, V = 38, ACC = 7, HID = 7
   let stops = [] // arc lengths of the platform centres: Borgå, and Tjusterby C once it exists
@@ -2860,11 +2865,11 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         for (const [k, kind] of trainKinds(len).entries()) {
           const o = MODELS.tagCar(kind, k === 0)
           Object.assign(o.userData, { kind: 'tag', train: i })
-          root.add(bareOf(o)); all.push(o); cars.push(o)
+          onMap.add(bareOf(o)); all.push(o); cars.push(o)
         }
         trains.push({ cars, at: trainOffsets(cars.map(o => o.userData.look)), off: ((i * GOLD) % 1) * sched(len).T, leg: -1 })
       }
-      while (trains.length > n) { const tr = trains.pop(); tr.cars.forEach(o => { root.remove(o); all.splice(all.indexOf(o), 1) }) }
+      while (trains.length > n) { const tr = trains.pop(); tr.cars.forEach(o => { onMap.remove(o); all.splice(all.indexOf(o), 1) }) }
     },
     // Neste's contracts: the first n trains run as freight (their Lok pulling freight cars) on the same timetable
     setFreight(n) {

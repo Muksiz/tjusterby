@@ -121,9 +121,11 @@ export function* bakeSteps(group, only = null) {
 // update) and bakes the squares it lies in again; setQuality(low) hides pebbles and guardrail posts on low quality
 export function buildRoads(scene, N, opts) { return finish(buildRoadsSteps(scene, N, opts)) }
 // (the same a piece at a time: slices.js)
-export function* buildRoadsSteps(scene, N, { natural, water, wet, low = false, cells }) {
+export function* buildRoadsSteps(scene, N, { natural, water, wet, low = false, cells, graded = null }) {
   // (every junction and roundabout levelled first, junctiongrade.js: the streets are read with its heights)
   levelJunctions(N)
+  // (then what is done to the graded roads: the map editor's heights, mapedit.js lastRoads)
+  graded?.()
   const list = streets(N)
   yield
   const L = yield* roadLandSteps(N, list, { natural, water, wet })

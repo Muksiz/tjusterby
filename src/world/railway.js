@@ -34,7 +34,7 @@ export function visitDrained({ x0, z0, w }, offset, visit) {
   const [a, b, c, d] = DRAINED
   for (let z = b; z <= d; z++) for (let x = a; x <= c; x++) visit(Math.round(z - z0 - offset) * w + Math.round(x - x0 - offset))
 }
-export const FOOTBRIDGE = 22 // a station's footbridge: how far along its platforms it crosses, in its frame
+export const UNDERPASS = 18 // where the way down to a station's underpass begins, along its platforms, in its frame
 export const PLATFORM = 30 // half of what stays level at a station
 const GRADE = .115, COVER = 5.2 // the steepest it climbs; how much of ground a tunnel has over the track
 const STEP = 1.5

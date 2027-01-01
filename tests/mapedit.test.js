@@ -1,8 +1,9 @@
 // The map editor's changes (src/world/mapedit.js): roads dragged and bent, houses moved, turned and taken away, found
 // by where they stood, in order.
 import { describe, expect, test } from 'bun:test'
-import { besideRoad, netSnap, netDiff, putBack, lateRoads, turnEnd, turnsWith, endHeading, freeOf, bendLane, laneNear, curveThrough, editLanes, bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
+import { besideRoad, netSnap, netDiff, putBack, lastRoads, lateRoads, turnEnd, turnsWith, endHeading, freeOf, bendLane, laneNear, curveThrough, editLanes, bendSeg, applyRoadEdit, editNet, editHouses, editsOf, joinEdits, roadNear, nodeNear, houseNear, pointsOn, dropPoint, halfOf } from '../src/world/mapedit.js'
 import { nearestOn } from '../src/world/roadgraph.js'
+import { levelJunctions } from '../src/world/junctiongrade.js'
 
 // (a T: a straight road west to east through j, and one south from it)
 const tee = () => ({
@@ -303,6 +304,15 @@ describe('heights, ramps, roads taken away and undoing', () => {
   const line = (n, f) => Array.from({ length: n }, (_, i) => f(i))
   const road = () => ({ nodes: { a: { id: 'a', x: 0, z: 0, y: 1 }, b: { id: 'b', x: 200, z: 0, y: 1 }, c: { id: 'c', x: 200, z: 90, y: 1 } },
     segs: { s1: { id: 's1', type: 'vag', a: 'a', b: 'b', pts: line(101, i => [i * 2, 0, 1]) }, s2: { id: 's2', type: 'vag', a: 'b', b: 'c', pts: line(46, i => [200, i * 2, 1]) } } })
+  test('a height set with the mouse is done after the roads are graded, or that evened it out again', () => {
+    const N = tee(), t = { main: { roads: [{ op: 'lift', at: [-50, 0], dy: 3, late: true, last: true }] } }, top = () => Math.max(...Object.values(N.segs).flatMap(s => s.pts.map(p => p[2])))
+    for (const n of Object.values(N.nodes)) Object.assign(n, { y: 0, kind: n.id === 'j' ? 'plain' : 'end' })
+    for (const s of Object.values(N.segs)) s.type = 'vag'
+    expect(lateRoads(N, 'main', t)).toEqual([]); expect(top()).toBe(0)
+    levelJunctions(N)
+    expect(lastRoads(N, 'main', t)).toEqual([]); expect(top()).toBeCloseTo(3, 5)
+    expect(lastRoads(N, 'main', { main: { roads: [{ op: 'lift', at: [500, 500], dy: 1, last: true }] } })).toHaveLength(1)
+  })
   test('a road lifted is a hump, its ends where they were; a junction lifted takes its roads with it', () => {
     const N = road()
     expect(applyRoadEdit(N, { op: 'lift', at: [100, 0], dy: 5 }).changed).toEqual(['s1'])

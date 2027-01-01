@@ -12,7 +12,7 @@ import { airport } from './airportsite.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
 import { part, merge, box, cyl, MAT, mesh, instanced, signMesh, twoSided, lotMesh, asphaltLot } from './kit.js'
-import { BAY, DC_SPOTS, SITES, SNOW_BACK, oldAt, fromRunway, DEPOT_LOT, KREP, RINK_A, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_GRILL, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
+import { BAY, BILTEMA_LOT, DC_SPOTS, SITES, SNOW_BACK, oldAt, fromRunway, DEPOT_LOT, KREP, RINK_A, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_GRILL, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { HALL_TURN } from './bathentry.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { pitLayout } from './fleet.js'
@@ -35,7 +35,7 @@ import { crane } from '../assets/machines/crane.js'
 import { stenkrossTo } from '../assets/machines/stenkross.js'
 import { dam, dieselPump, fenceParts, garage, gupiStudio, pipeStack, siteOffice, toolStore } from '../assets/buildings/works.js'
 import { RAIL_K as K } from './rail.js'
-import { FOOTBRIDGE, STATIONS, STATION_LOT } from './railway.js'
+import { STATIONS, STATION_LOT, UNDERPASS } from './railway.js'
 import { stationHouse } from '../assets/buildings/railstation.js'
 import { heapGeo } from '../assets/nature/heap.js'
 import { digPose, excavatorStatic, excavatorLoader } from '../assets/vehicles/excavator.js'
@@ -65,6 +65,28 @@ function updateRisers(list, dt) {
 
 // ---------- stations on Östbanan (Tjusterby C, Borgå) ----------
 const HOUSE_K = .8, HOUSE_Z = 9.6 // (the house beside the smaller trains, and how far from the line its middle is)
+// The way down to the underpass from a platform (side: +1 the house's, -1 the other), on its outer edge: in from the platform, then
+// steps down along it into the dark, under a low roof that follows them. As kit.js parts, in the station's frame
+const UP_Z = 7.2 * K
+function underpass(side) {
+  const Y = 1.1 * K, W = 1.8, L = 6.4, IN = 1.7, x0 = UNDERPASS, STONE = 0xbdb8ac, IRON = 0x3c4448, PANE = 0x8fb0ad, RED = 0x7a2f2a, out = []
+  const b = (c, x, y, z, w, h, d, o) => out.push(part(box(w, h, d), c, { x: x0 + x, y, z: side * (UP_Z + z), ...o }))
+  const top = x => Y + 2.5 - .55 * x / L
+  // the landing, the steps and the dark they go down into
+  b(STONE, IN / 2, 0, W / 2, IN, Y, W); for (let i = 0; i < 3; i++) b(0x9f9a90, IN + .2 + i * .4, 0, W / 2, .4, Y - .2 * (i + 1), W - .2)
+  b(0x121416, (IN + 1 + L) / 2, .02, W / 2, L - IN - 1.4, Y + 1.7, W - .3)
+  // the walls: stone below, panes between posts above; open to the platform along the landing
+  const wall = (x, z, w, d, n) => {
+    b(STONE, x, 0, z, w, Y + .75, d); const lo = Math.min(top(x - w / 2), top(x + w / 2)), h = lo - Y - .75
+    b(PANE, x, Y + .75, z, Math.max(.05, w - .06), h, Math.max(.05, d - .06))
+    for (let i = 0; i <= n; i++) { const u = n ? i / n - .5 : 0, px = x + (w > d ? u * (w - .12) : 0), pz = z + (w > d ? 0 : u * (d - .12)); b(IRON, px, Y + .7, pz, .12, top(px) - Y - .7, .12) }
+  }
+  wall(L / 2, W - .05, L, .1, 4); wall((IN + L) / 2, .05, L - IN, .1, 3); wall(.05, W / 2, .1, W - .1, 1); wall(L - .05, W / 2, .1, W - .1, 1)
+  b(RED, L / 2, top(L / 2) - .02, W / 2, L + .5, .14, W + .5, { rz: -Math.atan2(.55, L) })
+  // the sign over the way in: a white stair on blue
+  b(IRON, .1, Y, -.06, .1, 3.3, .1); b(0x1d5fa8, .1, Y + 2.75, -.06, .8, .8, .08); for (let i = 0; i < 3; i++) b(0xffffff, -.1 + i * .2, Y + 2.9, -.06, .2, .5 - i * .16, .1)
+  return out
+}
 // opts: its railway.js STATIONS, lot: with a car park beside the house (STATION_LOT), this far along the platforms
 export function station(L, rail, site, name, wall, opts = {}) {
   const { lot = null } = opts
@@ -84,12 +106,13 @@ export function station(L, rail, site, name, wall, opts = {}) {
     slab(56, .12, .35, 0xf2d64a, { y: 1.1, z: 4.4 }), slab(56, .12, .35, 0xf2d64a, { y: 1.1, z: -4.4 }),
     // canopies
     ...[-1, 1].flatMap(sd => [slab(30, .4, 3.6, 0x7a2f2a, { y: 4.6, z: sd * 5.9 }), ...[-12, -4, 4, 12].map(x => slab(.22, 3.6, .3, 0x5d6468, { x, y: 1.1, z: sd * 6.2 }))]),
-    // footbridge
-    slab(2.2, .6, 22, 0x9aa0a3, { x: FOOTBRIDGE, y: 8.4 }), slab(2.4, 1.2, .2, 0x9aa0a3, { x: FOOTBRIDGE, y: 9, z: 11 }),
-    slab(2.2, 9, 3, 0xbdb8ac, { x: FOOTBRIDGE, z: 9.8 }), slab(2.2, 9, 3, 0xbdb8ac, { x: FOOTBRIDGE, z: -9.8 }),
   ]
+  // the house's platform on out to its wall, under its roof on posts and its benches
+  const [hw, hz] = [8.25 * HOUSE_K + .5, HOUSE_Z - 4 * HOUSE_K]
+  parts.push(part(box(hw * 2, 1.1 * K, hz - 7 * K), 0xbdb8ac, { z: (hz + 7 * K) / 2 }))
+  for (const side of [-1, 1]) parts.push(...underpass(side))
   // The straight platforms overhang the sloping rail bank. Carry each end,
-  // both stair towers and the station house down to the local terrain.
+  // both ways down to the underpass and the station house down to the local terrain.
   const c = Math.cos(g.rotation.y), sn = Math.sin(g.rotation.y)
   const base = (x, z, w, d) => {
     let bottom = 0
@@ -101,9 +124,9 @@ export function station(L, rail, site, name, wall, opts = {}) {
   }
   for (const side of [-1, 1]) {
     for (let x = -26; x <= 26; x += 4) base(x, side * 5.7 * K, 4, 2.8 * K)
-    base(FOOTBRIDGE, side * 9.8 * K, 2.15, 2.95 * K)
+    base(UNDERPASS + 3.2, side * (UP_Z + .9), 6.4, 1.8)
   }
-  base(0, HOUSE_Z, 16.4 * HOUSE_K, 8.4 * HOUSE_K)
+  base(0, HOUSE_Z, 16.4 * HOUSE_K, 8.4 * HOUSE_K); base(0, (hz + 7 * K) / 2, hw * 2, hz - 7 * K)
   g.add(mesh(merge(parts)))
   // (the house, on the side of the line the site is on)
   const low = v => g.position.y - L.height(p.x + sn * v, p.z + c * v), house = stationHouse(wall, Math.max(0, low(low(14) > 1.5 ? 18 : 14)) / HOUSE_K); house.scale.setScalar(HOUSE_K); house.position.set(0, 1.1 * (K - HOUSE_K), HOUSE_Z); g.add(house)
@@ -329,9 +352,11 @@ function schakt(L) {
   const fr = [schaktAt, SITES.schakt], y0 = L.height(...SITES.schakt), gy = (x, z) => L.height(...schaktAt(x, z)) - y0
   const bz = Array.from({ length: Y.bays }, (_, i) => Y.z0 - i * Y.w), heap = (h, i) => part(heapGeo(h.r, h.h, { seed: 21 + i, sink: 1 }), h.color, { x: h.x, y: gy(h.x, h.z), z: h.z })
   const fence = (ax, az, bx, bz_) => { const l = Math.hypot(bx - ax, bz_ - az); return merge(fenceParts(l)).rotateY(-Math.atan2(bz_ - az, bx - ax)).translate((ax + bx) / 2, gy((ax + bx) / 2, (az + bz_) / 2), (az + bz_) / 2) }
+  // (the drive's shape: 9 wide, opening out to the road it comes to)
+  const drive = (wx, wz) => { const dx = wx - SITES.schakt[0], dz = wz - SITES.schakt[1], c = Math.cos(SITES.schaktA), s = Math.sin(SITES.schaktA), u = Math.abs(dx * c - dz * s - Y.gate), t = Math.max(0, 3.5 - Math.max(0, L.roadD(wx, wz))); return u - 4.5 - (3.5 - Math.sqrt(3.5 * 3.5 - t * t)) }
   g.add(mesh(merge([
     // the gravel, and the drive out to r0 (both on the ground, clear of the road)
-    drape(L, Y.slab, GRAV, .5, .12, fr), drape(L, [Y.gate - 4.5, Y.gate + 4.5, z1 - .5, 34], GRAV, .5, .12, fr),
+    drape(L, Y.slab, GRAV, .5, .12, fr), drape(L, [Y.gate - 8, Y.gate + 8, z1 - .5, Y.road], GRAV, .5, .12, fr, drive),
     // the fence round the yard, open at the gate
     fence(x0, z0, x1, z0), fence(x0, z0, x0, z1), fence(x1, z0, x1, z1), fence(x0, z1, Y.gate - 5, z1), fence(Y.gate + 5, z1, x1, z1),
     // the parking bays: a concrete strip with a white line between each two
@@ -412,14 +437,14 @@ function krepGround(L) {
 // for their coffee break (vehicles.dumpers, infra.routes.coffee). The shed is a group of its own (userData.shed), standing on
 // y = 0, so it can rise out of the ground while it is built (a crane beside it: userData.crane)
 export function biltema() {
-  const g = new THREE.Group()
+  const g = new THREE.Group(), [x0, x1, z0, z1] = BILTEMA_LOT
   // the car park, under the winter's snow like Snigel's and Kungsporten's (towns.js: the same asphalt and paint)
   // (drawn over the end of its road, which runs on into it just under its top: kit.js MAT.lot; a slab deep enough
   // that where the ground falls away from it its edge still reaches down into it)
   const lot = asphaltLot(standardMat({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))
   g.add(lotMesh(merge([
     // reaching east past the shed for the last bays
-    part(box(33.2, 1.6, 32), 0x55595c, { x: 1.6, y: ROAD_UP - 1.6, z: 4 }),
+    part(box(x1 - x0, 1.6, z1 - z0), 0x55595c, { x: (x0 + x1) / 2, y: ROAD_UP - 1.6, z: (z0 + z1) / 2 }),
     // ten bays (infra.routes.coffee), and the lane in front of them, which Biltema's road (r13) comes up into from the east
     ...Array.from({ length: 11 }, (_, k) => part(box(.2, .06, 9), 0xe8e6df, { x: -14.2 + k * 3.2, y: ROAD_UP - .03, z: 5.5 })),
   ]), lot, { shadow: false }))

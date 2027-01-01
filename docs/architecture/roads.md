@@ -139,7 +139,7 @@ The car parks (Snigel's lot and apron, Kungsporten's, Biltema's: `kit.js asphalt
   saved are kept in the browser (`localStorage` `tjusterby-mapedits`, joined after the file's: `joinEdits`); Spara kartan
   writes them into the file through the dev server (`vite.config.js mapEditSaver`, `/__mapedits`), or shows the JSON.
   More kinds of road edit made with the mouse: `{op:'lift', at, dy}` (Höjd: a road or junction raised or lowered, eased
-  out over `LIFT_K` times that; well over the ground it is drawn as a bridge) and `{op:'remove', at}` (Ta bort: the
+  out over `LIFT_K` times that; well over the ground it is drawn as a bridge; `last: true`: `lastRoads` does it after `levelJunctions` has graded the roads, which would even it out again) and `{op:'remove', at}` (Ta bort: the
   bulldozer's, done by `lateRoads` before `keepWhole`, so the vehicles drive the roads as edited).
   `{op:'angle', at, end, a}` turns a road where it ends (the orange handle out from the end, `index.js angleHandles`,
   `mapedit.js turnEnd`), eased back to its line further on; it catches on straight on and right angles to what it meets,

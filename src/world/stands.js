@@ -65,7 +65,7 @@ export function siteShapes(railLine) {
   }
   return [
     rectAt(dx, dz, SITES.depotA, DEPOT_LOT.slab),
-    rectAt(sx, sz, SITES.schaktA, Y.slab), rectAt(sx, sz, SITES.schaktA, [Y.gate - 4.5, Y.gate + 4.5, Y.slab[3], 34]),
+    rectAt(sx, sz, SITES.schaktA, Y.slab), rectAt(sx, sz, SITES.schaktA, [Y.gate - 4.5, Y.gate + 4.5, Y.slab[3], Y.road]),
     ...DC_SPOTS.map(([x, z, a]) => rectAt(x, z, a, DC)),
     { x: SITES.damm[0], z: SITES.damm[1], w: DAM[0], d: DAM[1], a: 0 },
     rectAt(...SITES.rink, RINK_A, RINK),

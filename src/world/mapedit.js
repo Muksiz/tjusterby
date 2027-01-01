@@ -16,7 +16,7 @@
 //            cut r along from it and a curve laid between (written by hand: K79, once its road to K196 was laid
 //            straight across the corner);
 //          { op: 'lift', at, dy }: the junction or the road at `at` dy higher (lower: under 0) there, eased out either way:
-//            well over the ground it is a bridge;
+//            well over the ground it is a bridge; set with the mouse (last: true) it is done after the roads are graded, by lastRoads;
 //          { op: 'angle', at, end, a }: the road through `at` turned by a (radians) where it ends at the node by `end`, the
 //            road eased back to its old line further on (turnEnd); one that runs straight on through the node turns on both sides;
 //          { op: 'lift', at, dy, flat?, far? } on the motorway: raised, level for flat either side and eased out over far,
@@ -686,9 +686,12 @@ export function lateRoads(...of) { return finish(lateRoadsSteps(...of)) }
 // (the same a piece at a time: slices.js)
 export function* lateRoadsSteps(N, board, table = EDITS, env = {}, missed = []) {
   const lost = []
-  for (const e of [...missed, ...editsOf(board, table).roads.filter(late)]) { if (!applyRoadEdit(N, e, env)) lost.push(e); yield }
+  for (const e of [...missed, ...editsOf(board, table).roads.filter(e => late(e) && !e.last)]) { if (!applyRoadEdit(N, e, env)) lost.push(e); yield }
   return lost
 }
+// the heights set with the mouse (last: true), once every road is graded (junctiongrade.js levelJunctions: before it, it evened them
+// out again), as they were set: the ones not found
+export const lastRoads = (N, board, table = EDITS) => editsOf(board, table).roads.filter(e => e.last && !applyRoadEdit(N, e))
 // ----- an edit taken back exactly -----
 // the network as text, piece by piece, to tell what a change did to it (netDiff) and to put it back (putBack)
 export const netSnap = N => ({ segs: textOf(N.segs), nodes: textOf(N.nodes), marks: JSON.stringify(N.marks ?? null), points: JSON.stringify(N.points ?? null) })

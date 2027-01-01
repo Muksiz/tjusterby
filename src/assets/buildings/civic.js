@@ -11,9 +11,10 @@ const make = f => () => { const K = kit(), S = storeKit(K), g = new THREE.Group(
 const sign = (g, text, x, y, z, w, h, o) => { const s = signMesh(text, w, h, o); s.position.set(x, y, z); g.add(s) }
 const chimney = ({ b }, x, y, z, h = 1.7, c = 0x8d4a3a) => { b(c, x, y, z, .7, h, .7); b(DARK, x, y + h, z, .86, .14, .86); for (const s of [-.16, .16]) b(0x6d4a3a, x + s, y + h + .14, z, .2, .26, .2) }
 // a panelled double door under its lintel, up its steps
-const portal = ({ b, on, add }, x, y, at, { w = 1.5, h = 2.5, c = WOOD, steps = 3 } = {}) => {
+// (down: how much further than its floor's height y the ground lies under it, for more steps)
+const portal = ({ b, on, add }, x, y, at, { w = 1.5, h = 2.5, c = WOOD, steps = 3, down = 0 } = {}) => {
   on('f', WHITE, x, y, at, w + .5, h + .3, .12); for (const s of [-1, 1]) { on('f', c, x + s * w / 4, y, at, w / 2 - .04, h, .18); for (const k of [.3, 1.3]) on('f', 0x74503a, x + s * w / 4, y + k, at, w / 2 - .26, .8, .22); on('f', 0xd8b45a, x + s * .1, y + 1.1, at, .05, .2, .26) }
-  on('f', WHITE, x, y + h + .3, at, w + .9, .16, .4); for (let i = 0; i < steps; i++) b(0xa19d94, x, -.4, at + .3 + i * .3, w + .8 + i * .4, y + .4 - i * (y + .1) / steps, .5); add(cyl(.12, .12, .3, 8), 0xf4e6b0, { x: x + w / 2 + .5, y: y + 1.9, z: at + .2 })
+  on('f', WHITE, x, y + h + .3, at, w + .9, .16, .4); for (let i = 0; i < steps; i++) b(0xa19d94, x, -.4, at + .3 + i * .3, w + .8 + i * .4, y + .4 - i * (y + .1) / steps, .5); for (let i = 0; i < down / .22; i++) b(0xa19d94, x, -.4 - down, at + .2 + (steps + i) * .22, w + .8 + (steps - 1) * .4, down + .3 - i * .22, .4); add(cyl(.12, .12, .3, 8), 0xf4e6b0, { x: x + w / 2 + .5, y: y + 1.9, z: at + .2 })
 }
 // quoins at the corners of a w × d house
 const quoins = ({ b }, w, d, y0, y1, color = WHITE) => { for (let y = y0, i = 0; y < y1 - .3; y += .5, i++) for (const s of [-1, 1]) for (const q of [-1, 1]) b(color, s * (w / 2 - (i % 2 ? .22 : .32)), y, q * (d / 2 - (i % 2 ? .32 : .22)), i % 2 ? .5 : .7, .42, i % 2 ? .7 : .5) }
@@ -89,7 +90,7 @@ export const bokhus = make(S => {
   b(BRICK, 2.4, 8.9, -4, 3, 2.9, 3); b(0x7f3a2d, 2.4, 11.8, -4, 3.3, .22, 3.3); pane('f', 2.4, 9.9, -2.5, 1.2, 1.1); chimney(S, -2.6, 8.9, 3, 2.2, BRICK2); chimney(S, -2.6, 8.9, -3.4, 2.2, BRICK2)
   const o = { frame: WHITE, bars: 2 }, one = (s, u, y, at) => { pane(s, u, y, at, 1.35, 1.75, o); on(s, 0xd6c7a4, u, y - .24, at, 1.75, .1, .2); on(s, BRICK2, u, y + 1.88, at, 1.7, .24, .1) }
   for (const y of [1.25, 3.95, 6.45]) { for (let i = 0; i < 4; i++) { const u = -3.2 + i * 2.13; if (y > 2 || i !== 1) one('f', u, y, D); if (y > 2 || i !== 2) one('b', u, y, -D) } for (let i = 0; i < 6; i++) for (const s of 'lr') one(s, -5.6 + i * 2.25, y, s === 'r' ? W : -W) }
-  portal(S, -1.07, .5, D, { w: 1.5, h: 2.3 }); door('b', 1.07, -D, { y: .5 }); on('f', 0xd6c7a4, -1.07, 3.05, D, 2.6, .3, .3); for (const x of [-4.2, 4.2]) spout('f', x, D, 8.4)
+  portal(S, -1.07, .5, D, { w: 1.5, h: 2.3, down: 1.5 }); door('b', 1.07, -D, { y: .5 }); on('f', 0xd6c7a4, -1.07, 3.05, D, 2.6, .3, .3); for (const x of [-4.2, 4.2]) spout('f', x, D, 8.4)
   // a shop window full of books
   on('f', DARK, 2.1, 1, D + .04, 3.8, .1, .3); for (let i = 0; i < 9; i++) on('f', [0xa8322a, 0x2f63a6, 0xe0b13a, 0x3f7a4a][i % 4], .6 + i * .36, 1.1, D + .1, .2, .3 + (i % 3) * .07, .12); add(box(3.9, .08, 1), 0x7f3a2d, { x: 2.1, y: 3.15, z: D + .5, rx: .25 })
 })

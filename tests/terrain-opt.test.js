@@ -152,7 +152,7 @@ describe('terrain LOD (High vs Low and TERRAIN_SUPER)', () => {
 })
 
 test('a chunk\'s hanging edges face out, where a gap to its neighbour is seen from', () => {
-  const g = chunkGeometry(0, 0, 8, () => 3, { x0: 0, z0: 0, x1: 512, z1: 512 }, { x0: 0, z0: 0, w: 512, h: 512 }), p = g.attributes.position, I = g.index
+  const made = x0 => chunkGeometry(0, 0, 8, () => 3, { x0, z0: x0, x1: 512, z1: 512 }, { x0: 0, z0: 0, w: 512, h: 512 }), g = made(-512), p = g.attributes.position, I = g.index
   const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()); let seen = 0
   for (let k = 0; k < I.count; k += 3) {
     [a, b, c].forEach((v, i) => v.fromBufferAttribute(p, I.getX(k + i)))
@@ -160,6 +160,10 @@ test('a chunk\'s hanging edges face out, where a gap to its neighbour is seen fr
     seen++; expect(n.dot(a.clone().add(b).add(c).divideScalar(3).sub(new THREE.Vector3(CHUNK / 2, 3, CHUNK / 2)))).toBeGreaterThan(0)
   }
   expect(seen).toBeGreaterThan(50)
+  // (none along the board's rim, where it would show through its frame: a corner chunk has two edges of four)
+  const rim = made(0), q = rim.attributes.position, J = rim.index; let drawn = 0
+  for (let k = 0; k < J.count; k += 3) { const [a, b, c] = [0, 1, 2].map(i => J.getX(k + i)); if (a !== b && b !== c && Math.min(q.getY(a), q.getY(b), q.getY(c)) < 2) drawn++ }
+  expect(drawn).toBe(seen / 2)
 })
 
 describe('pre-allocated TypedArrays in regionGeometry / chunkGeometry', () => {

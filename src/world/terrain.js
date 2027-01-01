@@ -99,7 +99,7 @@ export function buildRegionBuffers(x0, z0, w, d, q, H, rect, tex) {
   // the skirt: each edge's points again, lower, written straight into the pre-allocated buffers
   const drop = 1.5 + q
   let vi = gridV
-  const addEdge = (start, step, count) => {
+  const addEdge = (start, step, count, rim) => {
     const o = vi
     for (let m = 0; m < count; m++) {
       const k = start + m * step, k3 = k * 3, v3 = vi * 3
@@ -110,15 +110,16 @@ export function buildRegionBuffers(x0, z0, w, d, q, H, rect, tex) {
     }
     for (let m = 0; m < count - 1; m++) {
       const a = start + m * step, b = a + step, c = o + m
-      // (facing out: a gap is seen from the neighbour's side)
+      // (facing out: a gap is seen from the neighbour's side; none along the board's rim, where its frame stands: frame.js)
+      if (rim) { idx.fill(a, ii, ii + 6); ii += 6; continue }
       idx[ii++] = a; idx[ii++] = b; idx[ii++] = c
       idx[ii++] = b; idx[ii++] = c + 1; idx[ii++] = c
     }
   }
-  addEdge(0, 1, nx)
-  addEdge(nz * nx - 1, -1, nx)
-  addEdge((nz - 1) * nx, -nx, nz)
-  addEdge(nx - 1, nx, nz)
+  addEdge(0, 1, nx, z0 <= rz0)
+  addEdge(nz * nx - 1, -1, nx, z0 + (nz - 1) * q >= rz1)
+  addEdge((nz - 1) * nx, -nx, nz, x0 <= rx0)
+  addEdge(nx - 1, nx, nz, x0 + (nx - 1) * q >= rx1)
 
   return { pos, uv, nor, idx }
 }

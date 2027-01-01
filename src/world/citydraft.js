@@ -194,6 +194,7 @@ if (CITY) {
     addXZ('tolkisbruk', 'Tolkis bruk', 'Sågen har gått sedan 1898', 1178, 1153, 1.05, 27, 19)
     addXZ('vbcentrum', 'Vårberga centrum', 'Allt man behöver', 1988.7, 428, NORTH, 21, 16.5)
     addXZ('vbskola', 'Vårberga skola', '', 2007, 446, A0 + Math.PI / 2, 13, 9)
+    addXZ('kulloskola', 'Kullo skola', 'Här ringer klockan för byns barn', 463.15, 1072.02, -.59, 13, 9)
     for (const [i, x, z, a] of [[1, 2026, 438, A0], [2, 1631, 548, .28], [3, 1646, 544, .28]]) addXZ('bollplan' + i, 'Bollplan', '', x, z, a, 10, 14)
   }
   addXZ('ishall', 'Kokon ishall', 'Här tränar juniorerna sex på morgonen.', 1628, 497, .5, 22, 13)
