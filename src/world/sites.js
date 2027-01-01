@@ -797,12 +797,19 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
   // data centres
   const dcs = []
   const dcEmit = []
-  function setDC(n) {
-    n = Math.min(n, DC_SPOTS.length)
-    while (dcs.length < n) {
+  // spots: where they stand, [x, z, a, the thing's number (src/tycoon/placed.js)] each; one moved is built anew there
+  function setDC(spots) {
+    for (let i = dcs.length - 1; i >= 0; i--) {
+      const q = dcs[i].userData.spot
+      if (spots.some(p => p[0] === q[0] && p[1] === q[1] && p[2] === q[2] && p[3] === q[3])) continue
+      scene.remove(dcs[i]); dcs.splice(i, 1); emit.remove(dcEmit.splice(i, 1)[0])
+    }
+    for (const spot of spots) {
+      if (dcs.some(d => d.userData.spot[0] === spot[0] && d.userData.spot[1] === spot[1] && d.userData.spot[2] === spot[2] && d.userData.spot[3] === spot[3])) continue
       // every third one is Microslop's: Googol rents out the space it doesn't need
-      const brand = dcs.length % 3 === 2 ? 'microslop' : 'googol'
-      const [x, z, a] = DC_SPOTS[dcs.length], d = dataCentre(brand)
+      const brand = spots.indexOf(spot) % 3 === 2 ? 'microslop' : 'googol'
+      const [x, z, a] = spot, d = dataCentre(brand)
+      d.userData.spot = spot; d.userData.thing = spot[3] ?? null
       d.userData.kind = 'dc'; d.userData.brand = brand
       at(d, x, z, a)
       if (W.ready) { riser(d); risers.push(d); emit.burst(x, L.height(x, z) + 2, z, 40, { color: 0xa88a62, size: 6, grow: 14, life: 2.4, rise: 2, speed: 14 }) }
@@ -810,7 +817,16 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
       const c = Math.cos(a), s = Math.sin(a)
       dcEmit.push(emit.add({ x: x + 13 * c + 9 * s, y: L.height(x, z) + 10.5, z: z - 13 * s + 9 * c, rate: 1.6, size: 4, grow: 12, life: 3.5, color: 0xffffff, rise: 4, drift: 1.5, alpha: .6 }))
     }
-    while (dcs.length > n) { scene.remove(dcs.pop()); emit.remove(dcEmit.pop()) }
+  }
+  // what has one of its kind, where the player has put it (things: S.things), or where the game has its spot: [object, kind, its own spot, how
+  // far over the ground]. A new headquarters is at home with its concrete and car park only there
+  const hand = {}
+  function stand(things = []) {
+    for (const [obj, kind, home, dy] of MOVABLE()) {
+      const t = things.find(t => t.kind === kind), [x, z, a] = t && !t.auto ? [t.x, t.z, t.a] : home
+      hand[kind] = !!t && !t.auto; obj.userData.thing = t?.id ?? null
+      obj.position.set(x, L.height(x, z) + dy, z); obj.rotation.y = a
+    }
   }
 
   // airport
@@ -1027,6 +1043,9 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
   hq.userData.kind = 'hq'
   scene.add(hq)
   let hqShown = false
+  const krepHome = KSPOTS.map(([dx, dz]) => [kx + dx, kz + dz, .35]), MOVABLE = () => [
+    [rinkObj, 'p_hockey', [...SITES.rink, RINK_A], .05], [benkkuObj, 'p_benkku', [...SITES.benkku, BENKKU_A], 0], [hq, 'p_hk', [kx + 1, kz, .35], .18],
+    ...towers.map((t, i) => [t, 'p_krep' + (i + 1), krepHome[i], .18])]
 
   const kcrane = crane()
   kcrane.scale.setScalar(1.9)
@@ -1042,7 +1061,7 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
     if (n > krepShown && !krepBuild) {
       const i = krepShown, t = towers[i]
       t.visible = true; t.scale.y = .001
-      kcrane.position.set(t.position.x + 9, ky, t.position.z - 7); kcrane.visible = true
+      kcrane.position.set(t.position.x + 9, t.position.y - .18, t.position.z - 7); kcrane.visible = true
       krepBuild = { i, t: 0, dur: reduce ? .3 : 8 }
     }
   }
@@ -1054,10 +1073,10 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
     const p = Math.min(1, b.t / b.dur)
     tw.scale.y = Math.max(.001, smooth(0, 1, p) * tw.userData.s)
     kcrane.userData.jib.rotation.y = t * .5
-    if (!reduce && Math.random() < dt * 12) emit.puff(tw.position.x + (Math.random() - .5) * 14, ky + 1, tw.position.z + (Math.random() - .5) * 14, { color: 0xa88a62, size: 5, grow: 12, life: 2, rise: 2, drift: 3 })
+    if (!reduce && Math.random() < dt * 12) emit.puff(tw.position.x + (Math.random() - .5) * 14, tw.position.y + 1, tw.position.z + (Math.random() - .5) * 14, { color: 0xa88a62, size: 5, grow: 12, life: 2, rise: 2, drift: 3 })
     if (p >= 1) {
       krepShown = b.i + 1; krepBuild = null; kcrane.visible = false
-      if (!reduce) emit.burst(tw.position.x, ky + 20, tw.position.z, 40, { color: 0xffd35a, size: 2, grow: 1, life: 1.4, rise: 8, speed: 16, bright: true, alpha: 1 })
+      if (!reduce) emit.burst(tw.position.x, tw.position.y + 20, tw.position.z, 40, { color: 0xffd35a, size: 2, grow: 1, life: 1.4, rise: 8, speed: 16, bright: true, alpha: 1 })
     }
   }
 
@@ -1120,8 +1139,11 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
     risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, gupiObj, gupiLow, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
+    // whether the player has put this kind somewhere else than its own spot
+    byHand: kind => !!hand[kind],
     sync(S) {
-      setDC(S.dc)
+      setDC(S.things ? S.things.filter(t => t.kind === 'dc').map(t => [t.x, t.z, t.a, t.id]) : DC_SPOTS.slice(0, S.dc))
+      stand(S.things)
       const rp = S.railProgress
       rail.show(rp)
       rail.plan(S.railPlan && rp === 0)
@@ -1140,7 +1162,7 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
       gupiLow.visible = !!S.gupi
       salmon.on = !!S.lax && !S.damm
       damm.visible = !!S.damm
-      schaktObj.visible = S.grav > 0; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)
+      schaktObj.visible = !!S.schakt; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)
       rinkObj.visible = !!S.rink
       swimSteam.on = !!S.swim
       stops.forEach(s => { s.visible = !!S.busStops || !!globalThis.__biltemaA })
@@ -1148,11 +1170,14 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
       if (S.police && !police.visible) parkVans()
       police.visible = !!S.police
       if (!!S.hq !== hqShown) {
-        hqShown = !!S.hq; hq.visible = klot.visible = hqShown
-        if (hqShown && S.animate) { riser(hq, 2.4); risers.push(hq); emit.burst(kx, ky + 2, kz, 40, { color: 0xa88a62, size: 6, grow: 14, life: 2.4, rise: 2, speed: 14 }) }
+        hqShown = !!S.hq; hq.visible = hqShown
+        if (hqShown && S.animate) { riser(hq, 2.4); risers.push(hq); emit.burst(hq.position.x, hq.position.y + 2, hq.position.z, 40, { color: 0xa88a62, size: 6, grow: 14, life: 2.4, rise: 2, speed: 14 }) }
         else hq.scale.set(1, 1, 1)
       }
-      krepWant = S.krep || 0; klot.userData.more.visible = krepWant > 0
+      // (the concrete and the car park at Jackarbyvägen only under what stands there)
+      const home = towers.some((_, i) => i < (S.krep || 0) && !hand['p_krep' + (i + 1)])
+      klot.visible = !!S.hq && !hand.p_hk || home
+      krepWant = S.krep || 0; klot.userData.more.visible = home
       if (!S.animate || krepWant < krepShown) setKrep(krepWant, false)
       W.ready = true
     },
@@ -1185,8 +1210,8 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
     // the villagers pull Benkku over (sync puts it straight on its back; this lets it fall)
     benkkuFall() {
       statue.set(true, true)
-      const [x, z] = SITES.benkku
-      emit.burst(x - Math.sin(BENKKU_A) * 6, L.height(x, z) + 1, z - Math.cos(BENKKU_A) * 6, 30, { color: 0xc9b99a, size: 3, grow: 8, life: 2, rise: 3, speed: 10, alpha: .7 })
+      const { x, z } = benkkuObj.position, a = benkkuObj.rotation.y
+      emit.burst(x - Math.sin(a) * 6, L.height(x, z) + 1, z - Math.cos(a) * 6, 30, { color: 0xc9b99a, size: 3, grow: 8, life: 2, rise: 3, speed: 10, alpha: .7 })
     },
     update(t, dt, night, still, winter = 0, elapsed = dt) {
       boats.visible = summerBoats(winter)

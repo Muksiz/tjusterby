@@ -36,6 +36,9 @@ export const SPOTS = {
   dc: [[1054.06, 283.62, .3], [986.32, 155.9, -.2], [1057.78, 13.62, .5], [301.72, 1080.97, .1], [398.07, 1690.72, -.4], [83.13, 1437.66, .2], [2180.25, 342.94, -.1], [2616.05, 710.23, .4], [2203.44, 1203.21, -.3]],
   p_hockey: [[488.6, 284.1]], p_benkku: [[2024.1, 352, 2.09]], p_hk: [[KREP[0] + 1, KREP[1], .35]],
   p_krep1: [[KREP[0] - 13, KREP[1] + 9, .35]], p_krep2: [[KREP[0] + 9, KREP[1] + 12, .35]], p_krep3: [[KREP[0] - 10, KREP[1] - 12, .35]], p_krep4: [[KREP[0] + 11, KREP[1] - 9, .35]],
+  p_press: [[845, 614, 2.36]], p_turbo: [[810, 560, 1.57]], p_ensilage: [[864, 579, -.78]], p_kuvert: [[1600, 151, 3.14]], p_diesel: [[537, 1306, -1.31]], p_kross: [[-88, 1326, .79]],
+  p_plog: [[532, 1284, -1.57]], p_kaffe: [[917, 540, 3.14]], p_nattbuss: [[950, 520, -1.31]], p_ville: [[968, 531, -1.04]], p_arskort: [[712, 703, -1.83]], p_kiosk: [[690, 690, .52]], p_klickai: [[827, 579, 1.83]],
+  p_marbella: [[2672, -32, -1.57]], p_styrelse: [[2818, -143, -1.04]], p_lobby: [[1745, 170, 2.88]], p_bastu: [[940, 700, .26]], p_val: [[1682, 144, -2.35]],
   p_lastbil: [[570.4, 1313.3]], p_schakt: [[-132.1, 1328.2]], p_buss: [[916.3, 522.9]], p_biltema: [[1296.7, 466.2]], p_haxvag: [[1011.2, 102.3]], p_gupi: [[1525.6, 713.1]],
   p_krepst: [[2931.4, 127.8]], p_strom: [[1435.2, -50.4]], p_damm: [[1389.2, -45.5]], p_varme: [[1818.2, 400.1]], p_kylning: [[1054.1, 283.6]],
   p_ostbanan: [STATION], p_googol: [HALL], p_pendel: [STATION], p_station: [STATION], p_godstag: [STATION], p_dubbel: [STATION], p_snabb: [STATION], p_lovisa: [[1657.9, 330.1]],
@@ -45,7 +48,10 @@ export const SPOTS = {
 const near = (q, p) => Math.abs(q.x - p[0]) < 1 && Math.abs(q.z - p[1]) < 1
 function spotFor(S, kind) {
   const all = SPOTS[kind]
-  return !all ? null : SHARED.has(kind) ? all[0] : all.find(p => !S.things.some(t => t.kind === kind && near(t, p)))
+  if (!all || SHARED.has(kind) || KINDS[kind].on === 'plot') return all?.[0] ?? null
+  // (nor where the player has put something else)
+  const size = k => KINDS[k]?.w ? Math.hypot(KINDS[k].w, KINDS[k].d) / 2 : 0
+  return all.find(p => !S.things.some(t => t.kind === kind ? near(t, p) : !t.auto && size(t.kind) && Math.hypot(t.x - p[0], t.z - p[1]) < (size(t.kind) + size(kind)) * .85))
 }
 // at: { x, z, a }, where the player puts it, or none for its spot. → the thing, or null where it has none
 export function put(S, kind, at = null, more = null) {

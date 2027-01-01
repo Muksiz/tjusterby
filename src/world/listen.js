@@ -87,8 +87,10 @@ export function buildListener(L, trees, DC_SPOTS = MAIN_DCS, { houses = [], hear
     for (const k in KINDS) { out[k] = Math.min(1, sum[k] / ws * (k === 'road' ? 3 : 1)) * near; pan[k] = sum[k] > 1e-4 ? clamp(pan[k] / sum[k], -1, 1) * .7 : 0 }
     // data centres: a little under 1 when the camera is right over one, and almost nothing from the whole-board view
     let d = 0, dp = 0
-    for (let i = 0; i < Math.min(dc, DC_SPOTS.length); i++) {
-      const [x, z] = DC_SPOTS[i], ex = x - cam[0], ez = z - cam[2], D = Math.hypot(ex, ez, cam[1] * .6)
+    // (dc: how many of them stand, or where they all do)
+    const spots = Array.isArray(dc) ? dc : DC_SPOTS, n = spots === dc ? spots.length : Math.min(dc, spots.length)
+    for (let i = 0; i < n; i++) {
+      const [x, z] = spots[i], ex = x - cam[0], ez = z - cam[2], D = Math.hypot(ex, ez, cam[1] * .6)
       const c = Math.max(0, 1 / (1 + (D / 120) ** 2) - .03)
       d += c; dp += c * clamp((ex * rx + ez * rz) / Math.max(D, 1), -1, 1)
     }

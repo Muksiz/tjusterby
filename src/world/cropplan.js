@@ -14,7 +14,7 @@ export const SPACING = { wheat: [.85, .8], barley: [.85, .8], rape: [1, .9], pot
 // how far outside the plants the field's bare edge reaches
 const SOIL = .8
 
-const inside = (f, x, z, m) => {
+export const inside = (f, x, z, m = 0) => {
   const c = Math.cos(f.a), s = Math.sin(f.a), dx = x - f.x, dz = z - f.z
   return Math.abs(dx * c + dz * s) < f.w / 2 + m && Math.abs(-dx * s + dz * c) < f.d / 2 + m
 }

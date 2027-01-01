@@ -54,15 +54,15 @@ export const PROJECTS = [
   // Radio Gupi (either route): a mast on Teleberget, Hammars' highest point, and a station that plays your press releases
   // as news; it stays on the air when Hammars sinks (Teleberget looks out over the water then)
   { id: 'p_gupi', n: 'Radio Gupi på Teleberget', d: 'En radiomast på Teleberget, Hammars högsta punkt. All inkomst +4 %', m: 40000, when: S => S.earned >= 60000, fx: { all: 1.04, susp: -15 } },
-  { id: 'p_benkku', n: 'Benkku-statyn i Vårberga', d: 'En tio meter hög guldstaty av Benkku mitt i Vårberga. Turisterna ger en miljon i minuten så länge den står', m: 1e6, i: 15, useless: true, when: S => S.earned >= 1.5e6, fx: { ang: 45 } },
-  { id: 'p_kross', n: 'Bergkross i Box', d: 'Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
+  { id: 'p_benkku', n: 'Benkku-statyn', d: 'En tio meter hög guldstaty av Benkku. Turisterna ger en miljon i minuten så länge den står', m: 1e6, i: 15, useless: true, when: S => S.earned >= 1.5e6, fx: { ang: 45 } },
+  { id: 'p_kross', n: 'Bergkross', d: 'Grävmaskiner ger tre gånger så mycket', m: 6000, when: S => S.own.grav >= 5, fx: { mul: ['grav', 3], ang: 4 } },
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt', m: 7000, when: S => S.own.buss >= 6, fx: { mul: ['buss', 2], ang: -10 } },
 
   // the side quest, on either route: a new headquarters in Kreppelby, and then the metropolis, one skyscraper at a time
   // every building has room for more staff, so each one brings in more than the last
-  { id: 'p_hk', n: 'Nytt huvudkontor i Kreppelby', d: 'Tjusterby Hö flyttar huvudkontoret till en åker vid Jackarbyvägen. All inkomst +4 %. Låser upp skyskraporna', m: 3000, when: S => !!S.done.p_buss && S.earned >= 30000, fx: { all: 1.04 } },
-  { id: 'p_krep1', krep: 1, n: 'Kreppelby Tower', d: '22 våningar vid huvudkontoret. All inkomst +10 %', m: 15000, when: S => !!S.done.p_hk, fx: { all: 1.1, ang: 3 } },
+  { id: 'p_hk', n: 'Nytt huvudkontor', d: 'All inkomst +4 %. Låser upp skyskraporna', m: 3000, when: S => !!S.done.p_buss && S.earned >= 30000, fx: { all: 1.04 } },
+  { id: 'p_krep1', krep: 1, n: 'Kreppelby Tower', d: '22 våningar. All inkomst +10 %', m: 15000, when: S => !!S.done.p_hk, fx: { all: 1.1, ang: 3 } },
   { id: 'p_krep2', krep: 2, n: 'Jackarby Trade Center', d: 'Två torn. All inkomst +16 %', m: 90000, when: S => !!S.done.p_krep1, fx: { all: 1.16, ang: 3 } },
   { id: 'p_krep3', krep: 3, n: 'Kreppelby Heights', d: 'Lyxlägenheter åt 1 500 nya anställda. All inkomst +24 %', m: 600000, when: S => !!S.done.p_krep2, fx: { all: 1.24, ang: 3 } },
   { id: 'p_krep4', krep: 4, n: 'Burj Kreppelby', d: 'Nordens högsta hus. All inkomst +30 %', m: 4e6, when: S => !!S.done.p_krep3, fx: { all: 1.3, ang: 5 } },
@@ -82,7 +82,7 @@ export const PROJECTS = [
   { id: 'p_pendel', n: 'Pendeltåg till Helsingfors', d: 'Tåg ger dubbelt', m: 26000, when: S => O(S) && S.own.tag >= 3, fx: { mul: ['tag', 2] } },
   { id: 'p_station', n: 'Tjusterby C', d: 'Tåg ger dubbelt', m: 320000, dig: 6, haul: 3, need: { tag: 8 }, fx: { mul: ['tag', 2], ang: -15 } },
   { id: 'p_arskort', n: 'Gratis årskort åt fullmäktige', d: 'Fullmäktiges humör sjunker långsammare av sig självt', m: 90000, when: S => O(S) && S.own.tag >= 5, fx: { moodRate: 0.02, susp: 10 } },
-  { id: 'p_kiosk', n: 'Hökiosk på perrongen', d: 'All inkomst +12 %', m: 300000, when: S => O(S) && !!S.done.p_station, fx: { all: 1.12 } },
+  { id: 'p_kiosk', n: 'Hökiosk', d: 'All inkomst +12 %', m: 300000, when: S => O(S) && !!S.done.p_station, fx: { all: 1.12 } },
   { id: 'p_godstag', n: 'Godståg från Sköldvik', d: 'Tåg ger dubbelt', m: 1.6e6, need: { tag: 13 }, fx: { mul: ['tag', 2], ang: 10 } },
   { id: 'p_dubbel', n: 'Dubbelspår till Kervo', d: 'Tåg ger dubbelt', m: 7e6, i: 15, dig: 10, haul: 5, need: { tag: 18 }, fx: { mul: ['tag', 2] } },
   { id: 'p_snabb', n: 'Snabbtåg till Kotka', d: 'Tåg ger dubbelt', m: 14e6, need: { tag: 25 }, fx: { mul: ['tag', 2] } },
@@ -107,7 +107,7 @@ export const PROJECTS = [
   { id: 'p_marbella', n: 'Golfresa till Marbella', d: '+12 inflytande', m: 18000, when: S => G(S) && S.own.dc >= 2, fx: { infl: 12, mood: 30, susp: 15 } },
   { id: 'p_varme', n: 'Spillvärme till simhallen', d: 'Datacenter ger dubbelt', m: 40000, need: { dc: 3 }, fx: { mul: ['dc', 2], ang: -20 } },
   { id: 'p_styrelse', n: 'Styrelseplatser i Googol Finland', d: 'Kuverten ger tre gånger så mycket inflytande', m: 60000, when: S => G(S) && S.own.dc >= 3, fx: { kuvert: 3, mood: 20, susp: 10 } },
-  { id: 'p_lobby', n: 'Googols lobbyist i stadshuset', d: 'Varje datacenter ger inflytande av sig självt, och fullmäktige surnar inte längre av sig självt', m: 70000, need: { dc: 4 }, fx: { lobby: 0.03, moodRate: 0.05 } },
+  { id: 'p_lobby', n: 'Googols lobbyist', d: 'Varje datacenter ger inflytande av sig självt, och fullmäktige surnar inte längre av sig självt', m: 70000, need: { dc: 4 }, fx: { lobby: 0.03, moodRate: 0.05 } },
   { id: 'p_bastu', n: 'Bastukväll med fullmäktige', d: '+25 inflytande', m: 300000, when: S => G(S) && S.own.dc >= 6, fx: { infl: 25, mood: 30, susp: 15 } },
   { id: 'p_damm', n: 'Googol dämmer Borgå å', d: 'En betongdamm vid Strömsberg ger datacentren gratis kylvatten: datacenter kostar mindre inflytande.', m: 400000, when: S => G(S) && S.own.dc >= 10, fx: { ang: 25 } },
   { id: 'p_kylning', n: 'Kylvatten från Borgåfjärden', d: 'Datacenter ger dubbelt.', m: 250000, dig: 6, haul: 3, need: { dc: 10 }, fx: { mul: ['dc', 2], ang: 10 } },
@@ -753,9 +753,9 @@ export function advertise(S) {
 // The things the player can put by a village to calm it. A grill party (grill) works at once, on the nearest village, and its grill is
 // gone after GRILL_T seconds; the others stand, and can be moved. cost: seconds of income, never under min, grow more for each one before.
 export const NICE = [
-  { id: 'grill', n: 'Korvgrillfest', ang: 0, min: 30, secs: 8, grow: 1.05 },
-  { id: 'dunge', n: 'Skogsdunge', ang: -8, min: 120, secs: 8, grow: 1.1 },
-  { id: 'lekplats', n: 'Lekplats', ang: -14, min: 250, secs: 14, grow: 1.1 },
+  { id: 'grill', n: 'Korvgrillfest', d: 'Lugnar byn en stund', ang: 0, min: 30, secs: 8, grow: 1.05 },
+  { id: 'dunge', n: 'Skogsdunge', d: 'Lugnar byn intill', ang: -8, min: 120, secs: 8, grow: 1.1 },
+  { id: 'lekplats', n: 'Lekplats', d: 'Lugnar byn intill, mer än träd', ang: -14, min: 250, secs: 14, grow: 1.1 },
 ]
 const N = Object.fromEntries(NICE.map(n => [n.id, n]))
 const angOf = (S, kind) => kind === 'p_benkku' && S.benkkuDown ? 0 : B[kind]?.ang ?? P[kind]?.fx?.ang ?? N[kind]?.ang ?? 0
