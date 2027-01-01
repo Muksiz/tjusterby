@@ -4,12 +4,12 @@
 // and a tanker's trailer (steered by its axles, vehicles.js articulate) never cuts across the shop. All in the
 // lot's own frame, no map needed.
 import '../scripts/lib/canvas-stub.js'
-import { describe, test, expect } from 'bun:test'
+import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
 import { articulate } from '../src/world/vehicles.js'
 import { lastbil, KINGPIN } from '../src/assets/vehicles/tanker.js'
 import { Path, sampleCurve } from '../src/world/geo.js'
 import { radiusAt } from '../src/world/corners.js'
-import { SNIGEL_TANK as T, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD as Y, snigelTankWays, snigelGateWays } from '../src/world/land.js'
+import { SNIGEL_TANK as T, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD as Y, SNIGEL_GRILL, SITES, snigelTankWays, snigelGateWays, snigelAtGate, snigelSolids } from '../src/world/land.js'
 import { TYPES } from '../src/world/roadgraph.js'
 
 const K = .7
@@ -35,9 +35,10 @@ const lane = plan => {
 }
 
 // a tanker driven along a polyline: the corners of its trailer's tank (the kingpin to a little past its axle) at each step
-function sweep(pts) {
+// (scale: how large the lot is drawn, SITES.snigelK, the tanker as large as ever; the points come back in the lot's frame)
+function sweep(pts, scale = 1) {
   const o = lastbil(0); o.base = K; o.scale.setScalar(K)
-  const P = new Path(sampleCurve(pts, 1).map(p => [p[0], p[1]])); P.laneAt = () => 0
+  const P = new Path(sampleCurve(pts.map(p => p.map(v => v * scale)), 1).map(p => [p[0], p[1]])); P.laneAt = () => 0
   const out = []
   for (let s = 0; s <= P.len; s += .25) {
     const a = P.at(s), d = P.dir(s)
@@ -48,9 +49,9 @@ function sweep(pts) {
     const ux = h[0] - ax[0], uz = h[1] - ax[1], ul = Math.hypot(ux, uz), fx = ux / ul, fz = uz / ul, w = 1.25 * K
     const back = [ax[0] - fx * 1.5 * K, ax[1] - fz * 1.5 * K]
     for (const [px, pz] of [h, back]) for (const sd of [-1, 1]) out.push([px - fz * w * sd, pz + fx * w * sd])
-    out.push(ax)
+    out.push([...ax])
   }
-  return out
+  return out.map(p => p.map(v => v / scale))
 }
 
 describe("Snigel's yard", () => {
@@ -121,5 +122,39 @@ describe('along a street, with a way in at each end of its front', () => {
   test('whichever way round the street is drawn', () => {
     const H = snigelGateWays([...line].reverse(), gates)
     H.inn.forEach((p, i) => { expect(p[0]).toBeCloseTo(G.inn[i][0], 5); expect(p[1]).toBeCloseTo(G.inn[i][1], 5) })
+  })
+})
+
+describe('the station as it is drawn along a street, a little smaller, with its grill', () => {
+  // (the shop, the pumps, the raggare's ways: as they were, after)
+  const kept = {}, k = .82, gates = [7, -37.5]
+  let solids
+  beforeAll(() => {
+    Object.assign(kept, { z: Y.shop.c[1], Z: [...SNIGEL_MEET.Z], meet: SNIGEL_MEET.plan, pumps: SNIGEL_PUMPS.plan, K: SITES.snigelK, gates: SITES.snigelGates })
+    SITES.snigelK = k; SITES.snigelGates = gates; snigelAtGate()
+    solids = [...snigelSolids(), ...SNIGEL_GRILL.TABLES.map(([u, v]) => ({ x: Y.shop.c[0] + SNIGEL_GRILL.c[0] + u, z: Y.shop.c[1] + SNIGEL_GRILL.c[1] + v, r: 1.1 }))]
+  })
+  afterAll(() => {
+    Y.shop.c[1] = kept.z; SNIGEL_MEET.Z.splice(0, 9, ...kept.Z); SNIGEL_MEET.plan = kept.meet; SNIGEL_PUMPS.plan = kept.pumps
+    SITES.snigelK = kept.K; SITES.snigelGates = kept.gates
+  })
+  // (how far a point is from the nearest of what stands there)
+  const gap = ([x, z]) => Math.min(...solids.map(s => s.r ? Math.hypot(x - s.x, z - s.z) - s.r : Math.hypot(Math.max(0, Math.abs(x - s.x) - s.w / 2), Math.max(0, Math.abs(z - s.z) - s.d / 2))))
+  // (points along a tanker's sides too: a corner of a building reaches in between its own corners)
+  const sides = pts => pts.flatMap((p, i) => i % 5 === 4 ? [p] : i % 5 > 1 ? [p] : [0, .25, .5, .75].map(t => [p[0] + (pts[i + 2][0] - p[0]) * t, p[1] + (pts[i + 2][1] - p[1]) * t]))
+  test("a tanker's trailer never cuts into the shop, the grill, its tables or the pumps", () => {
+    const line = Array.from({ length: 60 }, (_, i) => [50 - i * 2, 31 + i * .05]), G = snigelGateWays(line, gates)
+    const inn = [...G.inn, [-9, T.inZ], [-12.8, T.inZ - .8], [-15.6, 8.8], [-16.8, 5], T.park]
+    const out = [T.park, ...arc.slice(1), [cx - rr, 6], ...G.out]
+    // (the shop's roof reaches .2 out past its walls)
+    for (const w of [inn, out]) expect(Math.min(...sides(sweep(w, k)).map(gap))).toBeGreaterThan(.3)
+  })
+  test('the raggare, to their bays and out, get round the grill, clear of it and of the grass', () => {
+    // (west of the pumps, whose canopy's posts they pass closer)
+    const half = .9 * K / k
+    for (const w of SNIGEL_MEET.bays.map(i => lane(SNIGEL_MEET.plan(i)))) for (const p of w) {
+      if (p[0] < -14) expect(gap(p)).toBeGreaterThan(half + .1)
+      for (const [x0, x1, z0, z1] of Y.grass) expect(Math.min(p[0] - x0, x1 - p[0], p[1] - z0, z1 - p[1])).toBeLessThan(-half)
+    }
   })
 })

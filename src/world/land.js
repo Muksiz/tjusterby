@@ -438,6 +438,11 @@ export const SNIGEL_MEET = {
 // (behind the canopy, where the shop stood; the lot's front west corner beside the raggare's way out; a strip between
 // the tankers' ways in and out along the front)
 export const SNIGEL_YARD = { shop: { c: [-27.5, .4], size: [5, 11] }, grass: [[6.6, 13, -11.5, -4.5], [-50, -45, 9, 20], [-25, -3, 14.4, 16.2]] }
+// The grill built on to the shop where the station stands along a street (SITES.snigelK; assets/buildings/bigsheds.js
+// snigelStation): on its front (+z) end, its long side to the street, its tables (TABLES, from its middle) by its east end.
+// Its middle from the shop's and its size [x, z]. The tankers' loop runs round the shop's other three sides, so nothing may
+// stand behind it (-x): a trailer cuts in to less than a unit from the shop's own corner there (tests/snigelyard.test.js)
+export const SNIGEL_GRILL = { c: [-1.8, 7.6], size: [9, 4.2], TABLES: [[5.8, -1.25], [5.8, 1.25]] }
 // Snigel's pumps (sites.js snigel(), its frame): two islands along x (at z ISLANDS), a pump at each end of each side, and
 // three lanes past them (LANES), the canopy's middle at x X (west of the lot's middle, towards the raggare's bays);
 // r23 comes in from +x level with them. A car leaves r23 short of its end, drives in on the
@@ -478,20 +483,23 @@ export function snigelSolids() {
       [w / 2, w / 2 + d1 - d0, d1, d1 + .08],
       ...inside,
     ].map(box),
-    // (where it is drawn with a restaurant on the shop's back and a car wash behind the canopy: sites.js snigelMore)
-    ...SITES.snigelK ? [{ x: sx - w / 2 - 2.2, z: sz, w: 4.6, d: 9 }, { x: -5.4, z: -8, w: 13, d: 5.4 }] : [],
+    // (where it is drawn with a grill on the shop's end and a car wash behind the canopy: bigsheds.js snigelStation)
+    ...SITES.snigelK ? [{ x: sx + SNIGEL_GRILL.c[0], z: sz + SNIGEL_GRILL.c[1], w: SNIGEL_GRILL.size[0], d: SNIGEL_GRILL.size[1] }, { x: -5.4, z: -8, w: 13, d: 5.4 }] : [],
   ]
 }
 // Snigel along a street, in and out by the first way in through its front (SITES.snigelGates, gateways.js) instead of a road
 // at its east end: the cars' ways to the pumps and the raggare's bays from there, in east of the way out. The bays wider
-// (space), as the whole station is drawn smaller there (SITES.snigelK) but not the cars
+// (space), as the whole station is drawn smaller there (SITES.snigelK) but not the cars, nor the tankers: the shop stands a
+// little further from the back of their loop (SHOP_Z), and the way to the bays goes round in front of the grill (front)
+const SHOP_Z = 1.2
 export function snigelAtGate(gate = SITES.snigelGates[0], space = 3.2) {
-  const M = SNIGEL_MEET, { X, LANES } = SNIGEL_PUMPS, aisle = -41.5
+  const M = SNIGEL_MEET, { X, LANES } = SNIGEL_PUMPS, aisle = -41.5, front = 12.7
+  SNIGEL_YARD.shop.c[1] = SHOP_Z
   M.Z.splice(0, M.Z.length, ...M.bays.map(k => -8.4 + k * space))
   M.plan = k => {
     const bz = M.Z[k]
     return {
-      inn: [[4.4 + X, 7.35, -1, 0], [-7.6 + X, 7.35, -1, 0], [-19, 10.5, -1, 0], [-36, 10.5, -1, 0], [aisle, Math.min(bz + 5.2, 7.6), 0, -1], [-46.2, bz, -1, 0], [-47.4, bz, -1, 0]],
+      inn: [[4.4 + X, 7.35, -1, 0], [-7.6 + X, 7.35, -1, 0], [-19, front, -1, 0], [-25, front, -1, 0], [-31, front, -1, 0], [-36, front - .6, -1, 0], [aisle, Math.min(bz + 5.2, 7.6), 0, -1], [-46.2, bz, -1, 0], [-47.4, bz, -1, 0]],
       back: [[-46.2, bz, -1, 0], [aisle, bz - 2.4, 0, 1]],
       out: [[aisle, 10, 0, 1], [-37, SNIGEL_TANK.outZ, 1, 0], [gate - 9, SNIGEL_TANK.outZ - .6, 1, 0]],
     }
