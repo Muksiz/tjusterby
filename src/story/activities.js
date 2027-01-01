@@ -1,4 +1,4 @@
-// What there is to do in each of the four levels: the main mission, the minigames and the rest. The one
+// What there is to do in each of the four levels: the main mission, the minigames, the clues and the rest. The one
 // list of it, for the level's own map in the pause menu (levelmap.js puts a mark at each) and for the journal. Everything is
 // worked out from the save, each text where the level already says it (naste.js, side.js). No DOM, no
 // three.js (tests/activities.test.js).
@@ -15,6 +15,8 @@ import { HALL } from '../world/oil/oilcult.js'
 import { DRUMS_AT, LANE, LIFT, RACE, SPEAKER } from '../world/oil/oilside.js'
 import { BACK_BOARD, FORK_AT, POOL_AT } from '../world/oil/oilside2.js'
 import { ROOMS as DC } from '../world/datacenter/dcrooms.js'
+import { SPOTS } from '../world/cabin/cabinclues.js'
+import { cluesOf, emsaloGoal } from './emsalo.js'
 import { bensaAt, hasPhotos, isHome } from './bensa.js'
 import { isOpen, keysAt } from './keys.js'
 import { metThem, nasteGoal, overText } from './naste.js'
@@ -22,8 +24,8 @@ import { sideOf } from './side.js'
 import { MISSIONS } from './state.js'
 import { met } from './tipster.js'
 
-// the kinds, in the order they are listed, and what the map's key calls them ('other' is on the maps only, not in the journal)
-export const KINDS = { main: 'Uppdrag', game: 'Minispel', other: 'Mer att upptäcka' }
+// the kinds, in the order they are listed, and what the map's key calls them ('other' is on the maps only, not in the journal; 'clue': what has been come across, nothing to be done or to go to)
+export const KINDS = { main: 'Uppdrag', game: 'Minispel', other: 'Mer att upptäcka', clue: 'Ledtrådar' }
 const spot = ({ x, z }, place) => ({ at: { x, z }, place }), middle = ([x0, x1, z0, z1]) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
 
 // ---------- the refinery ----------
@@ -64,7 +66,14 @@ function refinery(S) {
 const FLOOR = ['0', '−1', '−2', '−3', '−4']
 const datacenter = S => (S.maps.seen.datacenter ?? []).filter(id => DC[id]?.maze).sort((a, b) => DC[a].plan - DC[b].plan).map(id => ({ id, kind: 'other', title: DC[id].name, text: 'Hitta igenom', progress: '', done: false, place: `Våning ${FLOOR[DC[id].plan]}`, at: { ...middle(DC[id].box), room: id, floor: DC[id].plan } }))
 
-// (nothing in the cabin on Emsalö yet)
-const LEVELS = { raffinaderi: refinery, datacenter }
+// ---------- the cabin on Emsalö ----------
+// (the mission is all over the place, so it has no mark; the clues stand where they were found, and say what was seen there)
+const CLUE_IN = { gastbok: 'Hallen', burkar: 'Växthuset', skylt: 'Bikuporna', spis: 'Köket', bat: 'Bryggan' }
+const emsalo = ({ missions: { emsalo: M } }) => [
+  { id: 'emsalo', kind: 'main', title: MISSIONS.emsalo.title, text: emsaloGoal(M), progress: '', done: M.done, place: 'Stugan', at: null },
+  ...cluesOf(M).map(({ id, title, text, spot, done }) => ({ id, kind: 'clue', title, text, progress: '', done, place: CLUE_IN[spot] ?? 'Stugan', at: spot && SPOTS[spot] ? { x: SPOTS[spot].x, z: SPOTS[spot].z, y: SPOTS[spot].y } : null })),
+]
+
+const LEVELS = { raffinaderi: refinery, datacenter, emsalo }
 // level: a place's id (places.js); S: the story (state.js)
 export const activitiesOf = (level, S) => LEVELS[level]?.(S) ?? []

@@ -24,8 +24,7 @@ describe('Toyota GR Supra (A90) 3D model', () => {
     expect((wheels[0].position.x - wheels[1].position.x) * CAR_SIZE).toBeCloseTo(SUPRA_CAR.wheelbase, 2)
     expect(materials.paint.roughness).toBeCloseTo(.34, 3)
     expect(materials.paint.metalness).toBeCloseTo(.3, 2)
-    expect(materials.paint.envMap).toBeTruthy()
-    expect(materials.paint.userData.shine).toBeCloseTo(.6, 2)
+    expect(materials.paint.userData.mirrorsSky).toBeCloseTo(.6, 2)
     car.traverse(o => {
       if (o.isMesh && o.material.isWorldStandardMaterial && o.material !== MAT.ledLamp) {
         expect(o.material.userData.noSnow).toBe(true)

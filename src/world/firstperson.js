@@ -9,6 +9,8 @@
 // Besides the cars there are Näste's van, bicycle and truck (RIDES), which most never have: prepare(kinds) loads what they look like,
 // before setCars is told of one. The bicycle has only the view from its saddle, and Shift lifts its front wheel.
 //
+// And the boat from the cabin on Emsalö, once the player has it (setBoat): mode 'boat', boatride.js's rules; while in it `me` is where it is.
+//
 // createFirstPerson(o) → { active, mode, speed (km/h while driving), enter(x, z), setCars(at), cars(), near, toggleCar(),
 // drive(kind), leave(instant), frame(dt), state() }.
 // While it is active, frame(dt) poses the camera (and controls.target a little ahead of it, for the LOD, the shadows and
@@ -34,6 +36,8 @@ import {
   WALKER, CRASH, CAR_SPECS, MOTO_CHASE, TRUCK_CHASE, solidGrid, carSpec, createSurface, createWalker, walkStep, freeSpot, createCar, standCar, driveStep, walkerYaw,
   exitSpot, SIZES, CHASE, createChase, chaseStep, createCrashCam, crashCamStep, mapViewFrom, KMH,
 } from './walk.js'
+import { BOAT, BOAT_CHASE, afloat, boatStep, byBoat, createBoat, landing } from './boatride.js'
+import { BOAT_EYE, playerBoat } from '../assets/vehicles/outboard.js'
 import { withTrunks } from './trunks.js'
 import { createLegs } from './legs.js'
 import { islandSolids, offIsland } from './roundabouts.js'
@@ -66,7 +70,7 @@ const HOOD = { m5: [1.55, .85], supra: [1.25, .72], avant: [1.4, .82], s1000rr: 
 // whether a vehicle is Näste's non-motorized bicycle (saddle-only view, no crashes/skids)
 const isBicycle = c => { const s = carSpec(c); return !!s.leans && !!s.noCrash }
 // the lens (vertical, degrees): the map's is narrow, a person's and a driver's wider, crash camera slightly tighter
-export const FOV = { walk: 62, drive: 58, cockpit: 72, crash: 52 }
+export const FOV = { walk: 62, drive: 58, cockpit: 72, crash: 52, boat: 66 }
 
 // What blocks the way that is drawn as meshes: each mesh under roots (shown, not instanced) as a box turned with it, if
 // it stands at least 1.2 high, with its foot near the ground (ground(x, z)), and isn't a whole site's slab. A root that says
@@ -184,6 +188,9 @@ export function createFirstPerson(o) {
   const euler = new THREE.Euler(0, 0, 0, 'YXZ')
   const body = { x: 0, y: 0, z: 0, h: 0, v: 0, driving: false }
   let drag = null, mouseAt = 0, frames = 0
+  // the boat (boatride.js createBoat), how it looks, where it is put if nobody can get to it from land where it lay, whether
+  // it has been looked into, when that is asked again, and the wake still to be thrown up
+  let boat = null, boatModel = null, mooring = null, moored = false, askLand = 0, wake = 0
 
   // what blocks the way, and the ground underfoot: built when first person starts (again only if the roads changed)
   const base = { surface: null, water: null, level: null, bounds: null }
@@ -249,6 +256,11 @@ export function createFirstPerson(o) {
     if (on) return false
     const E = envNow(), at = freeSpot(E, x, z, WALKER.r)
     if (!at) return false
+    begin(at, yawOverride, instant)
+    return true
+  }
+  function begin(at, yawOverride, instant) {
+    const E = env
     o.letGo()
     mapFov = camera.fov
     camera.getWorldDirection(_v)
@@ -256,14 +268,14 @@ export function createFirstPerson(o) {
     me = createWalker(at.x, at.z, E.surface.at(at.x, at.z), yaw, -.08)
     on = true; mode = 'walk'
     showCars(E)
-    near = nearCar()?.kind ?? null
+    moorBoat()
+    near = nearBy()
     o.lock?.want(true)
     tracks?.show(true)
     controls.enabled = false
     startBlend(instant ? 0 : DIVE)
     zoom.reset()
     tell()
-    return true
   }
   // back to the map (instant: no rise, when something else takes the camera)
   // (keepMouse: still captured, for a first-person place taking over: index.js)
@@ -285,6 +297,7 @@ export function createFirstPerson(o) {
     if (mode === 'drive') { me.x = car.x; me.z = car.z; me.y = car.y }
     if (inside) toggleView()
     mode = 'leave'
+    if (boat) showDriver()
     timeScale = 1
     crashCam = null
     shake = 0
@@ -417,6 +430,68 @@ export function createFirstPerson(o) {
     }
     return best
   }
+  // what one can get into from here: a car's kind, 'bat' or null
+  const nearBy = () => nearCar()?.kind ?? (boat && me && board() === 'main' && Math.abs(me.y - boat.y) < 3 && byBoat(boat, me.x, me.z) ? 'bat' : null)
+  // ---------- the boat ----------
+  // at: { x, z, h } or null: there is none; spare: where it is put instead if nobody could get to it from land (or it can't float there)
+  function setBoat(at, spare = null) {
+    boat = at ? createBoat(at.x, at.z, at.h) : null; mooring = spare; moored = false
+    if (boat) { boatModel ??= playerBoat(); if (!boatModel.parent) o.scene.add(boatModel); poseBoat() }
+    if (boatModel) boatModel.visible = !!boat
+  }
+  function moorBoat() {
+    if (!boat || moored || board() !== 'main') return
+    moored = true
+    if (mooring && (!afloat(boat.x, boat.z, boat.h, env) || !landing(boat, env))) { Object.assign(boat, createBoat(mooring.x, mooring.z, mooring.h)); poseBoat() }
+  }
+  // (the player in it is seen only from outside)
+  const showDriver = () => { boatModel.userData.driver.visible = on && mode === 'boat' && view.outside }
+  function poseBoat() { boatModel.position.set(boat.x, boat.y, boat.z); boatModel.rotation.set(boat.roll, boat.h, boat.pitch) }
+  // in at the motor, from the land by it or straight from the map (or where a level has come out)
+  function takeBoat(instant = false) {
+    if (!boat || board() !== 'main' || on && mode !== 'walk') return false
+    if (!on) { envNow(); moored = true; begin(boat, walkerYaw(boat.h), instant) }
+    cancelCarMove(); keys.still?.()
+    boat.v = boat.side = 0
+    mode = 'boat'; near = null; askLand = 0; chase = createChase()
+    startBlend(instant ? 0 : SWAP)
+    sitInBoat(); showDriver(); tell()
+    return true
+  }
+  function leaveBoat() {
+    const at = landing(boat, envNow())
+    if (!at) return
+    boat.v = boat.side = boat.gas = boat.steer = 0
+    const yaw = me.yaw
+    standAt(at.x, at.z, env.surface.at(at.x, at.z)); me.yaw = yaw; me.pitch = -.05
+    mode = 'walk'; near = nearBy()
+    showDriver(); startBlend(SWAP); tell()
+  }
+  const sitInBoat = () => { me.x = boat.x; me.y = boat.y; me.z = boat.z; me.yaw = walkerYaw(boat.h) }
+  function boatFrame(dt) {
+    boatStep(boat, input, dt, env); poseBoat(); sitInBoat()
+    if (boat.bumped > 2.5) o.hooks.onImpact?.({ speed: boat.bumped * KMH, severity: Math.min(.6, boat.bumped / 20), fatal: false })
+    // (whether one can step ashore: asked now and then, as it is looked for all round)
+    if ((askLand -= dt) <= 0) { askLand = .35; const by = Math.abs(boat.v) < 4 && landing(boat, env) ? 'land' : null; if (by !== near) { near = by; tell() } }
+    const c = Math.cos(boat.h), s = Math.sin(boat.h)
+    if (!o.reduce && o.emit) {
+      for (wake += dt * Math.max(0, Math.abs(boat.v) - 1.5) * 2.4; wake >= 1; wake--) {
+        const side = Math.random() < .5 ? -1 : 1, aft = -2.3 - Math.random() * .5, out = side * (.25 + Math.random() * .5)
+        o.emit.puff(boat.x + c * aft + s * out, boat.y + .02, boat.z - s * aft + c * out, { color: 0xe6f1f5, size: .3, grow: 1.1, life: 1.5, rise: .12, drift: .5, spread: .3, alpha: .5 })
+      }
+    }
+    if (view.outside) {
+      if (performance.now() - mouseAt > 1500 && Math.abs(boat.v) > 2) { const k = 1 - Math.exp(-1.5 * dt); chase.orbit -= Math.atan2(Math.sin(chase.orbit), Math.cos(chase.orbit)) * k; chase.tilt -= chase.tilt * k }
+      chaseStep(chase, boat, dt, env, BOAT_CHASE)
+      camera.position.set(chase.x, Math.max(chase.y, boat.y + BOAT_CHASE.clear), chase.z); camera.up.set(0, 1, 0); camera.lookAt(_p.set(chase.tx, chase.ty, chase.tz))
+    } else {
+      // (the head rocks less than the boat)
+      camera.position.set(...BOAT_EYE).multiplyScalar(BOAT.size).applyQuaternion(boatModel.quaternion).add(boatModel.position)
+      euler.set(-.06 * (1 - zoom.in) - chase.tilt, walkerYaw(boat.h) + chase.orbit, -boat.roll * .35)
+      camera.quaternion.setFromEuler(euler)
+    }
+  }
+
   // Keep the engine warm and idling, without a stored shift, launch or pop.
   function parkCar() {
     const { heat, charge, dsc, honks } = car.box, bike = isBicycle(car)
@@ -478,7 +553,7 @@ export function createFirstPerson(o) {
       standAt(at.x, at.z, E.surface.at(at.x, at.z, car.y + 1))
       me.yaw = walkerYaw(car.h); me.pitch = -.05
       mode = 'walk'
-      near = nearCar()?.kind ?? null
+      near = nearBy()
       if (wasInside && !instant && !o.reduce) {
         carMove.dir = 'out'; carMove.t = 0; carMove.dur = CAR_EXIT_TIME; carMove.kind = car.kind
         carMove.now.inside = true
@@ -507,7 +582,7 @@ export function createFirstPerson(o) {
       // (looking out over the water it went down in)
       me.yaw = Math.atan2(at.x - car.x, at.z - car.z); me.pitch = -.12
       mode = 'walk'
-      near = nearCar()?.kind ?? null
+      near = nearBy()
       blend.t = 1
       keys.clear()
       tell()
@@ -544,10 +619,12 @@ export function createFirstPerson(o) {
   // A car is whole again and stands still, a wreck stands on the road
   const keep = () => {
     if (!on || mode === 'leave') return null
+    if (mode === 'boat') return { mode, x: boat.x, y: boat.y, z: boat.z }
     const b = mode === 'walk' ? me : car
     return { mode, x: b.x, y: b.y, z: b.z, yaw: mode === 'walk' ? me.yaw : 0, pitch: mode === 'walk' ? me.pitch : 0, kind: mode === 'walk' ? null : car.kind, cockpit: inside || mode === 'crash' && seat }
   }
   function putBack(k) {
+    if (k.mode === 'boat') return takeBoat(true)
     if (k.mode === 'walk') {
       if (!enter(k.x, k.z, k.yaw, true)) return false
       // (under a bridge, or on it)
@@ -620,6 +697,7 @@ export function createFirstPerson(o) {
 
   // the player's own choice, kept for the next ride
   function chooseView() {
+    if (mode === 'boat') { view.outside = !view.outside; chase.orbit = chase.tilt = 0; chase.fresh = true; blend.t = 1; showDriver(); return }
     if (mode !== 'drive' || isBicycle(car)) return
     toggleView()
     view.outside = !inside
@@ -635,7 +713,9 @@ export function createFirstPerson(o) {
     } else {
       chase.orbit -= dx
       if (inside) chase.orbit = clamp(chase.orbit, -1.32, 1.32)
-      chase.tilt = clamp(chase.tilt + dy, CHASE.tilt[0], CHASE.tilt[1])
+      const seated = mode === 'boat' && !view.outside
+      if (seated) chase.orbit = clamp(chase.orbit, -2.5, 2.5)
+      chase.tilt = clamp(chase.tilt + dy, seated ? -1 : CHASE.tilt[0], seated ? 1.1 : CHASE.tilt[1])
       mouseAt = performance.now()
     }
   }
@@ -852,12 +932,13 @@ export function createFirstPerson(o) {
     if (mode === 'walk') {
       if (carMove.dir === 'out' && carMove.now.inside) { input.f = input.s = 0; input.jump = false }
       walkStep(me, input, dt, env)
-      const by = nearCar()?.kind ?? null
+      const by = nearBy()
       if (by !== near) { near = by; tell() }
       camera.position.set(me.x, me.eyeY, me.z)
       euler.set(me.pitch, me.yaw, 0)
       camera.quaternion.setFromEuler(euler)
-    } else if (mode === 'drive') {
+    } else if (mode === 'boat') boatFrame(dt)
+    else if (mode === 'drive') {
       // (Space the handbrake, Shift the clutch: on the bicycle the brakes and the wheelie, on the S1000RR Shift lifts a wheelie)
       input.handbrake = keys.jump; input.clutch = keys.fast
       if (carSpec(car).moto) {
@@ -1070,7 +1151,11 @@ export function createFirstPerson(o) {
   return {
     get cockpit() { return inside },
     get carKind() { return car?.kind ?? null },
-    prepare, setCars, cars, drive, keep, putBack,
+    prepare, setCars, cars, drive, keep, putBack, setBoat, takeBoat,
+    // where the boat lies ({ x, z, h }), or null: there is none
+    get boatAt() { return boat && { x: boat.x, z: boat.z, h: boat.h } },
+    // the boat the player is in, or null
+    get boat() { return on && mode === 'boat' ? boat : null },
     // the map's view the camera is on its way up to, or null
     get mapView() { return on && mode === 'leave' ? toMap : null },
     // the car one can get into (its kind), on foot, or null
@@ -1099,7 +1184,7 @@ export function createFirstPerson(o) {
     // where the player is (the car, driving), or null; as a body: { x, y, z, h, v, driving }
     get body() {
       if (!on || mode === 'leave') return null
-      const b = mode === 'walk' ? me : car
+      const b = mode === 'drive' || mode === 'crash' ? car : me
       body.x = b.x; body.y = b.y; body.z = b.z; body.h = b.h ?? 0; body.v = b.v ?? 0; body.driving = mode === 'drive'
       return body
     },
@@ -1117,7 +1202,7 @@ export function createFirstPerson(o) {
     skipCrash() { if (on && mode === 'crash' && crashCam && crashCam.t >= CRASH.skipAfter) recover() },
     enter,
     leave,
-    toggleCar: () => toggleCar(),
+    toggleCar: () => mode === 'boat' ? leaveBoat() : mode === 'walk' && near === 'bat' ? takeBoat() : toggleCar(),
     frame,
     // for the tests and the dev tools: where the walker and the car are
     state: () => ({

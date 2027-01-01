@@ -4,7 +4,7 @@
 const INK = '#2a2620', { PI } = Math
 
 // lines that fit in w, from what is said
-function wrap(g, text, w) { const o = []; let l = ''; for (const s of text.split(' ')) { const t = l ? `${l} ${s}` : s; if (g.measureText(t).width > w && l) { o.push(l); l = s } else l = t } o.push(l); return o }
+export function wrap(g, text, w) { const o = []; let l = ''; for (const s of text.split(' ')) { const t = l ? `${l} ${s}` : s; if (g.measureText(t).width > w && l) { o.push(l); l = s } else l = t } o.push(l); return o }
 
 // the mark the cult gathers under, round the middle of g's box of 512: a ring that the great drop stands in, and round it what it says
 export function drawMark(g, colour) {

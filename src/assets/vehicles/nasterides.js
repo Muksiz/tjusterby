@@ -50,8 +50,8 @@ function materials() {
   paint.metalness = .05
   paint.roughnessNode = look.x.oneMinus().mul(.75).add(.2)
   paint.emissiveNode = attribute('color', 'vec3').mul(look.y).mul(1.6)
-  const glass = standardMat({ color: 0x0c1214, roughness: .06, metalness: .1, envMap: paint.envMap, envMapIntensity: .8, transparent: true, opacity: .42, depthWrite: false })
-  glass.userData.noSnow = true; glass.userData.shine = .8
+  const glass = standardMat({ color: 0x0c1214, roughness: .06, metalness: .1, transparent: true, opacity: .42, depthWrite: false })
+  glass.userData.noSnow = true; glass.userData.mirrorsSky = .8
   return { paint, glass }
 }
 let shared = null
