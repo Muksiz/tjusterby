@@ -1,6 +1,6 @@
 // The simulated player (bun run sim, tests/balance.test.js): a reasonably active, careful player, to tune pacing.
 // play() runs one playthrough of the rules in src/tycoon/game.js on route (ostbanan|googol), with
-// Neste's contracts taken unless contracts is false, and returns the end state, the timeline and a few counts.
+// Neste's contracts taken unless contracts is false (each: called with the state every half second), and returns the end state, the timeline and a few counts.
 // The Googol route has no ending for now: its playthrough stops once the route has nothing left to buy (no project on
 // offer for OPEN_QUIET seconds), and openAt is when its last project was bought (0 on a playthrough that ended)
 import {
@@ -11,7 +11,7 @@ import {
 
 const OPEN_QUIET = 120
 export const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
-export function play({ route = 'ostbanan', contracts = true } = {}) {
+export function play({ route = 'ostbanan', contracts = true, each } = {}) {
   const S = fresh(), log = []
   donate(S)
   let contractsPaid = 0
@@ -41,6 +41,7 @@ export function play({ route = 'ostbanan', contracts = true } = {}) {
     if (cs.paid) contractsPaid = (contractsPaid || 0) + cs.paid
     if (S.offer && S.offer.left < 26 && contracts) acceptOffer(S)
     if (step % 5) continue
+    each?.(S)
     // with the reporter close, a careful player saves up for the ad (about 50 s of income) rather than spend it all
     if (!S.ads && S.susp >= SUSP_CLOSE - 10 && !advertise(S)) continue
     const vis = visibleProjects(S).filter(p => !p.fork || p.fork === route).filter(p => !p.useless).sort((a, b) => a.m - b.m)

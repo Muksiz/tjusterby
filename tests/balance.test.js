@@ -52,7 +52,7 @@ describe('Jokerit', () => {
   // worst there is (Math.random just under 1: a JOK_CRASH chance never would)
   const stickered = () => {
     const S = fresh()
-    S.done.p_lastbil = true; S.money = 1e6
+    S.done.p_buss = true; S.own.buss = 2; S.money = 1e6
     Math.random = () => 0
     expect(buy(S, 'dumper')).toBe(true)
     expect(S.jokIdx).toEqual([0])
