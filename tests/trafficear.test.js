@@ -24,6 +24,13 @@ describe('the vehicles that are heard', () => {
     list[6].x = 8.6; expect(hear(list, eye, 1, 0).map(s => s.ref)).toEqual(at)
     expect(hear([car(400, 0), car(5, 0, 0, { kind: 'mover' })], eye, 1, 0).every(s => !s.ref && s.gain === 0)).toBe(true)
   })
+  test('a road with many cars is busy; one car alone, parked ones and those far off are not', () => {
+    const hear = createTrafficEar(), busy = (...list) => { hear(list, eye, 1, 0); return hear.busy }, many = Array.from({ length: 8 }, (_, i) => car(10 + 8 * i, 5))
+    expect(busy()).toBe(0); expect(busy(car(5, 0))).toBe(0)
+    expect(busy(car(5, 0), car(6, 4, 0, { kind: 'mover' }))).toBe(0)
+    expect(busy(...many)).toBe(1); expect(busy(car(5, 0), car(20, 0))).toBeGreaterThan(.5)
+    expect(busy(car(5, 0), car(700, 0))).toBeLessThan(.05)
+  })
   test('a voice is made for the first car heard, and goes down before it takes another', () => {
     const made = [], param = v => ({ value: v, setTargetAtTime(x) { expect(Number.isFinite(x)).toBe(true); this.value = x } })
     const node = () => { const n = { gain: param(1), frequency: param(0), Q: param(0), pan: param(0), playbackRate: param(1), connect: d => d, start() {} }; made.push(n); return n }

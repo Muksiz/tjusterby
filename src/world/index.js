@@ -2723,7 +2723,7 @@ export async function createWorld(container, hooks, opts = {}) {
       // (the cars and trucks round the camera, and how much of it all comes into the car one sits in)
       const dist = p.distanceTo(controls.target)
       heardNow.length = 0; (where === 'lovisa' ? lv.vehicles : vehicles).nearVehicles(p.x, p.z, p.y, earReach(dist), heardNow, 400)
-      out.cars = trafficEar(heardNow, p, r.x / l, r.z / l, dist)
+      out.cars = trafficEar(heardNow, p, r.x / l, r.z / l, dist); out.busy = trafficEar.busy
       out.cabin = fp.active && fp.mode === 'drive' && fp.cockpit ? 1 : 0
       out.rain = weather.rain; out.thunder = weather.thunder; out.autumn = autumn.value
       return out
