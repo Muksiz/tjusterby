@@ -12,7 +12,7 @@ import { airport } from './airportsite.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
 import { part, merge, box, cyl, MAT, mesh, instanced, signMesh, twoSided, lotMesh, asphaltLot } from './kit.js'
-import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, KREP, RINK_A, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
+import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, KREP, RINK_A, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_GRILL, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { HALL_TURN } from './bathentry.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { pitLayout } from './fleet.js'
@@ -547,7 +547,7 @@ export function snigel(L) {
     ...[-2.55, 2.55].map(d => part(box(.4, 14.6, .4), 0x7c7f80, { x: SIGN[0] + d * Math.SQRT1_2, z: SIGN[1] + d * Math.SQRT1_2, ry: -Math.PI / 4 })),
     part(box(5.5, .3, .5), 0x7c7f80, { x: SIGN[0], y: 14.6, z: SIGN[1], ry: -Math.PI / 4 }),
   ])))
-  g.add(snigelStation({ U: ROAD_UP, X, zs: SNIGEL_PUMPS.ISLANDS, posts: SNIGEL_POSTS, sx, sz, sw, more: !!SITES.snigelK }))
+  g.add(snigelStation({ U: ROAD_UP, X, zs: SNIGEL_PUMPS.ISLANDS, posts: SNIGEL_POSTS, sx, sz, sw, more: SITES.snigelK && SNIGEL_GRILL }))
   const logo = snigelLogo()
   // the logo on the canopy's front and back, on the shop, and at the top of the price sign
   // (the canopy's on a panel standing just clear of its rim, which reaches 8.65 and -2.65; the shop's beside its window)
