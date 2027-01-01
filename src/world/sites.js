@@ -12,7 +12,7 @@ import { airport } from './airportsite.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
 import { part, merge, box, cyl, MAT, mesh, instanced, signMesh, twoSided, lotMesh, asphaltLot } from './kit.js'
-import { BAY, DC_SPOTS, SITES, SNOW_BACK, TJ, oldAt, fromRunway, DEPOT_LOT, KREP, RINK_A, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
+import { BAY, DC_SPOTS, SITES, SNOW_BACK, oldAt, fromRunway, DEPOT_LOT, KREP, RINK_A, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { HALL_TURN } from './bathentry.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { pitLayout } from './fleet.js'
@@ -905,19 +905,9 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
   if (!globalThis.__busFixed) stops.push(at(busStation(L), ...SITES.busSt, SITES.busStA)) // (draft: cityscene.js has its own)
   stops.forEach(s => { s.visible = false })
 
-  // protesters
-  // (round Tjusterby: from TJ)
   yield
-  const SPOTS = [[-34, -8], [-24, 2], [-38, 10], [20, -44], [14, -54], [28, -8], [-26, -16], [8, -32], [-44, 1], [22, 34], [-20, 28], [-48, 18], [32, 10], [-30, 18]].map(([u, v]) => [TJ[0] + u, TJ[1] + v])
-  const people = SPOTS.map(([x, z], i) => {
-    for (let k = 0; k < 30 && (L.roadD(x, z) < 1.5 || L.railD(x, z) < 8); k++) { x += Math.cos(k) * 2; z += Math.sin(k) * 2 }
-    const p = person(i)
-    at(p, x, z, (Math.random() - .5) * .7)
-    p.visible = false
-    return { p, y: p.position.y, ph: i * .7 }
-  })
   // E18 blockade: the villagers' tractors drive in from the fields and park across the E18 south-west of
-  // Tjusterby (by the fields at Blinkon), more of them the angrier the village is. Traffic queues up behind them (vehicles.setGate).
+  // Tjusterby (by the fields at Blinkon). Traffic queues up behind them (vehicles.setGate).
   const block = new THREE.Group()
   const e18 = L.net.street('e18').line
   const [b0, b1] = oldAt(270, 319), bi = e18.reduce((b, p, i) => Math.hypot(p[0] - b0, p[1] - b1) < Math.hypot(e18[b][0] - b0, e18[b][1] - b1) ? i : b, 0)
@@ -969,7 +959,7 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
     let any = false
     blockers.forEach((b, i) => {
       const want = i < blockWant
-      // the first ones set off one after another; later ones come as the anger grows
+      // the first ones set off one after another
       if (want && b.k === 0 && b.start == null) b.start = blockT + (i < 4 ? i * .8 : 0)
       if (!want) b.start = null
       if (reduce) b.k = +want
@@ -1154,10 +1144,7 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
       rinkObj.visible = !!S.rink
       swimSteam.on = !!S.swim
       stops.forEach(s => { s.visible = !!S.busStops || !!globalThis.__biltemaA })
-      const n = Math.min(people.length, Math.round(S.ang / 7))
-      people.forEach((p, i) => { p.p.visible = i < n })
-      // 3 tractors at the start of the blockade, one more for every 10 % of anger above it, up to 8
-      blockWant = S.blockade ? Math.min(blockers.length, 3 + Math.floor(Math.max(0, S.ang - 30) / 10)) : 0
+      blockWant = S.blockade ? blockers.length : 0
       if (S.police && !police.visible) parkVans()
       police.visible = !!S.police
       if (!!S.hq !== hqShown) {
@@ -1214,10 +1201,6 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
       for (const p of crowd) if (extras.visible && !still) p.position.y = groundY(p.position.x, p.position.z) + Math.max(0, Math.sin(t * 5 + p.id)) * .5
       for (const d of dcs) for (const f of d.userData.fans) f.rotation.y += dt * 9
       ledMat2.emissiveIntensity = 1.2 + Math.sin(t * 7 + 1) * .4 + night * 1.5
-      for (const p of people) if (p.p.visible && !still) {
-        p.p.position.y = p.y + Math.max(0, Math.sin(t * 6 + p.ph)) * .7
-        p.p.rotation.z = Math.sin(t * 3 + p.ph) * .08
-      }
       if (rinkObj.visible) for (const k of rinkObj.userData.players) {
         const a = t * .9 + k.ph
         k.p.position.set(Math.sin(a) * k.r * 1.6, .3, Math.sin(a * 2) * k.r * .5)

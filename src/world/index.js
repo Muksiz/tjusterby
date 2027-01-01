@@ -1425,7 +1425,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (fp.active) {
       // (first person: E goes in where a way in is near (the guest's), or into a car that is; F gets into the car or out;
       // Space jumps and C crouches on foot, legs.js; Space skips the crash camera, C changes the view while driving)
-      if (e.code === 'KeyE' && fp.mode === 'walk' && (doorPrompt || talkTo) && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) (doorPrompt ? goIn(doorPrompt) : talkNow()); return }
+      if (e.code === 'KeyE' && fp.mode === 'walk' && (doorPrompt || talkTo) && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) { if (doorPrompt) goIn(doorPrompt); else talkNow() } return }
       if (e.code === 'KeyE' && fp.near && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
       if (fp.driven && !mods(e) && !typing(e) && driveKey(fp.driven.box, e.code, e.repeat)) { e.preventDefault(); return }
       if (e.code === 'KeyC' && (fp.mode === 'drive' || fp.mode === 'boat') && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }

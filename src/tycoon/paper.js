@@ -1,6 +1,7 @@
 // Borgåbladet: the newspaper. Every few minutes an edition is put together from what happened since the
 // last one (P.since) and the state of the game: a headline, short news, letters from the villagers, a word
 // from a councillor and an ad. No DOM here; main.js records the events, publishes and draws the paper.
+import { angriest } from './villages.js'
 import { moodClass } from './bladet.js'
 import { POLITICIANS, councilOn, moodAvg, flooded, SUSP_DIG, SUSP_CLOSE } from './game.js'
 
@@ -89,6 +90,7 @@ const FLAGS = {
   klag: ['Lovisaborna klagar på soporna', 'Från sophamnen i Valkom kommer lukt, måsar och råttor, och ingen svarar när man ringer och klagar. ”Jag har ringt varje dag”, skriver en läsare.'],
   ville: ['Tjusterbybo på styrelsemöte i Gupittaa', 'En taxichaufför från Tjusterby har setts i Gupittaa med en portfölj under armen. ”Jag hälsade bara på några gamla vänner i styrelsen”, säger Ville, 61.'],
   villekrasch: ['Dödsolycka efter vansinnesomkörning', 'En silverfärgad taxi gick om i full fart och mötte en personbil, som hamnade i diket. Två personer i bilen omkom. Taxichauffören, Ville, 61, klev ur utan en skråma. Polisen utreder.'],
+  protest: ['Bybor ut på vägen', 'Med plakat och banderoll stoppar de trafiken förbi byn.'],
   blockad: ['Bybor blockerar E18', 'Traktorer, plakat och pulla på motorvägen.'],
   dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset.'],
   flood: ['Hammars sjönk', 'Datacentren har värmt upp klimatet och havet har stigit, men bara i Hammars. Byn ligger nu på tre meters djup.'],
@@ -142,7 +144,7 @@ const LETTERS = [
   { id: 'l_grop', when: S => S.own.grav >= 6, t: 'Det är en grop i min trädgård som inte fanns där i går.', s: 'Undrande, Box' },
   { id: 'l_buss', when: S => S.own.buss >= 2, t: 'Äntligen en buss till Borgå!', s: 'Glad, Åminsby' },
   { id: 'l_kaffe', when: S => !!S.done.p_kaffe, t: 'Jag åker buss till Borgå tre gånger om dagen för kaffets skull.', s: 'Kaffetant, Blinkon' },
-  { id: 'l_arg', when: S => !councilOn(S) && S.ang >= 30, t: 'Jag har bott i Tjusterby i sextio år och aldrig varit så arg.', s: 'Arg, Blinkon' },
+  { id: 'l_arg', when: S => !councilOn(S) && angriest(S).a >= 40, t: 'Jag har bott i Tjusterby i sextio år och aldrig varit så arg.', s: 'Arg, Blinkon' },
   { id: 'l_korv', when: S => S.fest >= 1, t: 'Man kan inte köpa vår tystnad med korv.', s: 'Mätt, Åminsby' },
   { id: 'l_diesel', when: S => S.contracts >= 1, t: 'Mitt pendeltåg var en tankvagn i morse.', s: 'Pendlare, Tjusterby C' },
   { id: 'l_tag', when: S => S.route === 'ostbanan', t: 'Östbanan är det bästa som hänt Tjusterby.', s: 'Tågvän, Tjusterby' },
@@ -279,10 +281,10 @@ export function publish(S, P, extra = false) {
   let quote
   if (s.flags.includes('flood')) quote = { who: 'Hammarsbo', role: 'under ytan', mood: 'sur', text: 'Blubb blubb blubb.', under: true }
   else if (councilOn(S)) { const m = moodClass(S.cm[i]); quote = { who: POLITICIANS[i], mood: m, text: pick(QUOTES[m]) } }
-  else { const m = s.kuvert ? 'nöjd' : S.ang >= 50 ? 'sur' : 'avvaktande'; quote = { who: POLITICIANS[i], mood: m, text: pick(PRE_QUOTES[m]) } }
+  else { const m = s.kuvert ? 'nöjd' : angriest(S).a >= 50 ? 'sur' : 'avvaktande'; quote = { who: POLITICIANS[i], mood: m, text: pick(PRE_QUOTES[m]) } }
 
   const ad = s.annons ? OWN_AD : pick(ADS.filter(a => a.when(S)))
-  const poll = councilOn(S) ? `Fullmäktiges humör: ${Math.round(moodAvg(S))} %` : `Arga bybor: ${Math.round(S.ang)} %`
+  const poll = councilOn(S) ? `Fullmäktiges humör: ${Math.round(moodAvg(S))} %` : `Argast i ${angriest(S).n}: ${Math.round(angriest(S).a)} %`
 
   P.no++
   const ed = {

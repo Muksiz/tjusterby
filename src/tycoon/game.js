@@ -782,7 +782,9 @@ export function protestStep(S, dt) {
   if ((S.villageT += dt) < 1) return {}
   const d = S.villageT
   S.villageT = 0
-  return villageStep(S, d, nuisances(S))
+  // (Hammars lies under water: nobody is left to be angry)
+  if (flooded(S)) S.villages.hammars = freshVillages().hammars
+  return villageStep(S, d, nuisances(S), flooded(S) ? 'hammars' : null)
 }
 export { talk, VILLAGES }
 export function dinner(S) {

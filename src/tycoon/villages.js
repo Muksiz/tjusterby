@@ -85,12 +85,13 @@ export const blocking = S => VILLAGES.filter(v => S.villages[v.id].block > 0).ma
 // what is left of the income while roads are blocked
 export const roadFactor = S => 1 - ROAD_COST * (blocking(S).length + (S.blockade ? 2 : 0))
 
-// One step of time. things: what stands on the map ([{ kind, x, z, ang }]). Returns what happened: { out: [ids that walked
+// One step of time. things: what stands on the map ([{ kind, x, z, ang }]). gone: a village with nobody left in it. Returns what happened: { out: [ids that walked
 // out], home: [ids that went home], blockade: true or false when the tractors came or left }
-export function villageStep(S, dt, things) {
+export function villageStep(S, dt, things, gone = null) {
   const out = {}
   let n = blocking(S).length
   for (const v of VILLAGES) {
+    if (v.id === gone) continue
     const q = S.villages[v.id]
     q.x = q.x > 0 ? Math.max(0, q.x - FORGET * dt) : Math.min(0, q.x + FORGET * dt)
     const to = clamp(pressure(v, things) + q.x)

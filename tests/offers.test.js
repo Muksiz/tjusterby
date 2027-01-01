@@ -41,7 +41,7 @@ describe('the way through the game', () => {
 })
 
 describe('the other projects', () => {
-  const late = () => { const S = rich(); S.route = 'ostbanan'; for (const b of BUILD) S.own[b.id] = 8; S.done.p_buss = true; S.ang = 50; return S }
+  const late = () => { const S = rich(); S.route = 'ostbanan'; for (const b of BUILD) S.own[b.id] = 8; S.done.p_buss = true; S.villages.kullo.a = 50; return S }
 
   test('come one by one, the cheapest first, and at most a few at once', () => {
     const S = late()

@@ -23,15 +23,16 @@ import '../placethemes.css'
 import './bladet.css'
 import './style.css'
 import {
-  BUILD, PROJECTS, POLITICIANS, fresh, restore, donate, DONATION, collect, tick, buy, project, bribe, canBribe, party, dinner,
-  buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, incomeFactor,
+  BUILD, PROJECTS, POLITICIANS, fresh, restore, donate, DONATION, collect, tick, buy, project, bribe, canBribe, dinner,
+  buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, incomeFactor,
   visibleProjects, nextStep, FIRST_EARNED, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
-  MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt, gupiOnAir,
-  contractStep, acceptOffer, declineOffer, contractsOpen, busyTrains, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_ANG, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, villeCrash, VILLE_CRASH_INFL, CRUISE_ANG, CRUISE_MOOD, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_TRIP, gravelTrip, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
+  MOOD_YES, EXPOSE_MOOD, devFill, EXPOSE_JAIL, flooded, krepBuilt, gupiOnAir,
+  contractStep, acceptOffer, declineOffer, contractsOpen, busyTrains, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, villeCrash, VILLE_CRASH_INFL, CRUISE_MOOD, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_TRIP, gravelTrip, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
   lovisaOpen, lovisaRise, lfest, lfestCost, LFEST_ANG, albertStep, rioting, RIOT, ALBERT_T, klagStep, cleanUp, ignoreKlag, klagOpen, KLAG_OFFER, KLAG_CALM, KLAG_ANG,
-  sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN,
+  sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN, protestStep, villageCauses, talk, VILLAGES,
 } from './game.js'
+import { angriest, canTalk, roadFactor, WATCH } from './villages.js'
 import { freightShown } from './caps.js'
 import { speedo } from './speedo.js'
 import { drivetrain } from '../world/m5drive.js'
@@ -255,7 +256,7 @@ const signed = v => `${v > 0 ? '+' : '−'}${Math.abs(Math.round(v))}`
 const digChip = p => (p.dig ? `<span class="cost dig" data-d="${p.id}"></span>` : '') + (p.haul ? `<span class="cost dig" data-h="${p.id}"></span>` : '')
 function desc(p) {
   const ang = p.fx?.ang || 0, mood = moodFx(ang, p.fx?.mood || 0, projSrc(p))
-  const t = [councilOn(S) ? (mood ? `Fullmäktige ${signed(mood)}` : '') : (ang ? `Ilskan ${signed(ang)}` : ''), p.fx?.susp ? `Granskningen ${signed(p.fx.susp)}` : ''].filter(Boolean).join(', ')
+  const t = [councilOn(S) ? (mood ? `Fullmäktige ${signed(mood)}` : '') : (ang ? `Grannarna blir ${ang > 0 ? 'sura' : 'glada'}` : ''), p.fx?.susp ? `Granskningen ${signed(p.fx.susp)}` : ''].filter(Boolean).join(', ')
   if (!p.d || !t) return p.d || t
   return p.d.endsWith('.') ? `${p.d} ${t}` : `${p.d}. ${t}`
 }
@@ -275,13 +276,12 @@ function nextWhen({ after, need }) {
   const [id, n] = need
   return n === 1 ? `Öppnas med en ${MANY[id][0]}` : `Öppnas med ${n} ${MANY[id][1]} (${S.own[id]}/${n})`
 }
-// envelopes: on offer once something takes influence; the sausage party once the villagers are cross
+// envelopes: on offer once something takes influence
 const kuvertOn = () => S.kuvert > 0 || S.route === 'googol' || visibleProjects(S).some(p => p.i)
-const festOn = () => !councilOn(S) && (S.fest > 0 || S.ang >= 5)
 let sig = '', armedFork = null, cfaces = []
 function structure() {
   const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork), next = nextStep(S)
-  const s = JSON.stringify([vis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), next?.id, kuvertOn(), festOn(), S.won, S.route, councilOn(S), armedFork, contractsOpen(S), !!S.offer, !!S.contract, gravelOpen(S), !!S.gravel.offer, !!S.gravel.job, !!S.done.p_haxvag, lovisaOpen(S), !!lovisaRise(S), klagOpen(S), !!S.klag.offer, sopOpen(S), !!S.sop.offer, !!S.sop.job, S.own.sopbil > 0])
+  const s = JSON.stringify([vis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), next?.id, kuvertOn(), S.won, S.route, councilOn(S), armedFork, contractsOpen(S), !!S.offer, !!S.contract, gravelOpen(S), !!S.gravel.offer, !!S.gravel.job, !!S.done.p_haxvag, lovisaOpen(S), !!lovisaRise(S), klagOpen(S), !!S.klag.offer, sopOpen(S), !!S.sop.offer, !!S.sop.job, S.own.sopbil > 0])
   if (s === sig) return
   sig = s
 
@@ -348,9 +348,7 @@ function structure() {
     (building ? `<div class="row locked"><span class="ic">${ICONS[building.id]}</span><span class="rt"><b>${building.n}</b><span id="nextwhen"></span></span></div>` : '')
 
   // politics
-  $('#polsec').hidden = !councilOn(S) && !kuvertOn() && !festOn()
-  // after the election the council wants lobster, not sausage
-  $('#fest').hidden = !festOn()
+  $('#polsec').hidden = !councilOn(S) && !kuvertOn()
   $('#dinner').hidden = !councilOn(S)
   // after the election every envelope goes to a councillor of your choice
   $('#kuvert').hidden = councilOn(S) || !kuvertOn()
@@ -404,12 +402,9 @@ function update() {
   text($('#money'), eurFloor(S.money))
   text($('#rate'), `${eur(r)} per sekund`)
   const council = councilOn(S)
-  hidden($('#angp'), council); hidden($('#moodp'), !council)
+  hidden($('#moodp'), !council)
   hidden($('#inflp'), !kuvertOn())
   text($('#infl'), nf0.format(Math.floor(S.infl)))
-  text($('#ang'), `${Math.round(S.ang)} %`)
-  $('#angbar').style.width = `${S.ang}%`
-  $('#angbar').classList.toggle('hot', S.ang >= 50)
   if (council) {
     faces()
     const avg = moodAvg(S), yes = yesCount(S)
@@ -448,13 +443,13 @@ function update() {
   }
   // the salmon are back: a Laxfest in Saxby
   hidden($('#laxfest'), !laxFestDue(S))
-  if (laxFestDue(S)) text($('#laxfestc'), `${Math.floor(S.lax)} laxar har klättrat · gratis · ${councilOn(S) ? `fullmäktige +${LAX_MOOD}` : `ilskan −${LAX_ANG}`}`)
+  if (laxFestDue(S)) text($('#laxfestc'), `${Math.floor(S.lax)} laxar har klättrat · gratis · ${councilOn(S) ? `fullmäktige +${LAX_MOOD}` : 'Saxby blir glatt'}`)
   // Kreppelby's night cruise, once a tower stands: at most every CRUISE_EVERY seconds
   hidden($('#cruise'), !cruiseOpen(S))
   if (cruiseOpen(S)) {
     const wait = Math.ceil(S.cruiseT)
     text($('#cruisec'), wait > 0 ? `Nästa cruisingkväll om ${wait >= 60 ? `${Math.floor(wait / 60)} min ${wait % 60} s` : `${wait} s`}`
-      : `${eur(cruiseCost(S))} · ${councilOn(S) ? `fullmäktige +${CRUISE_MOOD}` : `−${CRUISE_ANG} ilska`}`)
+      : `${eur(cruiseCost(S))} · ${councilOn(S) ? `fullmäktige +${CRUISE_MOOD}` : 'Kreppelby blir glatt'}`)
     disabled($('#cruise'), !cruiseReady(S) || S.money < cruiseCost(S))
   }
   if (lovisaOpen(S)) {
@@ -471,13 +466,13 @@ function update() {
     text($('#villec'), away > 0 ? `Ville är i Gupittaa · tillbaka om ${away} s` : `${eur(villeCost(S))} · +${villeGain(S)} inflytande, nästan ingen granskning`)
     disabled($('#ville'), away > 0 || S.money < villeCost(S))
   }
-  const loss = Math.round((1 - incomeFactor(S)) * 100), warn = []
+  const loss = Math.round((1 - incomeFactor(S) / roadFactor(S)) * 100), warn = []
   if (rioting(S) && !S.jailed) warn.push(`Kravaller i Lovisa! Albert har setts nära kärnkraftverket. Lugna staden inom ${Math.max(0, Math.ceil(ALBERT_T - S.riotT))} s, annars saboterar han det.`)
   else if (lovisaRise(S) && S.lang >= RIOT - 15) warn.push('Lovisaborna är nära kravaller. Bjud på kräftskiva eller städa upp soporna!')
   if (blocked(S)) warn.push(`Bara ${yesCount(S)} av 5 i fullmäktige röstar ja, så inget som kräver inflytande går igenom. Bjud på hummer eller ge kuvert!`)
   if (!S.won && S.susp >= SUSP_CLOSE) warn.push(`Borgåbladet har nästan hela historien om kuverten. ${S.ads ? 'Håll inne med kuverten!' : 'Köp en annons innan de publicerar!'}`)
   if (!S.won && S.exposed >= EXPOSE_JAIL - 1 && S.susp >= SUSP_DIG) warn.push('Åklagaren läser Borgåbladet. Ett avslöjande till, och du hamnar i fängelse.')
-  if (loss >= 5) warn.push(council ? `Fullmäktige drar ut på dina tillstånd. Det kostar ${loss} % av inkomsten.` : `Protesterna kostar ${loss} % av inkomsten. Ordna en korvgrillfest!`)
+  if (loss >= 5) warn.push(`Fullmäktige drar ut på dina tillstånd. Det kostar ${loss} % av inkomsten.`)
   hidden($('#warn'), !warn.length)
   text($('#warn'), warn.join(' '))
   for (const b of BUILD) {
@@ -510,8 +505,6 @@ function update() {
     text($('#kuvertc'), `${eur(kuvertCost(S))} · +${kuvertGain(S)} inflytande`)
     disabled($('#kuvert'), !canBribe(S))
   }
-  text($('#festc'), `${eur(festCost(S))} · −20 ilska`)
-  disabled($('#fest'), S.money < festCost(S) || S.ang < 1)
   if (council) {
     text($('#dinnerc'), `${eur(dinnerCost(S))} · fullmäktige +${MOOD_DINNER}`)
     disabled($('#dinner'), S.money < dinnerCost(S) || S.cm.every(m => m >= 100))
@@ -524,13 +517,16 @@ let world = null, booted = false, airState = S.won ? 'done' : null
 let lovisaSeen = false
 // were the Lovisaborna rioting at the last tick
 let riotWas = false
+// the villages that stand by the road, as the map shows them (world/index.js syncVillages). Its anger only to the nearest ten, as
+// many as it takes to draw one more of them
+const upset = () => S.jailed ? [] : VILLAGES.filter(v => S.villages[v.id].a >= WATCH || S.villages[v.id].block > 0).map(v => ({ v, a: Math.round(S.villages[v.id].a / 10) * 10, out: S.villages[v.id].block > 0, talk: canTalk(S, v.id) }))
 const worldState = () => withDebug({
   traktor: S.own.traktor, lastbil: S.own.lastbil, grav: S.own.grav, dumper: S.own.dumper, jok: S.jokIdx, jokBust: S.jokBust, dumpMode: dumpState(S), biltema: !!S.done.p_biltema, lax: stromOn(S) && S.lax >= 1, damm: !!S.done.p_damm, benkku: S.done.p_benkku ? (S.benkkuDown ? 'down' : 'up') : null, gupi: S.done.p_gupi ? (S.gupiLate > 0 ? 'hut' : 'mast') : null, haxPaved: !!S.done.p_haxvag, grus: !!S.gravel.job?.from?.includes('väglag'), kross: !!S.done.p_kross, strom: !!S.done.p_strom, buss: S.own.buss, tag: S.own.tag, dc: S.own.dc,
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState, done: Object.keys(S.done).filter(k => S.done[k]),
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
-  ang: S.ang, animate: booted, krep: krepBuilt(S), hq: !!S.done.p_hk, krepSt: !!S.done.p_krepst,
-  freight: freightShown(busyTrains(S), S.own.tag), snabb: !!S.done.p_snabb, airLevel: PROJECTS.filter(p => p.air && S.done[p.id]).length, airCut: !!(S.done.p_air0 || S.done.p_air1 || S.won), blockade: warned && !councilOn(S) && !S.jailed, flood: flooded(S), police: !!S.jailed && !S.albert,
+  villages: upset(), animate: booted, krep: krepBuilt(S), hq: !!S.done.p_hk, krepSt: !!S.done.p_krepst,
+  freight: freightShown(busyTrains(S), S.own.tag), snabb: !!S.done.p_snabb, airLevel: PROJECTS.filter(p => p.air && S.done[p.id]).length, airCut: !!(S.done.p_air0 || S.done.p_air1 || S.won), blockade: S.blockade && !S.jailed, flood: flooded(S), police: !!S.jailed && !S.albert,
   lovisa: { open: lovisaOpen(S), karn: !!S.done.p_karn, sophamn: !!S.done.p_sophamn, sopbil: S.own.sopbil, lang: S.lang, riot: rioting(S), albert: !!S.albert },
   ville: S.villeT > 0 ? S.villeT : null, villeTrip: VILLE_TRIP,
 })
@@ -567,6 +563,10 @@ function tip(kind, h) {
   const own = k => `${S.own[k]} st · +${eur(unitRate(S, k) * incomeFactor(S))}/s var`
   switch (kind) {
     case 'playerHome': return '<b>Ditt hus</b>'
+    case 'protest': {
+      const id = h.obj.userData.village, w = wants(id)
+      return `<b>${nameOf(id)} ${S.villages[id].block > 0 ? 'blockerar vägen' : 'är missnöjt'}</b>${w.length ? `Arga på: ${w.join(', ')}` : ''}`
+    }
     case 'traktor': case 'lastbil': case 'buss': case 'tag': return `<b>${NAMES[kind]}</b>${own(kind)}<i>Klicka för att följa</i>`
     case 'sopbil': return `<b>Sopbil</b>Nylands sopor till Valkom · ${own('sopbil')}${S.sop.job ? `<br>${S.sop.job.n} kör åt ${S.sop.job.from}` : ''}<i>Klicka för att följa</i>`
     case 'ville': return `<b>Ville</b>${h?.obj?.userData.out ? 'På väg till Gupittaa' : 'På väg hem från Gupittaa'} · ${S.villes} ${S.villes === 1 ? 'resa' : 'resor'} hittills<i>Klicka för att följa</i>`
@@ -817,6 +817,7 @@ async function boot() {
         if (OUT && outsideLocked && wanted && !locked) outsideEscape(true)
         outsideLocked = locked },
       onDoor: doorUI,
+      onTalk: talkTo,
       onRecover: recoverUI,
       onDrive: (car, cockpit, distance) => {
         if (car) preloadCrashAudio()
@@ -1013,6 +1014,18 @@ $('#laxfest').addEventListener('click', () => {
     afterChange(); world?.laxfest()
   }
 })
+// what a village wants gone, and what it says about it: the worst thing near it first
+const nameOf = id => VILLAGES.find(v => v.id === id).n
+const thingName = k => (BUILD.find(b => b.id === k) ?? PROJECTS.find(p => p.id === k))?.n ?? null
+const wants = id => villageCauses(S, id).slice(0, 2).map(([k]) => thingName(k)).filter(Boolean)
+const protestNews = id => { const w = wants(id); return w.length ? `${nameOf(id)} blockerar vägen. De är arga på: ${w.join(' och ')}.` : `${nameOf(id)} blockerar vägen.` }
+// the player goes up to them on foot and talks
+function talkTo(id) {
+  if (!talk(S, id)) return
+  const w = wants(id)
+  news(w.length ? `”Vi vill inte ha ${w[0]} här!” ${nameOf(id)} är lite lugnare.` : `${nameOf(id)} är lite lugnare.`)
+  afterChange()
+}
 // what Ville says when he comes back from Gupittaa with nothing
 // the raggare's meetups at Kungsporten (the map's old cars, vehicles.js meetStep)
 const MEET_NEWS = {
@@ -1049,9 +1062,6 @@ $('#ville').addEventListener('click', () => {
     afterChange()
   }
 })
-$('#fest').addEventListener('click', () => {
-  if (party(S)) { note(S.paper, 'fest'); sfx('party'); news('Korvgrillfest vid Tjusterby skola. Ilskan sjunker.'); afterChange(); world?.party() }
-})
 $('#dinner').addEventListener('click', () => {
   if (dinner(S)) { note(S.paper, 'dinner'); sfx('dinner'); news(DINNER[(S.dinner - 1) % DINNER.length]); afterChange(); world?.dinner() }
 })
@@ -1062,7 +1072,7 @@ function restart() {
   // a new game has the map's own roads: a board built from the player's roads is built again
   if (Object.keys(S.roads || {}).length) { S = newGame(); save(); location.reload(); return }
   world?.travel('main', true)
-  S = newGame(); armedFork = null; airState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; laxWas = false; warned = false; jailing = false
+  S = newGame(); armedFork = null; airState = null; sig = ''; wasCouncil = false; boycott = false; digging = false; dumpWas = 'work'; laxWas = false; jailing = false
   riotWas = false; gupiWaiting = false; lovisaSeen = false; newsRead = null
   if (cruiseMusic > 0) { cruiseMusic = 0; followChip(null) }
   $('#travelError').hidden = true
@@ -1241,7 +1251,7 @@ $('#dbgform').addEventListener('submit', e => {
   e.preventDefault()
   const text = $('#dbgdetails').value.trim()
   if (!text) return
-  const data = world?.debugLog?.({ game: { own: S.own, route: S.route ?? null, ang: Math.round(S.ang) } }, text)
+  const data = world?.debugLog?.({ game: { own: S.own, route: S.route ?? null, ang: Math.round(angriest(S).a) } }, text)
   if (!data) return
   dbgStamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
   if (data.details) data.details.screenshot = dbgShot ? dbgName('jpg') : null
@@ -1452,7 +1462,7 @@ function showPaper(ed) {
 function closePaper() { paperOpen = false; $('#ov').hidden = true }
 
 // ---------- loops ----------
-let last = performance.now(), warned = S.ang >= BLOCKADE && !councilOn(S), wasCouncil = councilOn(S), boycott = blocked(S)
+let last = performance.now(), wasCouncil = councilOn(S), boycott = blocked(S)
 let digging = S.susp >= SUSP_DIG, dumpWas = dumpState(S), laxWas = laxFestDue(S)
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - last) / 1000)
@@ -1540,8 +1550,12 @@ setInterval(() => {
   if (cs.offered) { sfx('paper'); news(`Neste ringer: raffinaderiet behöver ${S.offer.n} tåglaster ${CARGO_TO[S.offer.cargo]}. Svara inom ${OFFER_TIME} sekunder.`); afterChange() }
   if (cs.expired) { news('Neste väntade inte.'); afterChange() }
   if (cs.paid) { sfx('buy'); news(`Leveransen är framme! Neste betalar ${eur(cs.paid)}.`); afterChange() }
-  if (S.ang >= BLOCKADE && !warned && !councilOn(S)) { warned = true; note(S.paper, 'flags', 'blockad'); sfx('honk'); news('Byborna blockerar E18 med traktorer och pulla!'); drawWorld() }
-  if (S.ang < BLOCKADE - 10) warned = false
+  // the villages
+  const vp = protestStep(S, dt)
+  for (const id of vp.out ?? []) { note(S.paper, 'flags', 'protest'); sfx('honk'); news(protestNews(id)) }
+  for (const id of vp.home ?? []) news(`Vägen vid ${nameOf(id)} är öppen igen.`)
+  if (vp.blockade) { note(S.paper, 'flags', 'blockad'); sfx('honk'); news('Byborna blockerar E18 med traktorer och pulla!') }
+  if (vp.out || vp.home || vp.blockade != null) afterChange()
   // the sea rises in Hammars (the Googol route)
   if (flooded(S) && !S.floodSeen) {
     S.floodSeen = true; note(S.paper, 'flags', 'flood'); sfx('flood'); news(S.route === 'ostbanan' ? FLOOD_BOX : FLOOD); afterChange()
@@ -1566,7 +1580,7 @@ setInterval(() => {
     if (S.jailed) { jail(); return }
     note(S.paper, 'flags', 'expose')
     if (S.exposed === EXPOSE_JAIL - 1) { note(S.paper, 'flags', 'trial'); later(() => news(TRIAL), 3500) }
-    news(councilOn(S) ? `Borgåbladet avslöjar kuverten! Fullmäktige skäms offentligt och är sura på dig: −${EXPOSE_MOOD} för alla.` : `Borgåbladet avslöjar kuverten! Byborna rasar: ilskan +${EXPOSE_ANG}.`)
+    news(councilOn(S) ? `Borgåbladet avslöjar kuverten! Fullmäktige skäms offentligt och är sura på dig: −${EXPOSE_MOOD} för alla.` : `Borgåbladet avslöjar kuverten! Byborna rasar i alla byar.`)
     afterChange()
     later(() => extraEdition(s => s.flags.includes('expose')), 4000)
   }

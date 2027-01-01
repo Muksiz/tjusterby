@@ -242,10 +242,10 @@ export function mainBoard(opts) {
 }
 
 // the villagers' road blocks on a board of mainBoard's, as index.js sets them up (protestplan.js); the detours are worked out at once
-export function mainBlocks({ L, infra, vehicles }) {
+export function mainBlocks({ L, infra, vehicles }, { run = async steps => finish(steps) } = {}) {
   const { routes } = infra, { kit, ways, bars } = kits.get(routes)
   return createRoadblocks({
-    roads: L.net.graph.roads, routes, planner: ways, bars, vehicles, y: s => L.roadY(s.x, s.z, s.id), run: async steps => finish(steps),
+    roads: L.net.graph.roads, routes, planner: ways, bars, vehicles, y: s => L.roadY(s.x, s.z, s.id), run,
     remake: function* () { return { ...yield* fleetRoutesSteps(L, kit, ways), ...yield* busRoutesSteps(L, kit, ways, L.stops.busA) } },
     ok: (x, z) => !L.isWater(x, z),
   })

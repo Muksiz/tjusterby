@@ -483,8 +483,13 @@ export function* fleetRoutesSteps(L, kit, P = planner(L.net.graph)) {
     if (ways.length) {
       // (every other bay to Snigel, as before; the rest round the exits in turn)
       const exitOf = i => ways[(snigel ? i >> 1 : i) % ways.length]
-      routes.lastbil = bays.map((bz, i) => snigel && i % 2 === 0 ? snigel.there(bz) : far(bz, exitOf(i)))
-      routes.lastbilHem = bays.map((bz, i) => snigel && i % 2 === 0 ? snigel.back(bz) : farHem(bz, exitOf(i)))
+      routes.lastbil = []; routes.lastbilHem = []
+      for (const [i, bz] of bays.entries()) {
+        yield
+        routes.lastbil.push(snigel && i % 2 === 0 ? snigel.there(bz) : far(bz, exitOf(i)))
+        yield
+        routes.lastbilHem.push(snigel && i % 2 === 0 ? snigel.back(bz) : farHem(bz, exitOf(i)))
+      }
     } else if (snigel) {
       routes.lastbil = bays.map(bz => snigel.there(bz)); routes.lastbilHem = bays.map(bz => snigel.back(bz))
     }
@@ -502,14 +507,17 @@ export function* fleetRoutesSteps(L, kit, P = planner(L.net.graph)) {
     yield
     if (gateWays.length) {
       const wayOf = i => gateWays[i % gateWays.length]
-      routes.naste = BAYS.map((bz, i) => {
+      routes.naste = []; routes.nasteHem = []
+      for (const [i, bz] of BAYS.entries()) {
+        yield
         const w = wayOf(i), lot = ['lot', siteLot([[BAY_X, bz], [TERMINAL.out, bz], [TERMINAL.out, zOut], [gx, zOut]]), null, 0]
-        return Object.assign(route([lot, ...offRoad([gx, zOut], w.out.from), ...w.out.pieces]), { edgeOut: true, dest: w.label })
-      })
-      routes.nasteHem = BAYS.map((bz, i) => {
+        routes.naste.push(Object.assign(route([lot, ...offRoad([gx, zOut], w.out.from), ...w.out.pieces]), { edgeOut: true, dest: w.label }))
+      }
+      for (const [i, bz] of BAYS.entries()) {
+        yield
         const w = wayOf(i), lot = ['lot', siteLot([[gx, zIn], [TERMINAL.in, zIn], [TERMINAL.in, bz], [BAY_X, bz]]), null, 0]
-        return Object.assign(route([...w.inn.pieces, ...offRoad(w.inn.to, [gx, zIn]), lot]), { edgeIn: true, dest: w.label })
-      })
+        routes.nasteHem.push(Object.assign(route([...w.inn.pieces, ...offRoad(w.inn.to, [gx, zIn]), lot]), { edgeIn: true, dest: w.label }))
+      }
     }
   }
 
@@ -576,6 +584,7 @@ export function* fleetRoutesSteps(L, kit, P = planner(L.net.graph)) {
   const ids = pre => Object.keys(stops).filter(id => id.startsWith(pre))
   for (const [fa, fb] of [['tip:', 'pile:'], ['pile:', 'snow:'], ['snow:', 'pit:'], ['pit:', 'tip:']]) {
     for (const A of ids(fa)) for (const B of ids(fb)) {
+      yield
       const a = stops[A], b = stops[B], w = streets(a.sp[0], b.sp[0])
       if (w) routes.legs[A + '>' + B] = Object.assign(route([['field', a.end, a.sp[0], 0], ...w.pieces, ['field', b.sp[0], b.end, 0]]), { leg: true, from: A, to: B })
     }
@@ -592,6 +601,7 @@ export function* fleetRoutesSteps(L, kit, P = planner(L.net.graph)) {
   // the building sites (HAULS): along the streets to where its haul track leaves the road, and along it
   routes.jobs = {}
   for (const [id, h] of Object.entries(HAULS)) {
+    yield
     const Q = trip(h[0], ['field', h[0], haulEnd(h), 0], ['field', haulEnd(h), h[0], 0])
     if (!Q) continue
     const room = HAUL_ROOM[id] ?? (Math.hypot(haulEnd(h)[0] - h[0][0], haulEnd(h)[1] - h[0][1]) >= 45 ? 2 : 1)
@@ -603,11 +613,12 @@ export function* fleetRoutesSteps(L, kit, P = planner(L.net.graph)) {
     const [ox, oz] = SITES.biltema, a = SITES.biltemaA, c = Math.cos(a), s = Math.sin(a)
     const bilAt = (lx, lz) => [ox + lx * c + lz * s, oz - lx * s + lz * c], bilY = L.height(ox, oz) + ROAD_UP
     const gate = bilAt(-1, 22), sw = plain(gateL, gate)
-    if (sw) routes.coffee = Array.from({ length: 10 }, (_, i) => {
+    if (sw) { routes.coffee = []; for (let i = 0; i < 10; i++) {
+      yield
       const bx = -12.6 + i * 3.2, onLot = [...track(gate, bilAt(bx, 15)), ...track(bilAt(bx, 15), bilAt(bx, 7)).slice(1)].map(p => Object.assign(p, { y: bilY }))
       const Q = route([yardOut, ...gateTrack(gateL, sw.from), ...sw.pieces, ...offRoad(sw.to, gate), ['lot', { pts: onLot }, null, 0]])
-      return Object.assign(Q, { coffee: true, rest: true, backOut: { via: bilAt(Math.max(bx - 2, -11), 17.2), s: Q.len - 12.5 } })
-    })
+      routes.coffee.push(Object.assign(Q, { coffee: true, rest: true, backOut: { via: bilAt(Math.max(bx - 2, -11), 17.2), s: Q.len - 12.5 } }))
+    } }
   }
   // the gravel run to Hax: from the yard along the streets to Hax Bil & Plåt's (vehicles.hax drives it out and back)
   { const w = fromYard(SITES.haxGarage); if (w) routes.hax = route(w) }

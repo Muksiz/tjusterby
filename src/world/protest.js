@@ -86,7 +86,7 @@ export function createProtests(scene, { ground, roadY, passing = () => false }) 
     update(t, dt, camera, still) {
       if (!at.size) { if (wasDrawn) { for (const k of pool) for (const q of k) q.im.visible = false; wasDrawn = false } return }
       pool ??= build()
-      const n = new Array(KINDS).fill(0), eye = camera.position
+      const n = Array.from({ length: KINDS }, () => 0), eye = camera.position
       let drawn = false
       for (const [id, c] of at) {
         const s = c.spot, far = Math.hypot(eye.x - s.x, eye.y - roadY(s.x, s.z, s.id), eye.z - s.z)
