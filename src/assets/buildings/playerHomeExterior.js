@@ -86,6 +86,15 @@ function addOpenGarage(parts) {
   for (let k = 0; k < 3; k++) {
     parts.push(part(cyl(0.32, 0.32, 0.22, 10), 0x222427, { x: u + w / 2 - 0.65, y: 0.12 + k * 0.22, z: v - 0.7 }))
   }
+  // On the right wall by the opening, as at home: the red button in its yellow box, and the clipboard with the vehicles
+  const on = (id, geo, color, out, y = 0, z = 0) => { const p = PLAYER_HOME[id]; parts.push(part(geo.center(), color, { x: u + w / 2 - t - out, y: p.y + y, z: p.v + z })) }
+  on('recall', box(0.06, 0.16, 0.12), FLOWER_GOLD, 0.03)
+  on('recall', cyl(0.027, 0.03, 0.04, 14).center().rotateZ(Math.PI / 2), 0xcc332a, 0.075)
+  on('recall', box(0.014, h - PLAYER_HOME.recall.y - 0.08, 0.014), 0xb9c1c7, 0.01, (h - PLAYER_HOME.recall.y + 0.08) / 2)
+  on('fleet', box(0.014, 0.26, 0.19), 0x7a5334, 0.007)
+  on('fleet', box(0.006, 0.22, 0.16), 0xf2eee2, 0.016, -0.01)
+  on('fleet', box(0.014, 0.03, 0.08), 0xb9c1c7, 0.022, 0.11)
+  for (const [k, c] of [0x5aa9d8, 0x2a5a9c, 0x2a5a9c].entries()) on('fleet', box(0.004, 0.026, 0.1 - k * 0.015), c, 0.02, 0.05 - k * 0.062)
   // Stacked firewood outside the left garage wall
   parts.push(part(box(0.45, 0.85, 1.6), 0xab8255, { x: u - w / 2 - 0.24, y: 0.05, z: v - 0.4 }))
 }
@@ -322,7 +331,7 @@ export function buildPlayerHomeExterior(scene, height) {
   water.name = 'spa-water'; cover.name = 'spa-cover'
   group.add(water, cover)
 
-  // Invisible click-pickable hitbox wrapping the A-frame house so clicking the house on the map enters home
+  // Invisible click-pickable hitbox wrapping the A-frame house so the house on the map has a name under the pointer
   const pickHit = new THREE.Mesh(
     box(PLAYER_HOME.house.w + 0.6, 5.4, PLAYER_HOME.house.d + 0.6),
     new THREE.MeshBasicMaterial({ visible: false }),

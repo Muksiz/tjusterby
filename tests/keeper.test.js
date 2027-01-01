@@ -6,6 +6,7 @@ import { createKeeper, roomForBoth } from '../src/story/keeper.js'
 import { createFrame, outingKey, outingQuery } from '../src/story/outing.js'
 import { createGps } from '../src/story/gps.js'
 import { goOutside } from '../src/story/outside.js'
+import { START } from '../src/story/drive.js'
 import { freshStory, wake } from '../src/story/state.js'
 import { createPlaceSwitch } from '../src/world/fpplaces.js'
 
@@ -147,23 +148,27 @@ describe("the map's frame (outing.js)", () => {
     // (the clock goes on without that)
     const on = outingKey(S, false); S.clock.tod = .6; S.clock.year = 99
     expect(outingKey(S, false)).toBe(on)
-    expect(outingQuery({ S, at: 'hem', dev: false }).get('clock')).toBe('0.6,99')
+    expect(outingQuery({ S, at: 'hem', dev: false }).get('clock')).toBe('{"tod":0.6,"year":99}')
+    // (on the camera's way to the map the sky is clear, whatever it was before)
+    S.clock.front = { time: 5, t: 20, duration: 60 }
+    expect(JSON.parse(outingQuery({ S, at: 'hem', dev: false }).get('clock')).front).toBeTruthy()
+    expect(JSON.parse(outingQuery({ S, at: 'hem', come: 'glide', dev: false }).get('clock'))).toEqual({ tod: .6, year: 99 })
   })
 })
 
 test('out again on the same map: the clock and the boat as they are by now, and the one before it takes its things along', async () => {
   const things = new Set(), smoke = new Set(), clocks = [], boats = []
   const W = { setClock: c => clocks.push(c), setBoat: b => boats.push(b), boat: () => boats.at(-1), host(make) { W.guest = make({ scene: { add: o => things.add(o), remove: o => things.delete(o) }, emit: { add: e => { smoke.add(e); return e }, remove: e => smoke.delete(e) }, ground: () => 0, board: () => 'main', map: () => null }) }, prepareCars: () => null, setCars: c => { W.at = c }, cars: () => W.at, enterWalk() {}, driveCar() {} }
-  const first = goOutside(W, new URLSearchParams('at=hem&clock=0.2,10')), old = W.guest
+  const first = goOutside(W, new URLSearchParams({ at: 'hem', clock: '{"tod":0.2,"year":10}' })), old = W.guest
   const n = [things.size, smoke.size]
   expect(n[0]).toBeGreaterThan(0); expect(n[1]).toBeGreaterThan(0)
   first.dispose()
-  goOutside(W, new URLSearchParams({ at: 'hem', clock: '0.4,500', boat: '{"x":1,"z":2,"h":3}' }))
+  goOutside(W, new URLSearchParams({ at: 'hem', clock: '{"tod":0.4,"year":500}', boat: '{"x":1,"z":2,"h":3}' }))
   expect([things.size, smoke.size]).toEqual(n)
   expect(clocks).toEqual([{ tod: .2, year: 10 }, { tod: .4, year: 500 }])
   // (the boat got since then lies there too)
   expect(boats).toEqual([null, { x: 1, z: 2, h: 3 }])
-  expect(old.travels('refinery')).toBe(false)
+  expect(old.placeAt(START.hal.x, START.hal.z)).toBeNull()
 })
 
 test("the car's GPS goes with the time out it was made for", () => {

@@ -27,6 +27,8 @@ import { walkMatrices } from '../world/scenewalk.js'
 import { autumn, spring } from '../world/seasons.js'
 import { daylight } from '../world/sky.js'
 import { createWeather } from '../world/weather.js'
+import { createNightEvents } from '../world/nightevents.js'
+import { snowFall } from '../world/speeds.js'
 import { createComputer, drawScreen } from './computer.js'
 import { showScenes, dropScenes } from '../entry.js'
 import '../entry.css'
@@ -138,13 +140,17 @@ const keys = createKeys(), zoom = createZoom({ reduce, may: () => !!switcher.pla
 const size = () => { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality === 'high' ? 2 : 1) * res); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
 // the hour, the season and the weather where the player is (climate.js). api.hour: another hour, for pictures
 const weather = createWeather(), sky = { tod: 0, night: 0, twilight: 0, sun: null, winterK: 0, weather, snowFall: 0, autumn: 0, spring: 0, rare: null, lapse: null }
+const rareNight = createNightEvents()
 // (held: what developer mode's menu holds still)
 const compiled = new WeakSet()
-let skyOf = null, held = heldOf(DEV ? prefs : null)
+let skyOf = null, skyClock = null, held = heldOf(DEV ? prefs : null)
 function conditions(dt = 0) {
   const { id } = switcher, clock = id === 'home' ? S.clock : null
   // (at home the hour and the season go on, once they go round)
   if (clock) { stepClock(clock, dt, held); daybreak(S) }
+  // (the same sky as the map's: it goes on from where it was out there, and is handed back)
+  // (a new S.clock is the map's word of it)
+  if (clock && (skyOf?.id !== id || skyClock !== clock)) { weather.restore(clock.front); rareNight.restore(clock.rare); skyClock = clock }
   if (skyOf?.id !== id || skyOf.set !== S.tod || skyOf.held !== held || skyOf.runs !== !!clock || clock && !held.season && skyOf.season !== seasonOf(clock)) {
     const c = climateOf(id, S.tod, clock, held)
     if (skyOf?.season !== c.season) setSeason(c.season)
@@ -154,6 +160,9 @@ function conditions(dt = 0) {
   const tod = api.hour ?? swim?.tod ?? clock?.tod ?? skyOf.tod
   if (tod !== sky.tod || !sky.sun) { const d = daylight(tod); Object.assign(sky, { tod, night: d.night, twilight: d.twilight, sun: d.dir }) }
   weather.update(dt, tod, skyOf.season, reduce)
+  sky.rare = clock ? rareNight(dt, sky.night) : null
+  sky.snowFall = clock ? sky.winterK * snowFall(weather.time) : 0
+  if (clock) { weather.keep(clock.front ??= {}); rareNight.keep(clock.rare ??= {}) }
   return sky
 }
 function setSeason(season) {
@@ -166,12 +175,15 @@ const ROOM = roomForBoth({ coarse: matchMedia('(pointer: coarse)').matches, memo
 const keeper = createKeeper({ may: () => ROOM }), builtFrom = {}
 const winterAtHome = () => climateOf('home', S.tod, S.clock, held).season === 'winter'
 const keyOf = { home: () => JSON.stringify([winterAtHome(), !!lootOf(S).book, !!lootOf(S).robe]), ute: () => outingKey(S, DEV) }
+// where in the house the player stood as they went up to the Tycoon view from there, until they are back inside; null: inside the door
+let stoodAt = null
+function asStood(p) { if (stoodAt) try { p.back(stoodAt) } catch (err) { console.error(err) } stoodAt = null; return p }
 // the kept one as the player comes into it again, or null: it has to be built
 async function awake(id) {
   const p = keeper.take(id, builtFrom[id] = keyOf[id]())
   if (!p) return null
   try {
-    if (id === 'home') { await p.again({ kind: S.garage.chosen, home: carHome(S), paint: S.garage.paint }); p.setQuality(quality); p.setArt(artNow()); p.refreshScreen(); return p }
+    if (id === 'home') { await p.again({ kind: S.garage.chosen, home: carHome(S), paint: S.garage.paint }); p.setQuality(quality); p.setArt(artNow()); p.refreshScreen(); return asStood(p) }
     if (await p.again({ at: outAt, drive: driving, progress: outward })) return p
   } catch (err) { console.error(err) }
   p.dispose()
@@ -218,7 +230,7 @@ const switcher = createPlaceSwitch(PLACES, {
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: id === 'home' && winterAtHome(), progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
     if (id === 'karnan') return make({ ...common, play: { record: S.missions.datacenter, save, sound: sfx, leave: leaveBoard, box: $('#boardbox') } })
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return allOpen(S) && !S.missions.simmaren.out }, onTake: takeBag }, game: { get there() { return !!S.mails.spel }, onPlay: () => go('karnan') }, book: lootOf(S).book ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: lootOf(S).robe }, car: { kind: S.garage.chosen, home: carHome(S), paint: S.garage.paint }, onRecall: () => { const away = recall(S); save(); return away }, onFleet: openFleet, onDrive: driveOff, onExit: askLeave })
+    if (id === 'home') return asStood(await make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return allOpen(S) && !S.missions.simmaren.out }, onTake: takeBag }, game: { get there() { return !!S.mails.spel }, onPlay: () => go('karnan') }, book: lootOf(S).book ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: lootOf(S).robe }, car: { kind: S.garage.chosen, home: carHome(S), paint: S.garage.paint }, onRecall: () => { const away = recall(S); save(); return away }, onFleet: openFleet, onDrive: driveOff, onExit: askLeave }))
     if (id === 'ute') return made({ box: $('#view'), S, kept: backTo?.at, at: outAt, drive: driving, come, dev: DEV, progress: outward, tell: heardOutside })
     if (id === 'emsalo') { S.missions.emsalo.begun = true; save(); return make({ ...common, skyMaps: skyMaps(), car: atWheel ?? S.garage.chosen, paint: S.garage.paint, escape: cabinEscape(), onExit: goHome }) }
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
@@ -299,10 +311,10 @@ function followThis(id) { follow(S, switcher.id, id); save() }
 let outYou = null, outKept = null
 const youAt = () => switcher.id === 'ute' ? outYou?.board === 'main' ? [outYou.x, outYou.z] : null : PLACES[switcher.id]?.at ?? null
 // out from home (wherever the car was left: whoever sets out from home has it, on the drive). drive: at its wheel; at: or on foot
-// before the house ('grind'), or there with the map seen from above first ('hem': drive.js START)
+// before the house ('grind'), or with the map seen from above first, there ('hem') or still in the house ('inne': drive.js START)
 function setOff(at, drive = null) {
   if (busy) return
-  recall(S)
+  recall(S); stoodAt = null
   // (the cult's mail read: the next ones may come, state.js MAILS)
   if (S.mails.gava?.read) S.started = true
   return leaveFor('ute', at, drive)
@@ -465,6 +477,8 @@ function heardOutside(m) {
   // (one bought in Tycoon: in the garage's catalogue)
   if (m.bought && give(S, m.bought)) { save(); line(['', `Nu är ${CAR_NAMES[m.bought]} din. Byt fordon i garaget.`]) }
   if (m.boat) S.boat = readBoat(m.boat) ?? S.boat
+  // (the clipboard in the garage out there)
+  if (m.fleet && !busy && !still() && !dialogUp()) { switcher.place.hands(true); openFleet(); return }
   if (m.clock) { S.clock = readClock(m.clock) ?? S.clock; daybreak(S) }
   // (Tycoon's menu asks for the first mission: tycoon/game.js nasteDue)
   if (m.offered && !S.missions.naste.offered) { S.missions.naste.offered = true; save() }
@@ -474,7 +488,7 @@ function heardOutside(m) {
   if (m.again) return startOver()
   if (m.seen && !S.missions.naste.nightfall && !S.missions.naste.done) nightfall.ready()
   // (asked for while the veil is still going up, it is done after)
-  if (m.go) { if (pause.open) resume(); for (const k in m.cars) place(S, k, m.cars[k]); save(); wayIn = m.by ?? 'hal'; const off = () => { if (busy) setTimeout(off, 100); else go(m.go) }; off() }
+  if (m.go) { if (pause.open) resume(); for (const k in m.cars) place(S, k, m.cars[k]); save(); wayIn = m.by ?? 'hal'; if (m.by !== 'inne') stoodAt = null; const off = () => { if (busy) setTimeout(off, 100); else go(m.go) }; off() }
 }
 // (by touch: a key's name is not shown, the words themselves are pressed. touch.css)
 $('#shoot').addEventListener('click', () => shoot())
@@ -513,10 +527,13 @@ function openFleet() {
 }
 $('#cardlg').addEventListener('change', e => {
   if (!choose(S, e.target.value)) return
-  atWheel = null; save(); switcher.place?.setCar?.(S.garage.chosen)
+  atWheel = null; save(); switcher.place?.setCar?.(S.garage.chosen, S.garage.paint)
 })
 for (const id of ['#artdlg', '#cardlg']) {
-  $(id).addEventListener('close', () => { if (switcher.id === 'home' && !pc.open && !busy) lock.want(true) })
+  $(id).addEventListener('close', () => {
+    if (switcher.id === 'home' && !pc.open && !busy) lock.want(true)
+    else if (switcher.id === 'ute' && !busy && !frozen) { switcher.place.focus(); switcher.place.hands(false, escAt) }
+  })
   $(id).addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close() })
 }
 
@@ -700,7 +717,7 @@ function thaw() {
   frozen = false
   frost(false); release()
   const p = switcher.place
-  if (p?.frame) { p.focus(); p.rest(false) }
+  if (p?.frame) { p.rest(false); if ($('#cardlg').open) p.hands(true); else p.focus() }
   // (going away freed the mouse. A browser that wants a click for it gets one on the view: mouselock.js)
   else if (lock.wanted) lock.want(true)
 }
@@ -797,8 +814,8 @@ const menu = createPause(pause, {
     }
     try { localStorage.setItem(PREFS, JSON.stringify(next)); return true } catch { return false }
   },
-  // (from home it is out on the map, and back into first person from there before the house)
-  above: () => switcher.id === 'home' ? setOff('hem') : switcher.place?.above?.(),
+  // (from home it is out on the map, and back into first person from there where the player stood in the house)
+  above: () => { if (switcher.id !== 'home') return switcher.place?.above?.(); const at = switcher.place.keep(), off = setOff('inne'); stoodAt = at; return off },
   below: () => switcher.place?.back?.(),
   dev: DEV && {
     teleports: TELEPORTS, tools: TOOLS, climateRows: CLIMATE_ROWS, storyTools: STORY_TOOLS, mapTools: MAP_TOOLS, trafficTools: TRAFFIC_TOOLS,

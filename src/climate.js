@@ -3,17 +3,25 @@
 // on the map, on one clock the story keeps, from the start of the game. Where there is no clock it is a summer day (PINNED).
 // No DOM, no three.js (tests/climate.test.js).
 import { EVENING_T, MORNING_T, seasonAt, stepTod, targetOf } from './world/daytime.js'
+import { readNight } from './world/nightevents.js'
+import { readFront } from './world/weather.js'
 
 // time: one of daytime.js TIME_MODES; season: one of its SEASONS; weather: one of weather.js WEATHER_MODES
 export const PINNED = Object.freeze({ time: 'day', season: 'summer', weather: 'partly' })
 export const RUNNING = Object.freeze({ time: 'cycle', season: 'cycle', weather: 'auto' })
 
 // The clock (the story's S.clock): the hour, and the seconds the year has run. It goes on
-// while the player is at home (story/main.js) or out on the map (world/index.js, which takes it over there and hands it back)
+// while the player is at home (story/main.js) or out on the map (world/index.js, which takes it over there and hands it back).
+// With it goes what the sky has come to, once there is any: front, the weather's forecast (weather.js), and rare, the rare
+// night (nightevents.js), so that it is the same weather on both sides of the door
 export const freshClock = () => ({ tod: MORNING_T, year: 0 })
 // the morning after, on a clock that may not have begun: the year goes on
 export const morningAfter = clock => ({ ...clock ?? freshClock(), tod: MORNING_T })
-export const readClock = k => k && k.tod >= 0 && k.tod < 1 && k.year >= 0 && Number.isFinite(k.year) ? { tod: k.tod, year: k.year } : null
+export function readClock(k) {
+  if (!(k && k.tod >= 0 && k.tod < 1 && k.year >= 0 && Number.isFinite(k.year))) return null
+  const front = readFront(k.front), rare = readNight(k.rare)
+  return { tod: k.tod, year: k.year, ...front && { front }, ...rare && { rare } }
+}
 export const seasonOf = clock => seasonAt(RUNNING.season, clock.year)
 export function stepClock(clock, dt, held = FREE) {
   clock.tod = held.time ? targetOf(held.time) : stepTod(clock.tod, RUNNING.time, dt, { season: held.season ?? seasonOf(clock) }).tod
