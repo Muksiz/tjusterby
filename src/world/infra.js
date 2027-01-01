@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu'
 import { uniform, uniformArray, renderGroup, If, Loop, Discard, vec2, dot, abs, positionWorld } from 'three/tsl'
 import { standardMat } from './material.js'
 import { ballastMaterial } from './ballast.js'
-import { sampleCurve, clipToBoard, slicePolyline, Path, lerp, smooth, clamp } from './geo.js'
+import { sampleCurve, clipToBoard, slicePolyline, Path, OpenPath, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, MAT, mesh, instanced } from './kit.js'
 import { samplesOf, extrude, runsOf, clear, bridges } from './roadmesh.js'
 import { BAY, haulEnd, tipEnd, TIP_R } from './land.js'
@@ -614,7 +614,7 @@ export function* railSteps(L, scene) {
   scene.add(stakeMesh)
   scene.add(group)
 
-  const path = new Path(line, L.railY)
+  const path = new OpenPath(line, L.railY)
   // (a car is gone once it is wholly past an end, its middle HID short of this far in: vehicles.js, which cuts it off at the map's edge)
   const portalS = S[0].s + 7 - PITCH * K / 2
   let progress = 0

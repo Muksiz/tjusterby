@@ -206,3 +206,14 @@ export class Path {
   }
 }
 const _a = [0, 0, 0], _b = [0, 0, 0], _d = [0, 0]
+
+// A path that goes straight on past both its ends (the railway's: a train leaves the map the way it was heading).
+export class OpenPath extends Path {
+  at(s, out = [0, 0, 0]) {
+    super.at(s, out)
+    const past = s < 0 ? s : Math.max(0, s - this.len)
+    if (past) { const d = super.dir(s < 0 ? 0 : this.len, 3, _d); out[0] += d[0] * past; out[2] += d[1] * past }
+    return out
+  }
+  dir(s, w = 3, out = [0, 0]) { return super.dir(clamp(s, 0, this.len), w, out) }
+}
