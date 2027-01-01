@@ -227,8 +227,12 @@ export function readMail(S, id) { if (!S.mails[id] || S.mails[id].read) return f
 // the missions given so far: { id, state: 'new' | 'begun' | 'done', ... }
 export const missionsOf = S => [...Object.keys(MISSIONS).filter(id => MISSIONS[id].when?.(S)), ...inbox(S).filter(m => m.mission).map(m => m.mission)].map(id => ({ id, ...MISSIONS[id], state: S.missions[id].done ? 'done' : S.missions[id].begun ? 'begun' : 'new' }))
 
-// Tycoon's save taken away (key), as a new game begins: the endings reached (tycoon/endings.js) stay
-export const newTycoon = (storage, key) => storage.removeItem(key)
+// Tycoon's save taken away (key), as a new game begins: the endings reached (tycoon/endings.js) stay, and the panel's themes, as the cars do
+export function newTycoon(storage, key) {
+  let mine = null
+  try { mine = JSON.parse(storage.getItem(key))?.mine } catch { /* a broken save */ }
+  if (mine?.themes?.length) storage.setItem(key, JSON.stringify({ mine })); else storage.removeItem(key)
+}
 // Everything the game has kept in the browser, whichever way it was played: the story, Tycoon and its endings, developer
 // mode's own saves, the settings and what the map tools remember. Nothing of the game is left (every key of its begins the same)
 const OURS = 'tjusterby'

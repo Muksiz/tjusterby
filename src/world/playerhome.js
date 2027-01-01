@@ -233,6 +233,6 @@ export function playerHomeExitPose() {
 // Where the player stands having left home on foot: on the grass between the front gate and the road, clear of the way in,
 // with the car on the drive before them and the house beside it
 export function playerHomeFront() {
-  const { gate, cars: { supra: car } } = PLAYER_HOME, [x, z] = homeLocalToWorld(gate.u + 2.1, gate.v + 4.7), [cx, cz] = homeLocalToWorld(car.u - 1.6, car.v)
+  const { gate, cars: { [CARS[0]]: car } } = PLAYER_HOME, [x, z] = homeLocalToWorld(gate.u + 2.1, gate.v + 4.7), [cx, cz] = homeLocalToWorld(car.u - 1.6, car.v)
   return { x, z, yaw: Math.atan2(x - cx, z - cz) }
 }

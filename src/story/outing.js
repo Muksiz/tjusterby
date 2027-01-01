@@ -12,7 +12,7 @@ const QUIET = 180e3, WAKE = 60e3
 
 // what the frame is told of how the player comes out: at, drive, kept: as openOuting's
 export function outingQuery({ S, at, drive = null, kept = null, dev }) {
-  const q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, nightfall: +S.missions.naste.nightfall, job: +(S.missions.naste.done || !!S.mails.naste && !S.missions.simmaren.out), swim: +S.missions.simmaren.out, cabin: !S.mails.stugan?.read && !S.missions.emsalo.begun ? '' : S.missions.emsalo.done ? 'oppen' : 'hit', levels: levelsDone(S).join(','), prizes: S.prizes, ...(S.boat && { boat: JSON.stringify(S.boat) }), ...(tycoonOn(S) && { tycoon: 1 }), ...(S.clock && { clock: `${S.clock.tod},${S.clock.year}` }), mine: S.garage.chosen, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
+  const q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, nightfall: +S.missions.naste.nightfall, job: +(S.missions.naste.done || !!S.mails.naste && !S.missions.simmaren.out), swim: +S.missions.simmaren.out, cabin: !S.mails.stugan?.read && !S.missions.emsalo.begun ? '' : S.missions.emsalo.done ? 'oppen' : 'hit', levels: levelsDone(S).join(','), prizes: S.prizes, have: S.garage.owned.join(','), ...(S.boat && { boat: JSON.stringify(S.boat) }), ...(tycoonOn(S) && { tycoon: 1 }), ...(S.clock && { clock: `${S.clock.tod},${S.clock.year}` }), mine: S.garage.chosen, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
   if (dev) q.set('dev', '')
   if (kept) q.set('kept', JSON.stringify(kept))
   return q

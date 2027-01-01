@@ -15,6 +15,7 @@ export const SUPRA_RATIOS = [4.714, 3.143, 2.106, 1.667, 1.285, 1.0, .839, .667]
 export const S1000RR_RATIOS = [2.6, 2.0, 1.667, 1.444, 1.304, 1.208]
 export const DSC = ['DSC ON', 'DSC OFF']
 export const SUPRA_DSC = ['VSC ON', 'VSC OFF']
+export const PASSAT_DSC = ['ESC ON', 'ESC OFF']
 export const S1000RR_DSC = ['DTC ON', 'DTC OFF']
 
 const SHIFT = [.164, .148, .134, .124, .116, .11, .106]
@@ -58,6 +59,17 @@ export const AVANT = {
   mass: 1590, power: 121e3, grip: 7.7, roll: 205, drag: .35,
 }
 
+// The Passat (B8 1.4 TSI 4Motion): 150 horsepower, a small turbo and a quick six-speed automatic.
+// 0–100 km/h in about 9 s, top speed 215
+export const PASSAT = {
+  id: 'passat', hybrid: false, ratios: [3.5, 2.15, 1.45, 1.05, .82, .67], shiftTimes: [.2, .18, .17, .16, .15],
+  shiftScale: 1, rise: 2.5, shiftBase: 2100, kickWait: .24, exhaustGain: .2,
+  top: 215, final: 4.1, wheel: 2.07, idle: 780, redline: 6200, shiftUp: 5900, kickdown: 4900, downIdle: 1400,
+  downBrake: 2100, launch: 2800, settle: .4, overrun: 1,
+  spoolEnd: 1900, minTorque: .55, plateauEnd: 3700, powerPeak: 5000, taperStart: 5800, rpmBase: 4600, motorBase: 0,
+  mass: 1610, power: 98e3, grip: 7.5, roll: 210, drag: .36,
+}
+
 // 0–100 km/h in about 14 s, top speed 150
 export const VAN = {
   id: 'van', plain: true, hybrid: false, ratios: [4.2, 2.34, 1.5, 1.05, .8], shiftTimes: [.46, .42, .38, .36],
@@ -99,7 +111,7 @@ export const S1000RR = {
   bounceDrop: 420, blipRpm: 950, idleRise: 1800,
 }
 
-export const DRIVETRAINS = { m5: M5, supra: SUPRA, avant: AVANT, s1000rr: S1000RR, van: VAN, bike: BIKE, truck: TRUCK }
+export const DRIVETRAINS = { m5: M5, supra: SUPRA, avant: AVANT, passat: PASSAT, s1000rr: S1000RR, van: VAN, bike: BIKE, truck: TRUCK }
 export const drivetrain = id => (typeof id === 'string' ? DRIVETRAINS[id] : id) ?? M5
 
 export const rpmAt = (kmh, gear, spec = M5) => {
