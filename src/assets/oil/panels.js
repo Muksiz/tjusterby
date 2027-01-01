@@ -36,20 +36,60 @@ function board(air, tex, { cut = false, live = false } = {}) {
   return m
 }
 
+// the placard on the arsenic, 1760 by 480 (the film's too, cinematics/nightfall/freight.js): a skull in a diamond, and the word
+export function poison(g) {
+  g.fillStyle = '#ffbf18'
+  g.fillRect(0, 0, 1760, 480)
+  g.fillStyle = g.strokeStyle = '#141719'
+  g.lineWidth = 12
+  g.strokeRect(21, 21, 1718, 438)
+  g.font = 'bold 302px Rubik, sans-serif'
+  g.fillText('ARSENIK', 422, 350, 1240)
+  g.save()
+  g.translate(246, 240)
+  g.rotate(Math.PI / 4)
+  g.fillStyle = '#fff5db'
+  g.fillRect(-127, -127, 254, 254)
+  g.strokeRect(-127, -127, 254, 254)
+  g.restore()
+  g.lineCap = 'round'
+  g.lineWidth = 19
+  for (const e of [-1, 1]) {
+    g.beginPath()
+    g.moveTo(246 + e * 71, 258)
+    g.lineTo(246 - e * 71, 326)
+    g.stroke()
+  }
+  g.beginPath()
+  g.ellipse(246, 192, 69, 57, 0, 0, Math.PI * 2)
+  g.fill()
+  g.fillRect(212, 221, 68, 36)
+  g.fillStyle = '#fff5db'
+  for (const x of [219, 273]) {
+    g.beginPath()
+    g.arc(x, 202, 15, 0, Math.PI * 2)
+    g.fill()
+  }
+}
+
+// (signs that are drawn, by what their `art` says: [how, its width, its height])
+const DRAWN = { poison: [poison, 1760, 480] }
+
 export function buildSigns(air, signs) {
   const TALL = 3584, cv = canvas(2048, TALL), g = cv.getContext('2d'), list = []
   let x = 0, y = 0, row = 0
   // (signs that read and look alike share a place in the picture; laid in rows by height, so little is wasted)
-  const seen = new Map(), size = s => { const n = s.text.split('\n').length; return s.h > 1 && n === 1 ? 128 : 58 * n }
+  const seen = new Map(), size = s => { if (s.art) return 128; const n = s.text.split('\n').length; return s.h > 1 && n === 1 ? 128 : 58 * n }
   for (const s of [...signs].sort((a, b) => size(b) - size(a))) {
     const lines = s.text.split('\n'), h = size(s), w = Math.min(2040, Math.max(40, Math.round(h * s.w / s.h))), key = `${s.text}|${s.bg}|${s.fg}|${w}`, was = seen.get(key)
     if (was) { list.push({ ...s, uv: was }); continue }
     if (x + w > 2048) { x = 0; y += row + 2; row = 0 }
     if (y + h > TALL) { console.warn('oil signs: no room left for', s.text); break }
-    if (s.bg) { g.fillStyle = s.bg; g.fillRect(x, y, w, h) }
+    const art = DRAWN[s.art]
+    if (art) { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.scale(w / art[1], h / art[2]); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; art[0](g); g.restore() } else if (s.bg) { g.fillStyle = s.bg; g.fillRect(x, y, w, h) }
     g.fillStyle = s.fg ?? '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'
     const lh = h / lines.length; let f = lh * .7; g.font = `700 ${f}px Rubik, "Arial Narrow", sans-serif`; const wide = Math.max(...lines.map(l => g.measureText(l).width)); if (wide > w * .92) { f *= w * .92 / wide; g.font = `700 ${f}px Rubik, "Arial Narrow", sans-serif` }
-    lines.forEach((l, i) => g.fillText(l, x + w / 2, y + lh * (i + .53)))
+    if (!art) lines.forEach((l, i) => g.fillText(l, x + w / 2, y + lh * (i + .53)))
     list.push({ ...s, uv: [x / 2048, 1 - y / TALL, (x + w) / 2048, 1 - (y + h) / TALL] }); seen.set(key, list.at(-1).uv); x += w + 2; row = Math.max(row, h)
   }
   const tex = picture(cv), mesh = new THREE.Mesh(faces(list), board(air, tex, { cut: true })); mesh.matrixAutoUpdate = false

@@ -69,6 +69,8 @@ test('no sign, notice board or clock floats: each is on a wall or a window, or h
   }
   for (const c of plan.site.chunks.values()) for (const b of [c.main, c.fine, c.grate]) for (let i = 0; i < b.m; i += 3) add([0, 1, 2].map(k => { const o = b.idx[i + k] * 3; return [b.pos[o], b.pos[o + 1], b.pos[o + 2]] }))
   for (const [a, b, c, d] of plan.site.panes) { add([a, b, c]); add([a, c, d]) }
+  // (warehouse 5's drums are drawn by themselves, assets/oil/drums.js: the side of each pallet towards its aisle)
+  for (const { x, y, z, side } of plan.site.drums) { const w = z + side * .595; add([[x - .6, y, w], [x + .6, y, w], [x + .6, y + 1, w]]); add([[x - .6, y, w], [x + .6, y + 1, w], [x - .6, y + 1, w]]) }
   for (const { s, c, n, pts, cells } of all) {
     // its own frame holds nothing up
     const own = v => v.every(([x, y, z]) => Math.abs((x - s.x) * c - (z - s.z) * n) < s.w / 2 + .07 && Math.abs(y - s.y) < s.h / 2 + .07 && Math.abs((x - s.x) * n + (z - s.z) * c) < .08)
