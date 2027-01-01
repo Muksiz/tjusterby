@@ -203,6 +203,7 @@ python3 scripts/vanaudio.py                # rebuild the Näste van's cabin and 
 bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture/map.md)
 bun scripts/entryart.js [scene...] [--finish]   # take the loading screens' pictures into public/entry/ (docs/architecture.md, Loading screens); --finish: from the last ones taken
 bun scripts/garageart.js [kind...]         # take the garage catalogue's pictures of the player's vehicles into public/garage/ (after a model changes; starts look.js's browser)
+bun scripts/memoryart.js [id...]           # take GEM-1's memories, the board game's pictures, into public/memories/ (after a place changes; starts look.js's browser; needs FFmpeg)
 bun scripts/storyview.js                   # bake what the story shows of the map into public/story/ (after the map changes; starts look.js's browser)
 bun scripts/rehouse.js                     # lay out the main map's houses and small roads again (no elevation model needed)
 bun scripts/rehouse.js --styles            # dress the existing plots by district and street again (scripts/worldmap/districts.js)

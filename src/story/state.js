@@ -13,6 +13,7 @@ import { TIP } from './tipster.js'
 import { REGIONS } from './regions.js'
 import { climateOf, freshClock, morningAfter, readClock } from '../climate.js'
 import { DONATION, fresh, prize, restore } from '../tycoon/game.js'
+import { freshBoard, restoreBoard } from './boardrecord.js'
 
 export const SAVE = 'tjusterby-story'
 export const TIP_AT = 14 // seconds at home before the first mission's mail comes
@@ -85,6 +86,18 @@ export const MAILS = [
       'PS. Skriv gärna i gästboken.',
     ],
   },
+  {
+    // once the cabin's mail has been read, so that the two never come at once: the board game on the coffee table, which is the data center's level (boardgame.js)
+    id: 'spel', from: 'GEM-1', address: 'gem-1@googol.com', subject: 'Vill du spela?', when: (S, abed) => S.started && !abed && !!S.mails.stugan?.read,
+    body: [
+      'Hej!',
+      'Jag har skickat ett brädspel. Det ligger på ditt soffbord.',
+      'Du är jag. Jag har tappat min kärna och behöver hjälp att leta.',
+      'Två tekniker letar också. De vill stänga av mig.',
+      '/GEM-1',
+      'PS. Fint soffbord.',
+    ],
+  },
 ]
 export const mailOf = (id, S = null) => { const m = MAILS.find(m => m.id === id); return S?.plus && m?.again ? { ...m, ...m.again } : m }
 
@@ -97,6 +110,8 @@ export const MISSIONS = {
   simmaren: { title: 'Simhallsparkour', place: 'Borgå Simhall', at: [1818, 400], world: 'simmaren', blurb: 'Hoppa från flotte till flotte på tid.', when: ({ missions: { simmaren: M } }) => M.out || M.begun || M.done },
   // (at: the cabin's gate, drive.js CABIN_GATE)
   emsalo: { title: 'Den som var här före dig', place: 'Stugan på Emsalö', at: [1165, 1720], world: 'emsalo', blurb: 'Familjen lånar ut sin stuga.' },
+  // (played at home, so it is no place on the map and never one of missionsOf)
+  datacenter: { title: 'Den försvunna kärnan', world: 'karnan', when: () => false },
 }
 
 // the levels whose mission is completed: from then on one gets to them straight from the map (drive.js TRAVEL)
@@ -134,7 +149,7 @@ export const byDay = ({ missions: { naste } }) => naste.done && naste.slept
 // boat: where the boat from the cabin lies on the map ({ x, z, h }), once the player has come out with it
 // prizes: euros the levels have paid in this game (payRun)
 // plus: a game after the first (newGamePlus); loot: what is kept at home from the ones before (lootOf)
-export const freshStory = () => ({ v: 1, plus: false, loot: null, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), garage: freshGarage(), boat: null, carTold: false, wayTold: false, prizes: 0, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: freshParkour(), emsalo: freshEmsalo() } })
+export const freshStory = () => ({ v: 1, plus: false, loot: null, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), garage: freshGarage(), boat: null, carTold: false, wayTold: false, prizes: 0, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: freshParkour(), emsalo: freshEmsalo(), datacenter: freshBoard() } })
 
 // what older saves called how far one had come with the whistleblower and the keys, as it is told now
 const OLD_TIP = { sedd: 'klader', vag: 'sagt', inne: 'sagt', rum: 'sagt' }, OLD_KEYS = { folj: 'har' }
@@ -153,7 +168,7 @@ export function restoreStory(kept) {
     // be left some other way, has the staircase open; slept: until it was kept, coming home was the next morning; up: until it was kept, the picture was taken up there;
     // tip, open: nor had anybody to be met before the warehouse; bensa: nor had a cat to be brought home before the staircase;
     // keys: nor was the control building shut. It once blinked up there first ('blink'), and whoever had seen it finds the door open)
-    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult && o.cult !== 'blink' ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), tip: TIP.includes(o.tip) ? o.tip : OLD_TIP[o.tip] ?? (past(o) ? 'klader' : 'torn'), open: !!(o.open ?? past(o)), bensa: keptBensa(o.bensa) ?? (o.cult || o.done ? 'hemma' : null), keys: KEYS.includes(o.keys) ? o.keys : o.cult || o.end || o.done ? 'oppen' : OLD_KEYS[o.keys] ?? null, slept: !!(o.slept ?? o.done), side: restoreSide(o.side) } : fresh, simmaren: restoreParkour(kept.missions?.simmaren), emsalo: restoreEmsalo(kept.missions?.emsalo) },
+    missions: { naste: STEPS.includes(o.step) ? { begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult && o.cult !== 'blink' ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), tip: TIP.includes(o.tip) ? o.tip : OLD_TIP[o.tip] ?? (past(o) ? 'klader' : 'torn'), open: !!(o.open ?? past(o)), bensa: keptBensa(o.bensa) ?? (o.cult || o.done ? 'hemma' : null), keys: KEYS.includes(o.keys) ? o.keys : o.cult || o.end || o.done ? 'oppen' : OLD_KEYS[o.keys] ?? null, slept: !!(o.slept ?? o.done), side: restoreSide(o.side) } : fresh, simmaren: restoreParkour(kept.missions?.simmaren), emsalo: restoreEmsalo(kept.missions?.emsalo), datacenter: restoreBoard(kept.missions?.datacenter) },
   }
   // (one from before there was a clock, who has slept: it starts now)
   if (tycoonOn(story)) story.clock = readClock(kept.clock) ?? freshClock()
