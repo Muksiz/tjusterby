@@ -58,6 +58,8 @@ in [optimisations_tricks.md](optimisations_tricks.md).
 
 ## Numbers
 
+- **A push held into a wall that brakes.** An air strafe adds speed until it goes one's way; a wall keeps taking that away, so
+  the push never ends and eats the speed along the wall. Leave it out while it points into the wall (`scrape` in `parkour.js`).
 - **A step longer than what it can hit.** A slow frame moves a runner further than a wall is thick. Split the movement into
   steps no longer than the body (`walkStep`).
 - **A search smaller than the body.** A grid lookup in one cell misses what stands just across the cell's edge. Look in every
