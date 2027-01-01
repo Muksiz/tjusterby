@@ -19,8 +19,8 @@ def frame(b):
 
 
 def source(id):
-    if id == "presents":
-        return root / "cinematics/trailer2/out/presents.mp4"
+    if id in ("presents", "date"):
+        return root / f"cinematics/trailer2/out/{id}.mp4"
     names = {"i": "game-intro", "b": "bensas-day", "n": "nightfall", "u": "under-the-refinery"}
     return (
         root / "public/films" / (names[id] + ".mp4")
@@ -96,8 +96,8 @@ cuts = [
     Shot(304, "flykten", 0.2, 7.4),
     Shot(308, "signalen", 0, 1.5, "Grönt ljus"),
     Shot(316, "duellen", 0, 3, "M5 mot Supra"),
-    Shot(318, "farten", 0.5, 1.5, "Din fart"),
-    Shot(326, "omkorning", 0, 3, "På ett hjul i tunneln"),
+    Shot(318, "fartkamera", 0.375, 1.5, "Poliskameran"),
+    Shot(326, "omkorning", 0, 3, "På ett hjul på E18"),
     Shot(330, "i", 88.08, 89.86),
     Shot(342, "i", 89.92, 93.15, credit="Ville"),
     Shot(346, "i", 93.25, 94.98),

@@ -30,6 +30,11 @@ def ramp(t, pairs):
     return np.interp(t, *zip(*pairs))
 
 
+# The game's collision bank and the lengths of its clips, the fatal ones first.
+def collisions():
+    return read(root / "public/audio/crashes.wav"), json.loads((root / "src/audio/crashbank.json").read_text())
+
+
 class Mix:
     def __init__(self, end):
         self.audio = np.zeros((samples(frame(end) / F), 2), dtype="f")
@@ -50,7 +55,7 @@ class Mix:
         self.add(t, np.tile(y[:, None], (1, 2)), amp, 0.002)
 
     # Accelerate using the actual engine loops, crossfading neighbours as RPM rises.
-    def engine(self, name, start, curve, amp):
+    def engine(self, name, start, curve, amp, pan=((0, 0),)):
         bank = json.loads((root / f"src/audio/{name}bank.json").read_text())
         sound = read(root / f"public/audio/{name}-exterior.wav").mean(axis=1)
         offset = 0
@@ -72,7 +77,43 @@ class Mix:
             if g.any():
                 y += sound[ix.astype(int)] * g
             offset += d
-        self.add(start, np.stack([y, y], axis=1), amp, 0.34, 0.8)
+        side = ramp(q, pan)
+        self.add(start, np.stack([y * np.minimum(1, 1 - side), y * np.minimum(1, 1 + side)], axis=1), amp, 0.34, 0.8)
+
+    # Tyres spinning on asphalt: two unsteady tones with their overtones over a hiss.
+    def squeal(self, t, dur, amp):
+        q = np.arange(samples(dur)) / rate
+        wander = np.cumsum(self.rng.normal(size=len(q)))
+        wander = (wander - np.linspace(0, wander[-1], len(q))) / (abs(wander).max() + 1)
+        y = 0.22 * self.rng.normal(size=len(q))
+        for hz in (870, 1130):
+            phase = 2 * np.pi * np.cumsum(hz * (1 + 0.05 * wander - 0.12 * q / dur)) / rate
+            y += np.sin(phase + 0.9 * np.sin(2 * np.pi * 61 * q)) + 0.4 * np.sin(2 * phase) + 0.2 * np.sin(3 * phase)
+        y *= (1 - q / dur) ** 0.7
+        self.add(t, np.column_stack((y, y)), amp, 0.03, 0.15)
+
+    # The air of a car going by at t, left to right.
+    def passing(self, t, amp):
+        q = np.arange(samples(1.1)) / rate - 0.55
+        noise = self.rng.normal(size=len(q) + 24)
+        y = np.convolve(noise, np.hanning(25), "valid") * np.exp(-((q / np.where(q < 0, 0.16, 0.24)) ** 2))
+        side = np.tanh(q * 9) * 0.8
+        self.add(t - 0.55, np.column_stack((y * np.minimum(1, 1 - side), y * np.minimum(1, 1 + side))), amp)
+
+    # Use the third fatal collision from the game's bank, with the playback rate and
+    # exponential chassis kick from src/audio/crashsound.js.
+    def crash(self, t, amp, kick_amp):
+        bank, layout = collisions()
+        at = sum(layout["fatal"][:2])
+        wreck = bank[samples(at) : samples(at + layout["fatal"][2])]
+        index = np.arange(0, len(wreck), 0.9)
+        pitched = np.column_stack([np.interp(index, np.arange(len(wreck)), channel) for channel in wreck.T])
+        self.add(t - 0.018, pitched, amp, 0.002)
+        q = np.arange(samples(0.65)) / rate
+        hz = 72 * (24 / 72) ** np.minimum(1, q / 0.55)
+        gain = np.exp(ramp(q, [(0, np.log(0.0001)), (0.006, np.log(0.75)), (0.6, np.log(0.0001))]))
+        kick = np.sin(np.cumsum(hz) * 2 * np.pi / rate) * gain
+        self.add(t, np.column_stack((kick, kick)), kick_amp, 0.002)
 
     def write(self):
         audio = self.audio

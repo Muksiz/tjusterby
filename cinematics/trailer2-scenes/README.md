@@ -37,9 +37,10 @@ The edit plays these moves at 174 bpm.
 
 - `sets/aker.js` has the tractors in formation (`skorden`), a pyramid of bales (`balar`), the cow (`kon`) and
   the first train to Lovisa (`ostbanan`). The tractor returns to scatter the bales in `brytning`.
-- `sets/valet.js` has the multiplying donation (`sedlar`, using the intro's banknote), two button presses
+- `sets/valet.js` has the multiplying donation (`sedlar`, using the intro's banknote), the two launch keys and buttons
   (`valet`, cut in half for the two routes) and a half roll through the racks (`serverhallen`).
-- `sets/tunneln.js` has the traffic light (`signalen`), the M5 and Supra (`duellen`) and the speed display (`farten`).
+- `sets/racet.js` has the race on the E18, on the road of `sets/wheelie.js`: the traffic light (`signalen`), the M5 and
+  Supra (`duellen`) and the police's speed camera (`fartkamera`), whose picture is the road drawn once more from its box.
   The bike passes both cars in `omkorning`.
 - `sets/svall.js` launches the player's fishing boat over the wake of Eagle S.
 - `sets/kuppen.js` covers the heist (`kuppen`), the lineup (`vittnet`) and the Radio Gupi party (`festen`).
@@ -51,7 +52,9 @@ The [short teaser](../trailer2/README.md#slam-teaser) tracks the rear tyre under
 before the worm surfaces. The dashboard close-up `varv` remains in the pool as an alternate.
 
 A new scene: a set in `sets/`, a row in `film.js` and an import in `main.js`, which explains what a set returns. What several
-scenes use is in `art.js`. Set a shot's last number in `film.js` above 1 for motion blur, where it moves fast.
+scenes use is in `art.js`, and the S1000RR's rider in `rider.js`: the first trailer's driver, who passes the data centre there, in Crocs. `finebike.js` builds
+the films' own S1000RR, traced from photos of the 2023 model, on the joints of the game's bike; both use the round shapes in
+`shapes.js`. `road.js` is the E18's asphalt close up. Set a shot's last number in `film.js` above 1 for motion blur, where it moves fast.
 
     bun run preview-film vagen --film trailer2-scenes
     bun run storyboard --film trailer2-scenes

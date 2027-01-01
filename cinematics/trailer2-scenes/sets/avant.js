@@ -1,10 +1,22 @@
 // The Avant quattro sideways round a yard in the woods, in new snow at blue hour, its lamps sweeping the trees.
-import { T, PI, form, node, lit, mist, motes, shot, slab, surfaceMat, instances, light } from '../../trailer/art/workshop.js'
+import { T, PI, form, node, lit, mist, motes, shot, surfaceMat, instances } from '../../trailer/art/workshop.js'
 import { spruceGeometry, conifer } from '../../trailer/art/trees.js'
-import { cottage } from '../../trailer/art/town.js'
 import { setupCinema } from '../../game-intro/film/setkit.js'
 import { avantCar } from '../../../src/assets/vehicles/avant.js'
 import { clamp, contact, ease, gameCar, hash, mix, puffs } from '../art.js'
+
+// The light a lamp leaves in falling snow: brightest at the glass, gone at the far end and soft at the edges.
+const beam = () => new T.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+  vertexShader: `varying float along; varying vec3 n, eye;
+    void main(){ along=-position.y/8.; vec4 q=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); eye=-q.xyz; gl_Position=projectionMatrix*q; }`,
+  fragmentShader: `varying float along; varying vec3 n, eye;
+    void main(){ float soft=pow(abs(dot(normalize(n),normalize(eye))),2.5);
+      gl_FragColor=vec4(1.,.9,.72,.6*soft*pow(1.-along,1.5));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+})
 
 // round this circle, m and rad/s; the nose points into it by SLIP
 const R = 10.5, SPIN = .98, SLIP = .62
@@ -12,7 +24,7 @@ export function avant(scene, ctx) {
   const { random } = ctx
   const cinema = setupCinema(scene, ctx, {
     sunAlt: -9, sunDir: [-.7, .32, -.62], clouds: .36, crisp: .35, fogColor: 0x6d83ad, fogDensity: .012, stars: .5, exposure: 1.1, envIntensity: .75, envGround: 0x8fa6cc,
-    shadowSpan: 24, keyColor: 0xa9c0f2, keyIntensity: 1.7, skyIntensity: 1.5, skyGround: 0x8197c0, rimColor: 0xffb18a, rimIntensity: .6,
+    shadowSpan: 24, keyColor: 0xa9c0f2, keyIntensity: 1.7, skyIntensity: 1.5, skyGround: 0x8197c0, rimColor: 0x8fa9e0, rimIntensity: .6,
   })
   const snow = surfaceMat(0xd3e0f5, 'powder', 16, .88, .05)
   // (mirrored where it repeats: no seams)
@@ -33,24 +45,23 @@ export function avant(scene, ctx) {
   const fir = spruceGeometry(4), fc = fir.attributes.color
   for (let i = 0; i < fc.count; i++) { const b = fc.getY(i) * 5; fc.setXYZ(i, b * .74, b * .87, b) }
   instances(scene, fir, conifer, 430, o => { const a = random() * 6.283, d = 22 + 75 * random() ** 1.3; o.position.set(Math.cos(a) * d, clamp((d - 19) / 30) * .8 - .3, Math.sin(a) * d); o.scale.setScalar(7 + random() * 11); o.rotation.y = random() * 7 }).castShadow = false
-  const home = node(scene, -13.5, 0, -18.5); home.rotation.y = .5
-  cottage(home, 0, 0, true)
-  light(scene, 0xffb56b, 46, -11.5, 2.2, -14)
-  // one lamp on a post: the warm light in it all
-  slab(scene, 0x3a342f, 14.5, 2.7, -12.5, .16, 5.4, .16); slab(scene, lit(0xffc581, 3), 14.1, 5.3, -12.2, .5, .1, .3)
-  const halo = mist(scene, 0xffb469, 14.1, 5.2, -12.2, 7, 5, .5); halo.material.blending = T.AdditiveBlending
-  light(scene, 0xffb469, 120, 13.6, 5, -11.8)
-
   const car = node(scene), body = node(car), { wheels, damageMeshes, wheelRadius } = gameCar(body, avantCar).userData
   damageMeshes[4].material = lit(0xfff2d4, 3)
   const tail = damageMeshes[2].material = lit(0xff2418, 1.1)
   contact(car, 0, .05, 0, 6, 2.9, .7)
   for (const s of [-1, 1]) {
-    const q = mist(car, 0xffe9c0, 2.3, .6, s * .62, 1.3, .8, .55); q.material.blending = T.AdditiveBlending
     const r = mist(car, 0xff2b20, -2.3, .74, s * .6, .9, .5, .5); r.material.blending = T.AdditiveBlending
   }
-  const lamps = new T.SpotLight(0xffe8c0, 170, 62, .5, .75); lamps.position.set(2.2, .75, 0); lamps.target.position.set(16, .3, 0); car.add(lamps, lamps.target)
-
+  // two headlamps, each with its own beam in the snowy air, and nothing of it on the ground
+  const ray = beam()
+  for (const s of [-1, 1]) {
+    // (the lens as the model has it: avant.js, src/assets/vehicles/)
+    const x = 2.19, y = .61, z = s * .575
+    const cone = form(body, new T.CylinderGeometry(.045, .52, 8, 40, 1, true).translate(0, -4, 0), ray, x, y, z)
+    cone.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), new T.Vector3(1, .03, s * .1).normalize())
+    cone.castShadow = cone.receiveShadow = false
+    const glare = mist(body, 0xfff3da, x + .05, y, z, .42, .32, .9); glare.material.blending = T.AdditiveBlending
+  }
   const turn = t => .7 - SPIN * t, slip = t => SLIP + .12 * Math.sin(t * 1.7), rad = t => R + .35 * Math.sin(t * 1.3)
   // where the car is, and which way it points (going round clockwise seen from above is towards -angle)
   const pose = t => { const a = turn(t), r = rad(t); return [Math.cos(a) * r, Math.sin(a) * r, a + PI / 2 - slip(t)] }
@@ -78,6 +89,6 @@ export function avant(scene, ctx) {
     ctx.key.target.position.set(0, 0, 0)
     // near the snow inside the circle: it comes at the camera, sweeps by, and goes round
     const k = ease(t, 0, 5.3)
-    shot(cam, [mix(-1.5, 1.8, k), mix(.62, 1.25, k), mix(1.5, 3.2, k)], [x * .94, .72, z * .94], mix(40, 46, k), .02 * Math.sin(t * 2))
+    shot(cam, [mix(-1.5, 1.8, k), mix(2.3, 2.9, k), mix(1.5, 3.2, k)], [x * .94, .72, z * .94], mix(40, 46, k), .02 * Math.sin(t * 2))
   }
 }

@@ -1,9 +1,7 @@
 # Temp score and effects for the local trailer review, paired with cut.py.
-import json
-
 import numpy as np
-from cut import cuts, root, time, timeline
-from sound import Mix, first_drop, ramp, rate, read, samples, song
+from cut import cuts, time, timeline
+from sound import Mix, collisions, first_drop, ramp, rate, read, samples, song
 
 credits = [start for start, shot in timeline if shot.credit]
 music_end = next(start for start, shot in timeline if shot.film == "black")
@@ -84,22 +82,11 @@ mix.add(time(breach - 8), np.column_stack((rumble, np.roll(rumble, 163))), 0.35,
 mix.thump(time(breach), 0.4)
 mix.thump(time(breach + 12), 0.26)
 
-# Use the third fatal collision from the game's bank, with the playback rate and
-# exponential chassis kick from src/audio/crashsound.js. The rear axle hits four beats later.
-crash = read(root / "public/audio/crashes.wav")
-layout = json.loads((root / "src/audio/crashbank.json").read_text())
-at = sum(layout["fatal"][:2])
-wreck = crash[samples(at) : samples(at + layout["fatal"][2])]
-index = np.arange(0, len(wreck), 0.9)
-pitched = np.column_stack([np.interp(index, np.arange(len(wreck)), channel) for channel in wreck.T])
-mix.add(time(impact) - 0.018, pitched, 0.85, 0.002)
-q = np.arange(samples(0.65)) / rate
-hz = 72 * (24 / 72) ** np.minimum(1, q / 0.55)
-gain = np.exp(ramp(q, [(0, np.log(0.0001)), (0.006, np.log(0.75)), (0.6, np.log(0.0001))]))
-kick = np.sin(np.cumsum(hz) * 2 * np.pi / rate) * gain
-mix.add(time(impact), np.column_stack((kick, kick)), 0.36, 0.002)
+# The rear axle hits four beats after the crash.
+mix.crash(time(impact), 0.85, 0.36)
 
 # The museum's loose wheels clatter, then a short mechanical impact on the cut to black.
+crash, layout = collisions()
 at = sum(layout["fatal"])
 for i, d in enumerate(layout["bump"]):
     y = crash[samples(at) : samples(at + d)]

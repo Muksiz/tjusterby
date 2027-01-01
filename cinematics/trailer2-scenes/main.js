@@ -21,7 +21,7 @@ import { garaget } from './sets/garaget.js'
 import { borga } from './sets/borga.js'
 import { pressen } from './sets/pressen.js'
 import { balar, skorden, kon, ostbanan, brytning } from './sets/aker.js'
-import { signalen, duellen, farten, omkorning } from './sets/tunneln.js'
+import { signalen, duellen, fartkamera, omkorning } from './sets/racet.js'
 import { sedlar, valet, serverhallen } from './sets/valet.js'
 import { masken, smallen } from './sets/masken.js'
 import { kuppen, vittnet, festen } from './sets/kuppen.js'
@@ -36,7 +36,7 @@ const sets = {
   kuppen, vittnet, festen,
   masken, smallen,
   vagen, staden, kartan, buggar, forradet, wheelie, bakhjul, avant, garaget, borga, pressen,
-  balar, skorden, kon, ostbanan, brytning, signalen, duellen, farten, omkorning, sedlar, valet, serverhallen,
+  balar, skorden, kon, ostbanan, brytning, signalen, duellen, fartkamera, omkorning, sedlar, valet, serverhallen,
 }
 // (loaded when their shot comes: they bring the game's renderer and worlds)
 const guests = {

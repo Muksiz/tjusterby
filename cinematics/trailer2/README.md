@@ -2,26 +2,31 @@
 
 ## Slam teaser
 
-`python3 -B cinematics/trailer2/slam/teaser.py` writes the clean 42.77-second teaser to
+`python3 -B cinematics/trailer2/slam/teaser.py` writes the clean 45.52-second teaser to
 `cinematics/trailer2/out/trailer2-teaser.mp4` at 720p, 30 fps. It leaves the longer review cut below intact.
 Both use the same local recording and dependencies. For the teaser alone, prepare these inputs from the repository root.
 
 ```sh
 bun run preview-film presents --film trailer2 --q noaudio --width 1280 --fps 30 --out cinematics/trailer2/out/presents.mp4
+bun run preview-film presents --film trailer2 --q 'noaudio&words=5.1.2027' --width 1280 --fps 30 --out cinematics/trailer2/out/date.mp4
 for film in game-intro nightfall; do
   bun run preview-film --film "$film" --out "public/films/$film.mp4"
 done
-for shot in borga bakhjul wheelie avant valet ostbanan serverhallen flykten fikat masken; do
+for shot in signalen duellen fartkamera svall smallen bakhjul wheelie avant valet ostbanan serverhallen flykten fikat masken; do
   bun run preview-film "$shot" --film trailer2-scenes --width 1280 --fps 30 \
     --out "cinematics/trailer2-scenes/out/$shot.mp4"
 done
 python3 -B cinematics/trailer2/slam/teaser.py
 ```
 
-The first bar shows the original *Gupi Games Presents* card on black. The second opens on the river in Borgå.
+The first bar shows the original *Gupi Games Presents* card on black. The second opens on a red light over the E18.
+It turns green on beat 7 with squealing tyres, the M5 passes the Supra, and the police's speed camera flashes on 12
+and shows its picture (*240 km/h*) from 13. The fishing boat leaves the wake of Eagle S on 16,
+the van hits the bollard on 20, and the Golf from the game intro jumps the red tractors on the way to the motorcycle on 24.
 The music starts eight bars before the first drop. Cut from the rear tyre to the wide shot on the upshift.
-The front wheel lifts on beat 32. The shot of the trophy cuts to a coffee cup on beat 96, where the song skips to
-its eight-beat break. The worm surfaces on 104. The last hit trails off over the hilltop title.
+The front wheel lifts on beat 32. In the bunker the launch key turns by 49, and the button goes down on 50. The shot of the trophy cuts to a coffee cup on beat 96, where the song skips to
+its eight-beat break. The worm surfaces on 104. The last hit trails off over the hilltop title, and a card
+with the date, 5.1.2027, follows in the first card's lettering.
 
 ## Slam rough cut
 
@@ -49,7 +54,7 @@ for film in game-intro nightfall bensas-day under-the-refinery; do
   bun run preview-film --film "$film" --out "public/films/$film.mp4"
 done
 for shot in vagen kartan borga pressen garaget wheelie avant parkour karnan flykten buggar staden forradet \
-  skorden balar sedlar valet kon ostbanan serverhallen signalen duellen farten \
+  skorden balar sedlar valet kon ostbanan serverhallen signalen duellen fartkamera \
   historien brytning svall omkorning kuppen vittnet festen masken smallen; do
   bun run preview-film "$shot" --film trailer2-scenes --width 1280 --fps 30 \
     --out "cinematics/trailer2-scenes/out/$shot.mp4"
