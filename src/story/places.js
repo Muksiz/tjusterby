@@ -30,4 +30,6 @@ export const PLACES = {
   emsalo: { map: () => import('../world/cabin/cabinmap.js'), at: [1144, 1725], entering: 'Du kör ut till Emsalö…', async load() { const [m, land] = await Promise.all([import('../world/cabin/cabinworld.js'), loadLand().catch(err => { console.error(err); return null })]); return o => m.buildCabinWorld({ ...o, surroundings: land && landView(land) }) } },
   // (the place only: /?dev&place=datacenter)
   datacenter: { map: () => import('../world/datacenter/dcmap.js'), entering: 'Du kör ut till grusgroparna…', async load() { const m = await import('../world/datacenter/datacenterworld.js'); return o => m.buildDatacenterWorld(o) } },
+  // (its level: a board game of those rooms, on the coffee table at home)
+  karnan: { at: homeLocalToWorld(0, 0), entering: 'GEM-1 vaknar…', async load() { const [m, { createBoardGame }] = await Promise.all([import('../world/boardgame/boardworld.js'), import('./boardgame.js')]); return async o => createBoardGame(await m.buildBoardWorld(o), o.play) } },
 }

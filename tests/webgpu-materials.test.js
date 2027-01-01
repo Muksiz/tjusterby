@@ -728,6 +728,18 @@ describe('no shader asks Firefox for a mix() or smoothstep() of numbers only', (
       const { fs } = compileShaders(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m), true); expect(fs).toContain('texture_cube'); expect(only(fs)).toEqual([])
     }
   })
+  test("the refinery's steel, rust and concrete: relief and metal on Hög, neither on Låg", () => {
+    const steps = lightSteps([], { x0: -8, z0: -8, x1: 8, z1: 8, y0: 0, y1: 8 }); let s = steps.next(); while (!s.done) s = steps.next()
+    const g = new THREE.BoxGeometry(1, 1, 1), n = g.attributes.position.count, flares = [{ x: 0, y: 50, z: 0 }, { x: 9, y: 50, z: 0 }]
+    for (const k of ['nrm', 'col', 'aux']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 4), 4))
+    for (const day of [false, true]) for (const isWebGPU of [true, false]) {
+      const [low, high] = [true, false].map(low => compileShaders(new THREE.Mesh(g, createAir({ light: s.value, flares, low, day }).solid), isWebGPU).fs)
+      const reads = fs => fs.match(isWebGPU ? /textureSample\w*\(/g : /\btexture(?:Lod|Grad)?\(/g).length
+      // (two looks beside the noise for its slope, one into the lit air for what is mirrored; by day two more of the sun's shadow)
+      expect(reads(high)).toBe(reads(low) + 3 + (day ? 2 : 0))
+      if (isWebGPU) { expect(only(low)).toEqual([]); expect(only(high)).toEqual([]) }
+    }
+  })
   test('the cobbles, deep as the eye nears them, and what mirrors the sky', () => {
     const geo = new THREE.PlaneGeometry(1, 1), n = geo.attributes.position.count, scene = new THREE.Scene(), around = vec3(.2)
     for (const [k, size] of [['snowCell', 2], ['wide', 1], ['tip', 1], ['feather', 1], ['color', 3]]) geo.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * size), size))

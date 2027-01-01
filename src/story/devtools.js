@@ -6,6 +6,7 @@ export const TELEPORTS = [
   { id: 'simmaren', name: 'Simhallen' },
   { id: 'emsalo', name: 'Stugan på Emsalö' },
   { id: 'datacenter', name: 'Datacentret' },
+  { id: 'karnan', name: 'Brädspelet' },
   { id: 'ute', name: 'Ute på kartan' },
 ]
 // (built: where a production build has it, bun run build:editor)

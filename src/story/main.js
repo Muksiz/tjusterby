@@ -134,7 +134,7 @@ function clearHud() { hideTodo(); for (const id of ['#artdlg', '#cardlg', '#book
 
 // ---------- the renderer ----------
 let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false
-const keys = createKeys(), zoom = createZoom({ reduce, may: () => !!switcher.place && !switcher.place.frame && !busy && !pc.open && !menuUp() })
+const keys = createKeys(), zoom = createZoom({ reduce, may: () => !!switcher.place && !switcher.place.frame && !switcher.place.table && !busy && !pc.open && !menuUp() })
 const size = () => { const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, quality === 'high' ? 2 : 1) * res); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
 // the hour, the season and the weather where the player is (climate.js). api.hour: another hour, for pictures
 const weather = createWeather(), sky = { tod: 0, night: 0, twilight: 0, sun: null, winterK: 0, weather, snowFall: 0, autumn: 0, spring: 0, rare: null, lapse: null }
@@ -217,7 +217,8 @@ const switcher = createPlaceSwitch(PLACES, {
     const made = await PLACES[id].load(), make = async o => putBack(await withSteps(await made(o), id))
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: id === 'home' && winterAtHome(), progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
-    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return tycoonOn(S) && !S.missions.simmaren.out }, onTake: takeBag }, book: lootOf(S).book ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: lootOf(S).robe }, car: { kind: S.garage.chosen, home: carHome(S) }, onRecall: () => { const away = recall(S); save(); return away }, onFleet: openFleet, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
+    if (id === 'karnan') return make({ ...common, play: { record: S.missions.datacenter, save, sound: sfx, leave: leaveBoard, box: $('#boardbox') } })
+    if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return tycoonOn(S) && !S.missions.simmaren.out }, onTake: takeBag }, game: { get there() { return !!S.mails.spel }, onPlay: () => go('karnan') }, book: lootOf(S).book ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: lootOf(S).robe }, car: { kind: S.garage.chosen, home: carHome(S) }, onRecall: () => { const away = recall(S); save(); return away }, onFleet: openFleet, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
     if (id === 'ute') return made({ box: $('#view'), S, kept: backTo?.at, at: outAt, drive: driving, dev: DEV, progress: outward, tell: heardOutside })
     if (id === 'emsalo') { S.missions.emsalo.begun = true; save(); return make({ ...common, skyMaps: skyMaps(), car: atWheel ?? S.garage.chosen, escape: cabinEscape(), onExit: goHome }) }
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
@@ -268,7 +269,7 @@ let todoIn = 0, wayFor = 0
 function hideTodo() { $('#todo').hidden = $('#waytip').hidden = true; todoIn = wayFor = 0 }
 function wayKnown() { timers.cancel(wayFor); $('#waytip').hidden = true; S.wayTold = true; save() }
 function drawTodo() {
-  const id = switcher.id, seen = !busy && (id === 'ute' ? walking && !film : !(id === 'raffinaderi' && nasteWorld?.cult.kneeling))
+  const id = switcher.id, seen = !busy && !switcher.place?.table && (id === 'ute' ? walking && !film : !(id === 'raffinaderi' && nasteWorld?.cult.kneeling))
   const next = seen ? swim?.goal ?? nextOf(S, atlas ? id : null) : null
   $('#todo').hidden = !next
   if (!next) return
@@ -305,12 +306,15 @@ function setOff(at, drive = null) {
 }
 // into the car at home, and off
 const driveOff = (kind = S.garage.chosen) => setOff('hem', kind)
+// (the mouse is the view's, but at the board game's table, where it is free: p.table)
+const takeMouse = () => { const { place } = switcher; lock.want(!place.table); if (place.table) el.focus({ preventScroll: true }) }
 async function go(to) {
   if (busy) return
   busy = true; keys.clear()
   const ok = await switcher.enter(to)
-  if (ok) { const p = switcher.place; if (p.frame) { lock.want(false); p.focus() } else if (!filming()) lock.want(true) }
+  if (ok) { const p = switcher.place; if (p.frame) { lock.want(false); p.focus() } else if (!filming()) takeMouse() }
   if (ok && !backTo) arrived(to)
+  if (ok) switcher.place.start?.()
   backTo = null
   busy = false
 }
@@ -367,6 +371,8 @@ async function buildSwim() {
   save()
   return swim
 }
+// up from the board game: by the coffee table at home
+async function leaveBoard() { if (busy) return; await go('home'); if (switcher.id === 'home') switcher.place.look(2.7, 2.15, Math.PI, -.55) }
 function leaveSwim() {
   const run = swim.keep()
   if (!run.cleared && run.checkpoint) S.missions.simmaren.run = run
@@ -419,7 +425,7 @@ const nightfall = createNightfall({
 function filmOver(esc) {
   last = tick = performance.now()
   if (esc) lock?.escHeld(esc)
-  if (!busy && !pc.open && !menuUp() && switcher.place && !switcher.place.frame) lock.want(true)
+  if (!busy && !pc.open && !menuUp() && switcher.place && !switcher.place.frame) takeMouse()
 }
 // The refinery's films (films.js), over the place the player is in, which stands still meanwhile
 const films = createFilms({
@@ -643,7 +649,7 @@ function goOn() {
   release()
   const p = switcher.place
   if (p.frame) { p.focus(); p.rest(false, escAt) }
-  else { el.focus(); lock.want(true) }
+  else { el.focus(); takeMouse() }
 }
 // Off the edge of the garden at home: whether to leave the house. Yes: on foot before it out on the map, the car on the drive; no: the player stands where they were
 const leave = createLeave($('#leave'), { escaping: () => lock.escaping, answer(yes) { goOn(); if (yes) setOff('grind') } })
@@ -693,6 +699,8 @@ const typing = e => keyTyping(e, document.activeElement, !!document.activeElemen
 addEventListener('keydown', e => {
   const p = switcher.place
   if (!p || p.frame || pc.open || busy || menuUp() || dialogUp()) return
+  // (at the board game's table the keys are its own, but for those of the pause menu)
+  if (p.press?.(e)) { e.preventDefault(); return }
   if (swim && !typing(e) && !e.metaKey && !e.altKey) {
     if (e.code === 'ControlLeft' || e.code === 'ControlRight') keys.control = true
     if (e.code === 'Space' && (!e.ctrlKey || keys.control)) {
@@ -735,6 +743,7 @@ addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault() }
 const touch = createTouch({ view: () => el })
 function touchMode() {
   const p = switcher.place
+  if (p?.table && !busy && !still() && !veil.classList.contains('on')) return 'above'
   if (!p || p.frame || busy || pc.open || still() || filming() || dialogUp() || veil.classList.contains('on')) return null
   if (!$('#prompt').hidden && $('#prompt').classList.contains('ride')) return p.motor ? 'van' : 'ride'
   return swim ? 'parkour' : switcher.id === 'raffinaderi' ? 'camera' : 'walk'
