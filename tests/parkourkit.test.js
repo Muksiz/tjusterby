@@ -9,7 +9,7 @@ import { createParkour } from '../src/story/parkour.js'
 
 test('all course batches fit, with finite transforms and the banks at the runner’s height', () => {
   const scene = new T.Scene()
-  const race = { pads: createParkour({}, () => {}).pads, feet: track[0], spray: 1, elapsed: 2, flash: 0 }
+  const race = { sections, pads: createParkour({}, () => {}).pads, feet: track[0], spray: 1, elapsed: 2, flash: 0 }
   const course = pontoons(scene, race, {})
   let banks = 0
   for (const [at,p] of track.entries()) {
@@ -39,7 +39,7 @@ test('all course batches fit, with finite transforms and the banks at the runner
 })
 
 test('the lawn reaches all three active rooms and both sides of each passage, including after a restart', () => {
-  const race = {}, seen = new Set()
+  const race = { sections }, seen = new Set()
   const rooms = Object.fromEntries(sections.map(s => [s.room, { group: new T.Group() }]))
   const course = pontoons(new T.Scene(), race, rooms)
   const indoors = (x, z) => course.footprints.some(b => Math.abs(x-b.x) < b.z && Math.abs(z-b.y) < b.w)
@@ -69,7 +69,7 @@ test('the lawn reaches all three active rooms and both sides of each passage, in
 })
 
 test('the town changes frame inside the tunnel and holds steady through the next doorway', () => {
-  const race = {}, course = pontoons(new T.Scene(), race, {})
+  const race = { sections }, course = pontoons(new T.Scene(), race, {})
   for (const [i, r] of sections.entries()) {
     race.section = r
     race.at = r.end - 2

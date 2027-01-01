@@ -21,7 +21,7 @@ import { createMirrorChoice, createRects, fillRect, roomsMirrored, roomsSeen, we
 import { eyeAdapt, eyeLight, unpackLight } from './bathlight.js'
 import { BATHER, POOLS, ROOMS, ROOM_IDS, createBather, roomAt } from './bathplan.js'
 import { createParkour } from '../../story/parkour.js'
-import { SCALE, sections } from './courses.js'
+import { SCALE } from './courses.js'
 import { createBathEnv } from './bathsolids.js'
 import { createRipples } from '../ripples.js'
 import { CASTER_LAYER, walkMatrices } from '../scenewalk.js'
@@ -102,7 +102,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   const ripples = createRipples(), water = createWater(S, { ripples, mirror: mirror?.texture ?? null, bent: !low() })
 
   // the rooms, one a turn
-  const maker = buildModel(S, { water, low: low(), sections: parkour ? sections : null })
+  const maker = buildModel(S, { water, low: low(), sections: parkour?.sections ?? null })
   let made = maker.next()
   for (let n = 0; !made.done; made = maker.next(), n++) { progress(`Bygger ${ROOMS[ROOM_IDS[Math.min(n + 1, ROOM_IDS.length - 1)]].name.toLowerCase()}…`); await breathe() }
   const rooms = made.value, casters = new THREE.Group(), caster = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), cutter = S.foliageCaster()

@@ -148,6 +148,16 @@ There is one route. Every gold ring counts in order, even while riding a continu
 - **Prize money.** Completing the run pays into Tycoon: three minutes of the business's income the first time and one minute for each new record, never less than the donation (`PRIZE_TIME`, `PRIZE_AGAIN`, `prize` in `tycoon/game.js`; `payRun` in `state.js`). A slower run pays nothing. The sum stands in the panel at the finish.
 - **Replay.** The best full run sets the pace. The cyan rings trace that run, and the time difference at each green gate shows how far ahead or behind you are. Reduced motion keeps the moving floats still and disables the ghost, camera roll, speed zoom and landing dip.
 
+### The trial with real momentum
+
+*Ny simhallsparkour (provbana)* in Utvecklarverktyg (developer mode) opens a short stretch of another parkour, beside the course above and not in place of it: three rooms, about half a minute for a good run. It is outside the story: no money, no mission, and its record has a key of its own. Whether it replaces the course is not decided.
+
+- **Momentum.** A jump on landing keeps the speed (hold Space), staying on a tile brakes. W steers in the air and gains nothing. A or D with the mouse turned the same way gains speed, as in Counter-Strike.
+- **Tiles give way** after 0.55 s in the first room, 0.42 s in the second and 0.35 s in the last. Green ones are safe, save the place and have to be touched. Any other may be skipped, and small golden ones lie along the faster lines.
+- **Rooms.** Gröna salen can be passed without strafing. In Långa kanalen the gaps grow longer than W alone can jump. In Stora hallen an orange tile throws the player up on the first of three surf ramps: hold A or D into the ramp and look along it.
+- **Left out:** ropes, wall runs, wall kicks and rails.
+- **Rewards.** Medals (gold 32 s, silver 38 s, bronze 48 s), the best run's ghost and splits, and a word for strafes, clean surfs, shortcuts and every 10 km/h.
+
 ## Välkommen till familjen
 
 ### What is true
