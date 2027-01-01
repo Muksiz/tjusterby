@@ -835,7 +835,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const clearOfWays = offWays({ roadD: (x, z) => L.roadD(x, z), laneD: (x, z) => L.laneD(x, z), railD: (x, z) => L.railD(x, z), fill: (x, z) => fills.at(x, z) })
   // (a clump keeps its blades off everything: TUFT is how far they reach. Asked only as they are planted, when yards,
   // just below, is built)
-  const growFreely = (x, z) => clearOfWays(x, z) && green.free(x, z, TUFT + .3) && (refPlan.inFence(x, z) || !L.keepOut(x, z, TUFT)) && boulders.free(x, z, TUFT) && baled.free(x, z, TUFT) && canPlant(x, z) && (yards?.clear(x, z, TUFT) ?? true)
+  const byShelter = (x, z) => (L.stops?.kerbs ?? []).some(k => Math.hypot(k.x - x, k.z - z) < 5)
+  const growFreely = (x, z) => clearOfWays(x, z) && !byShelter(x, z) && green.free(x, z, TUFT + .3) && (refPlan.inFence(x, z) || !L.keepOut(x, z, TUFT)) && boulders.free(x, z, TUFT) && baled.free(x, z, TUFT) && canPlant(x, z) && (yards?.clear(x, z, TUFT) ?? true)
   const noPlants = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noplants')
   // (and the crops on the tractors' fields: crops.js)
   await rest()

@@ -1142,8 +1142,10 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       // other ways to the same places (round a road block, or back to the old ones): path and back as at the start. Each vehicle
       // takes its new way as soon as it is where the two are still the same (swapWays), else the next time it sets off
       reroute(path, back) {
-        ;[].concat(path).forEach((P, i) => { if (paths[i]) paths[i] = pace ? bendCost(P, pacedAt, speed) : P })
-        if (backs && back) [].concat(back).forEach((P, i) => { if (backs[i]) backs[i] = pace ? bendCost(P, pacedAt, speed) : P })
+        // (by name where they have one: a bus line with no way past a road block for now is left out of them, and keeps its old one)
+        const swap = (was, now) => [].concat(now).forEach((P, i) => { const k = P.no ? was.findIndex(Q => Q.no === P.no) : i; if (was[k]) was[k] = pace ? bendCost(P, pacedAt, speed) : P })
+        swap(paths, path)
+        if (backs && back) swap(backs, back)
         for (const v of list) v.newWay = true
       },
       // one of them put down on the road at (x, z), to drive on from there: the newest when it has only just come, else the one
@@ -1211,6 +1213,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
           if (v.newWay && !still) swapWays(v)
           const tcN = catchUp(v.tc, t, dt), a = sAt(v, v.tc), b = sAt(v, tcN)
           v.cur = a
+          // (a bus's number, on its displays)
+          if (a.P.no !== v.no) { v.no = a.P.no; v.obj.userData.route?.(v.no) }
           items.push({ v, tcN, s: a.s, sN: a.P === b.P ? b.s : a.s, dir: a.dir, P: a.P, moving: a.moving, leg: a.leg, hold: false })
         }
         if (gate && !still) for (const P of new Set(items.map(it => it.P))) queue(P, items.filter(it => it.P === P), 16, wb + 4)

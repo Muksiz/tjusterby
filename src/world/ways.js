@@ -189,7 +189,7 @@ export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motor
   }
   // the junctions along a street: how far along it each is, and the roundabout's outer radius there (0 for a plain one)
   const junctions = id => (at.get(id) ?? []).filter(j => j.k < G.nodes.length).map(j => ({ s: j.s, r: G.nodes[j.k].ring?.ro ?? 0 }))
-  return { snap, way, roads: joined, junctions, ends }
+  return { snap, way, roads: joined, junctions, ends, bars }
 }
 
 // a spur off a street at a right angle from its edge (the old board's tips: world/land.js spurOn): from the street point

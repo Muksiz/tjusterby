@@ -946,6 +946,8 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
     yield
     for (const b of stA.bays) stops.push(at(busStop(), ...b.shelter, b.shelterA, .1))
   }
+  // (and where a line stops in its lane: buses.js LINES' calls)
+  for (const k of L.stops?.kerbs ?? []) stops.push(at(busStop(), k.x, k.z, k.a))
   // and Borgå busstation, where they turn round
   if (!globalThis.__busFixed) stops.push(at(busStation(L), ...SITES.busSt, SITES.busStA)) // (draft: cityscene.js has its own)
   stops.forEach(s => { s.visible = false })
