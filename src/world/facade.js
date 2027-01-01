@@ -4,7 +4,7 @@
 // it changes only what the surface looks like, fades out with the distance, and is off on Låg and far off.
 import * as THREE from 'three/webgpu'
 import {
-  If, attribute, cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, diffuseColor, dot, float, floor, fract, max, metalness, mix, normalWorldGeometry,
+  If, attribute, cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, diffuseColor, dot, float, floor, fract, max, mix, normalWorldGeometry,
   positionWorld, roughness, select, sin, smoothstep, texture, varying, vec2, vec3,
 } from 'three/tsl'
 import { noiseTexture } from './noisetex.js'
@@ -34,7 +34,7 @@ export function facade(m, kind = attribute('facade', 'float')) {
       const away = p.distance(cameraPosition), lies = smoothstep(.35, .78, N.y)
       // (under the snow there is nothing to see of it)
       const k = smoothstep(NEAR, FAR, away).oneMinus().mul(parallaxOn).mul(lies.mul(snowUniforms.uSnow).oneMinus()).mul(select(id.greaterThan(.5), 1, 0)).toVar()
-      const tone = float(1).toVar(), gloss = float(.8).toVar(), metal = float(0).toVar(), n = vec3(N).toVar()
+      const tone = float(1).toVar(), gloss = float(.8).toVar(), n = vec3(N).toVar()
       If(k.greaterThan(.01), () => {
         // along the surface, level (T), and up it (B): where on them, and how far a pixel reaches
         const T = select(N.y.abs().greaterThan(.95), vec3(1, 0, 0), vec3(N.z, 0, N.x.negate())).normalize().toVar(), B = cross(N, T).toVar()
@@ -72,7 +72,7 @@ export function facade(m, kind = attribute('facade', 'float')) {
           const d = apart(at.x, SEAM).toVar(), rib = joint(d, .022, wide.x).mul(select(is(KIND.tin), 1, 0)).toVar()
           tone.mulAssign(rib.mul(.25).add(1))
           lean.x.addAssign(d.sign().negate().mul(rib).mul(1.1))
-          gloss.assign(g.z.mul(.16).add(worn.mul(.2)).add(.44)); metal.assign(.22)
+          gloss.assign(g.z.mul(.16).add(worn.mul(.2)).add(.44))
         }).ElseIf(is(KIND.tiles), () => {
           const row = floor(at.y.div(TILE[1])), d = apart(at.x, TILE[0]).div(TILE[0]).mul(Math.PI * 2).toVar(), up = fract(at.y.div(TILE[1])).toVar()
           const clear = smoothstep(.25, .7, wide.x.div(TILE[0])).oneMinus().toVar(), foot = joint(up.sub(.5).abs().sub(.5).mul(TILE[1]), .02, wide.y)
@@ -94,11 +94,11 @@ export function facade(m, kind = attribute('facade', 'float')) {
         n.assign(N.sub(T.mul(lean.x).add(B.mul(lean.y)).mul(k)).normalize())
         diffuseColor.rgb.mulAssign(mix(float(1), tone, k))
       })
-      st.facade = { k, gloss, metal, n }
+      st.facade = { k, gloss, n }
     },
     variants(st) {
-      const { k, gloss, metal } = st.facade
-      roughness.assign(mix(roughness, gloss, k)); metalness.assign(mix(metalness, metal, k))
+      const { k, gloss } = st.facade
+      roughness.assign(mix(roughness, gloss, k))
     },
     normal: st => st.facade.n.transformDirection(cameraViewMatrix),
   }

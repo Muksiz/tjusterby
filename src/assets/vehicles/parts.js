@@ -53,9 +53,10 @@ function reversing(o, on, force = false) {
 }
 // (old: the warm lamps of an old vehicle, else modern white ones; see TONE)
 // (body: its reversing lights drawn apart, after its lamps (children 0, 1, 2 stay the body, the front and rear lamps))
-function vehicle(body, l, old = false) {
+// (mat: the body's material)
+function vehicle(body, l, old = false, mat = MAT.vcShiny) {
   const g = new THREE.Group()
-  g.add(mesh(splitReverse(body).body, MAT.vcShiny))
+  g.add(mesh(splitReverse(body).body, mat))
   if (l) {
     const f = new THREE.Mesh(l.front, old ? MAT.lamp : MAT.ledLamp), r = new THREE.Mesh(l.rear, MAT.red)
     g.add(f, r)

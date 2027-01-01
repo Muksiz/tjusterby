@@ -8,6 +8,7 @@
 // parts (ROAD_MODELS the traffic's, roadModel picking each car's); carParts(items) draws parked cars, each one of them.
 import * as THREE from 'three/webgpu'
 import { MAT, instanced, merge } from '../../world/kit.js'
+import { glazed } from '../../world/carcoat.js'
 import * as oktania from './oktania.js'
 import * as bassat from './bassat.js'
 import * as busaru from './busaru.js'
@@ -33,8 +34,9 @@ export const glass = (geo, hex) => { const g = geo.clone(), c = g.attributes.col
 // indicators (model +z), front and back, drawn mirrored (z scaled -1) for the left, lit while they blink; parked: the
 // rest with its lamps' glass in it, unlit (pale headlamps, dark red tail lamps); head: where its headlights are, their
 // front (x), height (y) and how far out each is (z), for the beams on the road; axles
+export const WINDOWS = .84 // (how high the cars' windows begin: over the tyres, the grilles and the bumpers)
 function model(M) {
-  const rest = merge([M.rest, M.blink].filter(Boolean))
+  const rest = glazed(merge([M.rest, M.blink].filter(Boolean)), WINDOWS)
   const b = new THREE.Box3().setFromBufferAttribute(M.front.attributes.position), r = new THREE.Box3().setFromBufferAttribute(trisWhere(M.front, (x, y, z) => z > 0).attributes.position)
   return {
     paint: M.paint, rest, lamps: { front: M.front, rear: M.rear }, blink: trisWhere(M.indicators, (x, y, z) => z > 0),
@@ -94,7 +96,7 @@ export function carParts(items, opts) {
   for (const [k, { M }] of ROAD_MODELS.entries()) {
     const list = items.filter(it => parkedModel(it) === k)
     if (!list.length) continue
-    g.add(instanced(M.paint, MAT.vcShiny, list, opts), instanced(M.parked, MAT.vcShiny, list.map(({ color, ...it }) => it), opts))
+    g.add(instanced(M.paint, MAT.vcShiny, list, opts), instanced(M.parked, MAT.vcCar, list.map(({ color, ...it }) => it), opts))
   }
   return g
 }

@@ -30,7 +30,10 @@ import { rainField, mistField } from '../src/world/precipitation.js'
 import { buildTanker } from '../src/world/tanker.js'
 import { gravelMaterial, mats } from '../src/world/roadmesh.js'
 import { laneMaterial } from '../src/world/lanemesh.js'
+import { MAT } from '../src/world/kit.js'
 import { mirrorSky } from '../src/world/skymirror.js'
+import { ballastMaterial } from '../src/world/ballast.js'
+import { detailed } from '../src/world/terrain.js'
 import { carMaterials } from '../src/assets/vehicles/playercar.js'
 import { bake as bakeRoads } from '../src/world/roads.js'
 import { buildVehicles } from '../src/world/vehicles.js'
@@ -751,6 +754,22 @@ describe('no shader asks Firefox for a mix() or smoothstep() of numbers only', (
       // (its reads stand in a branch, which has no derivatives: each at a given sharpness. Four, and no more when a kind is added)
       expect(fs.split(isWebGPU ? 'textureSampleGrad(' : 'textureGrad(').length - 1).toBe(4)
       if (isWebGPU) expect(only(fs)).toEqual([])
+    }
+  })
+  test("the cars' glass and rubber, the railway's ballast and the ground's grit", () => {
+    const scene = new THREE.Scene(), geo = new THREE.PlaneGeometry(1, 1)
+    mirrorSky(scene, vec3(.2))
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3))
+    const ground = detailed(standardMat({ roughness: .96 }), new THREE.Texture(), { w: 1, h: 1 }, uniform(1), uniform(new THREE.Vector3()))
+    for (const isWebGPU of [true, false]) {
+      const of = m => compileShaders(new THREE.Mesh(geo, m), isWebGPU, null, scene.environmentNode).fs
+      const [car, shiny, stones, grass] = [MAT.vcCar, MAT.vcShiny, ballastMaterial(), ground].map(of)
+      // (the coat reads no picture: it costs the cars none)
+      const reads = fs => fs.match(isWebGPU ? /textureSample\w*\(/g : /\btexture(?:Lod|Grad)?\(/g)?.length ?? 0
+      expect(reads(car)).toBe(reads(shiny)); expect(car).not.toBe(shiny)
+      expect(stones).toMatch(/for\s*\(/)
+      expect(grass).toContain(isWebGPU ? 'textureSampleGrad(' : 'textureGrad(')
+      if (isWebGPU) for (const fs of [car, stones, grass]) expect(only(fs)).toEqual([])
     }
   })
   test('the cobbles, deep as the eye nears them, and what mirrors the sky', () => {
