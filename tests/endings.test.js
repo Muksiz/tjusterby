@@ -1,13 +1,14 @@
 // The endings reached over all games, and what unlocks the secret film (src/tycoon/endings.js)
 import { describe, expect, test } from 'bun:test'
-import { fresh, project, exposeDue, albertStep, EXPOSE_JAIL, EXPOSE_GAP, tick, ALBERT_T, PROJECTS } from '../src/tycoon/game.js'
+import { fresh, project, visibleProjects, exposeDue, albertStep, EXPOSE_JAIL, EXPOSE_GAP, tick, ALBERT_T, PROJECTS } from '../src/tycoon/game.js'
 import { freshPaper, publish, SECRET, SECRET_NO } from '../src/tycoon/paper.js'
 import { ENDINGS, endingOf, readEndings, addEnding, allEndings } from '../src/tycoon/endings.js'
 
 // a game brought to each ending by the rules themselves
 const won = () => {
   const S = fresh()
-  S.route = 'ostbanan'; S.done.p_air4 = true; S.money = S.infl = 1e9
+  S.route = 'ostbanan'; S.money = S.infl = 1e9; S.own.tag = 30; S.own.grav = 30; S.own.dumper = 15
+  for (let p; (p = visibleProjects(S)[0]) && !p.win;) expect(project(S, p.id)).toBe(true)
   expect(project(S, PROJECTS.find(p => p.win).id)).toBe(true)
   return S
 }

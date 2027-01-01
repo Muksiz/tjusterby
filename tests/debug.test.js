@@ -163,7 +163,7 @@ describe('fleet caps and the stress test', () => {
     expect(JOK_STEP * JOK_BY).toBeGreaterThanOrEqual(1)
     for (let run = 0; run < 50; run++) {
       const S = fresh()
-      S.money = 1e12; S.done.p_lastbil = true
+      S.money = 1e12; S.done.p_buss = true; S.own.buss = 2
       for (let i = 0; i < 12; i++) buy(S, 'dumper')
       expect(S.jokIdx.length).toBe(1)
       expect(S.jokIdx[0]).toBeLessThan(MAP_CAP.dumper)
