@@ -111,7 +111,9 @@ describe('what is kept', () => {
 describe('in the story', () => {
   test('GEM-1 writes once Tycoon has begun, and the game is no place on the map', () => {
     const S = freshStory(); S.missions.naste.done = S.missions.naste.slept = true; tickStory(S, 200); expect(S.mails.spel).toBeUndefined()
-    S.started = true; tickStory(S, 1, true); expect(S.mails.spel).toBeUndefined(); tickStory(S, 1); expect(inbox(S)[0].id).toBe('spel')
+    S.started = true; tickStory(S, 1, true); tickStory(S, 1); tickStory(S, 1); expect(inbox(S)[0].id).toBe('stugan'); expect(S.mails.spel).toBeUndefined()
+    // (the cabin's mail is read first)
+    S.mails.stugan.read = true; tickStory(S, 1, true); expect(S.mails.spel).toBeUndefined(); tickStory(S, 1); expect(inbox(S)[0].id).toBe('spel')
     S.missions.datacenter.begun = S.missions.datacenter.done = true; expect(missionsOf(S).map(m => m.id)).not.toContain('datacenter')
   })
   test('Dagbok tells of it once it has been sat down to', () => {

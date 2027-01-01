@@ -7,6 +7,7 @@ import { HIGH_LEGS as LEGS, createLegs, legsFloor, legsPace, legsStep } from '..
 import { solidGrid } from '../walk.js'
 import { carSlices } from '../home/homeplan.js'
 import { CARS, HOME_LAYOUT } from '../home/homelayout.js'
+import { BENCH, CUPBOARD, HIVE_SIGN, LAMPS } from './cabinclues.js'
 import { BOUNDS, DECK, HEARTH, HOUSE, JETTY, OPENINGS, PORCH, ROOMS, SAUNA, STAIR, THINGS, UP, WATER, YARD, boxOf, ceilingAt, floorAt, groundAt, onStair, opening } from './cabinplan.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -122,11 +123,15 @@ export function groundSolids(car = CARS[0]) {
   // the table under the trees and its benches, the swings in their frame
   { const p = on(Y.bord.x, Y.bord.z).at(Y.bord.x, Y.bord.z, Y.bord.ry); p.box(-.93, .93, -.4, .4, .76); for (const s of [-1, 1]) p.box(-.93, .93, s * .71 - .15, s * .71 + .15, .47) }
   { const p = on(Y.gunga.x, Y.gunga.z).at(Y.gunga.x, Y.gunga.z, Y.gunga.ry); for (const s of [-1, 1]) for (const e of [-1, 1]) p.post(s * 1.1, e * .6, .1); p.box(-.7, -.2, -.15, .15, .49); p.box(.2, .7, .15, .45, .49) }
-  // the logs round the fire, the wheelbarrow, the boathouse's fish boxes, the gate standing open
+  // the logs round the fire, the wheelbarrow, the boathouse's fish boxes, the gate, shut
   for (const [a, l] of LOGS) on(Y.eldstad.x, Y.eldstad.z).at(Y.eldstad.x + Math.cos(a) * 1.7, Y.eldstad.z + Math.sin(a) * 1.7, Math.PI / 2 - a).box(-l / 2, l / 2, -.16, .16, .34)
   on(13.6, 6.4).at(13.6, 6.4, .4).box(-.3, .3, -.4, .4, .66)
   on(Y.bathus.x, Y.bathus.z).at(Y.bathus.x + 2.35, Y.bathus.z + 1.2).box(-.25, .25, -.35, .35, .87)
-  on(4.3, 23.5).at(4.3, 23.45, Math.PI / 2 + .5).box(0, 3.15, -.05, .05, 1.06)
+  rect(4.2, 7.6, 23.3, 23.7)
+  // the puzzles' cupboard, bench, sign and the lamps on their posts (cabinclues.js)
+  on(CUPBOARD.x, CUPBOARD.z).box(CUPBOARD.x - CUPBOARD.d / 2, CUPBOARD.x + CUPBOARD.d / 2, CUPBOARD.z - CUPBOARD.w / 2, CUPBOARD.z + CUPBOARD.w / 2)
+  on(BENCH.x, BENCH.z).box(BENCH.x - BENCH.d / 2, BENCH.x + BENCH.d / 2, BENCH.z - BENCH.w / 2, BENCH.z + BENCH.w / 2)
+  post(HIVE_SIGN.x, HIVE_SIGN.z, .12); for (const p of LAMPS) post(p.x, p.z, .08)
   for (const [x, z] of Y.trad) post(x, z, .22); for (const p of Y.hangmatta) post(p[0], p[1], .2); for (const p of Y.tork) post(p[0], p[1], .08); for (const p of Y.bikupor) post(p[0], p[1], .3, .97)
   for (const [x, z] of Y.land) on(x, z).box(x - 1.1, x + 1.1, z - .6, z + .6, .2)
   post(Y.flagga.x, Y.flagga.z, .3, .27); post(Y.flagga.x, Y.flagga.z, .08)

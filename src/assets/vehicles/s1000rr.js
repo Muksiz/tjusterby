@@ -575,11 +575,11 @@ let _mats = null, _glass = null
 export function s1000rrBike() {
   const M = _mats ??= carMaterials()
   const glassMat = _glass ??= standardMat({
-    color: 0x101a26, roughness: .06, metalness: .18, envMap: M.paint.envMap, envMapIntensity: .9,
+    color: 0x101a26, roughness: .06, metalness: .18,
     transparent: true, opacity: .52, depthWrite: false,
   })
   glassMat.userData.noSnow = true
-  glassMat.userData.shine = .9
+  glassMat.userData.mirrorsSky = .9
 
   const car = new THREE.Group(), hull = new THREE.Group(), exterior = new THREE.Group()
   car.rotation.order = 'YZX'

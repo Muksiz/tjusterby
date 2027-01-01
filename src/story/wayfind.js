@@ -19,7 +19,7 @@ import { met } from './tipster.js'
 // nowhere special, whatever is left that is nearest (at: { x, z })
 export const follow = (S, level, id) => { S.follow[level] = id }
 export function followed(S, level, at = null) {
-  const open = activitiesOf(level, S).filter(a => !a.done && a.at && a.kind !== 'other')
+  const open = activitiesOf(level, S).filter(a => !a.done && a.at && a.kind !== 'other' && a.kind !== 'clue')
   const far = a => at ? Math.hypot(a.at.x - at.x, a.at.z - at.z) : 0
   return open.find(a => a.id === S.follow[level]) ?? open.find(a => a.kind === 'main') ?? open.sort((a, b) => far(a) - far(b))[0] ?? null
 }
