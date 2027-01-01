@@ -20,6 +20,7 @@ export const KINDS = {
   p_krep1: ground(16, 16), p_krep2: ground(18, 16), p_krep3: ground(18, 16), p_krep4: ground(18, 18),
   p_arskort: ground(6, 5), p_kiosk: ground(7, 6), p_klickai: ground(8, 7), p_marbella: ground(22, 16), p_styrelse: ground(12, 9),
   p_lobby: ground(10, 8), p_bastu: ground(10, 8), p_val: ground(10, 4),
+  grill: ground(10, 8), dunge: ground(14, 14), lekplats: ground(12, 9), // (what calms a village: game.js NICE)
   p_lastbil: plot, p_schakt: plot, p_buss: plot, p_biltema: plot, p_haxvag: plot, p_gupi: plot, p_krepst: plot, p_strom: plot,
   p_ostbanan: plot, p_googol: plot, p_pendel: plot, p_station: plot, p_godstag: plot, p_dubbel: plot, p_snabb: plot, p_lovisa: plot,
   p_air0: plot, p_air1: plot, p_air2: plot, p_air3: plot, p_air4: plot, p_flyg: plot, p_varme: plot, p_damm: plot, p_kylning: plot,
