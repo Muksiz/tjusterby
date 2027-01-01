@@ -39,6 +39,6 @@ describe('the save', () => {
     const restored = restoreStory(S)
     expect(restored.maps.seen.simmaren).toBeUndefined()
     expect(restored.follow.simmaren).toBeUndefined()
-    expect(restored.missions.simmaren).toEqual({ begun: true, out: false, best: 825, run: null, done: true })
+    expect(restored.missions.simmaren).toEqual({ begun: true, out: false, best: 825, run: null, done: true, paid: false })
   })
 })

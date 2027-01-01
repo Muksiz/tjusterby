@@ -44,7 +44,7 @@ An overview of how Tjusterby Tycoon currently plays. The game is in active devel
 
 ## Core loop
 
-1. **The donation.** The Näste cult gives the player what four tractors cost (`DONATION`, `donate`), once in each game. Nothing on the map can be clicked for money; everything earns by itself. Until something does, an envelope that would leave too little for a tractor can't be given (`keepsStart`), so nobody gets stuck without money.
+1. **The donation.** The Näste cult gives the player what four tractors cost (`DONATION`, `donate`), once in each game. Nothing on the map can be clicked for money; everything earns by itself. Until something does, an envelope that would leave too little for a tractor can't be given (`keepsStart`), so nobody gets stuck without money. The simhall's parkour run pays too ([story-mode.md](story-mode.md#simhallsparkour)): the story keeps the sum its levels have paid (`S.prizes`), and Tycoon takes what is new of it as the map loads (`collect`). It does not count as earned, so it opens no projects by itself.
 2. **Buy buildings** (`BUILD`): tractors, tankers (`lastbil`), excavators (`grav`), dump trucks (`dumper`), buses, and later trains or data centres. Costs scale per purchase, most add anger, and early buildings retire once the game moves on (`stop`: tractors once the bus permit is bought) and leave the shop's list altogether.
 3. **Buy projects** (`PROJECTS`): one-off upgrades, a few on offer at a time (below), that multiply income, add influence, unlock buildings or advance the story. Major construction projects also require enough excavators (`dig`) and dump trucks (`haul`).
 4. **Influence** (`inflytande`): bought with brown envelopes (`kuvert`) and spent on projects requiring council approval.

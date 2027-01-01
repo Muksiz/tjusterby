@@ -54,7 +54,7 @@ import { createNightfall } from './nightfall.js'
 import { createFilms } from './films.js'
 import { focus, frost } from './focus.js'
 import { keepPlace, takePlace } from './resume.js'
-import { MISSIONS, SAVE, byDay, eraseAll, hourOf, lootOf, newGamePlus, newTycoon, nightAt, openOf, restoreStory, skipNaste, tickStory, tycoonOn, wake } from './state.js'
+import { MISSIONS, SAVE, byDay, eraseAll, hourOf, lootOf, newGamePlus, newTycoon, nightAt, openOf, payRun, restoreStory, skipNaste, tickStory, tycoonOn, wake } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -312,7 +312,7 @@ async function buildSwim() {
   const { createParkour } = await import('./parkour.js')
   S.tod = climateOf('simmaren').tod
   S.missions.simmaren.begun = true
-  swim = createParkour(S.missions.simmaren, save, reduce)
+  swim = createParkour(S.missions.simmaren, save, reduce, record => payRun(S, read(TYCOON_SAVE + (DEV ? '-dev' : '')), record))
   save()
   return swim
 }

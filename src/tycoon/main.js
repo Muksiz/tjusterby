@@ -22,7 +22,7 @@ import '../placethemes.css'
 import './bladet.css'
 import './style.css'
 import {
-  BUILD, PROJECTS, POLITICIANS, fresh, restore, donate, DONATION, tick, buy, project, bribe, canBribe, party, dinner,
+  BUILD, PROJECTS, POLITICIANS, fresh, restore, donate, DONATION, collect, tick, buy, project, bribe, canBribe, party, dinner,
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, incomeFactor,
   visibleProjects, nextStep, FIRST_EARNED, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
@@ -38,6 +38,7 @@ import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish } from './paper.js'
 import { TYCOON_SAVE, face, paperPage } from './bladet.js'
+import { eur, nf0, nf1 } from './euro.js'
 import { darkness } from '../story/regions.js'
 import { storyTimers } from '../story/timers.js'
 import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio, preloadCrashAudio } from '../audio/sound.js'
@@ -153,10 +154,6 @@ const setVols = () => setVolume({ master: prefs.vol.master / 100 })
 setVols()
 
 // ---------- formatting ----------
-const nf0 = new Intl.NumberFormat('sv-FI', { maximumFractionDigits: 0 })
-const nf1 = new Intl.NumberFormat('sv-FI', { maximumFractionDigits: 1 })
-const nf2 = new Intl.NumberFormat('sv-FI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const eur = n => n >= 1e6 ? `${nf2.format(n / 1e6)} milj. €` : `${(n < 10 && n % 1 ? nf1 : nf0).format(n)} €`
 const eurFloor = n => n >= 1e6 ? eur(n) : `${nf0.format(Math.floor(n))} €`
 const mmss = t => `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`
 
@@ -1053,7 +1050,12 @@ function restart() {
   world?.home()
 }
 // a game begins with the cult's donation (a kept one from before there was any gets it too)
-function start() { if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik.`); save() } }
+function start() {
+  if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik.`); save() }
+  // (and what has been won in the story's levels since last time: story/state.js payRun)
+  const won = collect(S, +new URLSearchParams(location.search).get('prizes'))
+  if (won) { news(`Tjusterby Hö har fått ${eur(won)} i prispengar.`); save() }
+}
 function afterChange() { update(); drawWorld(); save() }
 
 // ---------- map tools ----------

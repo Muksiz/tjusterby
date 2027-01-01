@@ -427,9 +427,9 @@ export const contractsOpen = S => S.route === 'ostbanan' && S.own.tag >= 4 && !S
 // trains away on a contract carry no passengers
 export const busyTrains = S => S.contract ? S.contract.n : 0
 
-// gift: the cult's donation has been given (donate)
+// gift: the cult's donation has been given (donate); prizes: how much of what the story's levels have paid is in the bank (collect)
 export const fresh = () => ({
-  money: 0, earned: 0, gift: false, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, t: 0, won: false,
+  money: 0, earned: 0, gift: false, prizes: 0, infl: 0, ang: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, t: 0, won: false,
   susp: 0, ads: 0, adT: 0, exposed: 0, exposeT: 0, jailed: false, // jailed: the game is over (prison, or Albert in Lovisa: albert)
   closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
@@ -472,6 +472,18 @@ export const COST_GROWTH = 1.16
 export const GIFT_TRACTORS = 4
 export const DONATION = Array.from({ length: GIFT_TRACTORS }, (_, n) => Math.ceil(B.traktor.cost * COST_GROWTH ** n)).reduce((a, b) => a + b, 0)
 export function donate(S) { if (S.gift) return false; S.gift = true; S.money += DONATION; return true }
+// What a level of the story pays as it is completed: PRIZE_TIME seconds of income, or PRIZE_AGAIN for doing it better than
+// before, and never less than the donation. Kept small: it is a few purchases, and must not buy the next ten at once
+export const PRIZE_TIME = 180, PRIZE_AGAIN = 60
+export const prize = (S, again = false) => Math.ceil(Math.max(DONATION, rate(S) * (again ? PRIZE_AGAIN : PRIZE_TIME)) / 10) * 10
+// The levels are played while Tycoon is not loaded, so the story keeps the sum of all they have paid in this game (total), and
+// what of it has not come yet is taken here: once, however often it is asked for. It is not earned: it opens no projects by itself
+export function collect(S, total) {
+  const sum = total - S.prizes
+  if (!(sum > 0)) return 0
+  S.prizes = total; S.money += sum
+  return sum
+}
 const keepsStart = (S, cost) => rate(S) > 0 || S.money - cost >= buildCost(S, 'traktor')
 export const dcInfl = S => Math.ceil(B.dc.infl * 1.22 ** S.own.dc * inflMul(S) * (S.done.p_damm ? DAMM_INFL : 1))
 // Googol's dam in Borgå å (p_damm): cheaper data centres, no salmon
