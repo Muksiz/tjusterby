@@ -15,7 +15,7 @@ export const TOOLS = [
   { id: 'korsningar', name: 'Korsningar', href: './?dev&korsningar' },
   { id: 'editor', name: 'Fordonsredigerare', href: './editor.html', built: './editor/editor.html' },
 ]
-// what is done to the story (main.js), and then the game starts again at home
+// what is done to the story (main.js), and then the game starts again
 export const STORY_TOOLS = [
   { id: 'skipNaste', name: 'Hoppa över Näste-uppdraget' },
 ]

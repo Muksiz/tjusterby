@@ -124,16 +124,21 @@ const P = Object.fromEntries(PROJECTS.map(p => [p.id, p]))
 // A step is a project, a building that opens by itself (need on it, above), or the fork (both its projects at once).
 export const SIDE_MAX = 2, DESK_EVERY = 45
 const STEPS = {
-  start: ['p_lastbil', 'p_schakt', 'p_buss', 'dumper', 'fork'],
+  start: ['naste', 'p_lastbil', 'p_schakt', 'p_buss', 'dumper', 'fork'],
   ostbanan: ['p_station', 'p_godstag', 'p_dubbel', 'p_snabb', 'p_air0', 'p_air1', 'p_air2', 'p_air3', 'p_air4', 'p_flyg'],
   googol: ['p_klickai', 'p_varme', 'p_lobby', 'p_kylning', 'p_val'],
 }
+// The first step is no purchase but the story's first mission, Näste, which the menu asks for once the hay runs by itself: nothing new
+// is sold until the player has done it (S.naste, told by the story: main.js start). A save that is past it already needs no mission
+export const NASTE_NEED = { traktor: 4 }
+export const nasteDone = S => S.naste || !!S.done.p_lastbil || !!S.route
+export const nasteDue = S => !nasteDone(S) && has(S, NASTE_NEED) && !!S.done.p_press
 const STEP_PROJECTS = new Set(Object.values(STEPS).flat().filter(id => P[id]))
 const FORKS = PROJECTS.filter(p => p.fork), FORK_NEED = { buss: 4 }
 const has = (S, need = {}) => Object.entries(need).every(([id, n]) => S.own[id] >= n)
 // (a save from before the company was for sale has its excavators already)
 export const schaktOpen = S => !!S.done.p_schakt || S.own.grav > 0 || !!S.done.p_buss
-const stepDone = (S, id) => id === 'fork' ? !!S.route : id === 'p_schakt' ? schaktOpen(S) : P[id] ? !!S.done[id] : unlocked(S, id)
+const stepDone = (S, id) => id === 'naste' ? nasteDone(S) : id === 'fork' ? !!S.route : id === 'p_schakt' ? schaktOpen(S) : P[id] ? !!S.done[id] : unlocked(S, id)
 const steps = S => STEPS[S.route || 'start'].filter(id => !stepDone(S, id))
 const stepNeed = id => id === 'fork' ? FORK_NEED : (P[id] || B[id]).need
 // (the first project has no building to wait for, only FIRST_EARNED earned)
@@ -141,9 +146,9 @@ const stepOpen = (S, id) => has(S, stepNeed(id)) && (!P[id]?.when || P[id].when(
 // the projects of the step that is on offer now, if any: a building's step is never one, and doesn't hold the next up
 function stepOffer(S) {
   const id = steps(S).find(id => !B[id])
-  return !id || !stepOpen(S, id) ? [] : id === 'fork' ? FORKS : [P[id]]
+  return !id || id === 'naste' || !stepOpen(S, id) ? [] : id === 'fork' ? FORKS : [P[id]]
 }
-const waiting = (S, p) => !S.done[p.id] && !p.fork && !STEP_PROJECTS.has(p.id) && p.when(S)
+const waiting = (S, p) => (p.id === 'p_press' || nasteDone(S)) && !S.done[p.id] && !p.fork && !STEP_PROJECTS.has(p.id) && p.when(S)
 const desk = S => S.desk.map(id => P[id]).filter(p => p && waiting(S, p))
 function deskStep(S, dt) {
   if (S.deskT > 0) S.deskT = Math.max(0, S.deskT - dt)
@@ -161,8 +166,10 @@ export function visibleProjects(S) {
   return PROJECTS.filter(p => on.has(p))
 }
 // The one locked thing the menu shows: the next step that isn't on offer yet. after: the step that must be bought first, or
-// else need: what it takes ([building, how many]), or neither (the first project: FIRST_EARNED)
+// else need: what it takes ([building, how many]), or neither (the first project: FIRST_EARNED). None while the mission's card is up
 export function nextStep(S) {
+  if (nasteDue(S)) return null
+  if (!nasteDone(S)) return has(S, NASTE_NEED) ? { id: 'naste', after: 'p_press', need: null } : { id: 'naste', after: null, need: ['traktor', NASTE_NEED.traktor] }
   const left = steps(S), offer = new Set(stepOffer(S).map(p => p.fork ? 'fork' : p.id))
   const i = left.findIndex(id => !offer.has(id))
   if (i < 0) return null
@@ -430,9 +437,9 @@ export const contractsOpen = S => S.route === 'ostbanan' && S.own.tag >= 4 && !S
 // trains away on a contract carry no passengers
 export const busyTrains = S => S.contract ? S.contract.n : 0
 
-// gift: the cult's donation has been given (donate); prizes: how much of what the story's levels have paid is in the bank (collect)
+// naste: the story's first mission is done (nasteDone); gift: the cult's donation has been given (donate); prizes: how much of what the story's levels have paid is in the bank (collect)
 export const fresh = () => ({
-  money: 0, earned: 0, gift: false, prizes: 0, infl: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, t: 0, won: false,
+  money: START_MONEY, earned: 0, naste: false, gift: false, prizes: 0, infl: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, t: 0, won: false,
   susp: 0, ads: 0, adT: 0, exposed: 0, exposeT: 0, jailed: false, // jailed: the game is over (prison, or Albert in Lovisa: albert)
   closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
@@ -473,10 +480,13 @@ export function restore(base, saved) {
 const fx = (S, key) => PROJECTS.filter(p => S.done[p.id] && p.fx?.[key] != null).map(p => p.fx[key])
 export const buildCost = (S, id) => Math.ceil(B[id].cost * (B[id].grow || COST_GROWTH) ** S.own[id])
 export const COST_GROWTH = 1.16
-// The Näste cult's donation, which a game starts with: what GIFT_TRACTORS tractors cost, the first of them. It is the only
-// money there is until something earns, so until then none of it goes to anything that would leave too little for a tractor (keepsStart)
-export const GIFT_TRACTORS = 4
-export const DONATION = Array.from({ length: GIFT_TRACTORS }, (_, n) => Math.ceil(B.traktor.cost * COST_GROWTH ** n)).reduce((a, b) => a + b, 0)
+// A game starts with what one tractor costs. It is the only money there is until something earns, so until then none of it goes to
+// anything that would leave too little for a tractor (keepsStart)
+export const START_MONEY = B.traktor.cost
+// (a save from when a game began without money, and nothing was bought: it has that now)
+export function startMoney(S) { if (!(rate(S) > 0) && !BUILD.some(b => S.own[b.id])) S.money = Math.max(S.money, START_MONEY) }
+// The Näste cult's donation, once its mission is done: the haulage yard it opens, and a first tanker
+export const DONATION = P.p_lastbil.m + B.lastbil.cost
 export function donate(S) { if (S.gift) return false; S.gift = true; S.money += DONATION; return true }
 // What a level of the story pays as it is completed: PRIZE_TIME seconds of income, or PRIZE_AGAIN for doing it better than
 // before, and never less than the donation. Kept small: it is a few purchases, and must not buy the next ten at once
@@ -527,7 +537,9 @@ export const unitRate = (S, id) => B[id].rate * mulFor(S, id) * SPEED
 export const allMul = S => fx(S, 'all').reduce((a, b) => a * b, 1)
 // Kreppelby's skyscrapers built so far (0-4)
 export const krepBuilt = S => PROJECTS.filter(p => p.krep && S.done[p.id]).length
-export const rate = S => BUILD.reduce((a, b) => a + (b.id === 'dumper' && dumpState(S) !== 'work' ? 0 : S.own[b.id] - (b.id === 'tag' ? busyTrains(S) : b.id === 'sopbil' ? busySop(S) : 0)) * unitRate(S, b.id), 0) * incomeFactor(S) * allMul(S) * (stromOn(S) ? 1 - STROM_UPKEEP : 1)
+export const rate = S => BUILD.reduce((a, b) => a + (b.id === 'dumper' && dumpState(S) !== 'work' ? 0 : S.own[b.id] - (b.id === 'tag' ? busyTrains(S) : b.id === 'sopbil' ? busySop(S) : 0)) * unitRate(S, b.id), S.own.traktor > 0 ? FIRST_TRACTOR * SPEED : 0) * incomeFactor(S) * allMul(S) * (stromOn(S) ? 1 - STROM_UPKEEP : 1)
+// (in rate: what the first tractor brings in besides, so that the second one is never far off)
+export const FIRST_TRACTOR = 1.2
 export const lobbyRate = S => fx(S, 'lobby').reduce((a, b) => a + b, 0) * S.own.dc * SPEED
 
 // ---------- the council's mood ----------

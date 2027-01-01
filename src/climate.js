@@ -1,14 +1,14 @@
 // What time of day, season and weather it is in the whole game: the player's house, the map with Tycoon on it, and the levels.
-// The player cannot change them (HOLDS: whoever tests the game can). At first it is one summer day everywhere (PINNED), but for what the story does to it. From
-// the morning after the first mission, when Tycoon starts, all three go round by themselves (RUNNING), at home and out on the
-// map, on one clock the story keeps. No DOM, no three.js (tests/climate.test.js).
+// The player cannot change them (HOLDS: whoever tests the game can). All three go round by themselves (RUNNING), at home and out
+// on the map, on one clock the story keeps, from the start of the game. Where there is no clock it is a summer day (PINNED).
+// No DOM, no three.js (tests/climate.test.js).
 import { EVENING_T, MORNING_T, seasonAt, stepTod, targetOf } from './world/daytime.js'
 
 // time: one of daytime.js TIME_MODES; season: one of its SEASONS; weather: one of weather.js WEATHER_MODES
 export const PINNED = Object.freeze({ time: 'day', season: 'summer', weather: 'partly' })
 export const RUNNING = Object.freeze({ time: 'cycle', season: 'cycle', weather: 'auto' })
 
-// The clock that runs once Tycoon has started (the story's S.clock): the hour, and the seconds the year has run. It goes on
+// The clock (the story's S.clock): the hour, and the seconds the year has run. It goes on
 // while the player is at home (story/main.js) or out on the map (world/index.js, which takes it over there and hands it back)
 export const freshClock = () => ({ tod: MORNING_T, year: 0 })
 // the morning after, on a clock that may not have begun: the year goes on

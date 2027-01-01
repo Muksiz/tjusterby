@@ -1,7 +1,7 @@
 # Tjusterby Tycoon opening credits
 
 The 745 slides past Tjusterby's sign on a winter night. The picture fades to black before the first note
-of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 104⅓ seconds (3,130 frames) at 30 fps.
+of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 112½ seconds (3,376 frames) at 30 fps.
 
 ## Edit
 
@@ -23,6 +23,8 @@ of *Separate Ways (Worlds Apart)* and **Gupi Games Presenterar**. The cut runs 1
   traced from the film's fonts. The camera rises from the road over the roofs and a hay meadow while they are raised one by one,
   and the red *Tycoon* lights its bulbs on the third beat. Bensa sleeps on the *y*. `film/vehiclesound.js` takes the
   letters' times from the same file.
+- `film/glide.js` is the last scene: down over the game's own map of Tjusterby, along the path in `src/world/glide.js`. It has no fade
+  out, since the game goes on from its last picture with the same camera.
 - `film/claude.js` puts the Claude Code mascot inside a closed saloon climbing a steepening exponential hill before
   `optics.js` dissolves the hill and car into a drawn dot rocketing up an exponential curve. The road is the graph's
   own exponential (`curveX`, `curveY`) in metres, so its centre line lies under the drawn curve. The heights under the two axles set the pitch and height of the car.

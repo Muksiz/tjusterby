@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { BUILD, PROJECTS, fresh, restore, buy, project, unlocked, nextStep } from '../src/tycoon/game.js'
 import { KINDS, SPOTS, things, put, move, take, thing } from '../src/tycoon/placed.js'
 
-const rich = () => Object.assign(fresh(), { money: 1e12, earned: 1e12, infl: 1e6 })
+const rich = () => Object.assign(fresh(), { naste: true, money: 1e12, earned: 1e12, infl: 1e6 })
 const of = (S, kind) => things(S).filter(t => t.kind === kind)
 
 describe('the list of things', () => {

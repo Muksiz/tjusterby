@@ -6,19 +6,14 @@ import { isHome } from './bensa.js'
 import { emsaloDone } from './emsalo.js'
 import { hasKeys, isOpen } from './keys.js'
 import { INSIDE, metThem } from './naste.js'
-import { MISSIONS } from './state.js'
+import { MISSIONS, told } from './state.js'
 import { met } from './tipster.js'
 
 const missionIn = level => Object.keys(MISSIONS).find(id => MISSIONS[id].world === level)
-const mail = S => S.mails.naste ? [{ text: 'Läs e-posten', done: S.mails.naste.read }] : []
-// (there: the men by the hole have been seen, or one has been in through it)
-const there = ({ seen, begun, done }) => seen || begun || done
 const HOLE = 'Ta dig in genom hålet i staketet'
-// the first mission outside its level: the mail, and the hole once the mail has told of it, or the player has been there. (No word of the drive: the game
-// always starts at home, so it would be struck off and have to be done again; the map shows where it is)
+// the first mission outside its level, once it has been told of (state.js told). (No word of the drive: the GPS and the map show where it is)
 function wayToNaste(S) {
-  const M = S.missions.naste, arrived = there(M), items = mail(S)
-  if (arrived || S.mails.naste?.read) items.push({ text: HOLE, done: M.done })
+  const M = S.missions.naste, items = [{ text: HOLE, done: M.done }]
   if (M.done) items.push({ text: 'Åk hem och sov', done: M.slept })
   return items
 }
@@ -35,7 +30,7 @@ const wayToCabin = S => { const M = S.missions.emsalo; return [{ text: 'Läs e-p
 const DONE = {
   naste: S => {
     const M = S.missions.naste, { begun, photos } = M
-    return [...mail(S), ...[[begun, HOLE], [met(M), 'Ta på dig arbetskläder'], [photos.fat, 'Ta en bild av arseniken i lager 5'], [photos.skepp, 'Ta en bild av Eagle S'], [isHome(M) || M.bensa === 'famnen', 'Ta tillbaka kameran från katten'], [isHome(M), 'Ta med dig Bensa till huvudporten'], [isHome(M) && hasKeys(M), 'Hämta nycklarna i gamla kontoret'], [isHome(M) && isOpen(M), 'Lås upp kontrollhuset'], [M.cult || metThem(M), INSIDE.null], [metThem(M), 'Knäböj för ledaren']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
+    return [[begun, HOLE], [met(M), 'Ta på dig arbetskläder'], [photos.fat, 'Ta en bild av arseniken i lager 5'], [photos.skepp, 'Ta en bild av Eagle S'], [isHome(M) || M.bensa === 'famnen', 'Ta tillbaka kameran från katten'], [isHome(M), 'Ta med dig Bensa till huvudporten'], [isHome(M) && hasKeys(M), 'Hämta nycklarna i gamla kontoret'], [isHome(M) && isOpen(M), 'Lås upp kontrollhuset'], [M.cult || metThem(M), INSIDE.null], [metThem(M), 'Knäböj för ledaren']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))
   },
   emsalo: S => emsaloDone(S.missions.emsalo).map(text => ({ text, done: true })),
 }
@@ -50,8 +45,8 @@ const FEW = 12
 export function journalOf(S, level = null, room = null) {
   const list = level ? activitiesOf(level, S).filter(a => a.kind !== 'other') : [], mission = missionIn(level)
   if (!list.length) return [
-    [S.mails.naste, 'naste', wayToNaste], [MISSIONS.simmaren.when(S), 'simmaren', wayToHall], [S.mails.stugan, 'emsalo', wayToCabin], [S.missions.datacenter.begun, 'datacenter', wayToCore],
-  ].filter(([told]) => told).map(([, id, way]) => ({ id, title: MISSIONS[id].title, items: way(S), at: null, groups: [] }))
+    [told(S), 'naste', wayToNaste], [MISSIONS.simmaren.when(S), 'simmaren', wayToHall], [S.mails.stugan, 'emsalo', wayToCabin], [S.missions.datacenter.begun, 'datacenter', wayToCore],
+  ].filter(([on]) => on).map(([, id, way]) => ({ id, title: MISSIONS[id].title, items: way(S), at: null, groups: [] }))
   const now = list.find(a => a.kind === 'main'), names = Object.values(KINDS)
   const rest = list.filter(a => a.kind !== 'main'), groups = names.map(title => ({ title, all: rest.filter(a => KINDS[a.kind] === title) })).filter(g => g.all.length)
   const here = groups.find(g => g.all.some(a => a.at?.room === room)) ?? groups[0]

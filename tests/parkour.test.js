@@ -343,9 +343,9 @@ describe('the money a completed run pays in Tycoon', () => {
   })
   test('Tycoon takes it once, over saves and reloads, and it opens no projects by itself', () => {
     const S = freshStory(), T = rich(), sum = payRun(S, T, true), total = kept(S).prizes
-    expect(collect(T, total)).toBe(sum); expect(T.money).toBe(sum); expect(T.earned).toBe(0)
+    const had = T.money; expect(collect(T, total)).toBe(sum); expect(T.money).toBe(had + sum); expect(T.earned).toBe(0)
     const again = restore(fresh(), JSON.parse(JSON.stringify(T)))
-    expect(collect(again, total)).toBe(0); expect(again.money).toBe(sum)
+    expect(collect(again, total)).toBe(0); expect(again.money).toBe(had + sum)
     expect(collect(again, NaN)).toBe(0)
     const more = payRun(S, T, true); expect(collect(again, S.prizes)).toBe(more)
   })
