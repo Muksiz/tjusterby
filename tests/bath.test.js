@@ -211,15 +211,18 @@ describe('the simhall as a place (bathworld.js)', () => {
   globalThis.requestAnimationFrame ??= fn => setTimeout(fn, 0)
   test('the hall starts on the course and resumes from a checkpoint across a room boundary', async () => {
     const { buildBathWorld } = await import('../src/world/bath/bathworld.js')
-    const { sections, track } = await import('../src/world/bath/courses.js')
+    const { sections, track } = await import('../src/world/bath/courses.js'), { createParkour } = await import('../src/story/parkour.js')
     const keys = { held: new Set(['fwd']), jump: true }
-    const w = await buildBathWorld({ el: new EventTarget(), keys, quality: 'low' })
+    const parkour = createParkour({}, () => {}), w = await buildBathWorld({ el: new EventTarget(), keys, quality: 'low', parkour })
     const cam = new THREE.PerspectiveCamera(70, 1.8, .07, 400), day = daylight(.5)
     const cond = { tod: .5, night: day.night, twilight: day.twilight, sun: day.dir, winterK: 0, weather: { mode: 'clear', cloud: 0 }, snowFall: 0, autumn: 0, spring: 0 }
     const frame = i => w.update(i / 30, 1 / 30, cam, cond)
     frame(0)
     expect(w.state().room).toBe(sections[0].room)
     expect(w.state().seen).toContain(sections[1].room)
+    // (from the green tile in the first passage, straight on)
+    w.back({ parkour: { version: 2, checkpoint: sections[0].end - 1, elapsed: 20 } })
+    expect(w.state().room).toBe(sections[0].room)
     for (let i = 1; i < 360 && w.state().room === sections[0].room; i++) frame(i)
     expect(w.state().room).toBe(sections[1].room)
     // The large pool used to leave a hole where the canal looks out over the gardens.
