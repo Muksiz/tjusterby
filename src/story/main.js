@@ -328,11 +328,14 @@ function leaveSwim() {
 }
 // ---------- the cabin on Emsalö (emsalo.js) ----------
 // what of its rules the place itself asks for (world/cabin/cabinworld.js)
+let won = 0
 const cabinEscape = () => ({
   M: S.missions.emsalo, promptAt,
   use(id) {
     const r = use(S.missions.emsalo, id)
     if (!r) return null
+    // (kept at once, however this ends: the boat is out on the map, and the car taken home, as the player leaves by sea)
+    if (r.leave) { won = payCabin(S, read(TYCOON_SAVE + (DEV ? '-dev' : ''))); S.boat = { ...BOAT_OUT }; recall(S) }
     save()
     if (r.sound) sfx(r.sound)
     if (r.said) aside(['', r.said], 4)
@@ -348,9 +351,7 @@ const cabinEscape = () => ({
     const black = $('#black').animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduce ? 1 : 1200, easing: 'ease-in', fill: 'forwards' })
     await black.finished.catch(() => {})
     if (switcher.id !== 'emsalo' || busy) return
-    // (the car is taken home: the player leaves by sea)
-    const won = payCabin(S, read(TYCOON_SAVE + (DEV ? '-dev' : '')))
-    S.boat = { ...BOAT_OUT }; recall(S); save(); await leaveFor('ute', 'bat')
+    save(); await leaveFor('ute', 'bat')
     if (switcher.id === 'ute') line(['', `+${won.toLocaleString('sv')} €`])
   },
 })
