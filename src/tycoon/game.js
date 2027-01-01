@@ -4,6 +4,7 @@
 // put data centres in Tjusterby (the bad route, with no ending for now). Googol builds for free, but
 // every data centre needs the council's blessing, paid for in influence.
 import { MAP_CAP } from './caps.js'
+import { put, settle } from './placed.js'
 
 export const BUILD = [
   // req: the project that opens it. need: how many of other buildings it takes besides (past: the step, or the fork, after
@@ -11,8 +12,8 @@ export const BUILD = [
   // stop: once this holds, no more are sold and it is gone from the panel's shop (the early buildings earn too little later on)
   { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 20, rate: 0.5, ang: 0, stop: S => !!S.done.p_buss || !!S.route },
   { id: 'lastbil', n: 'Lastbil', d: 'Kör Sköldvik–Borgå på E18', cost: 130, rate: 4, ang: 1.5, req: 'p_lastbil', stop: S => councilOn(S) },
-  // the earth-moving company: opens with the first tankers; the big projects need enough machines (dig, below)
-  { id: 'grav', n: 'Grävmaskin', d: '', cost: 300, grow: 1.3, rate: 7, ang: 1, req: 'p_lastbil', need: { lastbil: 3 }, past: 'p_buss' },
+  // the earth-moving company's (p_schakt); the big projects need enough machines (dig, below)
+  { id: 'grav', n: 'Grävmaskin', d: '', cost: 300, grow: 1.3, rate: 7, ang: 1, req: 'p_schakt' },
   // dump trucks: they carry what the excavators dig, so the big projects need some of them too (haul, below).
   // Each sponsored by a hockey club: IFK, or now and then Jokerit (see the Jokerit section below)
   { id: 'dumper', n: 'Dumper', d: 'Kör jord och grus åt Box Schakt.', cost: 450, grow: 1.3, rate: 9, ang: 1.5, req: 'p_buss', need: { buss: 2 }, past: 'fork' },
@@ -38,6 +39,7 @@ const G = S => S.route === 'googol', O = S => S.route === 'ostbanan'
 export const PROJECTS = [
   { id: 'p_press', n: 'Hydraulisk höpress', d: 'Traktorer ger dubbelt', m: 60, when: S => S.own.traktor >= 3, fx: { mul: ['traktor', 2] } },
   { id: 'p_lastbil', n: 'Åkeri i Kullo', d: 'Låser upp lastbilar', m: 150, when: S => S.earned >= FIRST_EARNED },
+  { id: 'p_schakt', n: 'Box Schakt', d: 'Låser upp grävmaskiner', m: 200, need: { lastbil: 3 } },
   { id: 'p_turbo', n: 'Turbotraktorer', d: 'Traktorer ger dubbelt', m: 450, when: S => S.own.traktor >= 5, fx: { mul: ['traktor', 2] } },
   { id: 'p_buss', n: 'Busstillstånd', d: 'Låser upp bussar', m: 700, i: 2, need: { grav: 1 } },
   { id: 'p_kuvert', n: 'Tjockare kuvert', d: 'Varje kuvert ger dubbelt inflytande', m: 1200, when: S => S.kuvert >= 3, fx: { kuvert: 2 } },
@@ -119,14 +121,16 @@ const P = Object.fromEntries(PROJECTS.map(p => [p.id, p]))
 // A step is a project, a building that opens by itself (need on it, above), or the fork (both its projects at once).
 export const SIDE_MAX = 2, DESK_EVERY = 45
 const STEPS = {
-  start: ['p_lastbil', 'grav', 'p_buss', 'dumper', 'fork'],
+  start: ['p_lastbil', 'p_schakt', 'p_buss', 'dumper', 'fork'],
   ostbanan: ['p_station', 'p_godstag', 'p_dubbel', 'p_snabb', 'p_air0', 'p_air1', 'p_air2', 'p_air3', 'p_air4', 'p_flyg'],
   googol: ['p_klickai', 'p_varme', 'p_lobby', 'p_kylning', 'p_val'],
 }
 const STEP_PROJECTS = new Set(Object.values(STEPS).flat().filter(id => P[id]))
 const FORKS = PROJECTS.filter(p => p.fork), FORK_NEED = { buss: 4 }
 const has = (S, need = {}) => Object.entries(need).every(([id, n]) => S.own[id] >= n)
-const stepDone = (S, id) => id === 'fork' ? !!S.route : P[id] ? !!S.done[id] : unlocked(S, id)
+// (a save from before the company was for sale has its excavators already)
+export const schaktOpen = S => !!S.done.p_schakt || S.own.grav > 0 || !!S.done.p_buss
+const stepDone = (S, id) => id === 'fork' ? !!S.route : id === 'p_schakt' ? schaktOpen(S) : P[id] ? !!S.done[id] : unlocked(S, id)
 const steps = S => STEPS[S.route || 'start'].filter(id => !stepDone(S, id))
 const stepNeed = id => id === 'fork' ? FORK_NEED : (P[id] || B[id]).need
 // (the first project has no building to wait for, only FIRST_EARNED earned)
@@ -446,6 +450,7 @@ export const fresh = () => ({
   sop: { offer: null, job: null, next: 40, jobs: 0 }, // rubbish contracts in Lovisa (see sopStep)
   gravel: { offer: null, job: null, next: 60, jobs: 0, broke: 0 }, // gravel orders (see gravelStep) // Jokerit's dump trucks (see jokeritStep)
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
+  things: [], thingN: 0, // where everything bought stands, and the last one's number (placed.js)
   roads: {}, // what the player has done to the roads: a list of actions (build, upgrade, bulldoze) by board (world/roadgraph.js), free for now
 })
 
@@ -504,7 +509,7 @@ export const dinnerCost = S => Math.ceil(Math.max(300, rate(S) * 45) * 1.06 ** S
 export const onRoute = (S, id) => !B[id].route || !S.route || S.route === B[id].route
 export const unlocked = (S, id) => {
   const b = B[id], past = b.past === 'fork' ? S.route : S.done[b.past]
-  return onRoute(S, id) && (!b.req || !!S.done[b.req]) && (!b.need || !!past || S.own[id] > 0 || has(S, b.need))
+  return onRoute(S, id) && (!b.req || !!S.done[b.req] || id === 'grav' && schaktOpen(S)) && (!b.need || !!past || S.own[id] > 0 || has(S, b.need))
 }
 export const stopped = (S, id) => !!B[id].stop?.(S)
 
@@ -688,11 +693,13 @@ export function devFill(S) {
   S.infl = Math.max(S.infl, DEV_FUND)
 }
 export const canBuy = (S, id) => !S.jailed && unlocked(S, id) && !stopped(S, id) && (id === 'dc' ? !blocked(S) && S.infl >= dcInfl(S) : S.money >= buildCost(S, id))
-export function buy(S, id) {
+// at: where the player puts it ({ x, z, a }); without it, it gets a spot of its own (placed.js)
+export function buy(S, id, at = null) {
   if (!canBuy(S, id)) return false
+  settle(S)
   if (id === 'dc') S.infl -= dcInfl(S)
   else S.money -= buildCost(S, id)
-  S.own[id]++; addAnger(S, B[id].ang, id)
+  S.own[id]++; put(S, id, at); addAnger(S, B[id].ang, id)
   // one of the first JOK_BY dump trucks turns out to be sponsored by Jokerit, and only one ever (S.jokIdx: which, by
   // purchase order): JOK_STEP chance on the first, then JOK_STEP more on each one bought without it
   if (id === 'dumper' && !S.jokHad && ++S.dumpBuys <= JOK_BY && S.own.dumper <= JOK_SHOWN && Math.random() < JOK_STEP * S.dumpBuys) {
@@ -706,10 +713,12 @@ export const digShort = (S, p) => Math.max(0, (p.dig || 0) - S.own.grav)
 // dump trucks a project still lacks
 export const haulShort = (S, p) => Math.max(0, (p.haul || 0) - S.own.dumper)
 export const canProject = (S, p) => !S.jailed && visibleProjects(S).includes(p) && S.money >= p.m && !digShort(S, p) && !haulShort(S, p) && (!p.i || !blocked(S) && S.infl >= projInfl(S, p))
-export function project(S, id) {
+export function project(S, id, at = null) {
   const p = P[id]
   if (!p || !canProject(S, p)) return false
+  settle(S)
   S.money -= p.m; S.infl -= projInfl(S, p); S.done[id] = true
+  if (!p.lovisa) put(S, id, at)
   if (p.fork) S.route = p.fork
   if (p.fork || STEP_PROJECTS.has(id)) S.deskT = DESK_EVERY // (time to see what it opened)
   if (id === 'p_biltema') S.dumpT = Math.min(S.dumpT, DUMP_SHIFT) // tired drivers go for their coffee first

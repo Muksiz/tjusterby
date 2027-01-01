@@ -14,9 +14,10 @@ describe('the way through the game', () => {
     const S = rich(), open = () => BUILD.filter(b => unlocked(S, b.id)).map(b => b.id)
     expect(open()).toEqual(['traktor'])
     project(S, 'p_lastbil'); expect(open()).toEqual(['traktor', 'lastbil'])
-    buy(S, 'lastbil'); buy(S, 'lastbil'); expect(buy(S, 'grav')).toBe(false)
-    expect(nextStep(S)).toEqual({ id: 'grav', after: null, need: ['lastbil', 3] })
-    buy(S, 'lastbil'); expect(open()).toEqual(['traktor', 'lastbil', 'grav'])
+    buy(S, 'lastbil'); buy(S, 'lastbil'); expect(project(S, 'p_schakt')).toBe(false)
+    expect(nextStep(S)).toEqual({ id: 'p_schakt', after: null, need: ['lastbil', 3] })
+    buy(S, 'lastbil'); expect(buy(S, 'grav')).toBe(false)
+    expect(project(S, 'p_schakt')).toBe(true); expect(open()).toEqual(['traktor', 'lastbil', 'grav'])
     expect(ids(S)).not.toContain('p_buss')
     buy(S, 'grav'); expect(project(S, 'p_buss')).toBe(true)
     expect(open()).not.toContain('dumper')
@@ -30,7 +31,7 @@ describe('the way through the game', () => {
     const S = fresh()
     expect(nextStep(S)).toEqual({ id: 'p_lastbil', after: null, need: null })
     S.earned = FIRST_EARNED
-    expect(ids(S)).toContain('p_lastbil'); expect(nextStep(S)).toEqual({ id: 'grav', after: 'p_lastbil', need: null })
+    expect(ids(S)).toContain('p_lastbil'); expect(nextStep(S)).toEqual({ id: 'p_schakt', after: 'p_lastbil', need: null })
     S.route = 'ostbanan'; S.own.tag = 13
     expect(ids(S)).toContain('p_station'); expect(ids(S)).not.toContain('p_godstag')
     expect(nextStep(S)).toMatchObject({ id: 'p_godstag', after: 'p_station' })
