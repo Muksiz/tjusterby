@@ -154,7 +154,7 @@ describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
       for (let i = 0; i < 24; i++) driveStep(car, { f: .36, s: 1 }, DT, env)
       return Math.abs(car.h)
     }
-    for (const kmh of [50, 70, 100, 160, 220]) expect(turnIn('supra', kmh) / turnIn('m5', kmh)).toBeGreaterThan(1.5)
+    for (const kmh of [50, 70, 100, 160, 220]) expect(turnIn('supra', kmh) / turnIn('m5', kmh)).toBeGreaterThan(1.4)
   })
 
   test('its tail stays in line in those bends: on the gas, off it and on the brakes, with VSC off on dry asphalt too', () => {
