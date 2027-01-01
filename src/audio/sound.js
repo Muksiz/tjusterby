@@ -242,6 +242,9 @@ const FX = {
   // ----- shared mechanical / UI accents (datacenter, tycoon, simhall) -----
   bell() { const t = now(); for (let i = 0; i < 7; i++) { tone(2210, { t: t + i * .055, d: .5, vol: .02 }); tone(3680, { t: t + i * .055, d: .3, vol: .012 }) } },
   bump(k = 1) { const t = now(); noise({ type: 'lowpass', f: 380, d: .16, vol: .14 + .3 * k, t }); tone(70, { to: 40, d: .2, vol: .1 + .2 * k, t }); if (k > .3) noise({ f: 1700, q: .8, d: .12, vol: .16 * k, t }) },
+  // a die on a board, and a piece set down on it
+  dice() { const t = now();[0, .17, .31, .42, .5, .56].forEach((at, i) => { noise({ f: rand(1500, 2300), q: 2.2, d: .03, vol: .2 - i * .025, t: t + .15 + at }); tone(rand(330, 420), { to: 190, d: .04, vol: .08 - i * .01, t: t + .15 + at }) }) },
+  tap() { const t = now(); noise({ f: rand(1100, 1500), q: 1.8, d: .025, vol: .11, t }); tone(rand(240, 280), { to: 150, d: .045, vol: .07, t }) },
   tick() { noise({ f: 3900, q: 5, d: .012, vol: .03 }) },
   win() { const t = now();[523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, { type: 'triangle', t: t + i * .14, d: i === 5 ? 1.2 : .25, vol: .12 })) },
 }

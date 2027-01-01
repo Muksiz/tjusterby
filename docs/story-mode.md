@@ -13,7 +13,7 @@ The story and Tjusterby Tycoon are one game, with one house and one save. It is 
 | 1 | *Välkommen till familjen* | Sköldvik | Find out whether Näste is about to dump arsenic at sea again, with Eagle S. Snoop round the refinery at night with a camera, without stealth mechanics. |
 | 2 | *Simhallsparkour* | Simhall | Chain jumps through 33 connected rooms in one timed run. |
 | 3 | *Det som blir kvar* | Emsalö | Clean out the house of the journalist's dead relative. No choosing what to keep. |
-| 4 | *Fråga mig vad som helst* | Googol data center | Explore the data center while GEM-1, a strange AI, talks to you. |
+| 4 | *Den försvunna kärnan* | Googol data center | A board game of the data center's rooms on the coffee table at home. The player is GEM-1, the AI, looking for its lost core. |
 
 ## What exists now
 
@@ -43,7 +43,8 @@ The story and Tjusterby Tycoon are one game, with one house and one save. It is 
 - **The second mission** is one parkour run through Borgå simhall. See [Simhallsparkour](#simhallsparkour).
 - **The cabin on Emsalö** (mission 3), the place only: no mission, and no way there in the story yet. See [Det som blir kvar](#det-som-blir-kvar).
 
-- **The data center** (mission 4), the place only: no mission, no building on the map and no way there in the story yet. See [Fråga mig vad som helst](#fråga-mig-vad-som-helst).
+- **The fourth mission**, a board game played at home. See [Den försvunna kärnan](#den-försvunna-kärnan).
+- **The data center** in first person, which the board game is drawn from: no mission, no building on the map and no way there in the story. See [The data center in first person](#the-data-center-in-first-person).
 
 Missions do not yet open vehicles.
 
@@ -53,7 +54,7 @@ Inside a level *Dagbok* (`src/story/journal.js`) shows only that level: its miss
 
 - **Groups** fold, each with a count (*1 av 6*). The simhall shows just the current instruction.
 - **An entry** is only its name, and how far one has come if it has begun. Pressed, it unfolds: where it is, one line of what to do and *Visa på kartan*, which opens the level's map there. One is unfolded at a time. What has been completed once lies last, struck through with the green line for good: a race, a ride or a game played to its end counts however it went.
-- **Secrets** are not there before they are found, and a level with no mission yet (Emsalö, the data center) shows the same as at home.
+- **Secrets** are not there before they are found, and a level with no mission yet (Emsalö, the data center in first person) shows the same as at home.
 
 ### The way there
 
@@ -74,7 +75,7 @@ In the refinery each press of T lays footsteps on the ground to what the player 
 
 - Everything is there from the start, as the missions' dots are on the big map, also where the player has not been.
 - The hall under the control building is named only once the player has been in it.
-- The data center has no mission yet. Its mazes get a mark once the player has been in them, in the room that is called so on the map, so the marks lie as the map does. The cabin has nothing to do yet, and no marks.
+- The data center in first person has no mission. Its mazes get a mark once the player has been in them, in the room that is called so on the map, so the marks lie as the map does. The cabin has nothing to do yet, and no marks.
 
 ## Det som blir kvar
 
@@ -87,9 +88,23 @@ Only the place is built. Open it at `/?dev&place=emsalo`, or look round with `bu
 
 Not decided: who the relative was, and what the player does with the things.
 
-## Fråga mig vad som helst
+## Den försvunna kärnan
 
-Only the place is built. Open it at `/?dev&place=datacenter`, or look round with `bun scripts/look.js hall --in datacenter` (`find <text>` lists the rooms).
+The whole level is one board game (`/?dev&place=karnan`), in the manner of the old Finnish game with a star to be found, with its own board, name and art. The player is GEM-1, switched off and woken up in *Vita rummet* without its core. Googol's two technicians, Göran and Anneli, look for it too.
+
+- **The way there.** Once Tycoon has begun, a mail comes from GEM-1 and the board lies on the coffee table: E, *Spela*. *Res dig* or the end of a game leads back to the sofa. A game stops where it is left and goes on next time. Once begun it stands in *Dagbok*.
+- **The board** is a cut through the data center: 27 rooms on six floors, each with a tile, joined by cables, cooling pipes and five lifts, and two ways out, Entrén and Grusgropen (`src/world/boardgame/board.js`).
+- **A turn** (`rules.js`). Roll and go along the cables; one may stop in any room passed. A tile is turned for 1 ström, or for nothing with a 4 to 6 the turn after. Going into a pipe costs 1, a lift 3 and the whole turn. Everybody begins with 3.
+- **The tiles**: the core, nine memories (worth 3, 5 or 8), two access cards, three viruses that take all one's ström, and empty ones. The core lies at least 13 steps from the ways out.
+- **Winning.** Whoever carries the core to a way out wins. Once it has been found, so does whoever gets there with an access card.
+- **The technicians** (`technician.js`) never pay for a tile, only turn by luck, and go to the nearest one. Played by the same simple player in all three seats GEM-1 wins about four games in ten, and a game is 25 rounds in the middle.
+- **Memories** (`src/story/boardrecord.js`). Each is a picture from a camera GEM-1 has had in the places the player has been: the home, Sköldvik, the simhall, Emsalö, the E18. The player has always just left. Brought out with the core they all pass, and then the last: the sofa, now, with the player at the board.
+
+Not decided: whether the technicians are to be met anywhere else, and whether winning gives anything in Tycoon.
+
+## The data center in first person
+
+Only the place is built, and the board game's rooms are its rooms. Open it at `/?dev&place=datacenter`, or look round with `bun scripts/look.js hall --in datacenter` (`find <text>` lists the rooms).
 
 It is not built by the player but always there: the plan is the old gravel pits south of Seitlax, with most of it under the ground. The top floor is a data center. Every floor below understands a little less of what one is. Six lifts and a shaft join them, and most rooms are mazes. One can jump up on nearly everything there and over the shaft's railings, but never out of a maze.
 
@@ -107,7 +122,7 @@ It is not built by the player but always there: the plan is the old gravel pits 
 - **Jumping.** The refinery's heights hold here too ([game-design.md](game-design.md), *Jumping and crouching*): chairs, desks and sofas with a normal jump, railings and higher furniture with a crouch-jump. Over the shaft's railing the player falls to the bottom, unhurt (compressing low and pushing back up after a big drop), and can jump back up over the lowest one. The mazes' walls can't be got up on or over, plants and lamps can't be stood on, and the endless stairs and the lake stay shut. In *Vita rummet* (floor −∞) E glides slowly into the old computer; in *Tjusterby, ur minnet* (floor −3) one can lie on the bed and rise with a quiet uncanny hitch.
 - **Rules.** No monsters, no chase, no way to fail or get stuck. Whatever moves never shuts the way.
 
-Not decided: what the player does here, what GEM-1 wants, and the outside.
+Not decided: whether the player ever comes here, and the outside.
 
 ## Simhallsparkour
 
