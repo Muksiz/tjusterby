@@ -101,6 +101,9 @@ bun run inspect drift --film trailer --every 0.33
 
 ## Trailer 2
 
+The [Slam rough cut](trailer2/README.md#slam-rough-cut) combines rendered shots with three new character credits.
+Run `sh cinematics/trailer2/slam/render.sh` once the local recordings and previews are in place.
+
 [A pool of scenes for trailer 2](trailer2-scenes/README.md), with no song or order yet: five of the road the game's development
 has taken and eight of the game (`--film trailer2-scenes`).
 

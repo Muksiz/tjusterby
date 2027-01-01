@@ -38,6 +38,9 @@ export async function init({ width, height }) {
   const screen = new T.Scene(),
     flat = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3)
   const deck = Object.fromEntries(Object.entries(CARDS).map(([id, words]) => [id, lettering(words, width, height)]))
+  // (other words for the first card, e.g. the teaser's release date: --q words=5.1.2027)
+  const words = new URLSearchParams(location.search).get('words')
+  if (words) deck.presents = lettering(words, width, height)
   const card = new T.MeshBasicMaterial({ map: deck.presents, toneMapped: false })
   const plane = new T.Mesh(new T.PlaneGeometry(2, 2), card)
   plane.position.z = -1

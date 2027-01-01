@@ -1,4 +1,68 @@
-# Trailer 2: the four places (being made)
+# Trailer 2
+
+## Slam teaser
+
+`python3 -B cinematics/trailer2/slam/teaser.py` writes the clean 45.52-second teaser to
+`cinematics/trailer2/out/trailer2-teaser.mp4` at 720p, 30 fps. It leaves the longer review cut below intact.
+Both use the same local recording and dependencies. For the teaser alone, prepare these inputs from the repository root.
+
+```sh
+bun run preview-film presents --film trailer2 --q noaudio --width 1280 --fps 30 --out cinematics/trailer2/out/presents.mp4
+bun run preview-film presents --film trailer2 --q 'noaudio&words=5.1.2027' --width 1280 --fps 30 --out cinematics/trailer2/out/date.mp4
+for film in game-intro nightfall; do
+  bun run preview-film --film "$film" --out "public/films/$film.mp4"
+done
+for shot in signalen duellen fartkamera svall smallen bakhjul wheelie avant valet ostbanan serverhallen flykten fikat masken; do
+  bun run preview-film "$shot" --film trailer2-scenes --width 1280 --fps 30 \
+    --out "cinematics/trailer2-scenes/out/$shot.mp4"
+done
+python3 -B cinematics/trailer2/slam/teaser.py
+```
+
+The first bar shows the original *Gupi Games Presents* card on black. The second opens on a red light over the E18.
+It turns green on beat 7 with squealing tyres, the M5 passes the Supra, and the police's speed camera flashes on 12
+and shows its picture (*240 km/h*) from 13. The fishing boat leaves the wake of Eagle S on 16,
+the van hits the bollard on 20, and the Golf from the game intro jumps the red tractors on the way to the motorcycle on 24.
+The music starts eight bars before the first drop. Cut from the rear tyre to the wide shot on the upshift.
+The front wheel lifts on beat 32. In the bunker the launch key turns by 49, and the button goes down on 50. The shot of the trophy cuts to a coffee cup on beat 96, where the song skips to
+its eight-beat break. The worm surfaces on 104. The last hit trails off over the hilltop title, and a card
+with the date, 5.1.2027, follows in the first card's lettering.
+
+## Slam rough cut
+
+`sh cinematics/trailer2/slam/render.sh` writes `cinematics/trailer2/out/trailer2-slam.mp4` (2 min 39 s, 720p, 30 fps).
+The **Nya scener** subtitle track numbers 39 scenes in playback order. The same numbers and start times
+are on `out/trailer2-slam.jpg`. Switch the subtitles off for the clean picture.
+
+The opening visits eight views of the December builds, including three views of the same road. The first
+wheelie still hits beat 128. Later, the tractor breaks through the bales on 192, the fishing boat jumps the
+wake on 224 and the rider comes through the middle of the race on 320. The 103 € robbery leads to a police
+lineup and the award leads to the party. The quarry starts rumbling on 384. The worm surfaces on 392.
+
+`slam/cut.py` lists each shot's last beat (exclusive) and source interval in seconds. It draws the moving credits
+for Bensa, Familjen and Ville. A shot's `pick` caption puts it on the review sheet and subtitle track
+(`slam/picks.py`). `slam/mix.py` uses the same clock, lining up beat 128 with the drop at 66.244 seconds
+in the local recording. The song runs through beat 444, dipping under the van crash at 414½. The mix uses the game's
+collision bank and the bass hit from `src/audio/crashsound.js`. The bug museum plays over effects alone. The input films contribute picture only.
+
+Run from the repository root with dependencies installed, FFmpeg with libx264, Python 3, NumPy, Pillow with
+WOFF2 support and the local recording at `~/Music/Pendulum - Hold Your Colour/02. Pendulum - Slam.flac`.
+Keep the recording and all renders out of Git. Make any missing inputs first.
+
+```sh
+for film in game-intro nightfall bensas-day under-the-refinery; do
+  bun run preview-film --film "$film" --out "public/films/$film.mp4"
+done
+for shot in vagen kartan borga pressen garaget wheelie avant parkour karnan flykten buggar staden forradet \
+  skorden balar sedlar valet kon ostbanan serverhallen signalen duellen fartkamera \
+  historien brytning svall omkorning kuppen vittnet festen masken smallen; do
+  bun run preview-film "$shot" --film trailer2-scenes --width 1280 --fps 30 \
+    --out "cinematics/trailer2-scenes/out/$shot.mp4"
+done
+sh cinematics/trailer2/slam/render.sh
+```
+
+## The four places (being made)
 
 A second trailer, about the places one walks into in first person: Sköldvik's refinery, Borgå simhall, the cabin on Emsalö
 and the data center ([story-mode.md](../../docs/story-mode.md)). Fourteen scenes, put together place by place after a black

@@ -15,13 +15,29 @@ import { staden } from './sets/staden.js'
 import { kartan } from './sets/kartan.js'
 import { buggar } from './sets/buggar.js'
 import { forradet } from './sets/forradet.js'
-import { wheelie } from './sets/wheelie.js'
+import { wheelie, bakhjul } from './sets/wheelie.js'
 import { avant } from './sets/avant.js'
 import { garaget } from './sets/garaget.js'
 import { borga } from './sets/borga.js'
 import { pressen } from './sets/pressen.js'
+import { balar, skorden, kon, ostbanan, brytning } from './sets/aker.js'
+import { signalen, duellen, fartkamera, omkorning } from './sets/racet.js'
+import { sedlar, valet, serverhallen } from './sets/valet.js'
+import { masken, smallen } from './sets/masken.js'
+import { kuppen, vittnet, festen } from './sets/kuppen.js'
+import { historien } from './sets/historien.js'
+import { svall } from './sets/svall.js'
+import { varv, fikat } from './sets/teaser.js'
 
-const sets = { vagen, staden, kartan, buggar, forradet, wheelie, avant, garaget, borga, pressen }
+const sets = {
+  varv, fikat,
+  svall,
+  historien,
+  kuppen, vittnet, festen,
+  masken, smallen,
+  vagen, staden, kartan, buggar, forradet, wheelie, bakhjul, avant, garaget, borga, pressen,
+  balar, skorden, kon, ostbanan, brytning, signalen, duellen, fartkamera, omkorning, sedlar, valet, serverhallen,
+}
 // (loaded when their shot comes: they bring the game's renderer and worlds)
 const guests = {
   parkour: () => import('./sets/parkour.js'),
