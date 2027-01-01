@@ -161,6 +161,10 @@ h1,h2,p{margin:0}
 .ovl{position:absolute;inset:0;pointer-events:none;overflow:hidden;contain:strict}
 .lb3{position:absolute;left:0;top:0;white-space:nowrap;font:600 14px/1.1 Rubik,sans-serif;color:#1d2b24;text-shadow:0 0 3px rgba(253,251,243,.95),0 0 6px rgba(253,251,243,.8);will-change:transform}
 .lb3>*{display:block;font:500 12px Rubik,sans-serif;color:#4a5a52}
+/* a village whose people stand by the road, and one that blocks it (overlay.js moods) */
+.lb3.upset{color:#8a5200}
+.lb3.angry{color:#b3200f}
+.lb3.block{font:700 12px Rubik,sans-serif;color:#b3200f}
 .lb3.a-middle{translate:-50% -100%;text-align:center}
 .lb3.a-start{translate:0 -100%}
 .lb3.a-end{translate:-100% -100%;text-align:right}
@@ -229,6 +233,20 @@ body.dbgmode #shopsec,body.dbgmode #projsec,body.dbgmode #minesec{display:none}
 .follow .farr:hover{color:var(--fps);background:color-mix(in srgb,var(--wash) 10%,transparent)}
 .follow .farr:focus-visible{outline:2px solid var(--fps)}
 #followt[hidden],#fstop[hidden]{display:none}
+/* what is in hand, or pressed on the map, and what can be done with it (placemode.js): below the follow bar when that is there */
+.follow:not([hidden])+.putbar{top:62px}
+.putbar small{color:var(--warn)}
+.putb{display:flex;justify-content:center;gap:6px;margin-top:4px}
+.putb button{pointer-events:auto;white-space:nowrap;display:flex;align-items:center;gap:6px;background:none;border:0;color:var(--text);font:inherit;font-size:13px;padding:5px 8px;border-radius:4px;cursor:pointer}
+.putb button:hover{background:color-mix(in srgb,var(--wash) 10%,transparent)}
+.putb button:focus-visible{outline:2px solid var(--fps)}
+.putb button:disabled{opacity:.45;cursor:not-allowed}
+.putb button[hidden]{display:none}
+.putb kbd{border-radius:10px;padding:0 5px}
+/* (a mouse puts it down with a click: the button is for a finger and the keyboard, the keys for those who have them) */
+@media(hover:hover) and (pointer:fine){.putbar:not(.keys) #putok{display:none}}
+@media(hover:none){.putb kbd{display:none}.putb button{min-height:40px;padding:5px 14px;background:color-mix(in srgb,var(--wash) 12%,transparent)}}
+.row.inhand,.proj.inhand,.fcard.inhand{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 26%,var(--panel))}
 /* first person (world/firstperson.js): the car button on the right, and what E does; words alone, as in the story
    (placethemes.css) */
 .fpbar{position:absolute;right:22px;bottom:calc(48px + env(safe-area-inset-bottom));z-index:2}
@@ -240,6 +258,10 @@ body.dbgmode #shopsec,body.dbgmode #projsec,body.dbgmode #minesec{display:none}
 .fpcar svg{width:17px;height:17px;filter:drop-shadow(0 0 3px rgb(0 0 0 / .8))}
 .placeprompt[hidden]{display:none}
 .placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;font-size:14px;white-space:nowrap}
+/* what somebody on the map says to the player */
+.mapsay{position:absolute;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;margin:0;max-width:min(92%,520px);text-align:center;font-size:14px;color:var(--say);text-shadow:var(--shade);pointer-events:none}
+.mapsay[hidden]{display:none}
+.mapsay b{display:block;font-size:12px;color:var(--tint)}
 /* where the player is, on the map seen from above (world/youmark.js) */
 .youmark{position:absolute;left:0;top:0;z-index:2;padding:0;border:0;background:none;font:inherit;cursor:pointer}
 .youmark[hidden]{display:none}

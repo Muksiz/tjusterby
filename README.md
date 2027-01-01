@@ -14,7 +14,7 @@
 - **På telefonen:** Styrspaken till vänster går (dra den ända ut för att springa) och styr bilen, knapparna till höger gör resten och du ser dig omkring genom att dra med fingret. Pausknappen finns uppe till vänster.
 - **Borgå simhall:** Du kan gå in i simhallen till fots. Den är mycket större inuti: ett trettiotal rum med bassänger, vattenfall, bastu, rutschkana och en regnskogssjö. Mellanslag hoppar och C hukar; i vattnet dyker du med C och flyter upp med mellanslag.
 - **Sköldviks raffinaderi:** Gå in genom hålet i staketet, och genom huvudgrinden när första nivån är klar. Första gången är det natt, sedan dag. Klättra upp i cisterner, kolonner, skorstenar och facklor och se ut över trakten, besök kontrollrummet, gå vidare över glasbroarna till huvudkontoret, matsalen och aulan, kika in i forskningslaboratoriet, verkstaden, brandstationen, förrådet och smedjan, ta en av Nästes skåpbilar eller cyklar, följ stigen genom urskogen i den gamla delen och titta på Eagle S vid kajen. På stegar: W upp, S ner, mellanslag glider ner.
-- **Politik & press:** Ge kuvert, ordna korvgrillfester och bjud fullmäktige på hummermiddag.
+- **Politik & press:** Ge kuvert, lugna byar som spärrar vägen och bjud fullmäktige på hummermiddag.
 - **Syntetiserad ljudbild:** Ljudeffekter, bilradio och kamerastyrd ambiens.
 
 ---

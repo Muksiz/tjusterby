@@ -58,7 +58,9 @@ function cheapest() {
 // a turn at a plain junction back sharper than this (the cosine between the ways in and out: about 114°) costs
 // TURN_BACK_COST more, as far again round the streets: a truck or bus can't make it (planner's way)
 export const TURN_BACK_COS = -.4, TURN_BACK_COST = 400, TURN_SPAN = 12
-export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motorway = null, rates = undefined } = {}) {
+// bars: road blocks ({ id, s }: where on which street), which no way goes past; read at each search, so they may come and go
+export const barred = (bars, id, a, b) => { for (const q of bars) if (q.id === id && (q.s - a) * (q.s - b) < 0) return true; return false }
+export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motorway = null, rates = undefined, bars = [] } = {}) {
   // (the ramps, which the traffic graph has for the cars, are the motorway's: motorway.js plans over them)
   // (nor the ways in to car parks through a kerb, gateways.js: the cars' only)
   const roads = Object.values(G.roads).filter(r => r.kind !== 'ramp' && !r.way && ok(r))
@@ -133,7 +135,7 @@ export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motor
     // reached at a cost and from a step
     const cost = new Map(), prev = new Map(), open = cheapest()
     const key = (k, step) => k === -1 ? '-1' : step.hop ? `${k}|hop` : `${k}|${step.id}|${step.s1 >= step.s0 ? 1 : -1}`
-    const push = (k, c, step) => { const K = key(k, step); if (c < (cost.get(K) ?? Infinity)) { cost.set(K, c); prev.set(K, step); open.push(c, k, K) } }
+    const push = (k, c, step) => { if (bars.length && step.id && barred(bars, step.id, step.s0, step.s1)) return; const K = key(k, step); if (c < (cost.get(K) ?? Infinity)) { cost.set(K, c); prev.set(K, step); open.push(c, k, K) } }
     const ride = (k, c, from) => { if (e18) for (const h of hopsAt.get(k) ?? []) if (h.b.foot) push(h.b.k, c + h.cost, { hop: h, from }); else if (h.b === b.end) push(-1, c + h.cost, { hop: h, from }) }
     if (a.end) ride(a.end, 0, null)
     else for (const j of at.get(a.id)) push(j.k, Math.abs(j.s - a.s) * weight(a.id), { id: a.id, s0: a.s, s1: j.s, from: null })

@@ -39,7 +39,7 @@ An overview of how Tjusterby Tycoon currently plays. The game is in active devel
 - **Tracks in the snow.** In winter the player's car leaves tyre tracks off-road, on gravel and on roads no plough has cleared. Falling snow fills them, in about a minute and a half in the heaviest shower. Only for looks.
 - **Rain from the driver's seat.** Drops gather on the windscreen and run up it at speed. The wipers start by themselves, sweep without a pause in heavy rain, and rest when it is over.
 - **Grass and grain.** Close up, grass tufts stand on the meadows and grain on the farm fields, in each crop's colour, swaying in the wind. They are harvested to stubble in autumn and gone in winter. The player's cars press down what is under them, and it rises again behind. Only for looks, and only on the main map.
-- **The tractors' fields.** Each of the (at most eight) tractors on the main map has a field of its own near Tjusterby, tilled and sown: wheat, rape, potatoes, barley or hay. It cuts the crop row by row with the header on its front, leaving stubble; behind it green shoots come up, grow and ripen before it is back on its next round (half a minute to a minute and a half, by the size of the field). Until the tractor is bought its field stands ripe. In winter the fields lie under snow and the headers are off. Only for looks. The hay bales to click lie on other fields nearby.
+- **The tractors' fields.** Each tractor on the main map has a field of its own, the one the player put it on ([below](#what-is-bought-is-put-on-the-map)), tilled and sown: wheat, rape, potatoes, barley or hay. It cuts the crop row by row with the header on its front, leaving stubble; behind it green shoots come up, grow and ripen before it is back on its next round (half a minute to a minute and a half, by the size of the field). The eight nearest home are tilled from the start and stand ripe until a tractor comes; any other is tilled when a tractor is put there. In winter the fields lie under snow and the headers are off. Only for looks. The hay bales to click lie on other fields nearby.
 - **Chimney smoke.** In winter some houses (about four in ten of those with a chimney) have a fire lit and smoke. It is only for looks.
 - **Short playthroughs.** Target length is undecided; `bun run sim ostbanan` and `bun run sim googol` measure how long each route takes.
 - **Trade-offs and low-nag UI.** Growth tends to create friction elsewhere (anger, council mood, suspicion), and Borgåbladet waits on the computer at home rather than popping up over the map (only the flood's extra edition does).
@@ -51,14 +51,25 @@ An overview of how Tjusterby Tycoon currently plays. The game is in active devel
 3. **Buy projects** (`PROJECTS`): one-off upgrades, a few on offer at a time (below), that multiply income, add influence, unlock buildings or advance the story. Major construction projects also require enough excavators (`dig`) and dump trucks (`haul`).
 4. **Influence** (`inflytande`): bought with brown envelopes (`kuvert`) and spent on projects requiring council approval.
 
+### What is bought is put on the map
+
+What is picked in the menu comes in hand, as a ghost that follows the pointer: green where it can stand, red with one word why where it can't (water, a road, the railway, too steep, taken, not yet opened). A click puts it down, and only then is it paid for (`src/tycoon/placed.js`, `src/world/placing.js`). Another one of the same comes in hand while there is money for it. R turns it, Escape, a right click or a second click on its row lets go of it. By touch a tap moves it and *Ställ här* puts it down.
+
+- **Buildings** stand wherever there is room on dry ground: data centres, excavators, the rink, the headquarters and its towers, the Benkku statue, and a small building for every upgrade that used to be only a line in the menu (the press, the coffee cart, the lobbyist's office). They face the nearest road until they are turned. The ground is levelled under them and the trees there go.
+- **Tractors** go on a field without one; the free fields are outlined.
+- **Lorries, dump trucks, buses and trains** go on a road their kind drives (marked), and drive on from there. The map draws only so many of each (`MAP_CAP`); past that, the one farthest off is moved to where the new one was put.
+- **What has only one place** (the haulage yard, Box Schakt, the bus station, Biltema, Radio Gupi, the railway, the airport and the like) has a ring there: the camera goes to it and a press builds it.
+
+A click on a building or a tractor that stands shows its name and *Flytta*, which is free. Where something stands does not change what it earns. Saves from before this, and purchases made when the map can't be used (it failed to load, Lovisa is on show), stand where the game has always put them. What is bought for Lovisa is not put down by hand.
+
 ### What the menu offers
 
 The menu never holds more than one reads, and what is bought opens what comes next (`src/tycoon/game.js`, `STEPS`):
 
-- **One step at a time.** The way through the game is a list of steps, each opened by how many of a building the player has, once the step before is done: the haulage firm (90 € earned), excavators (3 tankers), the bus permit (1 excavator), dump trucks (2 buses), the fork (4 buses), and then the chosen route's own projects (`need`).
+- **One step at a time.** The way through the game is a list of steps, each opened by how many of a building the player has, once the step before is done: the haulage firm (90 € earned), Box Schakt (3 tankers), which sells the excavators, the bus permit (1 excavator), dump trucks (2 buses), the fork (4 buses), and then the chosen route's own projects (`need`).
 - **Two other projects** at most (`SIDE_MAX`). The rest wait, the cheapest first. A new one comes `DESK_EVERY` seconds (45) after the last one or after a step was taken, and nothing on offer is swapped for something else. The gambles (Ville, Benkku) only fill room left over.
 - **One locked row** (`nextStep`) shows the next step and what opens it.
-- What has nothing to say isn't there: freight, gravel and rubbish orders only while there is one, envelopes from when something takes influence, the sausage party from 5 % anger.
+- What has nothing to say isn't there: freight, gravel and rubbish orders only while there is one, envelopes from when something takes influence, what calms a village (Lugna en by) from when one of them stands by the road with signs.
 
 Old saves keep what they own, and the machines the big projects need are always within reach (`past`).
 
@@ -82,8 +93,11 @@ Once four buses are running, the player chooses one of two routes (`S.route`):
 
 Split into two phases by the municipal election (`electionDue`):
 
-- **Before the election (`S.ang`, 0–100%).** Buildings and projects raise villager anger, which cuts income. Sausage parties (`korvgrillfest`) lower it. At `BLOCKADE` (30%), tractors block the E18. On Östbanan anger doesn't fade on its own; on Googol it fades.
-- **After the election (`S.cm`).** Villager anger is replaced by the moods of five councillors (`COUNCIL`), each with their own quirks (envelopes, lobster, trains/data centres, double influence, or incorruptible). Mood decays over time and is raised by envelopes (one councillor) or lobster dinners (all). Fewer than three yes votes (`MOOD_YES`) blocks influence purchases; the third happiest sets influence prices, and low average mood cuts income.
+- **The villages (`src/tycoon/villages.js`, `S.villages`).** Twenty villages each have an anger of their own (0–100), all through the game. It comes from what the player has put near them (`S.things`): a thing's `ang` counts in full within 120 units of the village's name and not at all from 450. Skogsdunge and Lekplats beside a village pull it down, and so does moving the thing away. What happens once (an exposé, a gravel run to Hax) lifts it for a while.
+  - From 20 (`WATCH`) a few villagers stand by a road near the village with signs, and the menu offers what calms (`NICE`). From 50 (`PROTEST`) they walk out and block the road for two minutes, then rest; at most three roads at once. Each takes 5 % of all income, and the trucks and buses drive round. There is no meter and no warning in the panel: the village's name turns amber and then red, *Vägen blockerad* hangs over the spot, and pointing at the crowd says what they are angry about.
+  - The player can move the thing, wait them out, go there on foot and talk (E, once each time they walk out, −15), or hold a Korvgrillfest, which takes 30 off at once but a third less each time in the same village.
+  - At 80 in Tjusterby the tractors block the E18 too, until it is under 65.
+- **After the election (`S.cm`).** Five councillors (`COUNCIL`) come on top of the villages, each with their own quirks (envelopes, lobster, trains/data centres, double influence, or incorruptible). Mood decays over time and is raised by envelopes (one councillor) or lobster dinners (all). Fewer than three yes votes (`MOOD_YES`) blocks influence purchases; the third happiest sets influence prices, and low average mood cuts income.
 
 ## Suspicion and Borgåbladet
 

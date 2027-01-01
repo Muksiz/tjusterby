@@ -14,7 +14,7 @@ describe('debug mode', () => {
   })
 
   test('puts every vehicle on the map, with what they need, and leaves the rest of the state alone', () => {
-    const G = { traktor: 1, lastbil: 0, dumper: 0, buss: 2, tag: 0, grav: 0, depot: false, busStops: false, rail: false, ang: 40, dc: 3, lovisa: { open: true, sopbil: 1 } }
+    const G = { traktor: 1, lastbil: 0, dumper: 0, buss: 2, tag: 0, grav: 0, depot: false, busStops: false, rail: false, villages: [], dc: 3, lovisa: { open: true, sopbil: 1 } }
     const D = debugFleet(G)
     for (const k of ['traktor', 'lastbil', 'dumper', 'buss', 'tag']) expect(D[k]).toBe(MANY)
     expect(D.lovisa.sopbil).toBe(MANY)
@@ -22,7 +22,7 @@ describe('debug mode', () => {
     expect(D.grav).toBe(1)
     expect(D.depot && D.busStops && D.rail).toBe(true)
     expect(D.dumpMode).toBe('work')
-    expect(D.ang).toBe(40)
+    expect(D.villages).toBe(G.villages)
     // every building bought (Biltema, the åkeri's depot, Box Schakt, ...), every data centre and Kreppelby tower, and the
     // camera not sent round them all
     for (const k of ['biltema', 'kross', 'strom', 'damm', 'haxPaved', 'station', 'rink', 'swim', 'krepSt', 'hq']) expect(D[k]).toBe(true)
