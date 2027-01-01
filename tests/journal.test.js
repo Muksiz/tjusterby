@@ -2,21 +2,22 @@
 import { describe, expect, test } from 'bun:test'
 import { activitiesOf } from '../src/story/activities.js'
 import { journalOf, nextOf } from '../src/story/journal.js'
-import { TIP_AT, freshStory, restoreStory, tickStory } from '../src/story/state.js'
+import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
 
-const told = () => { const S = freshStory(); S.missions.naste.offered = true; return S }
+// (its mail read)
+const told = () => { const S = freshStory(); S.missions.naste.offered = true; S.mails.naste = { read: true }; return S }
 const entries = s => s.groups.flatMap(g => g.entries)
 
 describe('at home', () => {
-  test('the first mission comes as Tycoon asks for it, and not with time at home', () => {
-    const S = freshStory(), section = [{ id: 'naste', title: 'Välkommen till familjen', items: [{ text: 'Ta dig in genom hålet i staketet', done: false }], at: null, groups: [] }]
-    tickStory(S, 9 * TIP_AT); expect(journalOf(S)).toEqual([])
-    S.missions.naste.offered = true; expect(journalOf(S)).toEqual(section)
+  test('the first mission comes with its mail, and the hole in the fence once that is read', () => {
+    const S = freshStory(), section = [{ id: 'naste', title: 'Välkommen till familjen', items: [{ text: 'Öppna e-posten', done: false }], at: null, groups: [] }]
+    tickStory(S, 100); S.missions.naste.offered = true; expect(journalOf(S)).toEqual([])
+    tickStory(S, .1); expect(journalOf(S)).toEqual(section)
     expect(journalOf(restoreStory(JSON.parse(JSON.stringify(S))))).toEqual(section)
   })
   test('the hole in the fence is next until it is all done, and never the drive', () => {
-    const S = told(), M = S.missions.naste, steps = () => journalOf(S)[0].items.map(i => [i.text, i.done])
-    expect(steps()).toEqual([['Ta dig in genom hålet i staketet', false]])
+    const S = told(), M = S.missions.naste, steps = () => journalOf(S)[0].items.map(i => [i.text, i.done]).slice(1)
+    expect(journalOf(S)[0].items[0]).toMatchObject({ text: 'Öppna e-posten', done: true }); expect(steps()).toEqual([['Ta dig in genom hålet i staketet', false]])
     M.seen = M.nightfall = true; expect(steps()).toEqual([['Ta dig in genom hålet i staketet', false]])
     // (in and out again without the picture: there is still something to go back for)
     M.begun = true; expect(steps().at(-1)).toEqual(['Ta dig in genom hålet i staketet', false])
@@ -84,7 +85,7 @@ describe('what is next, over the view', () => {
   test('from the card in Tycoon to the bed, there is something to do all the way', () => {
     const S = freshStory(), M = S.missions.naste
     expect(nextOf(S)).toBeNull()
-    M.offered = true; expect(nextOf(S)).toContain('hålet i staketet')
+    M.offered = true; tickStory(S, .1); expect(nextOf(S)).toBe('Öppna e-posten'); S.mails.naste.read = true; expect(nextOf(S)).toContain('hålet i staketet')
     const main = activitiesOf('raffinaderi', S).find(a => a.kind === 'main'); expect(nextOf(S, 'raffinaderi')).toBe(main.text)
     // (done, but still in there: the way home is next)
     M.done = true; for (const level of [null, 'raffinaderi']) expect(nextOf(S, level)).toBe('Åk hem och sov')
