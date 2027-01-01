@@ -4,7 +4,7 @@
 // placetool.js shows it and index.js gives the map's side of it. No DOM, no three.js.
 import { KINDS, SPOTS } from '../tycoon/placed.js'
 import { shapeD } from './stands.js'
-import { inside } from './cropplan.js'
+import { inside, roomOn } from './cropplan.js'
 import { villageAt } from '../tycoon/villages.js'
 
 // between the points asked about under a building, and how far off it keeps from a road's edge, a small road's, the
@@ -16,7 +16,7 @@ export const STEEP = 2.8
 const SNAP = 60, PLOT = 70
 export const WHY = {
   edge: 'Utanför kartan', dark: 'Inte öppet än', water: 'Vatten', road: 'Väg i vägen', rail: 'Järnväg i vägen', taken: 'Upptaget',
-  steep: 'För brant', field: 'Bara på en åker', worked: 'Åkern har redan en traktor', way: 'Bara på vägen', track: 'Bara på spåret', village: 'Ingen by i närheten',
+  steep: 'För brant', field: 'Bara på en åker', worked: 'Åkern är full', way: 'Bara på vägen', track: 'Bara på spåret', village: 'Ingen by i närheten',
 }
 
 // the ground a thing of kind takes at (x, z) turned a, as a shape (stands.js); null for what takes none
@@ -49,8 +49,8 @@ export function createPlacing({ map, things }) {
     return y1 - y0 > STEEP * 2 ? WHY.steep : null
   }
   const fieldAt = (x, z) => map.fields().find(q => inside(q.f, x, z)) ?? null
-  const worked = (q, not) => things().some(t => KINDS[t.kind]?.on === 'field' && !t.auto && t.id !== not && inside(q.f, t.x, t.z))
-  // what the pointer is on: the field there, if no other tractor has been put on it
+  const worked = (q, not) => things().filter(t => KINDS[t.kind]?.on === 'field' && !t.auto && t.id !== not && inside(q.f, t.x, t.z)).length >= roomOn(q.f)
+  // what the pointer is on: the field there, if there is room for one more tractor on it
   function field(x, z, not) {
     const q = fieldAt(x, z), at = { x, z, a: 0 }
     if (!q) return { at, bad: WHY.field }

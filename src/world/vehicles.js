@@ -31,7 +31,7 @@ import { RAIL_K, TRACK } from './rail.js'
 import { kmh, VEHICLE_MAX, villeSpeed, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
 import { rowPlan } from './game.js'
 import { KERB, keepOff } from './roundabouts.js'
-import { tendedFields, inside as inField, ROW_GAP } from './cropplan.js'
+import { tendedFields, inside as inField, roomOn, ROW_GAP } from './cropplan.js'
 import { header } from '../assets/vehicles/header.js'
 import { SIZES } from './walk.js'
 
@@ -2033,36 +2033,44 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   let turbo = false
   const _tp = [0, 0, 0], _td = [0, 0]
   const tractorFleet = {
-    // for the crops: how far each has driven since the game began, and where each started ({ s0: where on its round, from:
-    // how far they had driven then })
+    // for the crops: how far each has driven since the game began, and where each started ({ s0: where on its round the field's first
+    // place is, from: how far they had driven as the one in each place started, null for none there }). A field's places are evenly
+    // far apart on its round, as many as it has room for (cropplan.js roomOn)
     // (starts: by field, null where no tractor works)
     round: 0, starts: [],
     // spots: where the player has put them down ({ x, z, id }, any number of them), each on a field of L.tended; the rest of the n
     // work the first fields that are free
     set(n, spots = []) {
-      const want = new Map()
-      for (const p of spots.slice(0, n)) { const k = tilled.findIndex((q, i) => !want.has(i) && inField(q.f, p.x, p.z)); if (k >= 0) want.set(k, p) }
-      for (let k = 0, left = Math.min(n - want.size, MAP_CAP.traktor * stress); k < base && left > 0; k++) if (!want.has(k)) { want.set(k, null); left-- }
+      const want = [], on = k => want.filter(w => w.k === k).length
+      for (const p of spots.slice(0, n)) { const k = tilled.findIndex(q => inField(q.f, p.x, p.z)); if (k >= 0 && on(k) < roomOn(tilled[k].f)) want.push({ k, p, id: p.id ?? null }) }
+      for (let k = 0, left = Math.min(n - want.length, MAP_CAP.traktor * stress); k < base && left > 0; k++) if (!on(k)) { want.push({ k, p: null, id: null }); left-- }
       for (let i = tractors.length - 1; i >= 0; i--) {
-        const v = tractors[i], p = want.get(v.k)
-        if (p !== undefined && (p?.id ?? null) === v.id) continue
-        tractors.splice(i, 1); this.starts[v.k] = null; root.remove(v.obj); all.splice(all.indexOf(v.obj), 1)
+        const v = tractors[i]
+        if (want.some(w => w.k === v.k && w.id === v.id)) continue
+        tractors.splice(i, 1); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1)
+        const st = this.starts[v.k], from = st.from.with(v.place, null)
+        this.starts[v.k] = from.some(x => x != null) ? { s0: st.s0, from } : null
       }
       while (this.starts.length && !this.starts.at(-1)) this.starts.pop()
-      for (const [k, p] of want) {
-        if (tractors.some(v => v.k === k)) continue
-        const { f, P } = roundOn(k), obj = MODELS.traktor()
+      for (const { k, p, id } of want) {
+        if (tractors.some(v => v.k === k && v.id === id)) continue
+        const { f, P } = roundOn(k), st = this.starts[k], room = roomOn(f), obj = MODELS.traktor()
         Object.assign(obj.userData, { kind: 'traktor', born: worldT })
         const tool = header(), reel = tool.userData.reel
         tool.scale.z = rowPlan(f).g / ROW_GAP
         obj.add(tool)
         root.add(bareOf(obj)); all.push(obj)
         // (one put down starts where it was put; those there from the start have been round their fields already)
-        const s0 = p && worldT >= 1 ? ((nearestS(P, p.x, p.z) - worldT * TRACTOR_V) % P.len + P.len) % P.len : ((k * GOLD) % 1) * P.len
+        const wrap = s => (s % P.len + P.len) % P.len, put = p && worldT >= 1 ? wrap(nearestS(P, p.x, p.z) - worldT * TRACTOR_V) : null
+        // (the others on the field keep going: this one takes the free place nearest to where it was put)
+        const first = st?.s0 ?? put ?? ((k * GOLD) % 1) * P.len, at = j => wrap(first + j * P.len / room), off = j => { const d = Math.abs(at(j) - put); return Math.min(d, P.len - d) }
+        let place = -1
+        for (let j = 0; j < room; j++) if (st?.from[j] == null && (place < 0 || put != null && off(j) < off(place))) place = j
+        const s0 = at(place)
         obj.userData.thing = p?.id ?? null
-        tractors.push({ obj, P, tool, reel, s0, k, id: p?.id ?? null, puff: 0 })
+        tractors.push({ obj, P, tool, reel, s0, k, id, place, puff: 0 })
         while (this.starts.length < k) this.starts.push(null)
-        this.starts[k] = { s0, from: worldT < 1 ? -P.len : worldT * TRACTOR_V }
+        this.starts[k] = { s0: first, from: (st?.from ?? Array(room).fill(null)).with(place, worldT < 1 ? -P.len : worldT * TRACTOR_V) }
       }
     },
     update(t, still, dt) {

@@ -11,19 +11,22 @@ import { freshMine } from './extras.js'
 export const BUILD = [
   // req: the project that opens it. need: how many of other buildings it takes besides (past: the step, or the fork, after
   // which that no longer counts: a save from before need existed can lack them, and what it takes may be sold no more)
+  // max: how many of it are ever sold; then it is gone from the shop too (one that is lost can be bought again). The tractors' is well
+  // under what the fields of the half of the map that is open from the start have room for (world/cropplan.js roomOn: 50 fields, 2 or 3 on
+  // each); the others' cover what the big projects need (dig, haul, need)
   // stop: once this holds, no more are sold and it is gone from the panel's shop (the early buildings earn too little later on)
-  { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 20, rate: 0.5, ang: 0, stop: S => !!S.done.p_buss || !!S.route },
-  { id: 'lastbil', n: 'Lastbil', d: 'Kör Sköldvik–Borgå på E18', cost: 130, rate: 4, ang: 1.5, req: 'p_lastbil', stop: S => councilOn(S) },
+  { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 20, rate: 0.5, ang: 0, max: 12, stop: S => !!S.done.p_buss || !!S.route },
+  { id: 'lastbil', n: 'Lastbil', d: 'Kör Sköldvik–Borgå på E18', cost: 130, rate: 4, ang: 1.5, max: 20, req: 'p_lastbil', stop: S => councilOn(S) },
   // the earth-moving company's (p_schakt); the big projects need enough machines (dig, below)
-  { id: 'grav', n: 'Grävmaskin', d: '', cost: 300, grow: 1.3, rate: 7, ang: 1, req: 'p_schakt' },
+  { id: 'grav', n: 'Grävmaskin', d: '', cost: 300, grow: 1.3, rate: 7, ang: 1, max: 26, req: 'p_schakt' },
   // dump trucks: they carry what the excavators dig, so the big projects need some of them too (haul, below).
   // Each sponsored by a hockey club: IFK, or now and then Jokerit (see the Jokerit section below)
-  { id: 'dumper', n: 'Dumper', d: 'Kör jord och grus åt Box Schakt.', cost: 450, grow: 1.3, rate: 9, ang: 1.5, req: 'p_buss', need: { buss: 2 }, past: 'fork' },
-  { id: 'buss', n: 'Buss', d: 'Tjusterby–Borgå', cost: 900, rate: 24, ang: 0.5, req: 'p_buss' },
-  { id: 'tag', n: 'Tåg', d: 'Östbanan till Helsingfors', cost: 7000, rate: 80, ang: 3, req: 'p_ostbanan', route: 'ostbanan' },
+  { id: 'dumper', n: 'Dumper', d: 'Kör jord och grus åt Box Schakt.', cost: 450, grow: 1.3, rate: 9, ang: 1.5, max: 15, req: 'p_buss', need: { buss: 2 }, past: 'fork' },
+  { id: 'buss', n: 'Buss', d: 'Tjusterby–Borgå', cost: 900, rate: 24, ang: 0.5, max: 20, req: 'p_buss' },
+  { id: 'tag', n: 'Tåg', d: 'Östbanan till Helsingfors', cost: 7000, rate: 80, ang: 3, max: 30, req: 'p_ostbanan', route: 'ostbanan' },
   // costs no money: Googol pays for it, the council has to approve it (influence)
   // Lovisa's rubbish trucks: Nyland's rubbish to the harbour at Valkom (they make Lovisa angrier, see SOP_RISE)
-  { id: 'sopbil', n: 'Sopbil', d: 'Kör Nylands sopor genom Lovisa till sophamnen i Valkom', cost: 90000, grow: 1.22, rate: 900, ang: 0, req: 'p_sophamn', route: 'ostbanan' },
+  { id: 'sopbil', n: 'Sopbil', d: 'Kör Nylands sopor genom Lovisa till sophamnen i Valkom', cost: 90000, grow: 1.22, rate: 900, ang: 0, max: 10, req: 'p_sophamn', route: 'ostbanan' },
   { id: 'dc', n: 'Datacenter', d: 'Googol bygger gratis och betalar markhyra', cost: 0, infl: 3, rate: 170, ang: 6, req: 'p_googol', route: 'googol' },
 ]
 const B = Object.fromEntries(BUILD.map(b => [b.id, b]))
@@ -521,7 +524,7 @@ export const unlocked = (S, id) => {
   const b = B[id], past = b.past === 'fork' ? S.route : S.done[b.past]
   return onRoute(S, id) && (!b.req || !!S.done[b.req] || id === 'grav' && schaktOpen(S)) && (!b.need || !!past || S.own[id] > 0 || has(S, b.need))
 }
-export const stopped = (S, id) => !!B[id].stop?.(S)
+export const stopped = (S, id) => S.own[id] >= B[id].max || !!B[id].stop?.(S)
 
 function mulFor(S, id) {
   let m = 1

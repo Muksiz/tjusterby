@@ -98,7 +98,7 @@ export function play({ route = 'ostbanan', contracts = true, each } = {}) {
     if (keep > S.money) continue
     for (;;) {
       const best = BUILD.filter(b => unlocked(S, b.id) && !stopped(S, b.id) && b.cost).sort((a, b) => buildCost(S, a.id) / unitRate(S, a.id) - buildCost(S, b.id) / unitRate(S, b.id))[0]
-      if (S.money - buildCost(S, best.id) < keep || !buy(S, best.id)) break
+      if (!best || S.money - buildCost(S, best.id) < keep || !buy(S, best.id)) break
     }
   }
   return { S, log, contractsPaid, protests, maxAng, maxSusp, openAt, minMood, boycott, electedAt }

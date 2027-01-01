@@ -362,6 +362,7 @@ function structure() {
   // shop
   // (what is sold no more isn't there)
   const shown = BUILD.filter(b => unlocked(S, b.id) && !stopped(S, b.id))
+  $('#shopsec').hidden = !shown.length && !building
   $('#shop').innerHTML = shown.map(b => `<button class="row" data-b="${b.id}" type="button">
       <span class="ic">${ICONS[b.id]}</span>
       <span class="rt"><b>${b.n}</b><span>${b.d}</span></span>

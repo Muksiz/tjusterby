@@ -46,8 +46,10 @@ describe('a building', () => {
 })
 
 describe('what is not a building', () => {
-  test('a tractor wants a field of its own', () => {
-    const P = world({}, [{ id: 1, kind: 'traktor', x: -95, z: 102 }, { id: 2, kind: 'traktor', x: 100, z: 100, auto: true }])
+  test('a tractor wants a field with room for it', () => {
+    const on = { kind: 'traktor', x: -95, z: 102 }, one = world({}, [{ id: 1, ...on }])
+    expect(one.at('traktor', -100, 100).bad).toBeNull(); expect(one.openFields('traktor')).toHaveLength(2)
+    const P = world({}, [{ id: 1, ...on }, { id: 3, ...on }, { id: 2, kind: 'traktor', x: 100, z: 100, auto: true }])
     expect(P.at('traktor', 0, 30).bad).toBe(WHY.field); expect(P.at('traktor', -100, 100).bad).toBe(WHY.worked)
     // (its own field, as it is moved; and one the game itself put a tractor on is the player's to take)
     expect(P.at('traktor', -100, 100, { not: 1 }).bad).toBeNull(); expect(P.at('traktor', 100, 100).bad).toBeNull()
