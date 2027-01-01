@@ -37,7 +37,7 @@ export function lensAt(s, aspect) {
 // seconds
 export const RISE = 7.5, RISE_MENU_AT = RISE - .9
 export function riseAt(s, me, end) {
-  const k = ease(s / RISE), v = between({ ...end, x: me.x, z: me.z, dist: 42, phi: 1.2 }, end, k)
+  const k = ease(s / RISE), v = between({ ...end, x: me.x, z: me.z, dist: 150, phi: 1.05 }, end, k)
   // (higher in the middle of the way than at either end of it)
   v.dist *= 1 + .9 * Math.sin(Math.PI * k) ** 2
   return v

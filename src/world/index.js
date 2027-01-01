@@ -195,15 +195,16 @@ export async function createWorld(container, hooks, opts = {}) {
   const ROAD_BOARD = board
   setRoadActions(opts.roads)
   const forceWebGL = Boolean(opts.forceWebGL) || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('webgl'))
-  const { renderer, backend } = await createWorldRenderer({ antialias: curQuality === 'high', forceWebGL })
+  const { renderer, backend } = await createWorldRenderer({ antialias: curQuality === 'high', forceWebGL, preserveDrawingBuffer: !!opts.capture })
   // the frame budget (budget.js): when the frame rate stays low, the shadow map every second frame, the far cars looking
   // round themselves less often, then fewer pixels; given back when there is room. ?nobudget: none of it
   // (dynamicRes: whether it may lower the resolution)
   let dynamicRes = opts.dynamicRes !== false
   const newBudget = () => createBudget({ steps: stepsFor(mapSteps(curQuality), dynamicRes) })
   let budget = newBudget()
-  const budgetOn = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobudget'))
-  const pixelRatio = () => Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1) * budget.settings.res
+  // (capture: for a film, each frame drawn when it is asked for and whole: api.captureFrame, cinematics/game-intro/film/glide.js)
+  const budgetOn = !opts.capture && !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobudget'))
+  const pixelRatio = () => opts.capture ? 1 : Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1) * budget.settings.res
   renderer.setPixelRatio(pixelRatio())
   renderer.shadowMap.enabled = curQuality === 'high'
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -1627,7 +1628,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (waiting) wake()
   }
   function frame(now) {
-    requestAnimationFrame(frame)
+    if (!opts.capture) requestAnimationFrame(frame)
     if (still && !fly && performance.now() > awakeTo) { last = now; return }
     cpuAt = performance.now()
     stream.begin(fp.active && !guest?.cam ? STREAM_MS : MAP_MS)
@@ -2732,6 +2733,10 @@ export async function createWorld(container, hooks, opts = {}) {
     // where the map begins, as a glide to it has it (glide.js): in a free part { w, h } of the window, or with cover over it; and how wide the camera sees, degrees
     homePose({ cover: c, ...room } = {}) { const { target: [x, y, z], dist, phi, theta } = home(room.w ? room : viewWindow(VW, VH, c ?? coverTo).free); return { x, y, z, dist, phi, theta } },
     get aspect() { return VW / VH },
+    // the next frame at ms on a clock that is the film's own (opts.capture)
+    captureFrame: ms => frame(ms),
+    get scene() { return scene },
+    get renderer() { return renderer },
     setLens(fov) { if (camera.fov !== fov) { camera.fov = fov; frameView() } },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
     cinematic(fn) { cine = fn },
@@ -3027,7 +3032,7 @@ export async function createWorld(container, hooks, opts = {}) {
   markCasters(scene); shadowLayers()
   walkMatrices(scene)
   try { await renderer.compileAsync?.(scene, camera) } catch { /* compiles lazily on first render */ }
-  requestAnimationFrame(frame)
+  if (opts.capture) last = 0; else requestAnimationFrame(frame)
   // (?bench: the production build's benchmark, tests/browser/performance.pw.js, reads fps, cpuMs and info)
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('bench')) window.__world = api
   return new Proxy(api, { get: (t, k) => k in t ? t[k] : typeof k === 'string' && k !== 'then' ? noop : undefined })

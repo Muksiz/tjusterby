@@ -289,11 +289,13 @@ function askNaste() {
   if (!due) return
   $('#panel').scrollTop = 0
   if (!paused) sfx('paper')
-  outside?.tellParent({ offered: true }); outing?.call()
+  tellNaste()
 }
+// (said again as the game starts, for a save that had come this far: the page hears nothing before that)
+function tellNaste() { if (asked) { outside?.tellParent({ offered: true }); outing?.call() } }
 $('#mission').addEventListener('click', () => {
   if (!outing || paused || world.filming || world.walking) return
-  placeMode.end(); outing.call(); outing.setOff()
+  tellNaste(); placeMode.end(); outing.setOff()
 })
 // envelopes: on offer once something takes influence
 const kuvertOn = () => S.kuvert > 0 || S.route === 'googol' || visibleProjects(S).some(p => p.i)
@@ -1189,9 +1191,6 @@ function start(params = new URLSearchParams(location.search)) {
 // the cult's donation, once its mission is done
 function gift() {
   if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik.`); save() }
-  // (and what has been won in the story's levels since last time: story/state.js payRun)
-  const won = collect(S, +params.get('prizes'))
-  if (won) { news(`Tjusterby Hö har fått ${eur(won)} i prispengar.`); save() }
 }
 function afterChange() { update(); drawWorld(); save() }
 
@@ -1723,7 +1722,7 @@ function land(s) {
   const up = arriving === 'rise', way = up ? rise : glide, end = up ? RISE : REST, menuAt = up ? RISE_MENU_AT : MENU_AT
   if (!arriving) return
   arriving = null
-  rest(false)
+  rest(false); tellNaste()
   let t = reduce ? end : up ? 0 : s, was = performance.now(), menu = false
   world.cinematic(() => {
     const now = performance.now()

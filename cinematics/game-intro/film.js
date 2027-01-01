@@ -9,5 +9,6 @@ export default {
   shots: { turn1: [0, MUSIC], ...Object.fromEntries(cuts.map(s => [s.name, [s.start, s.end]])) },
   beats: [[0, 'Fade up'], [.9, 'Past the camera'], [2.4, 'The slide'], [5.8, 'The sign alone'],
     ...cuts.map(s => [(s.start + s.end) / 2, s.label])],
-  fade: t => Math.max(0, Math.min(1, t, (END - .4 - t) / .7)),
+  // (no fade at the end: the last scene goes over into the game, src/story/intro.js)
+  fade: t => Math.max(0, Math.min(1, t)),
 }
