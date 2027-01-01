@@ -96,6 +96,9 @@ export function pontoons(scene, race, rooms) {
   const town = new T.ClippingGroup()
   town.clipIntersection = true
   const planes = town.clippingPlanes = [new T.Plane(), new T.Plane(), new T.Plane(), new T.Plane()]
+  // The ground follows each wall separately. Centre x,z and half extents for
+  // room, passage, room, passage, room. An unused slot has negative extents.
+  const footprints = Array.from({ length: 5 }, () => new T.Vector4(0, 0, -2, -2))
   // A small hollow pace marker leaves the landing visible when the two runs converge.
   const ghost = batch(new T.TorusGeometry(1, .135, 5, 16), 3)
   const spray = batch(new T.OctahedronGeometry(1), 24)
@@ -113,11 +116,17 @@ export function pontoons(scene, race, rooms) {
     }
     spray.instanceMatrix.needsUpdate = spray.instanceColor.needsUpdate = true
   }
+  // Shift the scenery on the last landing inside the enclosed passage.
+  // At the doorway the new room's windows are already in full view.
+  function frame() {
+    const r = race.section
+    return race.at === r.end - 1 && r.exit !== null ? sections[r.index+1] : r
+  }
   let sky, last = -1, placed
   function draw() {
     for (const mesh of parts) mesh.count = 0
     const { pads, at } = race
-    const r = race.section
+    const r = frame()
     if (r.index) passage(sections[r.index - 1], r)
     if (r.exit !== null) passage(r, r)
     const first = Math.max(0, sections[r.index - 1]?.first ?? 0, at - 8)
@@ -171,17 +180,22 @@ export function pontoons(scene, race, rooms) {
     }
   }
   return {
-    town,
+    town, footprints,
+    get frame() { return frame() },
     show(seen, rects, fillRect) {
       seen.clear()
-      const origin = race.section
+      const origin = frame()
       let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity
+      if (placed !== origin) for (const f of footprints) f.set(0, 0, -2, -2)
       for (let i = origin.index - 1; i <= origin.index + 1; i++) {
         const r = sections[i]
         if (!r) continue
         if (placed !== origin) {
           const x = r.dx - origin.dx, z = r.dz - origin.dz, box = ROOMS[r.room].box
           rooms[r.room].group.position.set(x, origin.y - r.y, z)
+          const slot = 2 * (i - origin.index + 1)
+          footprints[slot].set(x + (box[0]+box[1])/2, z + (box[2]+box[3])/2, (box[1]-box[0])/2, (box[3]-box[2])/2)
+          if (slot < 4 && r.exit !== null) footprints[slot+1].set(x + box[1] + PASSAGE/2, z + r.exit, PASSAGE/2, HALF_WIDTH)
           west = Math.min(west, x + box[0]); east = Math.max(east, x + box[1])
           north = Math.min(north, z + box[2]); south = Math.max(south, z + box[3])
         }
@@ -203,11 +217,11 @@ export function pontoons(scene, race, rooms) {
         draw(); last = race.at
       }
       marker.material.color.setRGB(1, 1 + .34*race.flash, 1 + 2*race.flash)
-      wake(race.section)
+      wake(frame())
       const g = race.ghost
       ghost.count = 0
       if (g) {
-        const r = race.section
+        const r = frame()
         for (let i = 0; i < 3; i++) {
           const k = .095 + .038*i
           put(ghost, 0x86fff9, g.x/SCALE-r.dx, (g.y+.35+i*.32)/SCALE+r.y, g.z/SCALE-r.dz, k, k, k, 0, Math.PI/2)

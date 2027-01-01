@@ -119,11 +119,12 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   scene.add(outside.group)
   // (Borgå itself, a piece a turn)
   progress('Bygger upp Borgå utanför fönstren…')
-  const building = townSteps(S, surroundings, { low: low(), autumn: surroundings?.season === 'autumn' })
+  const course = parkour && pontoons(scene, parkour, rooms)
+  const building = townSteps(S, surroundings, { course, low: low(), autumn: surroundings?.season === 'autumn' })
   let town = building.next()
   for (let t = performance.now(); !town.done; town = building.next()) if (performance.now() - t > 30) { await breathe(); t = performance.now() }
   town = town.value
-  if (!parkour) scene.add(town.group)
+  scene.add(town.group)
   const spray = buildSpray(S, rooms)
   scene.add(spray.group)
   const effects = buildEffects(S, rooms)
@@ -136,8 +137,6 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   const env = parkour && createBathEnv(), me = createBather()
   const input = { f: 0, s: 0, jump: false, slide: false }
   parkour?.attach(me)
-  const course = parkour && pontoons(scene, parkour, rooms)
-  if (course) scene.add(course.town.add(town.group))
   let space = false
   const exposure0 = renderer?.toneMappingExposure ?? 1
   let exiting = false, hintKey = '', drag = null, settled = false
@@ -288,7 +287,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       input.slide = !!(keys.crouch || keys.control)
       const sound = parkour.tick(dt, input, env)
       if (sound) onSound?.(sound)
-      const r = parkour.section
+      const r = course.frame
       eyes.set(me.x / SCALE - r.dx, (me.y + BATHER.eye - parkour.lower) / SCALE + r.y, me.z / SCALE - r.dz)
       if (sound === 'splash') ripples.drop(eyes.x, eyes.z, .9, .3)
       if (!reduce && (sound === 'skip' || parkour.ride === 'current')) ripples.drop(eyes.x, eyes.z, .34, .085)
@@ -316,7 +315,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     else if (!settled || roomAt(eyes.x, eyes.z, eyes.y - 1)) roomsSeen(camera.position, all.elements, seen, rects)
     showRooms(camera.position)
     const local = roomAt(eyes.x, eyes.z, eyes.y - 1)?.id
-    const here = parkour?.section.room ?? local ?? shot.room ?? 'aula'
+    const here = course?.frame.room ?? local ?? shot.room ?? 'aula'
     sky.moon.position.sub(sky.moon.target.position).applyMatrix4(toHall).add(sky.moon.target.position)
     corner.set(c.x, c.y, c.z)
     sun.intensity = 4.6 * c.direct * (1 - c.winter * .22) * clamp(c.y * 5, 0, 1) + c.flash * 1.5
