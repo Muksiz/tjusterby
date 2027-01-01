@@ -31,7 +31,7 @@ function beanie(y, color) {
 
 // a seated angler facing +x, in coat colour c, a beanie in winter or a cap in summer, sitting at height y (on a box or
 // a thwart), with glasses or without, and the rod (a group of its own so it can jig) held out over the water ahead
-function angler(c, winter, y, glasses = false) {
+export function angler(c, winter, y, glasses = false) {
   const g = new THREE.Group(), s = FISH_PERSON_SCALE
   const body = new THREE.Group()
   body.position.y = y

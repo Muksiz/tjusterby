@@ -1,6 +1,6 @@
 // The Emsalö cabin's simple map in the pause menu (story/mapsheet.js): an honest one, on one sheet. The yard with the house on
 // it to the left; to the right the house's two floors, bigger. No DOM, no three.js.
-import { box, moved, movedPoint } from '../../story/mapsheet.js'
+import { box, marksOn, moved, movedPoint } from '../../story/mapsheet.js'
 import { BOUNDS, DECK, HEARTH, HOUSE, JETTY, OPENINGS, PATHS, PORCH, ROOMS, SAUNA, STAIR, YARD, onStair, roomAt, shoreAt } from './cabinplan.js'
 
 const PARTS = { tomt: {}, nere: { k: 3.3, x: 55, y: -17 }, uppe: { k: 3.3, x: 55, y: 23 } }
@@ -45,9 +45,9 @@ function waysOf(id) {
 
 export const where = st => { const id = onStair(st.x, st.z) && Math.abs(st.z) < 5 ? st.y > 1.4 ? 'loft' : 'hall' : roomAt(st.x, st.z, st.y); return { id } }
 
-export function sheet({ seen, st }) {
+export function sheet({ seen, st, marks = [] }) {
   const { id: here } = where(st), ids = ['ute', ...Object.keys(ROOMS)].filter(id => seen.includes(id))
   const areas = ids.map(id => ({ id, name: id === 'ute' ? '' : ROOMS[id].name, here: id === here, shapes: moved(shapesOf(id), PARTS[partOf(id)]) }))
   if (seen.includes('ute')) for (const [name, b] of NAMED) areas.push({ id: name, name, here: false, shapes: [{ s: 'none', p: at(b) }] })
-  return { areas, over: ids.flatMap(id => moved(waysOf(id), PARTS[partOf(id)])), titles: Object.keys(TITLES).filter(k => ids.some(id => partOf(id) === k)).map(k => ({ name: TITLES[k][0], at: movedPoint(TITLES[k][1], PARTS[k]) })), dot: movedPoint([st.x, st.z], PARTS[partOf(here)]), say: here === 'ute' ? 'Ute' : ROOMS[here].name, beside: true }
+  return { areas, marks: marksOn(marks, p => { const { id } = where(p); return seen.includes(id) ? movedPoint([p.x, p.z], PARTS[partOf(id)]) : null }), over: ids.flatMap(id => moved(waysOf(id), PARTS[partOf(id)])), titles: Object.keys(TITLES).filter(k => ids.some(id => partOf(id) === k)).map(k => ({ name: TITLES[k][0], at: movedPoint(TITLES[k][1], PARTS[k]) })), dot: movedPoint([st.x, st.z], PARTS[partOf(here)]), say: here === 'ute' ? 'Ute' : ROOMS[here].name, beside: true }
 }

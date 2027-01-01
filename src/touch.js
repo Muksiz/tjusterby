@@ -61,6 +61,7 @@ const MODES = {
   moto: { stick: 'Styr', steer: true, buttons: [RESCUE, VIEW, ['clutch', 'ShiftLeft', 'Wheelie'], ['handbrake', 'Space', 'Broms'], ...PEDALS] },
   van: { stick: 'Styr', steer: true, buttons: [RESCUE, VIEW, ['lights', 'KeyE', 'Ljus'], ...PEDALS] },
   ride: { stick: 'Styr', steer: true, buttons: [RESCUE, ['lights', 'KeyE', 'Ljus'], ...PEDALS] },
+  bat: { stick: 'Styr', steer: true, buttons: [VIEW, ['brake', 'KeyS', 'Back'], PEDALS[1]] },
   above: { buttons: [] },
 }
 const RADIUS = 52

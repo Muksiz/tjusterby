@@ -81,13 +81,13 @@ describe('the places', () => {
 describe('out on the map', () => {
   const world = (putBack = async () => true) => {
     const W = { log: [], at: { board: 'main', fp: { mode: 'walk', x: 5, y: 1, z: 6 }, view: {} } }
-    return Object.assign(W, { host() {}, prepareCars: () => null, setCars: c => { W.set = c }, cars: () => ({ m5: null, supra: { x: 1, z: 2, h: 3, board: 'main' } }), driveCar: (...a) => { W.log.push(['drive', ...a]); return true }, enterWalk: (...a) => { W.log.push(['walk', ...a]); return true }, keep: () => W.at, putBack: a => { W.log.push(['back', a]); return putBack() } })
+    return Object.assign(W, { host() {}, setBoat(b) { W.sea = b }, boat: () => W.sea, prepareCars: () => null, setCars: c => { W.set = c }, cars: () => ({ m5: null, supra: { x: 1, z: 2, h: 3, board: 'main' } }), driveCar: (...a) => { W.log.push(['drive', ...a]); return true }, enterWalk: (...a) => { W.log.push(['walk', ...a]); return true }, keep: () => W.at, putBack: a => { W.log.push(['back', a]); return putBack() } })
   }
   test('the frame tells where the player is, and the next one puts them there, with the cars and the hour', async () => {
-    const a = world(), o = goOutside(a, new URLSearchParams('at=hal&tod=0.6')), kept = json(o.keep())
+    const a = world(), o = goOutside(a, new URLSearchParams({ at: 'hal', tod: '0.6', boat: '{"x":1,"z":2,"h":3}' })), kept = json(o.keep())
     const b = world(), next = goOutside(b, new URLSearchParams({ at: 'hem', tod: '.3', drive: 'supra', kept: JSON.stringify(kept) }))
     await next.ready
-    expect(b.log).toEqual([['back', a.at]]); expect(b.set).toEqual(kept.cars)
+    expect(b.log).toEqual([['back', a.at]]); expect(b.set).toEqual(kept.cars); expect(b.sea).toEqual({ x: 1, z: 2, h: 3 })
     expect(next.keep()).toMatchObject({ tod: .6, me: kept.me, homeward: false })
   })
   test('where that cannot be, one comes out as usual', async () => {

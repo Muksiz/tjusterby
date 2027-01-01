@@ -1407,7 +1407,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (e.code === 'KeyE' && fp.mode === 'walk' && doorPrompt && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) goIn(doorPrompt); return }
       if (e.code === 'KeyE' && fp.near && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
       if (fp.driven && !mods(e) && !typing(e) && driveKey(fp.driven.box, e.code, e.repeat)) { e.preventDefault(); return }
-      if (e.code === 'KeyC' && fp.mode === 'drive' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
+      if (e.code === 'KeyC' && (fp.mode === 'drive' || fp.mode === 'boat') && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
       if (e.code === 'KeyF' && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
       // (B, bärga: the car back on the nearest road)
       if (e.code === 'KeyB' && (fp.mode === 'drive' || fp.mode === 'crash') && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.recover(); return }
@@ -1602,6 +1602,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (plants) pressPlants(fp.models, scene)
     lv?.vehicles.setPlayerCars(where === 'lovisa' ? fp.carsHere : NO_CARS)
     hooks.onDrive?.(fp.audibleCar, fp.cockpit, fp.engineDistance)
+    hooks.onBoat?.(fp.boat)
     if (held) { camera.position.copy(held.eye); controls.target.copy(held.target); camera.lookAt(controls.target) }
     if (firstPerson) { /* the map's camera stays as it is */ } else if (fly) {
       fly.t = Math.min(1, fly.t + dt / fly.dur)
@@ -2501,7 +2502,7 @@ export async function createWorld(container, hooks, opts = {}) {
     setView,
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
     // does), into the car or out of it, and back to the map
-    get walking() { const m = fp.mode; return m === 'walk' || m === 'drive' || m === 'crash' ? m : null },
+    get walking() { const m = fp.mode; return m === 'walk' || m === 'drive' || m === 'crash' || m === 'boat' ? m : null },
     // the Esc just now freed the captured mouse (main.js): not one to go back by
     // (esc: when the Esc that ended the pause went down, if it is still held: mouselock.js)
     storyRest(on, esc) { keys.clear(); zoom.drop(); if (esc) mouseLock.escHeld(esc); mouseLock.want(!on && fp.active) },
@@ -2530,6 +2531,10 @@ export async function createWorld(container, hooks, opts = {}) {
     prepareCars: kinds => fp.prepare(kinds),
     setCars: at => fp.setCars(at),
     cars: () => fp.cars(),
+    // the boat from the cabin (boatride.js): where it lies, or null for none (spare: where it is put if nobody could get to it there), and into it
+    setBoat: (at, spare) => fp.setBoat(at, spare),
+    boat: () => fp.boatAt,
+    takeBoat: (instant = false) => !travelling && !cine && !roadEd && where === 'main' && fp.takeBoat(instant),
     driveCar: (kind, instant = false) => !travelling && !cine && !roadEd && fp.drive(kind, instant),
     // (yaw: the way to face; at once, without the dive from the map)
     enterWalk: (x, z, yaw = null, instant = false) => !travelling && !cine && !roadEd && fp.enter(x, z, yaw, instant),

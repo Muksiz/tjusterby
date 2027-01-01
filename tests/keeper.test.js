@@ -151,16 +151,18 @@ describe("the map's frame (outing.js)", () => {
   })
 })
 
-test('out again on the same map: the clock as it is by now, and the one before it takes its things along', async () => {
-  const things = new Set(), smoke = new Set(), clocks = []
-  const W = { setClock: c => clocks.push(c), host(make) { W.guest = make({ scene: { add: o => things.add(o), remove: o => things.delete(o) }, emit: { add: e => { smoke.add(e); return e }, remove: e => smoke.delete(e) }, ground: () => 0, board: () => 'main', map: () => null }) }, prepareCars: () => null, setCars: c => { W.at = c }, cars: () => W.at, enterWalk() {}, driveCar() {} }
+test('out again on the same map: the clock and the boat as they are by now, and the one before it takes its things along', async () => {
+  const things = new Set(), smoke = new Set(), clocks = [], boats = []
+  const W = { setClock: c => clocks.push(c), setBoat: b => boats.push(b), boat: () => boats.at(-1), host(make) { W.guest = make({ scene: { add: o => things.add(o), remove: o => things.delete(o) }, emit: { add: e => { smoke.add(e); return e }, remove: e => smoke.delete(e) }, ground: () => 0, board: () => 'main', map: () => null }) }, prepareCars: () => null, setCars: c => { W.at = c }, cars: () => W.at, enterWalk() {}, driveCar() {} }
   const first = goOutside(W, new URLSearchParams('at=hem&clock=0.2,10')), old = W.guest
   const n = [things.size, smoke.size]
   expect(n[0]).toBeGreaterThan(0); expect(n[1]).toBeGreaterThan(0)
   first.dispose()
-  goOutside(W, new URLSearchParams('at=hem&clock=0.4,500'))
+  goOutside(W, new URLSearchParams({ at: 'hem', clock: '0.4,500', boat: '{"x":1,"z":2,"h":3}' }))
   expect([things.size, smoke.size]).toEqual(n)
   expect(clocks).toEqual([{ tod: .2, year: 10 }, { tod: .4, year: 500 }])
+  // (the boat got since then lies there too)
+  expect(boats).toEqual([null, { x: 1, z: 2, h: 3 }])
   expect(old.travels('refinery')).toBe(false)
 })
 
