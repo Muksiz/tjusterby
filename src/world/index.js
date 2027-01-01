@@ -87,6 +87,8 @@ import { planner, smallStreets, byLimit } from './ways.js'
 import { motorwayOf } from './motorway.js'
 import { mapLimits, townAt, HEAVY, winterCap, KMH as UNITS } from './speeds.js'
 import { faceStreets, gateTracks, placeDirtSteps, dirtLevel, stopLevel, pitPatch, fleetRoutesSteps, junctionRoutes } from './fleet.js'
+import { createRoadblocks } from './protestplan.js'
+import { createProtests } from './protest.js'
 import { placeStop, busRoutesSteps } from './buses.js'
 import { BAY } from './land.js'
 import { TIPS, HAULS, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIP_R, snowEnd, tipEnd, haulEnd } from './land.js'
@@ -601,7 +603,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (by time: each street's limit at the trucks' top speed, so a longer way on faster roads wins where it is quicker: byLimit)
   const fleetTime = byLimit(fleetNet.roads, L.speedLimit, HEAVY, fleetNet === wholeNet ? wholeWeight : L.roadWeight)
   await rest()
-  const motorway = motorwayOf(fleetNet.roads), ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18' && !cutIds.has(r.id), motorway })
+  const motorway = motorwayOf(fleetNet.roads), bars = [], ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18' && !cutIds.has(r.id), motorway, bars })
   faceStreets(ways)
   await run(placeDirtSteps(ways, dirtClear({ water, roadD: L.roadD, laneD: L.laneD, hg }), { line: railLine, railD: L.railD, station: SITES.station, onPlot: (x, z) => onPlot(x, z, 10) }, water))
   // (the tips', piles' and pits' patches levelled, so a truck stands level on them: fleet.js dirtLevel; the ground is
@@ -757,6 +759,14 @@ export async function createWorld(container, hooks, opts = {}) {
     onMeet: place => hooks.onMeet?.(place),
   }))
   vehicles.stops = infra.routes.stops
+  // the villagers who stand by the roads and block them (the game's villages, sync): where (protestplan.js), and the crowds
+  const roadblocks = createRoadblocks({
+    roads: L.net.graph.roads, routes, planner: ways, bars, vehicles, y: s => L.roadY(s.x, s.z, s.id), run: steps => spread(steps, createBreather(2)),
+    remake: function* () { return { ...yield* fleetRoutesSteps(L, kit, ways), ...yield* busRoutesSteps(L, kit, ways, L.stops.busA) } },
+    // (room for them on the verge: about level with the road, out of the water, off the railway and clear of the houses)
+    ok: (x, z, q, r) => { const d = L.height(x, z) - L.roadY(q.x, q.z, r.id); return d > -1 && d < .8 && !L.isWater(x, z) && L.railD(x, z) > 15 && hg.free(x, z, 1) },
+  })
+  const protests = createProtests(scene, { ground: (x, z) => L.height(x, z), roadY: (x, z, id) => L.roadY(x, z, id), passing: vehicles.passing })
   const sites = await run(buildSitesSteps(L, scene, rail, emit, vehicles))
   // (trees stand a little nearer a small road than one of the game's)
   // (nothing grows on a junction's asphalt either: L.roadD is only the roads' own)
@@ -1115,6 +1125,16 @@ export async function createWorld(container, hooks, opts = {}) {
   let bought = [], haulsAt = 0
   const working = id => vehicles.dumpers.atJob(infra.routes.jobs[id])
   const showHauls = () => infra.haulRoads(bought, working)
+  // G.villages: [{ v, a, out, talk }] the ones angry enough to stand by the road (out: on it; talk: they have not been talked to)
+  let upset = []
+  function syncVillages(G) {
+    const was = new Set(upset.filter(q => q.out).map(q => q.v.id))
+    upset = (G.villages ?? []).map(q => ({ ...q, spot: roadblocks.spotOf(q.v) })).filter(q => q.spot)
+    protests.set(upset)
+    roadblocks.set(upset.filter(q => q.out).map(q => q.spot))
+    overlay.moods(Object.fromEntries((G.villages ?? []).map(q => [q.v.n, q.out ? 2 : 1])))
+    if (G.animate) for (const q of upset) if (q.out && !was.has(q.v.id)) sites.beacon(q.spot.x, q.spot.z, 0xff7a5c)
+  }
   function sync(G) {
     if (G.rail && !railState.rail) {
       railState.rail = true
@@ -1191,6 +1211,7 @@ export async function createWorld(container, hooks, opts = {}) {
     state.blockade = G.blockade
     if (G.police && !state.police && G.animate) look(SITES.manor[0] + 4, SITES.manor[1] + 8, 120)
     state.police = G.police
+    syncVillages(G)
     // (each skyscraper watched as it goes up: the view raised and looking more from the side, to see the tower)
     if ((G.krep || 0) > (state.krep || 0) && G.animate && !reduce) { const v = view(KREPPELBY[0], KREPPELBY[1], 330, 1.08, 0); v.target[1] += 28; flyMain(v, 2.6) }
     if ((G.krep >= 4) !== (state.krep >= 4)) {
@@ -1213,7 +1234,7 @@ export async function createWorld(container, hooks, opts = {}) {
   for (const [obj, kind] of [[sites.depotObj, 'depot'], [sites.schaktObj, 'schakt'], [sites.stromObj, 'strom'], [sites.biltemaObj, 'biltema'], [sites.benkkuObj, 'benkku'], [sites.gupiObj, 'gupi'], [sites.gupiLow, 'gupi'], [sites.snigelObj, 'snigel'], [sites.rinkObj, 'rink'], [sites.swimObj, 'swim'], [refinery.gate.group, 'refinery'], [sites.footballObj, 'football'], [sites.stationGroup, 'station'], [sites.borgaStGroup, 'borgaSt'], [sites.krepStGroup, 'krepSt'], [landmarks.marketObj, 'market'], [landmarks.kungsObj, 'kungsporten'], [globe.group, 'globe']]) if (obj) obj.userData.kind = kind
   // (the airport once it is open: its finished buildings, sites.js airport.done, named 'airport' in pick)
   const airDone = () => sites.airport?.sock?.visible && sites.airport.group.visible ? sites.airport.done : null
-  const pickables = () => [...playerHomeExt.pickables, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, refinery.gate.group, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, ...landmarks.sights, globe.group].filter(o => o && o.visible !== false)
+  const pickables = () => [...protests.pickables(), ...playerHomeExt.pickables, ...followable, ...vessels, ...sites.dcs, ...sites.towers, sites.hq, sites.depotObj, sites.schaktObj, sites.stromObj, sites.biltemaObj, sites.benkkuObj, sites.gupiObj, sites.gupiLow, sites.snigelObj, sites.rinkObj, sites.swimObj, refinery.gate.group, sites.footballObj, sites.stationGroup, sites.borgaStGroup, sites.krepStGroup, airDone(), landmarks.marketObj, landmarks.kungsObj, ...landmarks.sights, globe.group].filter(o => o && o.visible !== false)
   const pickHere = () => where === 'lovisa' ? lv.pickables() : pickables()
   // (the canvas's place on the page, kept from the last resize and pointer entering it: the hover picks several times a
   // second, and reading it fresh after the labels were moved would lay the page out again each time)
@@ -1404,7 +1425,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (fp.active) {
       // (first person: E goes in where a way in is near (the guest's), or into a car that is; F gets into the car or out;
       // Space jumps and C crouches on foot, legs.js; Space skips the crash camera, C changes the view while driving)
-      if (e.code === 'KeyE' && fp.mode === 'walk' && doorPrompt && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) goIn(doorPrompt); return }
+      if (e.code === 'KeyE' && fp.mode === 'walk' && (doorPrompt || talkTo) && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) (doorPrompt ? goIn(doorPrompt) : talkNow()); return }
       if (e.code === 'KeyE' && fp.near && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleCar(); return }
       if (fp.driven && !mods(e) && !typing(e) && driveKey(fp.driven.box, e.code, e.repeat)) { e.preventDefault(); return }
       if (e.code === 'KeyC' && (fp.mode === 'drive' || fp.mode === 'boat') && !mods(e) && !typing(e)) { e.preventDefault(); if (!e.repeat) fp.toggleView(); return }
@@ -1534,6 +1555,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // second: vehicles.js setFocus)
     vehicles.setFocus(controls.target.x, controls.target.z, 80 + dist * .15, budget.settings.think)
     vehicles.update(clock, dt, reduce, night)
+    protests.update(clock, dt, camera, reduce)
     if (clock - haulsAt > 1 || clock < haulsAt) { haulsAt = clock; showHauls() }
     sites.update(clock, dt, night, reduce, winterK, elapsed)
     playerHomeExt.update(clock, dt, camera.position, reduce, winterK, night, winterK + autumn.value + spring.value < .5)
@@ -2433,11 +2455,17 @@ export async function createWorld(container, hooks, opts = {}) {
     doorPrompt = id
     hooks.onDoor?.(id ? guest.prompt(id) : null)
   }
+  let talkTo = null
+  const TALK_D = 9
+  const talkNow = () => { const id = talkTo; if (!id) return; const q = upset.find(q => q.v.id === id); if (q) q.talk = false; hooks.onTalk?.(id) }
   const goIn = (id, by) => { if (id && guest) { promptDoor(null); guest.go(id, by) } }
   // on the main map: near a way in its prompt, on its step in; at the wheel only where one drives in
   function doors() {
     const body = guest && where === 'main' && fp.active && !travelling ? fp.body : null, at = !body ? null : fp.mode === 'walk' ? guest.placeAt(body.x, body.z) : fp.mode === 'drive' ? guest.driveAt?.(body.x, body.z, body.h) : null
     if (at?.enter) goIn(at.id, at.by); else promptDoor(at?.near ? at.id : null)
+    // on foot by the villagers in the road: a word with them, once for each time they walk out
+    const id = body && fp.mode === 'walk' && !doorPrompt ? protests.near(body.x, body.z, TALK_D) : null, to = upset.find(q => q.v.id === id)?.talk ? id : null
+    if (to !== talkTo) { talkTo = to; if (!doorPrompt) hooks.onDoor?.(to ? 'Prata' : null) }
   }
 
   function travel(to, now = false) {
@@ -2509,7 +2537,7 @@ export async function createWorld(container, hooks, opts = {}) {
     storyEscUp: () => mouseLock.escUp(),
     get mouseEscaping() { return mouseLock.escaping },
     // in where a way in is near
-    goIn: () => goIn(doorPrompt),
+    goIn: () => doorPrompt ? goIn(doorPrompt) : talkNow(),
     // make({ scene, emit, ground, renew, map }) → the guest (above): it holds the clock from now on, unless its tod is null. renew(): its solids have changed;
     // map(): the main map as it is, for the GPS in the car (story/gps.js)
     host(make) { guest = make({ scene, emit, ground: drawnY, board: () => where, renew: () => fp.renew(), map: () => ({ cv, G, roads: L.roads, lanes, houses, garages, oldTown: oldPorvooHouses, church: places.sites?.cathedral, churchScale: globalThis.__church ?? 1, ways, motorway }) }); manualStart = null; fp.renew() },
@@ -2851,7 +2879,6 @@ export async function createWorld(container, hooks, opts = {}) {
     sync,
     pop: (pos, text, cls) => overlay.pop(pos, text, cls),
     kuvert: () => sites.envelope(),
-    party() { sites.party(); sites.beacon(...SITES.party, 0xff7a5c) },
     // a lobster dinner with the council at the town hall
     dinner() { sites.beacon(...SITES.townhall, 0xe4b45c) },
     // a Laxfest in Saxby, by the rapids below Strömsberg

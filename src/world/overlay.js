@@ -16,7 +16,7 @@ export function buildOverlay(root, L) {
     el.textContent = text
     layer.appendChild(el)
     const y = Math.max(0, L.height(x, z)) + up
-    const l = { el, pos: new THREE.Vector3(x, y, z), cls, shown: null, tf: null, op: null }
+    const l = { el, name: text, pos: new THREE.Vector3(x, y, z), cls, shown: null, tf: null, op: null }
     labels.push(l)
     return l
   }
@@ -60,6 +60,15 @@ export function buildOverlay(root, L) {
       const l = extra[id]
       if (!l) return
       l.el.remove(); labels.splice(labels.indexOf(l), 1); delete extra[id]
+    },
+    // how angry the villages are, by their names on the map: { name: 1 (they stand by the road) or 2 (they block it) }
+    moods(by) {
+      for (const l of labels) if (l.mood || by[l.name]) {
+        const m = by[l.name] ?? 0
+        if (m === (l.mood ?? 0)) continue
+        l.mood = m
+        l.el.classList.toggle('upset', m === 1); l.el.classList.toggle('angry', m === 2)
+      }
     },
     // [{ text, x, y, z, cls }]: the tags on show now (an empty list hides them all)
     tags(list) {

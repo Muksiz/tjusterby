@@ -1084,6 +1084,12 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // well clear: else it reads as a jolt to whoever follows it), and pulls away gently (v.fs), so it doesn't lurch when
   // something comes into view or goes
   const easeF = (v, f, dt) => { const p = v.fs ?? f; return v.fs = f < p ? Math.max(f, p - dt * (f < .3 ? 5 : 1.5)) : Math.min(f, p + dt * .8) }
+  // how far along two paths from the same place are one and the same
+  const sameWay = (P, Q) => {
+    let i = 0
+    while (i < P.n && i < Q.n && Math.abs(P.x[i] - Q.x[i]) < .05 && Math.abs(P.z[i] - Q.z[i]) < .05) i++
+    return i ? P.s[i - 1] : 0
+  }
   function shuttle(kind, path, make, { speed, dwell, wb, max, park = dwell, half = 5, pace = false }, back = null) {
     // (the models' lengths, at the size they are drawn at: all of them BIG_SIZE)
     wb *= BIG_SIZE; half = (BOX[kind]?.[0] ?? half) * BIG_SIZE
@@ -1129,6 +1135,13 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         Object.assign(v, { ghost: 2, slow: 0, ov: 0, ovOn: false, outOf: null, leg: -1, atStop: undefined, heldBy: null })
         return true
       },
+      // other ways to the same places (round a road block, or back to the old ones): path and back as at the start. Each vehicle
+      // takes its new way as soon as it is where the two are still the same (swapWays), else the next time it sets off
+      reroute(path, back) {
+        ;[].concat(path).forEach((P, i) => { if (paths[i]) paths[i] = pace ? bendCost(P, pacedAt, speed) : P })
+        if (backs && back) [].concat(back).forEach((P, i) => { if (backs[i]) backs[i] = pace ? bendCost(P, pacedAt, speed) : P })
+        for (const v of list) v.newWay = true
+      },
       update(t, still) {
         if (rawT == null) ownT = t
         ownT += Math.max(0, t - (rawT ?? t)) * Math.min(1, capKmh / (VEHICLE_MAX[kind] ?? VEHICLE_MAX.bil)); rawT = t; t = ownT
@@ -1147,10 +1160,29 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
           }
           return { s: sOf(path, leg ? 1 - u : u), dir: leg ? -1 : 1, leg, P: path, moving, wait: tl < d ? d - tl : 0 }
         }
+        // (a vehicle whose ways have changed: where it is on them stays, and its clock is set by the new ones' lengths)
+        const swapWays = v => {
+          const c = sAt(v, v.tc), P = bendCost(paths[v.line]), B = backs && bendCost(backs[v.line % backs.length])
+          if (c.turn != null || c.unload || (c.stop != null && c.wait > 0)) return
+          // (the way it is on now: only from before the two part. The other one: at any time)
+          const now = c.P === v.B ? B : P, old = c.P, canNow = now === old || (c.dir > 0 && c.s < sameWay(old, now) - 2 * half)
+          const P1 = old === v.P && !canNow ? v.P : P, B1 = old === v.B && !canNow ? v.B : B, to = old === v.B ? B1 : P1
+          v.newWay = !canNow
+          if (P1 === v.P && B1 === v.B) return
+          const T = legT(P1) + park, T1 = B1 ? legT(B1) + v.d1 : legT(P1) + dwell, d = c.leg ? v.d1 : park, TL = c.leg ? T1 : T
+          const w0 = v.T + v.T1, tau0 = (v.tc + v.off) % w0
+          let tl
+          if (to === old || !c.moving) tl = c.leg ? tau0 - v.T : tau0
+          else { let a = 0, b = 1; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (sOf(to, ease(m)) < c.s) a = m; else b = m } tl = d + (a + b) / 2 * (TL - d) }
+          const w = T + T1, tau = (c.leg ? T : 0) + tl
+          v.off = (((tau - v.tc) % w) + w) % w
+          Object.assign(v, { P: P1, B: B1, T, T1, jNext: null })
+        }
         const items = []
         for (const v of list) {
           if (v.stuck) continue
           v.tc ??= t
+          if (v.newWay && !still) swapWays(v)
           const tcN = catchUp(v.tc, t, dt), a = sAt(v, v.tc), b = sAt(v, tcN)
           v.cur = a
           items.push({ v, tcN, s: a.s, sN: a.P === b.P ? b.s : a.s, dir: a.dir, P: a.P, moving: a.moving, leg: a.leg, hold: false })
@@ -1391,6 +1423,8 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     const dummy = new THREE.Object3D(); dummy.rotation.order = 'YZX'
     // (coming back over a roundabout: rbacks above)
     for (const P of all_) if (P.hem) P.hem.isHem = true
+    // (other ways to the same tips, in the same order, for the trips from now on: shuttle's reroute)
+    const newWays = Ps => Object.values(Ps).forEach((P, k) => { if (!all_[k]) return; if (P.hem) P.hem.isHem = true; all_[k] = P })
     const ringK = (P, s, dir) => { if (dir > 0) return 1; const q = rbackAt(P, s); return q ? q.k : 1 }
     // (off: further out to the side of its lane than that, pulled over onto the verge)
     const target = (P, s, dir, m = 1, off = 0) => {
@@ -1598,7 +1632,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       }
     }
     return {
-      kind, list,
+      kind, list, reroute: newWays,
       loading: () => loading,
       // the ones being loaded at a stop of the winter round, [{ obj, f, at }] (at: the stop; sites.js: its loader)
       stopLoads: () => stopLoads,
@@ -2003,6 +2037,10 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // only at its edge. It keeps its distance from whatever is ahead of it in its lane (another car, the blockade), slows
   // for bends, and at night some of the cars are left out: they fade out, or in, where they are.
   const closed = infra.closed ?? new Set(), r = rng(99), cars = []
+  // the villagers' road blocks (setBlocks): where on the streets, for the tours (traffic.js bars), and the crowd on the road
+  // as one of the movers, across it, for everything that drives to stop short of
+  const bars = [], crowds = []
+  const barAt = (P, i) => bars.some(b => b.id === P.rid[i] && Math.abs(P.x[i] - b.x) + Math.abs(P.z[i] - b.z) < 6)
   // (the bays taken in a car park: by the cars bound for each or standing in it, not yet backing out)
   const taken = lot => {
     const m = new Map()
@@ -2014,7 +2052,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // junctions on Västra Mannerheimleden, from about 3% of vehicle time held up to over 20%; on again once they can
   // take it)
   const CAR_SMALL = 1.5, CAR_TRIPS = false
-  const TRIPS = { ...(CAR_TRIPS && L.roadWeight ? { weight: id => L.roadWeight(id) > 1 ? CAR_SMALL : 1, trips: true } : {}), limit: L.speedLimit }
+  const TRIPS = { ...(CAR_TRIPS && L.roadWeight ? { weight: id => L.roadWeight(id) > 1 ? CAR_SMALL : 1, trips: true } : {}), limit: L.speedLimit, bars }
   yield
   let TR = traffic(L.net, closed, L.map.parks, taken, L.map.works ?? [], TRIPS)
   yield
@@ -2452,7 +2490,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       if (c.cgen === closed.gen || !c.P || c.wait > 0) continue
       const P = c.P, k = P.index(c.s), id = P.rid[k]
       let ahead = false
-      for (let i = k; i < P.n && !ahead; i++) ahead = closed.has(P.rid[i])
+      for (let i = k; i < P.n && !ahead; i++) ahead = closed.has(P.rid[i]) || (bars.length > 0 && barAt(P, i))
       if (!ahead || closed.has(id)) { c.cgen = closed.gen; continue }
       if (P.nodes.some(J => c.s > J.sIn - 2 && c.s < J.sOut + 2)) continue
       const R = L.net.graph.roads[id], q = R && L.net.project(id, c.x, c.z)
@@ -3324,7 +3362,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     }
     for (const mi of nearMovers(x, z, r + moverHalf + 3)) {
       const m = movers[mi]
-      if (m.ref !== playerRef) add(m.x, m.y, m.z, m.hx, m.hz, m.half, m.hw, m.hx * m.v, m.hz * m.v, m.half > 3 ? 4.5 : 1, 'mover', m.ref, m.obj, m.rise)
+      if (m.ref !== playerRef && !m.ref?.crowd) add(m.x, m.y, m.z, m.hx, m.hz, m.half, m.hw, m.hx * m.v, m.hz * m.v, m.half > 3 ? 4.5 : 1, 'mover', m.ref, m.obj, m.rise)
     }
     if (cr.dur > 0) for (let i = 0; i < cr.list.length; i++) {
       const o = cr.list[i]
@@ -3497,6 +3535,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       for (const v of dumpers.list) mover(v.obj, BOX.dumper, v)
       for (const r of hx.runs) mover(r.obj, BOX.hax, r)
       mover(vl.obj, BOX.ville, vl)
+      for (const c of crowds) movers.push(c)
       for (const playerCar of playerCars) movers.push({
         x: playerCar.x, y: playerCar.y, z: playerCar.z,
         hx: Math.cos(playerCar.h), hz: -Math.sin(playerCar.h),
@@ -3523,6 +3562,26 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     // developer mode (world index.js, the B key): the collision boxes drawn on the road, the player's vehicles orange
     // (one going anyway, boss, or giving way at a junction, magenta), the cars cyan, anything driving through others red
     showBoxes(on) { boxesOn = on ?? !boxesOn; if (!boxesOn) boxLines.visible = false; else drawBoxes(); return boxesOn },
+    // the villagers' road blocks: [{ id, s, x, y, z, hx, hz, half }], each on street id at s, its crowd half a road wide along (hx,
+    // hz) across it. The cars turn round or go another way; what has no other way waits before it until they let it through (STUCK_LONG)
+    setBlocks(list) {
+      bars.splice(0, bars.length, ...list)
+      crowds.splice(0, crowds.length, ...list.map(b => ({ x: b.x, y: b.y, z: b.z, hx: b.hx, hz: b.hz, half: b.half, hw: 1.2, v: 0, ref: { crowd: true }, obj: null, rise: 0 })))
+      TR.reroad(); closed.gen++
+    },
+    // is something on its way through at (x, z), within d: the crowd steps aside
+    passing(x, z, d = 13) {
+      for (const m of movers) if (m.ref && !m.ref.crowd && (m.ref === playerRef || m.ref.ghost > 0) && Math.hypot(m.x - x, m.z - z) < d + m.half) return true
+      for (const j of nearCars(x, z, d)) { const c = cars[j]; if (c.P && c.ghost > 0 && Math.hypot(c.x - x, c.z - z) < d) return true }
+      return false
+    },
+    // the fleets' ways round a road block (infra.js routes, the ones that change): see shuttle's reroute
+    reroute(R) {
+      if (R.lastbil) trucks.reroute?.(R.lastbil, R.lastbilHem)
+      if (R.naste) naste.reroute?.(R.naste, R.nasteHem)
+      if (R.buss) buses.reroute?.(R.buss, R.bussHem)
+      if (R.dumpers) dumpers.reroute?.(R.dumpers)
+    },
     // the E18 blockade: { x, z } while it stands, null when the road is open
     setGate(g) {
       if (g ? gate && g.x === gate.x && g.z === gate.z : !gate) return
