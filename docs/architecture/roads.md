@@ -64,6 +64,9 @@ The fix is one guarantee in one place, the terrain's sampling, not a repair of e
 
 It only ever lowers, and only where the ground would show through a road. A piece is laid on the floor when the terrain first asks about a tile its box reaches (`createRoadFloor`: lazy, so startup pays only for what is near the camera), and laid again or taken off as the road layer redraws it (the road tool, `update`) or a street is shown or hidden (`setVisible`). `L.height` itself is unchanged: things placed on the ground keep its heights.
 
+Borgå's lots and their ways in have a floor of the same kind (`lotsUnder` in `index.js`, from what `cityaprons.js` draws),
+so a neighbour's higher ground never comes up through a lot at a coarser spacing.
+
 `tests/roadfloor.test.js` checks every surface triangle on the main map against the terrain at every spacing, and that without the floor the far terrain poked through in over a thousand places.
 
 The player's car stands on what is drawn, not on the road's line: a gravel road's humps and crown (`roadmesh.js haxBump`) reach .3 over it, a small road lies `LIFT` over the ground, and the ground is flat triangles. The same floor keeps its pieces' triangles by cell, a tile at a time as it is asked about, and `floor.top(x, z, max)` gives the surface's height at a point (`lanemesh.js top` the small roads', `terrain.js drawnAt` the ground's). `walk.js createSurface({ drawn })` puts them together as `wheel(x, z, top)`; `at` is still the smooth line, for walking, the camera and the way ahead. `settle` samples `wheel` under the four wheels and beside the car's middle (the belly stays clear of a crest), the body follows on stiff springs, and each wheel is put on the ground in its arch within `TRAVEL` (`car.ride`, `playercar.js rideWheels`), so small bumps are taken by the wheels. The E18 to Lovisa is flat asphalt and keeps to its line. `tests/wheels.test.js`.

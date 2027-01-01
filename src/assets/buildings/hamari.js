@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu'
 import * as gs from '../vehicles/gs.js'
 import { box, cyl, gable, part, merge, mesh, signMesh, MAT } from '../../world/kit.js'
 import { BERTHS, PIER_X, SCREEN_X } from '../../world/hamari.js'
+import { moored } from '../nature/motorboat.js'
 import { derbyCanvas } from '../../world/badges.js'
 import { standardMat } from '../../world/material.js'
 
@@ -143,32 +144,8 @@ function jetty(parts, sea) {
   }
 }
 
-// Bows point towards the pontoon. A tapered hull, rubbing strake, windscreen and outboard on each launch.
-function launches(sea) {
-  const parts = [], b = block(parts)
-  BERTHS.forEach((z, i) => {
-    const x = PIER_X + 5.6, accent = [blue, red, 0x36797e, 0x443b32, blue][i]
-    const hull = (y, h, color, scale) => {
-      const shape = box(6.7, h, 2.38), p = shape.attributes.position
-      for (let j = 0; j < p.count; j++) {
-        const bow = p.getX(j) < 0
-        p.setZ(j, p.getZ(j) * scale * (bow ? .35 : 1) * (p.getY(j) ? 1 : .86))
-      }
-      shape.computeVertexNormals()
-      parts.push(part(shape, color, { x, y: sea + y, z }))
-    }
-    hull(-.42, 1.12, trim, 1)
-    hull(.52, .16, accent, 1.04)
-    b(accent, x + .65, sea + .7, z, 4.3, .12, 1.43)
-    b(0x73a5bd, x - .5, sea + .82, z, .24, .73, 1.32)
-    b(iron, x + 3.6, sea - .22, z, .62, 1.35, .63)
-    if (i % 2 === 0) {
-      b(blue, x + .6, sea + .82, z, 2, .75, 1.35)
-      b(trim, x + .6, sea + 1.57, z, 2.55, .17, 1.68)
-    }
-  })
-  return mesh(merge(parts))
-}
+// The launches: motor boats as the ones that sail round the islands (motorboat.js), their bows towards the pontoon
+const launches = sea => moored(BERTHS.map((z, i) => ({ x: PIER_X + 5.8, y: sea, z, ry: Math.PI + [.03, -.04, .02, -.02, .04][i] })))
 
 export function hamari(height) {
   const bar = new THREE.Group(), parts = [], windows = [], lamps = []

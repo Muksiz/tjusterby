@@ -10,6 +10,7 @@ import { MODELS } from './sights.js'
 import { BAY } from './citymodels.js'
 import { crane as harbourCrane } from '../lovisa/harbourCrane.js'
 import { ROCKS, stenkrossTo } from '../machines/stenkross.js'
+import { moored } from '../nature/motorboat.js'
 import { ship } from '../lovisa/ship.js'
 import { frameParts, columnParts, pipeParts, rackParts, railing, flareStack } from './refinery.js'
 import { heapGeo } from '../nature/heap.js'
@@ -480,28 +481,11 @@ export function dansholmen() {
     add(cyl(.13, .13, 4.6, 6), 0x4b4238, { x: u, y: sea - 3.8, z: v })
     b(TRIM, u, sea + .82, v, .24, .1, .24)
   }
-  // 4 moored summer launches berthed in deep water along the pier
-  const boat = (bx, bz, dir, accent, cabin) => {
-    const hullPart = (y, h, color, sc) => {
-      const sh = box(2.1, h, 5.4), p = sh.attributes.position
-      for (let j = 0; j < p.count; j++) {
-        const bow = p.getZ(j) * dir < 0
-        p.setX(j, p.getX(j) * sc * (bow ? .36 : 1) * (p.getY(j) ? 1 : .86))
-      }
-      sh.computeVertexNormals()
-      add(sh, color, { x: bx, y: sea + y, z: bz })
-    }
-    hullPart(-.38, .98, TRIM, 1); hullPart(.46, .14, accent, 1.04)
-    b(accent, bx, sea + .62, bz + dir * .45, 1.32, .12, 3.4)
-    b(0x73a5bd, bx, sea + .74, bz - dir * .35, 1.24, .6, .2)
-    b(DARK, bx, sea - .18, bz + dir * 2.85, .52, 1.15, .52)
-    if (cabin) { b(accent, bx, sea + .74, bz + dir * .45, 1.25, .64, 1.7); b(TRIM, bx, sea + 1.38, bz + dir * .45, 1.5, .14, 2.1) }
-  }
-  boat(25.2, py - 4.1, -1, NAVY, true)
-  boat(29.6, py - 4.1, -1, RED, false)
-  boat(26.0, py + 4.1, 1, TEAL, false)
-  boat(30.4, py + 4.1, 1, 0x3b6b4c, true)
-  return K.done()
+  // 4 motor boats berthed in deep water along the pier, their bows to it (out of the water in winter: userData.boats)
+  const boats = moored([[25.2, -1], [29.6, -1], [26, 1], [30.4, 1]].map(([x, side], i) => ({ x, y: sea, z: py + side * 5.8, ry: side * Math.PI / 2 + [.03, -.03, -.02, .04][i] })))
+  K.own.add(boats)
+  const g = K.done(); g.userData.boats = boats
+  return g
 }
 // the hamburger place: a low house under a green mansard, the window where cars are served round its side, tables under
 // parasols, and up on its pole the burger with a crown on

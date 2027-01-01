@@ -14,7 +14,7 @@ export const SIGHTS = [
   { id: 'konst', name: 'Konstfabriken', tip: 'Gammal fabrik i rött tegel.', x: 1697.6, z: 373.6, a: -1.124, w: 22, d: 14 },
   // Kullo's restaurants (diners.js), w × d their lots. level: the height the lot and the ground round it are laid at (lotPads,
   // lotBeds), by its road's; out: how far past it its way in reaches; plot: how far round it that ground is flat [x0, x1, z0, z1], in its own frame
-  { id: 'ebin', name: 'Restaurang Ebin', tip: 'Pizza, kebab och oljebyte medan du väntar.', x: 482.77, z: 1063.11, a: 2, w: 18, d: 12.5, out: 2.3, level: 2.4, plot: [-11, 10, -7.5, 7] },
+  { id: 'ebin', name: 'Restaurang Ebin', tip: 'Månne ugnin är på ännu?', x: 482.77, z: 1063.11, a: 2, w: 18, d: 12.5, out: 2.3, level: 2.4, plot: [-11, 10, -7.5, 7] },
   { id: 'gupitupa', name: 'Kullo Gupi-tupa', tip: 'Lunch vid E18 sedan urminnes tider.', x: 494.98, z: 1244.27, a: 1.72, w: 14, d: 13.8, level: 6.3, plot: [-17, 12, -9.5, 7.5] },
 ]
 export const sightOf = id => SIGHTS.find(s => s.id === id)

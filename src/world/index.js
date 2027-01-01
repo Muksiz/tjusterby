@@ -122,6 +122,7 @@ import { CITY, southOfOld, draftRoads, draftLanes, draftHouses, draftGround, dra
 import { cityScene } from './cityscene.js'
 import { setYardGround } from '../assets/buildings/industry.js'
 import { planAprons, drawApronsSteps } from './cityaprons.js'
+import { createRoadFloor } from './roadfloor.js'
 import { NEW_HOUSES, applyBuildings, houseOf, isLate, newHouse, resize as sizeBy, sizeOf, SMALLEST, BIGGEST } from './buildingedit.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
@@ -427,7 +428,7 @@ export async function createWorld(container, hooks, opts = {}) {
   thinEnds(N, lanes)
   progress('Lägger vägarna…', .48)
   await paint()
-  const roads = await run(buildRoadsSteps(scene, N, { natural, water, wet, graded: () => missedEdits.push(...lastRoads(N, board, mapEdits)) }))
+  const roads = await run(buildRoadsSteps(scene, N, { natural, water, wet, laneD: laneIndex(lanes).dist, graded: () => missedEdits.push(...lastRoads(N, board, mapEdits)) }))
   roads.setQuality(curQuality === 'low')
   const L = roads.L
   // (how far (x, z) is from the nearest small road's edge: nothing grows or is built on one)
@@ -449,7 +450,9 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the frame's time for what is built round the camera as it moves, shared: stream.js)
   const stream = createStream()
   // (the terrain's points kept under the roads round them, as far as its triangles reach: roadfloor.js)
-  const floorY = (x, z, q) => { const y = drawnY(x, z), f = roads.layer.floor.at(x, z, q); return f < y ? f : y }
+  // (and under Borgå's lots and their ways in, lotsUnder: cityaprons.js)
+  const lotsUnder = createRoadFloor()
+  const floorY = (x, z, q) => Math.min(drawnY(x, z), roads.layer.floor.at(x, z, q), lotsUnder.at(x, z, q))
   const terrain = await run(terrainSteps(scene, { rect: S, tex: { image: cv, ...G }, yAt: floorY, low: curQuality === 'low', worker: chunkPool, stream, unseen: unseen.all }))
   groundLike(roads.layer.bank, terrain.texture, G)
   await rest()
@@ -520,6 +523,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const drawLots = shown => finish(drawLotsSteps(shown))
   function* drawLotsSteps(shown) {
     apronMesh = yield* drawApronsSteps(scene, aprons)
+    lotsUnder.set('lots', apronMesh.userData.floor)
     drives = {}
     for (const k of ['depot', 'krep']) { const g = yield* drawApronsSteps(scene, aprons, k); g.visible = shown.includes(k); drives[k] = g }
   }
@@ -537,8 +541,6 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   await rest()
   L.height = L.groundY = cityGround(L.height, N)
-  // (the ground already drawn, made again where the lots level it)
-  if (aprons) await run(terrain.refreshSteps([...aprons.list, ...aprons.yards].map(({ s }) => { const r = Math.hypot(s.w, s.d) / 2 + 22; return [s.x - r, s.z - r, s.x + r, s.z + r] })))
   // (the small roads, not drawn over the roads and roundabouts they run into)
   await rest()
   const laneBridges = createLaneBridges(lanes, { height: drawnY, fast: fastAt })
@@ -568,6 +570,8 @@ export async function createWorld(container, hooks, opts = {}) {
   if (CITY) cityScene(scene, L.height, lotY, L.roadD, N, L.laneD)
   // (Kullo åkeri's way in apart: shown once the depot is there)
   if (aprons) await run(drawLotsSteps([]))
+  // (the ground already drawn, made again where the lots level it)
+  if (aprons) await run(terrain.refreshSteps([...aprons.list, ...aprons.yards].map(({ s }) => { const r = Math.hypot(s.w, s.d) / 2 + 22; return [s.x - r, s.z - r, s.x + r, s.z + r] })))
   await rest()
   let kungsLot = null
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here

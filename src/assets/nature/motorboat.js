@@ -3,7 +3,7 @@
 // sails a few of them round the islands); its hull's lines are shaped with hull.js.
 import * as THREE from 'three/webgpu'
 import { clamp, lerp } from '../../world/geo.js'
-import { part, merge, box, cyl, ball, mesh } from '../../world/kit.js'
+import { part, merge, box, cyl, ball, instanced, mesh } from '../../world/kit.js'
 import { block, deck, rod, sheet, shell } from './hull.js'
 
 const NAVY = 0x204c76, WHITE = 0xfffcf2, CREAM = 0xf1ead9, GLASS = 0x48839c, SCREEN = 0x78b5c9, BLACK = 0x243341, BOTTOM = 0x25394a
@@ -127,3 +127,6 @@ export function motorboat() {
   parts.push(...outboard())
   return mesh(merge(parts))
 }
+
+// several of them lying still, as one instanced mesh: spots [{ x, y (the water's height), z, ry }]
+export const moored = spots => { const { geometry, material } = motorboat(); return instanced(geometry, material, spots) }

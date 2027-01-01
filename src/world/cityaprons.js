@@ -264,6 +264,13 @@ export function* drawApronsSteps(scene, plan, later = null) {
   g.add(mesh(merge([part(m, ASPHALT)]), top, { shadow: false }), mesh(merge(P)))
   if (loose.length) { const l = new THREE.BufferGeometry(); l.setAttribute('position', new THREE.Float32BufferAttribute(loose, 3)); l.computeVertexNormals(); g.add(mesh(merge([part(l, 0x9b968a)]), top, { shadow: false })) }
   g.add(mesh(merge(D), standardMat({ vertexColors: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -14, polygonOffsetUnits: -14 }), { shadow: false }))
+  // (what the ground is kept under, as under the roads (roadfloor.js): the ways in as drawn, and each lot's slab)
+  const slabs = []
+  for (const o of plan.list) if (o.base != null && !o.s.open && (o.s.later ?? null) === later) {
+    const [a, b, c, e] = [[-1, 0], [1, 0], [1, -1], [-1, -1]].map(([u, t]) => { const [x, z] = o.at(u * o.s.w / 2, t * o.s.d); return [x, o.top, z] })
+    slabs.push(...a, ...b, ...c, ...a, ...c, ...e)
+  }
+  g.userData.floor = [pos, loose, slabs].filter(l => l.length).map(pos => ({ pos, idx: null, e: null }))
   scene.add(g)
   return g
 }

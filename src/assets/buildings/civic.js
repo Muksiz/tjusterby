@@ -14,7 +14,10 @@ const chimney = ({ b }, x, y, z, h = 1.7, c = 0x8d4a3a) => { b(c, x, y, z, .7, h
 // (down: how much further than its floor's height y the ground lies under it, for more steps)
 const portal = ({ b, on, add }, x, y, at, { w = 1.5, h = 2.5, c = WOOD, steps = 3, down = 0 } = {}) => {
   on('f', WHITE, x, y, at, w + .5, h + .3, .12); for (const s of [-1, 1]) { on('f', c, x + s * w / 4, y, at, w / 2 - .04, h, .18); for (const k of [.3, 1.3]) on('f', 0x74503a, x + s * w / 4, y + k, at, w / 2 - .26, .8, .22); on('f', 0xd8b45a, x + s * .1, y + 1.1, at, .05, .2, .26) }
-  on('f', WHITE, x, y + h + .3, at, w + .9, .16, .4); for (let i = 0; i < steps; i++) b(0xa19d94, x, -.4, at + .3 + i * .3, w + .8 + i * .4, y + .4 - i * (y + .1) / steps, .5); for (let i = 0; i < down / .22; i++) b(0xa19d94, x, -.4 - down, at + .2 + (steps + i) * .22, w + .8 + (steps - 1) * .4, down + .3 - i * .22, .4); add(cyl(.12, .12, .3, 8), 0xf4e6b0, { x: x + w / 2 + .5, y: y + 1.9, z: at + .2 })
+  on('f', WHITE, x, y + h + .3, at, w + .9, .16, .4); if (!down) for (let i = 0; i < steps; i++) b(0xa19d94, x, -.4, at + .3 + i * .3, w + .8 + i * .4, y + .4 - i * (y + .1) / steps, .5);
+  // (a long flight: each step a block from the wall out, down into the ground)
+  else for (let n = Math.ceil((y + down) / .25), i = 0; i < n; i++) b(0xa19d94, x, -SK, at + (.45 + i * .2) / 2, w + 1.2, SK + y - .02 - i * .25, .45 + i * .2)
+  add(cyl(.12, .12, .3, 8), 0xf4e6b0, { x: x + w / 2 + .5, y: y + 1.9, z: at + .2 })
 }
 // quoins at the corners of a w × d house
 const quoins = ({ b }, w, d, y0, y1, color = WHITE) => { for (let y = y0, i = 0; y < y1 - .3; y += .5, i++) for (const s of [-1, 1]) for (const q of [-1, 1]) b(color, s * (w / 2 - (i % 2 ? .22 : .32)), y, q * (d / 2 - (i % 2 ? .32 : .22)), i % 2 ? .5 : .7, .42, i % 2 ? .7 : .5) }

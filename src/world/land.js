@@ -245,7 +245,7 @@ export function sitePads(natural, level = null) {
 // Biltema's car park in its own frame (sites.js biltema)
 export const BILTEMA_LOT = [-15, 18.2, -12, 20]
 // (road: how far out its drive runs, on to the road before its gate)
-export const SCHAKT_YARD = { slab: [-17, 29.5, -13, 22.5], home: [2, 6], gate: 2, road: 51, loader: [-3.5, 4], heap: [-10, 4.5], cross: 10.5, aisle: 14.5, bayX: 22.5, bays: 10, w: 3.3, z0: 19, dock: [[9.5, 14.5], 20] }
+export const SCHAKT_YARD = { slab: [-17, 29.5, -13, 22.5], home: [2, 6], gate: 2, road: 46, loader: [-3.5, 4], heap: [-10, 4.5], cross: 10.5, aisle: 14.5, bayX: 22.5, bays: 10, w: 3.3, z0: 19, dock: [[9.5, 14.5], 20] }
 // What stands in the yard: its heaps (a cone each: r round, h high; the loader's own at SCHAKT_YARD.heap; kross: the
 // crusher's, there once it is), the crusher's box [x0, x1, z0, z1], and the machines after the loader [x, z, the way it
 // faces, its pose (excavator.js excavatorStatic)]: the heaps inside the fence and clear of the crusher's box, and no
