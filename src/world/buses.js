@@ -12,7 +12,7 @@ import { finish } from './slices.js'
 
 // the E18's west end on the old board (towards Helsingfors)
 const e18W = () => E18[0][0] < E18.at(-1)[0] ? E18[0] : E18.at(-1)
-// The lines: Borgå's own (https://www.porvoo.fi, winter 2026-2027), with their numbers, each as far as the map goes. no: its
+// The lines: Borgå's own (https://www.porvoo.fi, winter 2026-2027; 848 is HSL's), with their numbers, each as far as the map goes. no: its
 // number, on the buses' displays; name: where it goes; at: where on the map it turns round, a point on a street from which the
 // streets lead on and back another way, or edge: near which end of a street at the map's edge it leaves (e18: on the motorway,
 // west); tjusterby: it stops in the bays there; calls: points beside which it stops in its lane, by the railway stations of Borgå
@@ -23,7 +23,7 @@ export const LINES = [
   { no: '1', name: 'Tolkis', at: [1329, 1022] },
   { no: '3', name: 'Kungsporten', at: [1314, 283], calls: [[1396, 153]] },
   { no: '16', name: 'Lappträsk', edge: [3182, 50], calls: [[2815, 42]] },
-  { no: '999', name: 'Dickursby', edge: [-227, 1577], e18: true },
+  { no: '848', name: 'Helsingfors', edge: [-227, 1577], e18: true },
   { no: 'S3', name: 'Tirmo', edge: [3182, 1492] },
   { no: '1E', name: 'Emsalö', edge: [1630, 2500] },
   { no: '18', name: 'Monby', edge: [1145, -227] },
