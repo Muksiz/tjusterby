@@ -13,6 +13,7 @@ import { yardTips } from './industry.js'
 import { GATE, BAYS, BAY_X, TERMINAL } from './refineryplan.js'
 import { hopPieces } from './motorway.js'
 import { planner, spurNear, shoreSpur, pointOn, nearJunction } from './ways.js'
+import { finish } from './slices.js'
 
 // Kullo åkeri's depot and Box Schakt's yard turned so their gates (each on its +z side) face the street nearest them,
 // as on the board, where a road runs past each gate. P: the planner (ways.js)
@@ -190,13 +191,16 @@ const ringFar = (roadD, x, z, R, gap = DIRT_GAP) => { for (let k = 0; k < 32; k+
 const discOpen = (ok, x, z, R) => ok(x, z) && [1 / 3, 2 / 3, 1].every(f => { for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; if (!ok(x + Math.cos(a) * R * f, z + Math.sin(a) * R * f)) return false } return true })
 // (the Borgå draft: no earth is tipped in town, nor on Borgbacken)
 const inTown = (x, z) => CITY === 'b' && (inPoly(x, z, OUTLINE) || inSouth(x, z))
-export function placeDirt(P, clear, rail = null, wet = null) {
+export function placeDirt(...of) { return finish(placeDirtSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* placeDirtSteps(P, clear, rail = null, wet = null) {
   const roadD = clear.roadD, railD = rail?.railD ?? (() => 99)
   // (the ground a patch may lie on: open, and off the railway's embankment)
   const ground = (x, z) => clear(x, z) && railD(x, z) > RAIL_CLEAR && !inTown(x, z)
   // (the patch drawn a little wobbly round its R: infra.js dirtWorks, up to 12 % out)
   const tipFar = roadD ? sp => ringFar(roadD, sp[1][0], sp[1][1], TIP_R * 1.12) && discOpen(ground, ...tipEnd(sp), TIP_R * 1.12) : null
   for (const [k, [, at, to, len]] of Object.entries(TIP_SPEC)) {
+    yield
     const o = { to: oldAt(...to), clear, room: TIP_R + 1 }
     const sp = (tipFar && spurClosest(P, TIP_AT[k] ?? oldAt(...at), NEAR, ...[len + 10, len + 14, len + 6].map(l => ({ ...o, len: l, ok: tipFar })))) ||
       spurAround(P, TIP_AT[k] ?? oldAt(...at), { to: oldAt(...to), len, clear })
@@ -218,6 +222,7 @@ export function placeDirt(P, clear, rail = null, wet = null) {
     const taken = () => [...Object.values(TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].map(t => t[1])
     const apart = (x, z) => clear(x, z) && taken().every(t => Math.hypot(t[0] - x, t[1] - z) > 40)
     for (const [k, at] of Object.entries(spec)) {
+      yield
       // (the layout as it is drawn: sites.js stopSite and index.js ask with the small roads too)
       const far = gap => sp => { const q = pitPatch(sp, clear.dirtD ?? roadD, wet ?? (() => false), T === GRAVEL_PITS); return ringFar(roadD, q.x, q.z, Math.max(q.R, T === GRAVEL_PITS ? DIRT_R.pit : DIRT_R.pile) * 1.12, gap) && discOpen(ground, q.x, q.z, q.R * 1.12) }
       // (near where it is wanted, with the gap or a smaller one, before going further afield as it did)
@@ -230,6 +235,7 @@ export function placeDirt(P, clear, rail = null, wet = null) {
     }
   }
   // (the ground a haul track crosses: open, and off the railway's embankment)
+  yield
   const track = clear.track ?? clear, open = (x, z) => track(x, z) && railD(x, z) > RAIL_CLEAR
   const RAIL = oldAt(282, 246)
   const site = { p_air1: [AIR.x, AIR.y], p_air2: [AIR.x, AIR.y], p_air3: [AIR.x, AIR.y + 63], p_air4: [AIR.x + 68, AIR.y + 60], p_kylning: DC_SPOTS[0].slice(0, 2), p_ostbanan: RAIL, p_station: RAIL, p_dubbel: RAIL }
@@ -247,6 +253,7 @@ export function placeDirt(P, clear, rail = null, wet = null) {
     }
   }
   // (the airport's stages share one track off the road: the plot itself is open, its houses gone)
+  yield
   const airOpen = (x, z) => rail?.onPlot?.(x, z) || open(x, z)
   const air = haulTrack(P, [AIR.x, AIR.y], airOpen)
   // (the cooling water's dig, bought once Googol's data centre stands: in front of the building, not under it)
@@ -408,7 +415,9 @@ export function junctionRoutes(L, kit, node, { reach = 60, P = planner(L.net.gra
 // L: the land (L.net.graph, L.height); kit: infra.js routeKit(L, out). Returns the routes world/vehicles.js reads
 // (infra.routes): lastbil and lastbilHem (a way out and home for each of the depot's bays), dumpers (a way to each tip),
 // yard, loadAt, dock, jobs, coffee, hax.
-export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
+export function fleetRoutes(...of) { return finish(fleetRoutesSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* fleetRoutesSteps(L, kit, P = planner(L.net.graph)) {
   const { route, track } = kit
   const { streets, plain, offRoad } = streetWays(L, kit, P)
   const routes = {}
@@ -459,6 +468,7 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     const exits = []
     const add = (e, label) => { if (e && !exits.some(x => d2(x.p, e.p) < EXIT_GAP)) exits.push({ ...e, label }) }
     for (const q of [...e18].sort((a, b) => b[0] - a[0])) {
+      yield
       // (out on the motorway itself where they can, else by the street that leaves the map nearest it)
       const onIt = streets(lotOut, q) && streets(q, lotIn), near = onIt ? { p: q, id: 'e18' } : [...ends].sort((a, b) => d2(a.p, q) - d2(b.p, q))[0]
       add(near, q[0] > BOARD.x1 * .5 ? 'Mot Kotka via E18' : 'Mot Borgå via E18')
@@ -466,7 +476,8 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     const depot = SITES.depot
     for (const e of [...ends].sort((a, b) => d2(a.p, depot) - d2(b.p, depot))) add(e, `Av kartan via ${e.id.replace(/\.\d+$/, '')}`)
     // (the ways out to each and back from it: the exits with none dropped)
-    const ways = exits.map(e => ({ ...e, out: streets(lotOut, e.p), inn: streets(e.p, lotIn) })).filter(e => e.out && e.inn)
+    const ways = []
+    for (const p of exits) { yield; const e = { ...p, out: streets(lotOut, p.p), inn: streets(p.p, lotIn) }; if (e.out && e.inn) ways.push(e) }
     const far = (bz, e) => Object.assign(route([fromBay(bz), ...offRoad(lotOut, e.out.from), ...e.out.pieces]), { edgeOut: true, dest: e.label })
     const farHem = (bz, e) => Object.assign(route([...e.inn.pieces, ...offRoad(e.inn.to, lotIn), toBay(bz)]), { edgeIn: true, dest: e.label })
     if (ways.length) {
@@ -486,7 +497,9 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
     // into its bay. The lot's ground is the levelled site's
     const zOut = GATE.z - GATE.lane, zIn = GATE.z + GATE.lane, gx = GATE.x - 1.5
     const siteLot = corners => ({ pts: corners.slice(1).flatMap((q, k) => track(corners[k], q).slice(k ? 1 : 0)).map(p => Object.assign(p, { y: L.height(p[0], p[1]) + .17 })) })
-    const gateWays = exits.map(e => ({ ...e, out: streets(GATE.end, e.p), inn: streets(e.p, GATE.end) })).filter(e => e.out && e.inn)
+    const gateWays = []
+    for (const p of exits) { yield; const e = { ...p, out: streets(GATE.end, p.p), inn: streets(p.p, GATE.end) }; if (e.out && e.inn) gateWays.push(e) }
+    yield
     if (gateWays.length) {
       const wayOf = i => gateWays[i % gateWays.length]
       routes.naste = BAYS.map((bz, i) => {
@@ -535,6 +548,7 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   const tipWay = k => ['field', TIPS[k][0], tipEnd(TIPS[k]), 0]
   routes.dumpers = {}
   for (const k of Object.keys(TIPS)) {
+    yield
     const Q = trip(TIPS[k][0], tipWay(k), ['field', tipEnd(TIPS[k]), TIPS[k][0], 0])
     if (Q) routes.dumpers[k] = Q
   }
@@ -542,6 +556,7 @@ export function fleetRoutes(L, kit, P = planner(L.net.graph)) {
   // there, and a loader fills the truck with gravel for the way home)
   routes.snowTips = {}
   for (const [k, sp] of Object.entries(SNOW_TIPS)) {
+    yield
     // (only ever driven home: the trucks come to it from a snow pile)
     const h = streets(sp[0], gateL), w = h?.e18 ? null : fromYard(sp[0])
     const Q = h?.e18 ? homeWay([['field', snowEnd(sp), sp[0], 0], ...h.pieces, ...gateTrack(h.to, gateL), yardIn]) : w && route([...w, ['field', sp[0], snowEnd(sp), 0]])

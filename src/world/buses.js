@@ -8,6 +8,7 @@ import { radiusAt, roundCorners } from './corners.js'
 import { ROADS, E18, KREPPELBY } from './data.js'
 import { pointOn } from './ways.js'
 import { streetWays } from './fleet.js'
+import { finish } from './slices.js'
 
 // the old board's edges (geo.js BOARD there), to tell which end of one of its roads leaves it
 const OLD_BOARD = { x0: -80, x1: 1120, z0: -80, z1: 880 }
@@ -66,7 +67,9 @@ export function placeStop(P, byId) {
 
 // The routes (infra.routes): buss and bussHem (a way out and home for each line), ville ({ out, back }) and cruise.
 // L: the land; kit: infra.js routeKit; P: the planner; stop: L.stops.busA
-export function busRoutes(L, kit, P, stop) {
+export function busRoutes(...of) { return finish(busRoutesSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* busRoutesSteps(L, kit, P, stop) {
   const { route, busWays, loopY } = kit
   const { streets } = streetWays(L, kit, P)
   const routes = {}
@@ -106,6 +109,7 @@ export function busRoutes(L, kit, P, stop) {
       for (let i = 0; i < Q.n; i++) if (Q.s[i] > end - (inn ? 40 : 10) && Q.s[i] < end + (inn ? 30 : 40)) r = Math.min(r, radiusAt(pts, i) - Math.abs(Q.lane[i]))
       return r
     }
+    yield
     const edges = pickEdges(edgeEnds(P), LINES.map(([, at]) => oldAt(...at())))
     // (the two that leave by the E18: on it, where they can get onto it)
     LINES.forEach(([, at], i) => {
@@ -114,9 +118,10 @@ export function busRoutes(L, kit, P, stop) {
     })
     const ringBlink = Q => Q.ids.forEach((id, i) => { if (id === 'ring' && Q.ids[i + 1] !== 'ring') Q.blink.push([Q.s[i] - 6, Q.s[i] + 2, 1]) })
     routes.buss = []; routes.bussHem = []
-    LINES.forEach(([name, , stops], i) => {
+    for (const [i, [name, , stops]] of LINES.entries()) {
+      yield
       const edge = edges[i]
-      if (!edge) return
+      if (!edge) continue
       // (out by whichever of the two ways out of the lot turns on to the street the way the line goes)
       const outBy = (start, from) => {
         const there = stops ? viaStop(from, edge) : null, out = there?.pieces ?? cat(streets(from, edge))
@@ -128,9 +133,10 @@ export function busRoutes(L, kit, P, stop) {
         return home && { Q: busWays(route([...home, lot(lps)]), back ? [back.at] : []), to }
       }
       const homes = [homeBy(inRoad, BUS_ST.inn), homeBy(inRoadE, BUS_ST.inE)].filter(Boolean)
+      yield
       const ways = [outBy(lot(BUS_ST.outt), outRoad), outBy(lotE, outRoadE)].filter(Boolean)
       // (right out of the ordinary way out, left out of the other)
-      if (!ways.length || !homes.length) return
+      if (!ways.length || !homes.length) continue
       const came = homes.reduce((a, b) => tightest(b.Q, true) > tightest(a.Q, true) + .5 ? b : a)
       const best = ways.reduce((a, b) => tightest(b.Q) > tightest(a.Q) + .5 ? b : a)
       const Q = Object.assign(best.Q, { edgeOut: true, line: name })
@@ -145,7 +151,7 @@ export function busRoutes(L, kit, P, stop) {
       Q.goal = `Linje ${name}, av kartan`; Q.goalBack = 'Borgå busstation'; Q.routeId = `BUS:${name}`
       B.goal = 'Borgå busstation'; B.routeId = `BUS:${name}:hem`
       routes.buss.push(Q); routes.bussHem.push(B)
-    })
+    }
   }
 
   // ----- Ville's taxi to Gupittaa -----
@@ -160,6 +166,7 @@ export function busRoutes(L, kit, P, stop) {
   // ----- Kreppelby's night cruise -----
   // a closed loop on the street past the towers, out on the right-hand lane, round a wide U-turn at each end and back on
   // the other; two laps one after the other (as on the board: vehicles.cruise)
+  yield
   routes.cruise = cruiseOn(L, P, KREPPELBY)
   return routes
 }

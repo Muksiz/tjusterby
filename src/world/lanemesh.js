@@ -10,6 +10,7 @@ import { asphaltMaps } from './roadmesh.js'
 import { asphaltTone, UV } from './roadsurface.js'
 import { createRoadFloor } from './roadfloor.js'
 import { cobbleNodes } from './cobblemat.js'
+import { finish } from './slices.js'
 
 // (drawn this share of the way to the camera: the same place on screen, but the ground, coarser far off, doesn't come
 // through it)
@@ -53,7 +54,9 @@ export function laneMaterial() {
 // a junction's asphalt is there as they are now (no lane drawn over it: it ends at the edge)
 // (on.paved(x, z): whether the road nearest there has asphalt; every one does where it says nothing)
 // drawn(lanes): the lanes as they are drawn (roadends.js drawnLanes); as they are, when not given
-export function buildLanes(scene, lanes, { height, asphalt, drawn = l => l }) {
+export function buildLanes(...of) { return finish(buildLanesSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* buildLanesSteps(scene, lanes, { height, asphalt, drawn = l => l }) {
   const isPaved = on => on.paved ?? (() => true)
   const group = new THREE.Group()
   group.name = 'lanes'
@@ -89,7 +92,7 @@ export function buildLanes(scene, lanes, { height, asphalt, drawn = l => l }) {
     squares.push({ key, m, g, made, idx, lift, under })
   }
   const at0 = asphalt()
-  for (const [key, list] of squaresOf(drawn(lanes))) make(key, list, at0)
+  for (const [key, list] of squaresOf(drawn(lanes))) { yield; make(key, list, at0) }
   scene.add(group)
   return {
     group,

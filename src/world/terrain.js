@@ -391,26 +391,29 @@ export function* terrainSteps(scene, { rect, tex, yAt, low = false, worker = nul
     },
     // the ground in (x0, z0)-(x1, z1) has changed (yAt gives other heights there: Hammars' flood, road tool): its
     // base chunks and super-chunks made again
-    refresh(x0, z0, x1, z1) {
+    refresh(...box) { finish(this.refreshSteps([box])) },
+    // (several such boxes [x0, z0, x1, z1] at once, each square made once however many lie in it, a piece at a time: slices.js)
+    * refreshSteps(boxes) {
       cancelInflight()
-      const old = []
-      const a0 = Math.max(ci0, Math.floor(x0 / CHUNK)), a1 = Math.min(ci1, Math.floor(x1 / CHUNK))
-      const b0 = Math.max(cj0, Math.floor(z0 / CHUNK)), b1 = Math.min(cj1, Math.floor(z1 / CHUNK))
-      const touched = new Set()
-      for (let cj = b0; cj <= b1; cj++) for (let ci = a0; ci <= a1; ci++) {
-        const k = ci + ',' + cj, prefix = k + ':'
-        for (const [gk, g] of geoms) if (gk.startsWith(prefix)) { old.push(g); geoms.delete(gk) }
-        const s = supers.get(Math.floor(ci / SUPER) + ',' + Math.floor(cj / SUPER))
-        if (s) touched.add(s)
-        const c = chunks.get(k)
-        if (c) {
-          if (s?.split) c.mesh.geometry = geometryOf(ci, cj, c.q)
-          else chunks.delete(k)
+      const old = [], touched = new Set()
+      for (const [x0, z0, x1, z1] of boxes) {
+        const a0 = Math.max(ci0, Math.floor(x0 / CHUNK)), a1 = Math.min(ci1, Math.floor(x1 / CHUNK))
+        const b0 = Math.max(cj0, Math.floor(z0 / CHUNK)), b1 = Math.min(cj1, Math.floor(z1 / CHUNK))
+        for (let cj = b0; cj <= b1; cj++) for (let ci = a0; ci <= a1; ci++) {
+          const k = ci + ',' + cj, prefix = k + ':'
+          for (const [gk, g] of geoms) if (gk.startsWith(prefix)) { old.push(g); geoms.delete(gk) }
+          const s = supers.get(Math.floor(ci / SUPER) + ',' + Math.floor(cj / SUPER))
+          if (s) touched.add(s)
+          const c = chunks.get(k)
+          if (c) {
+            if (s?.split) c.mesh.geometry = geometryOf(ci, cj, c.q)
+            else chunks.delete(k)
+          }
         }
       }
       for (const s of touched) {
         if (s.split) s.dirty = true
-        else rebuildSuper(s)
+        else { rebuildSuper(s); yield }
       }
       for (const g of old) g.dispose()
       if (queue.length || worker) last = null
