@@ -17,7 +17,7 @@ function printed(p, w, h, draw) {
   return sheet
 }
 
-function receipt(g, w, h) {
+export function receipt(g, w, h) {
   g.fillStyle = '#e5eed1'
   g.fillRect(0, 0, w, h)
   g.strokeStyle = '#28685f25'

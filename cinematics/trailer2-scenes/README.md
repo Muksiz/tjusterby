@@ -28,6 +28,15 @@ Drawn by the game's own renderer, in its own places (`guests` in `main.js`, `gue
 - `karnan` (7 s): GEM-1's board game: the throw, the walk, and the core under the tile.
 - `flykten` (7.5 s): out from Emsalö by boat at night, with the Family on the jetty.
 
+For the [extended Slam cut](../trailer2/README.md#slam-rough-cut), four beats per 1.5 seconds of source footage.
+The edit plays these moves at 174 bpm.
+
+- `sets/aker.js` has the tractors in formation (`skorden`), a pyramid of bales (`balar`), the cow (`kon`) and
+  the first train to Lovisa (`ostbanan`).
+- `sets/valet.js` has the multiplying donation (`sedlar`, using the intro's banknote), two button presses
+  (`valet`, cut in half for the two routes) and a half roll through the racks (`serverhallen`).
+- `sets/tunneln.js` has the traffic light (`signalen`), the M5 and Supra (`duellen`) and the speed display (`farten`).
+
 A new scene: a set in `sets/`, a row in `film.js` and an import in `main.js`, which explains what a set returns. What several
 scenes use is in `art.js`. Set a shot's last number in `film.js` above 1 for motion blur, where it moves fast.
 

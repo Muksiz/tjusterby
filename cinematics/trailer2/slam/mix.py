@@ -4,7 +4,7 @@ import subprocess as sp
 from pathlib import Path
 
 import numpy as np
-from cut import F, cuts, ff, frame, root, time
+from cut import F, cuts, ff, frame, root, time, timeline
 
 rate = 48000
 
@@ -23,9 +23,12 @@ def samples(t):
 song = next((Path.home() / "Music" / "Pendulum - Hold Your Colour").glob("* - Slam.flac"), None)
 if not song:
     raise SystemExit("Missing Slam.flac in ~/Music/Pendulum - Hold Your Colour/")
-total = frame(cuts[-1][0]) / F
+credits = [start for start, shot in timeline if shot.credit]
+music_end = next(start for start, shot in timeline if shot.film == "black")
+museum = next(start for start, shot in timeline if shot.film == "buggar")
+total = frame(cuts[-1].end) / F
 audio = np.zeros((samples(total), 2), dtype="f")
-track = read(song, 66.244 - time(128), time(256) + 0.56)
+track = read(song, 66.244 - time(128), time(music_end) + 0.56)
 
 
 def ramp(t, pairs):
@@ -44,9 +47,9 @@ audio[: len(t)] = (
             (time(66), 0.91),
             (time(113), 0.91),
             (time(125), 0.72),
-            (time(251), 0.72),
-            (time(256), 0.45),
-            (time(256) + 0.48, 0),
+            (time(music_end - 5), 0.72),
+            (time(music_end), 0.45),
+            (time(music_end) + 0.48, 0),
         ],
     )[:, None]
 )
@@ -71,9 +74,9 @@ def thump(t, amp):
     add(t, np.tile(y[:, None], (1, 2)), amp, 0.002)
 
 
-for b in (6, 14, 80, 104, 204, 244, 248):
+for b in (6, 14, *credits, music_end - 12, music_end - 8):
     thump(time(b), 0.26)
-for b in (80, 104, 204):
+for b in credits:
     q = np.linspace(-1, 1, samples(0.65))
     y = rng.normal(size=(len(q), 2))
     y = np.cumsum(y, axis=0)
@@ -85,13 +88,13 @@ thump(time(92) + 0.24, 0.23)
 
 
 # Accelerate using the actual engine loops, crossfading neighbours as RPM rises.
-def bike():
-    bank = json.loads((root / "src/audio/s1000rrbank.json").read_text())
-    sound = read(root / "public/audio/s1000rr-exterior.wav").mean(axis=1)
+def engine(name, start, curve, amp):
+    bank = json.loads((root / f"src/audio/{name}bank.json").read_text())
+    sound = read(root / f"public/audio/{name}-exterior.wav").mean(axis=1)
     offset = 0
     regions = [bank["idle"]] + bank["power"]
-    q = np.arange(samples(4.6)) / rate
-    rpm = ramp(q, [(0, 3800), (0.8, 8800), (1.6, 11900), (1.75, 9100), (3.8, 13000), (4.59, 8500)])
+    q = np.arange(samples(curve[-1][0])) / rate
+    rpm = ramp(q, curve)
     phase = np.cumsum(rpm)
     y = np.zeros_like(q)
     for j, (r, d) in enumerate(regions):
@@ -107,10 +110,29 @@ def bike():
         if g.any():
             y += sound[ix.astype(int)] * g
         offset += d
-    add(time(126) - 0.15, np.stack([y, y], axis=1), 0.29, 0.34, 0.8)
+    add(start, np.stack([y, y], axis=1), amp, 0.34, 0.8)
 
 
-bike()
+engine(
+    "s1000rr",
+    time(126) - 0.15,
+    [(0, 3800), (0.8, 8800), (1.6, 11900), (1.75, 9100), (3.8, 13000), (4.6, 8500)],
+    0.29,
+)
+for start, shot in timeline:
+    if shot.film == "balar":
+        for hit in range(1, 7):
+            thump(time(start + hit), 0.22 if hit == 6 else 0.13)
+    elif shot.film == "valet":
+        thump(time(start + 2), 0.18)
+    elif shot.film == "duellen":
+        engine(
+            "m5",
+            time(start - 1),
+            [(0, 3100), (time(4), 6600), (time(4.4), 4800), (time(8), 6700), (time(10), 3700)],
+            0.22,
+        )
+
 # The museum's loose wheels clatter, then a short mechanical impact on the cut to black.
 crash = read(root / "public/audio/crashes.wav")
 layout = json.loads((root / "src/audio/crashbank.json").read_text())
@@ -118,14 +140,14 @@ at = sum(layout["fatal"])
 for i, d in enumerate(layout["bump"]):
     y = crash[samples(at) : samples(at + d)]
     if i == 0:
-        add(time(258), y, 0.22, 0.004, 0.28)
+        add(time(museum), y, 0.22, 0.004, 0.28)
     if i == 1:
-        add(time(264) - 0.09, y, 0.17, 0.004, 0.25)
+        add(time(museum + 6) - 0.09, y, 0.17, 0.004, 0.25)
     if i == 2:
-        add(time(270) - 0.055, y[: samples(0.62)], 0.27, 0.004, 0.33)
+        add(time(museum + 12) - 0.055, y[: samples(0.62)], 0.27, 0.004, 0.33)
     at += d
 for s in [0.05, 0.4, 0.75, 1.1]:
-    thump(time(258) + s, 0.11)
+    thump(time(museum) + s, 0.11)
 print("peak", abs(audio).max())
 audio *= 0.93 / max(0.94, abs(audio).max())
 sp.run(

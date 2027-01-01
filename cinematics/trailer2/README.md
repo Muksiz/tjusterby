@@ -2,13 +2,20 @@
 
 ## Slam rough cut
 
-`sh cinematics/trailer2/slam/render.sh` writes `cinematics/trailer2/out/trailer2-slam.mp4` (93.8 seconds, 720p, 30 fps).
-The edit follows the village from the first map to the present, visits the refinery and takes off on the E18.
-The bug museum comes after the title. The four-place film below has its own edit.
+`sh cinematics/trailer2/slam/render.sh` writes `cinematics/trailer2/out/trailer2-slam.mp4` (2 min 18 s, 720p, 30 fps).
+The **Nya scener** subtitle track numbers the 21 additions to the first cut. The same numbers and start times
+are on `out/trailer2-slam.jpg`. Switch the subtitles off for the clean picture.
+
+The first new shot comes at 0:50, after the wheelie and the slide on snow. The harvest turns into stacks of
+103 € notes and a city. The same desk offers two futures, with the presses eight bars apart. Östbanan brings the
+train past the cow. Googol leads through the server hall to flooded Hammars. After the escape from Emsalö, the
+M5 catches the Supra in the tunnel and the speed display gives up. The golden bale turns up again in storage.
 
 `slam/cut.py` lists each shot's last beat (exclusive) and source interval in seconds. It draws the moving credits
-for Bensa, Familjen and Ville. `slam/mix.py` uses the same clock, lining up beat 128 with the drop at 66.244 seconds
-in the local recording. The input films contribute picture only.
+for Bensa, Familjen and Ville. A shot's `pick` caption puts it on the review sheet and subtitle track
+(`slam/picks.py`). `slam/mix.py` uses the same clock, lining up beat 128 with the drop at 66.244 seconds
+in the local recording. The song runs continuously to the break at beat 384. The bug museum plays over effects
+alone. The input films contribute picture only.
 
 Run from the repository root with dependencies installed, FFmpeg with libx264, Python 3, NumPy, Pillow with
 WOFF2 support and the local recording at `~/Music/Pendulum - Hold Your Colour/02. Pendulum - Slam.flac`.
@@ -18,8 +25,10 @@ Keep the recording and all renders out of Git. Make any missing inputs first.
 for film in game-intro nightfall bensas-day under-the-refinery; do
   bun run preview-film --film "$film" --out "public/films/$film.mp4"
 done
-for shot in vagen kartan borga pressen garaget wheelie avant parkour karnan flykten buggar; do
-  bun run preview-film "$shot" --film trailer2-scenes --out "cinematics/trailer2-scenes/out/$shot.mp4"
+for shot in vagen kartan borga pressen garaget wheelie avant parkour karnan flykten buggar staden forradet \
+  skorden balar sedlar valet kon ostbanan serverhallen signalen duellen farten; do
+  bun run preview-film "$shot" --film trailer2-scenes --width 1280 --fps 30 \
+    --out "cinematics/trailer2-scenes/out/$shot.mp4"
 done
 sh cinematics/trailer2/slam/render.sh
 ```

@@ -85,7 +85,8 @@ GLSL (`trailer2/art/skin.js`). Three sets seen through water are ray traced in o
 
 The [Slam rough cut](../../cinematics/trailer2/README.md#slam-rough-cut) in `cinematics/trailer2/slam/` is a separate
 offline edit. Its `cut.py` assembles previews from `trailer2-scenes/out/` and `public/films/` and draws the character
-credits. Its `mix.py` shares the edit clock. `render.sh` combines the two in `trailer2/out/`.
+credits. Its `mix.py` shares the edit clock. `picks.py` uses the marked shots to make the review sheet and Swedish
+subtitle track with matching numbers. `render.sh` assembles the review copy in `trailer2/out/`.
 
 `cinematics/in-this-town/` is a vertical short (9:16) meant for the start of trailer 2, filmed in its `sets/minnet.js`. The two share how
 a set lights itself and the dark in its corners (`lib/bounce.js`). Its sound is mixed by `mix.js` from recordings kept out of git.

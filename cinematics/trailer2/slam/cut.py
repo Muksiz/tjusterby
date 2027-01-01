@@ -2,6 +2,7 @@
 import math
 import subprocess as sp
 from pathlib import Path
+from typing import NamedTuple
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
@@ -26,47 +27,80 @@ def source(id):
     )
 
 
-# End beat, film, first and last source seconds, optional credit
+class Shot(NamedTuple):
+    end: int  # exclusive, in beats
+    film: str
+    first: float  # source seconds
+    last: float
+    pick: str = ""  # caption on the review sheet only
+    credit: str = ""
+
+
 cuts = [
-    (6, "vagen", 0, 2.2),
-    (14, "vagen", 2.2, 5.23),
-    (24, "vagen", 5.23, 12),
-    (40, "kartan", 0.2, 7.6),
-    (46, "borga", 2, 4.7),
-    (52, "pressen", 1.6, 5.1),
-    (56, "pressen", 5.1, 6),
-    (60, "u", 25.7, 27.7),
-    (64, "u", 28.55, 30.18),
-    (76, "n", 21.6, 26.5),
-    (80, "n", 54.9, 56.5),
-    (92, "b", 19.65, 23.39, "Bensa"),
-    (96, "b", 72.12, 74.68),
-    (104, "i", 66.63, 69.2),
-    (116, "i", 69.24, 72.7, "Familjen"),
-    (126, "garaget", 0.15, 7.48),
-    (128, "wheelie", 0.2, 0.9),
-    (138, "wheelie", 0.9, 4.95),
-    (146, "avant", 0.7, 4.95),
-    (150, "u", 32.65, 34.45),
-    (154, "u", 34.6, 36.16),
-    (166, "parkour", 0.85, 7.45),
-    (180, "karnan", 0.1, 6.93),
-    (184, "u", 72.75, 74.95),
-    (188, "i", 83.48, 85.6),
-    (200, "flykten", 0.2, 7.4),
-    (204, "i", 88.08, 89.86),
-    (216, "i", 89.92, 93.15, "Ville"),
-    (220, "i", 93.25, 94.98),
-    (224, "i", 74.57, 75.9),
-    (228, "i", 76, 77.76),
-    (236, "i", 77.83, 81),
-    (244, "i", 81.05, 83.37),
-    (256, "i", 100.17, 104.33),
-    (258, "black", 0, 0),
-    (270, "buggar", 0, 4.45),
-    (272, "black", 0, 0),
+    Shot(6, "vagen", 0, 2.2),
+    Shot(14, "vagen", 2.2, 5.23),
+    Shot(24, "vagen", 5.23, 12),
+    Shot(40, "kartan", 0.2, 7.6),
+    Shot(46, "borga", 2, 4.7),
+    Shot(52, "pressen", 1.6, 5.1),
+    Shot(56, "pressen", 5.1, 6),
+    Shot(60, "u", 25.7, 27.7),
+    Shot(64, "u", 28.55, 30.18),
+    Shot(76, "n", 21.6, 26.5),
+    Shot(80, "n", 54.9, 56.5),
+    Shot(92, "b", 19.65, 23.39, credit="Bensa"),
+    Shot(96, "b", 72.12, 74.68),
+    Shot(104, "i", 66.63, 69.2),
+    Shot(116, "i", 69.24, 72.7, credit="Familjen"),
+    Shot(126, "garaget", 0.15, 7.48),
+    Shot(128, "wheelie", 0.2, 0.9),
+    Shot(138, "wheelie", 0.9, 4.95),
+    Shot(146, "avant", 0.7, 4.95),
+    Shot(152, "i", 23.62, 26.2, "Snöplogen"),
+    Shot(156, "i", 35.5, 38.1, "Hax"),
+    Shot(160, "i", 38.25, 40.89, "Box Schakt"),
+    # A harvest becomes money, then a skyline.
+    Shot(168, "skorden", 0, 3, "Traktorerna"),
+    Shot(176, "balar", 0, 3, "Guldbalen"),
+    Shot(184, "sedlar", 0, 3, "En liten donation"),
+    Shot(192, "staden", 1.05, 6.18, "Staden växer"),
+    # Two presses on the same console, eight bars apart.
+    Shot(196, "valet", 0, 1.5, "Östbanan"),
+    Shot(200, "kon", 0, 1.5, "Kon"),
+    Shot(208, "ostbanan", 0, 3, "Mot Lovisa"),
+    Shot(212, "i", 26.27, 28.1, "Tjusterby C"),
+    Shot(218, "i", 30.46, 32.63, "Kolonnen"),
+    Shot(224, "i", 50.07, 52.73, "Eagle S"),
+    Shot(228, "valet", 1.5, 3, "Googol"),
+    Shot(232, "i", 16.4, 18.58, "Datacentret"),
+    Shot(244, "karnan", 0.1, 6.93),
+    Shot(252, "serverhallen", 0, 3, "Serverhallen"),
+    Shot(256, "u", 72.75, 74.95),
+    # Come up out of the water at Hammars and dive back in at the simhall.
+    Shot(266, "i", 40.95, 44.95, "Hammars och Radio Gupi"),
+    Shot(270, "u", 32.65, 34.45),
+    Shot(274, "u", 34.6, 36.16),
+    Shot(288, "parkour", 0.85, 7.45),
+    Shot(292, "i", 83.48, 85.6),
+    Shot(304, "flykten", 0.2, 7.4),
+    Shot(308, "signalen", 0, 1.5, "Grönt ljus"),
+    Shot(316, "duellen", 0, 3, "M5 mot Supra"),
+    Shot(320, "farten", 0, 1.5, "Din fart"),
+    Shot(324, "i", 88.08, 89.86),
+    Shot(336, "i", 89.92, 93.15, credit="Ville"),
+    Shot(340, "i", 93.25, 94.98),
+    Shot(348, "forradet", 1.1, 5.85, "Förrådet"),
+    Shot(352, "i", 74.57, 75.9),
+    Shot(356, "i", 76, 77.76),
+    Shot(364, "i", 77.83, 81),
+    Shot(372, "i", 81.05, 83.37),
+    Shot(384, "i", 100.17, 104.33),
+    Shot(386, "black", 0, 0),
+    Shot(398, "buggar", 0, 4.45),
+    Shot(400, "black", 0, 0),
 ]
 size = (1280, 720)
+timeline = list(zip([0] + [shot.end for shot in cuts[:-1]], cuts))
 
 
 def font(kind, s):
@@ -198,13 +232,11 @@ def render():
         ),
         stdin=sp.PIPE,
     )
-    start = 0
-    for end, id, a, b, *credit in cuts:
+    for start, (end, id, a, b, _, credit) in timeline:
         n = frame(end) - frame(start)
         print(start, id, n, flush=True)
         if id == "black":
             out.stdin.write((bytes([16]) * 921600 + bytes([128]) * 460800) * n)
-            start = end
             continue
         lo, hi = round(a * 30), round(b * 30)
         pix = "rgb24" if credit else "yuv420p"
@@ -229,7 +261,7 @@ def render():
             stdout=sp.PIPE,
         )
         if credit:
-            params = card(*credit)
+            params = card(credit)
             conv = sp.Popen(
                 ff(
                     "-f",
@@ -258,7 +290,7 @@ def render():
             if credit:
                 im = wipe(Image.frombytes("RGB", size, data), j, params)
                 if j in [16, 27, 63, 94]:
-                    im.resize((480, 270)).save(str(credit[0]) + str(j) + ".jpg", quality=93)
+                    im.resize((480, 270)).save(credit + str(j) + ".jpg", quality=93)
                 conv.stdin.write(im.tobytes())
             else:
                 out.stdin.write(data)
@@ -268,7 +300,6 @@ def render():
             conv.stdin.close()
             if conv.wait():
                 raise RuntimeError("FFmpeg failed during conv")
-        start = end
     out.stdin.close()
     if out.wait():
         raise RuntimeError("FFmpeg failed during out")

@@ -18,6 +18,17 @@ const list = [
   ['parkour', 7.5, 'A run through the simhall'],
   ['karnan', 7, 'GEM-1 finds its core'],
   ['flykten', 7.5, 'Out from Emsalö by night'],
+  // Four beats per 1.5 seconds before the Slam edit retimes the picture.
+  ['balar', 3, 'Six bales on the beat'],
+  ['skorden', 3, 'Five tractors in formation'],
+  ['kon', 1.5, 'The cow watches the express'],
+  ['ostbanan', 3, 'The first train to Lovisa', 2],
+  ['signalen', 1.5, 'Red to green'],
+  ['duellen', 3, 'The M5 catches the Supra', 3],
+  ['farten', 1.5, 'The speed display gives up'],
+  ['sedlar', 3, 'The Family money multiplies'],
+  ['valet', 3, 'Two decisions on the same desk'],
+  ['serverhallen', 3, 'The servers sound the alarm', 2],
 ]
 let at = 0
 export const cuts = list.map(([name, seconds, label, blur = 1]) => ({ name, label, blur, start: at, end: at += seconds }))
