@@ -55,7 +55,8 @@ the places together:
 ## How it is made
 
 - `film.js` has the cut, the cards and the flares. `main.js` renders: scene, ambient occlusion, depth of field, bloom, then the
-  first trailer's grade and letterbox (`../lib/picture.js`, `../intro/gfx/post.js`).
+  first trailer's grade and letterbox (`../lib/picture.js`, `../intro/gfx/post.js`). The occlusion is three.js's old `GTAOPass`, kept in `../lib/gtao/` since 0.188
+  removed it.
 - **Light.** Each set photographs itself from its middle and is lit by the result, two or three times over (`bounce`), so
   colour spills from walls and floor. Shadows are drawn once and kept: a set where things that throw shadows move is `live`,
   or says when to draw them again (`shadows(s)`).

@@ -114,7 +114,7 @@ function pendants(p) {
   const beam = new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
     vertexShader: 'varying vec3 n,v;varying float h;void main(){h=uv.y;vec4 e=modelViewMatrix*vec4(position,1.);v=normalize(-e.xyz);n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*e;}',
-    fragmentShader: 'varying vec3 n,v;varying float h;void main(){float a=pow(abs(dot(normalize(n),normalize(v))),1.7)*pow(h,2.2);gl_FragColor=vec4(vec3(1.,.87,.68)*a*.115,1.);}',
+    fragmentShader: 'varying vec3 n,v;varying float h;void main(){float a=pow(abs(dot(normalize(n),normalize(v))),1.7)*pow(max(h,0.),2.2);gl_FragColor=vec4(vec3(1.,.87,.68)*a*.115,1.);}',
   })
   for (let i = 0; i < 5; i++)
     for (let j = 0; j < 5; j++) {

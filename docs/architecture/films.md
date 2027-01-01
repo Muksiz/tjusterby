@@ -78,7 +78,8 @@ and ffmpeg. In the browser, `capture.js` loads only the selected scene, then str
 The standalone intro also has its own assets and arm diagnostics. It remains separate from the game.
 
 [Trailer 2](../../cinematics/trailer2/README.md) (being made) has fourteen new scenes from the first-person places. It uses the first
-trailer's `art/workshop.js` for its shapes and shares its grade, lettering and clean-up of sets in `lib/picture.js`. Each set
+trailer's `art/workshop.js` for its shapes and shares its grade, lettering and clean-up of sets in `lib/picture.js`. Its ambient
+occlusion is in `lib/gtao/`, three files kept from three.js 0.187 because 0.188 removed them. Each set
 returns `pose(cam, u, s)`, is lit by a picture of itself (`bounce` in `trailer2/main.js`) and has its surfaces worked out in
 GLSL (`trailer2/art/skin.js`). Three sets seen through water are ray traced in one shader each (`trailer2/art/rays.js`).
 

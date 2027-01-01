@@ -65,7 +65,9 @@ in [optimisations_tricks.md](optimisations_tricks.md).
 - **Signs and directions.** Write in the comment which way a normal, a side or a heading points, and test both sides. Traffic
   was once knocked towards the car that hit it.
 - **Division by zero.** A length, a speed or a sum of weights can be 0: guard it (`|| 1`). A `NaN` spreads to everything that
-  reads it. In a shader, `normalize` of a zero vector is the same fault.
+  reads it. In a shader, `normalize` of a zero vector is the same fault, and so is `pow` of a
+  negative number: an interpolated `uv` can land just below 0 at a triangle's edge, so write `pow(max(h, 0.), 2.2)`. Bloom spreads
+  one such pixel over the whole picture, which goes black. A software renderer may not show it: look on a real GPU.
 - **One too many or too few.** "Blink n times" and the last segment of a line (`k < n - 1`) deserve a test that counts.
 - **Texture array indices.** Round a layer ID after interpolation and before passing it to TSL's `.depth()`.
   Even with the same ID at every corner, a GPU can give the fragment 4.999999 for 5. The integer conversion
