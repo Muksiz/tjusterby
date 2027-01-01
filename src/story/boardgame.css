@@ -54,5 +54,7 @@
 .sheet .what{margin-top:10px;color:var(--soft);font-size:18px}
 .sheet p:last-child{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
 body:has(.sheet:not([hidden]),.memory:not([hidden])) .boardhud>:is(.aside,.acts,.marks,.shown){visibility:hidden}
-@media(max-width:800px){.boardhud{font-size:13.5px}.boardhud .players{left:8px;bottom:86px}.boardhud .acts{max-width:94vw;bottom:14px}.acts button{min-height:44px;padding:8px 14px;font-size:15px}.sheet>div{padding:22px}}
+@media(max-width:800px){.boardhud{font-size:13.5px}.boardhud .players{left:8px;bottom:132px}.boardhud .acts{max-width:94vw;bottom:14px}.acts button{min-height:44px;padding:8px 14px;font-size:15px}.sheet>div{padding:22px}}
+/* (a phone lying down: what one may do stands beside the board) */
+@media(max-height:520px){.boardhud{font-size:13px}.boardhud .players{left:8px;bottom:14px}.boardhud .acts{left:auto;right:12px;bottom:40px;translate:none;flex-direction:column;align-items:stretch;max-width:24vw}.acts button{min-height:40px;padding:6px 12px;font-size:14px}.sheet>div{padding:14px 22px}.sheet h2{font-size:22px}.sheet ul{margin-top:10px;gap:5px;font-size:14px}.sheet p:last-child{margin-top:12px}}
 @media(prefers-reduced-motion:reduce){.mark,.boardhud .memory{animation:none}}

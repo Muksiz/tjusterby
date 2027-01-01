@@ -14,7 +14,7 @@ const WORDS = { tom: 'Tomt', karna: 'Kärnan', kort: 'Passerkort', virus: 'Virus
 const RULES = [
   'Din kärna ligger under en av brickorna. Hitta den och bär den till en utgång. Göran och Anneli letar också.',
   'Slå tärningen och gå längs kablarna. Du får stanna i alla rum du passerar.',
-  `Vänd en bricka för ${TURN} ${BOLT}, eller vänta till nästa tur och försök slå ${LUCKY}–6.`,
+  `Vänd en bricka för ${TURN} ${BOLT}, eller vänta till nästa tur och försök slå ${LUCKY}\u2060–\u20606.`,
   `Rör kostar ${PIPE} ${BOLT} och hissar ${LIFT} ${BOLT}.`,
   'Minnen ger ström. Ett virus tar all ström du har.',
   'När kärnan är hittad vinner också den som tar ett passerkort till en utgång.',

@@ -2,7 +2,7 @@
 // (rules.js), the technicians (technician.js) and what the story keeps of it (src/story/boardrecord.js).
 import { describe, expect, test } from 'bun:test'
 import { BOARD, EXITS, LIFTS, NODES, PLACES, stepsTo } from '../src/world/boardgame/board.js'
-import { DEEP, LIFT, LUCKY, PIPE, START, TILES, TURN, WORTH, act, choices, current, newGame, reach, restoreGame } from '../src/world/boardgame/rules.js'
+import { DEEP, LIFT, LUCKY, PIPE, START, TILES, TURN, WORTH, act, choices, newGame, reach, restoreGame } from '../src/world/boardgame/rules.js'
 import { pick } from '../src/world/boardgame/technician.js'
 import { dieTurn } from '../src/world/boardgame/boardworld.js'
 import { MEMORIES, freshBoard, nextMemory, restoreBoard } from '../src/story/boardrecord.js'

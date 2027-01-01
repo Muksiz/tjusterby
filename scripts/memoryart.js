@@ -7,7 +7,7 @@ import { mkdirSync, rmSync, statSync } from 'fs'
 import { join } from 'path'
 
 const ROOT = join(import.meta.dir, '..'), OUT = join(ROOT, 'public/memories'), RAW = join(ROOT, 'shots/memories'), W = 960, H = 540
-// look: where look.js stands; before: run in the page first; gamma: over 1 lifts the dark; from, crop: out of a picture there is
+// look: where look.js stands; before, after: run in the page before it is taken, and once it is there; gamma: over 1 lifts the dark; from, crop: out of a picture there is
 const SHOTS = {
   hangmattan: { look: ['--in', 'home', '-2.7,4.6', '--up', '2.3', '--heading', '32', '--pitch', '-26', '--fov', '75'] },
   datorn: { look: ['--in', 'home', '1.2,-2.6', '--up', '2.3', '--heading', '300', '--pitch', '-32', '--fov', '75'] },
@@ -19,7 +19,7 @@ const SHOTS = {
   vagen: { from: 'public/entry/supra-e18.webp' },
   stugan: { look: ['--software', '--in', 'emsalo', '-6.5,4.5', '--up', '2.2', '--heading', '62', '--pitch', '-24', '--time', 'evening', '--fov', '75'] },
   // (the board lies on the table once its mail has been read, and the home built again)
-  soffbordet: { look: ['--in', 'home', '.85,4.3', '--up', '2.1', '--heading', '56', '--pitch', '-40', '--fov', '50'], home: true, before: `__story.S.mails.spel = { read: true }; await new Promise(r => setTimeout(r, 6000)); return 1`, then: `return (${someone})(W.debug.place().scene, THREE)` },
+  soffbordet: { look: ['--in', 'home', '.85,4.3', '--up', '2.1', '--heading', '56', '--pitch', '-40', '--fov', '50'], home: true, before: `__story.S.mails.spel = { read: true }; await new Promise(r => setTimeout(r, 6000)); return 1`, after: `return (${someone})(W.debug.place().scene, THREE)` },
 }
 
 // The player on the sofa, bent over the board: dark hair, a grey jumper, seen only from behind. The home's light is baked, so the
@@ -52,7 +52,7 @@ const ids = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SHOTS)
 mkdirSync(OUT, { recursive: true }); mkdirSync(RAW, { recursive: true })
 for (const id of ids) {
   const s = SHOTS[id], raw = s.from ? join(ROOT, s.from) : join(RAW, `${id}.png`), out = join(OUT, `${id}.webp`), take = () => run(...s.look, '--size', `${W}x${H}`, '--out', RAW, '--name', id)
-  if (s.look) { if (s.home) take(); if (s.before) run('eval', s.before); if (s.home) take(); if (s.then) { run('eval', s.then); take() } else if (!s.home) take() }
+  if (s.look) { if (s.home) take(); if (s.before) run('eval', s.before); if (s.home) take(); if (s.after) { run('eval', s.after); take() } else if (!s.home) take() }
   const p = Bun.spawnSync(['ffmpeg', '-v', 'error', '-y', '-i', raw, '-vf', `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},eq=gamma=${s.gamma ?? 1}`, '-c:v', 'libwebp', '-quality', '80', out], { stderr: 'pipe' })
   if (p.exitCode) throw new Error(`${id}: ${p.stderr}`)
   console.log(`public/memories/${id}.webp  ${Math.round(statSync(out).size / 1024)} kB`)

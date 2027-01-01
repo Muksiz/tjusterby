@@ -153,7 +153,7 @@ export async function buildBoardWorld({ renderer = null, quality = 'high', reduc
   }
   let seen = null
   function update(clock, dt, camera) {
-    for (const m of [...moves]) { m.t += dt; m.fn(m.secs ? Math.min(1, m.t / m.secs) : 1); stirred = 2; if (m.t >= m.secs) { moves.splice(moves.indexOf(m), 1); m.done() } }
+    for (let i = moves.length - 1; i >= 0; i--) { const m = moves[i]; m.t += dt; m.fn(m.secs ? Math.min(1, m.t / m.secs) : 1); stirred = 2; if (m.t >= m.secs) { moves.splice(i, 1); m.done() } }
     api.onFrame?.(dt)
     const e = reduce ? 1 : 1 - Math.exp(-dt * 3.2)
     for (const q in eye) eye[q] += (want[q] - eye[q]) * e
