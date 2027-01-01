@@ -13,7 +13,7 @@ import { homeEntryAt, playerHomeSolids } from '../src/world/playerhome.js'
 import { solidGrid } from '../src/world/walk.js'
 
 // what stands out on the map as the game begins: only the vehicle the player has chosen
-const OUT = { supra: HOME_SLOTS.supra }
+const OUT = { passat: HOME_SLOTS.passat }
 
 const W = 1200, H = 800
 
@@ -66,7 +66,7 @@ describe('out on the map (src/story/outside.js)', () => {
     globalThis.window = {}; globalThis.parent = { postMessage: m => said.push(m) }; globalThis.location = { origin: '' }
     const o = goOutside(world, new URLSearchParams({ at, tod: '.34', ...params })), done = () => { globalThis.parent = parentWas; globalThis.window = windowWas; globalThis.location = locationWas }
     // (first person, as firstperson.js tells of it)
-    const step = (mode, x = 0, z = 0) => world.guest.update(.25, { mode, carKind: 'supra', body: mode === 'walk' || mode === 'drive' || mode === 'crash' ? { x, y: 0, z, h: 1, driving: mode === 'drive' } : null, state: () => ({ mode, me: { x, z, yaw: 2 }, car: { h: 1 } }) })
+    const step = (mode, x = 0, z = 0) => world.guest.update(.25, { mode, carKind: 'passat', body: mode === 'walk' || mode === 'drive' || mode === 'crash' ? { x, y: 0, z, h: 1, driving: mode === 'drive' } : null, state: () => ({ mode, me: { x, z, yaw: 2 }, car: { h: 1 } }) })
     return { o, said, asked, step, done, world }
   }
   test('away from the cabin one comes out at the motor of its boat, and the page is told where it is left lying', async () => {
@@ -89,22 +89,22 @@ describe('out on the map (src/story/outside.js)', () => {
     } finally { t.done() }
     // (nothing asks to go in again at once, and the car is close by, in the view)
     expect(homeEntryAt(x, z).near).toBe(false); expect(solidGrid(playerHomeSolids()).hit(x, z, .5)).toBeFalsy()
-    const { supra } = t.world.stand, dx = supra.x - x, dz = supra.z - z, far = Math.hypot(dx, dz)
+    const { passat } = t.world.stand, dx = passat.x - x, dz = passat.z - z, far = Math.hypot(dx, dz)
     expect(far).toBeGreaterThan(3); expect(far).toBeLessThan(10); expect((-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / far).toBeGreaterThan(.9)
   })
   test('out by Lämna huset? one stands in the same spot at once, on foot, and the GPS leads nowhere', async () => {
     const t = await out('grind', { cars: JSON.stringify(OUT), done: '1' }), { x, z, yaw } = START.hem
     try { expect(t.asked).toEqual([['walk', x, z, yaw, true]]); t.world.keep = () => null; expect(t.o.keep().homeward).toBe(false) } finally { t.done() }
   })
-  const CARS = { drive: 'supra', cars: JSON.stringify(OUT) }
+  const CARS = { drive: 'passat', cars: JSON.stringify(OUT) }
   test('off by car, the marker is where the car stands, and pressed one sits in it again', async () => {
     const t = await out('hem', CARS)
     try {
-      expect(t.asked).toEqual([['car', 'supra', true]]); expect(t.world.stand).toEqual(OUT)
+      expect(t.asked).toEqual([['car', 'passat', true]]); expect(t.world.stand).toEqual(OUT)
       t.step('drive', 700, 900); t.step('leave'); t.step(null); t.asked.length = 0
-      t.world.stand = { supra: { x: 703, z: 900, h: 1, board: 'main' } }
+      t.world.stand = { passat: { x: 703, z: 900, h: 1, board: 'main' } }
       expect(t.o.you()).toEqual({ x: 703, z: 900, board: 'main' })
-      t.o.back(); expect(t.asked).toEqual([['car', 'supra']])
+      t.o.back(); expect(t.asked).toEqual([['car', 'passat']])
       t.step('walk', 710, 905); t.step(null); t.asked.length = 0
       t.o.back(); expect(t.asked).toEqual([['walk', 710, 905, 2]])
       expect(t.said.some(m => m.go)).toBe(false)
@@ -116,7 +116,7 @@ describe('out on the map (src/story/outside.js)', () => {
       t.step('drive', 700, 900); t.step('crash', 700, 900); t.step('drive', 705, 903)
       expect(t.said.some(m => m.go)).toBe(false)
       t.step('crash', 700, 900); t.step('leave'); t.asked.length = 0
-      t.o.back(); expect(t.asked).toEqual([['car', 'supra']])
+      t.o.back(); expect(t.asked).toEqual([['car', 'passat']])
     } finally { t.done() }
   })
   test('back down from the pause menu: first when the train is there, on the board the player is on, and never out of an ending', async () => {
@@ -155,7 +155,7 @@ describe('out on the map (src/story/outside.js)', () => {
     S.missions.naste.done = true; expect(levelsDone(S)).toEqual(['raffinaderi'])
     const params = { done: '1', levels: levelsDone(S).join(','), cars: JSON.stringify(OUT) }
     // (from home, off the wheel far away, and on foot from a car at the bottom of the sea)
-    for (const start of [() => {}, t => { t.step('drive', 700, 900); t.step(null) }, t => { t.step('walk', 300, 300); t.step(null); t.world.stand = { supra: { x: 1, z: 2, h: 0, board: 'main', sunk: true } } }]) {
+    for (const start of [() => {}, t => { t.step('drive', 700, 900); t.step(null) }, t => { t.step('walk', 300, 300); t.step(null); t.world.stand = { passat: { x: 1, z: 2, h: 0, board: 'main', sunk: true } } }]) {
       const t = await out('hem', params)
       try {
         start(t); const { guest } = t.world
@@ -164,7 +164,7 @@ describe('out on the map (src/story/outside.js)', () => {
         t.world.filming = false; expect(guest.travels('refinery')).toBe(true)
         // (pressed twice, one goes once)
         guest.travel('refinery'); guest.travel('refinery')
-        expect(t.said.filter(m => m.go)).toEqual([expect.objectContaining({ go: 'raffinaderi', by: 'port', cars: { supra: OIL_PARKED } })])
+        expect(t.said.filter(m => m.go)).toEqual([expect.objectContaining({ go: 'raffinaderi', by: 'port', cars: { passat: OIL_PARKED } })])
       } finally { t.done() }
     }
   })

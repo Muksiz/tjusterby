@@ -6,12 +6,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { contactShadows } from './finish.js'
 import { avantCar } from '../vehicles/avant.js'
+import { playerCar } from '../vehicles/m5.js'
+import { passatCar } from '../vehicles/passat.js'
 import { s1000rrBike } from '../vehicles/s1000rr.js'
 import { supraCar } from '../vehicles/supra.js'
 
 const RED = new THREE.Color(0x8a1018), CLEAR = new THREE.Color(0xd5dde4)
 
-const MODELS = { supra: supraCar, avant: avantCar, s1000rr: s1000rrBike }
+const MODELS = { passat: passatCar, m5: playerCar, supra: supraCar, avant: avantCar, s1000rr: s1000rrBike }
 
 // one of Näste's, in the home's light
 async function buildParkedRide(S, kind, hue) {

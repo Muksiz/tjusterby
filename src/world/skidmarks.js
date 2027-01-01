@@ -103,7 +103,7 @@ export function createSkidMarks(scene) {
     const maxA = snow ? .48 : loose ? .44 : wet ? .34 : .58
 
     const fx = Math.cos(car.h), fz = -Math.sin(car.h), rx = -fz, rz = fx
-    const width = { m5: .31, supra: .29, avant: .22, s1000rr: .2, van: .2 }[car.kind] ?? .3
+    const width = { m5: .31, supra: .29, avant: .22, passat: .23, s1000rr: .2, van: .2 }[car.kind] ?? .3
 
     let stamped = 0
     for (let i = 0; i < 4; i++) {

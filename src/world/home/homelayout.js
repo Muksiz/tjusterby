@@ -5,12 +5,13 @@
 // metres per map unit, as when walking and driving on the map
 export const HOME_SCALE = 1.35
 
-// The kinds of vehicle the player can have, each with its place in the layout. The first two (OWN) are there from the start, the others
-// are driven home from the refinery (story/cars.js); one at a time stands on the drive
-export const OWN = ['supra', 'avant', 's1000rr']
-export const CARS = [...OWN, 'van', 'bike', 'truck']
+// The kinds of vehicle the player can have, each with its place in the layout. The first (OWN) is there from the start, the next
+// (FOR_SALE) are bought for Tycoon's money (tycoon/extras.js), and the others are driven home from the refinery (story/cars.js); one at a
+// time stands on the drive
+export const OWN = ['passat'], FOR_SALE = ['avant', 's1000rr', 'supra', 'm5']
+export const CARS = [...OWN, ...FOR_SALE, 'van', 'bike', 'truck']
 // what each is called, as it stands in a sentence
-export const CAR_NAMES = { supra: 'Supran', avant: 'A4:an', s1000rr: 'S1000RR:en', van: 'skåpbilen', bike: 'cykeln', truck: 'lastbilen' }
+export const CAR_NAMES = { passat: 'Passaten', avant: 'A4:an', s1000rr: 'S1000RR:en', supra: 'Supran', m5: 'M5:an', van: 'skåpbilen', bike: 'cykeln', truck: 'lastbilen' }
 
 // House & yard metric layout (1 unit = 1 metre)
 // +Z faces front (Tjusterbyvägen), -Z faces fenced backyard, +X is right (separate open garage), -X is left (skylights)
@@ -88,7 +89,9 @@ export const HOME_LAYOUT = {
   bicycle: { x: 11.36, z: 3.4, d: 1.8 },
   // (the lawn mower along the garage's left wall, between the shelves and the opening)
   mower: { x: 7.02, z: 4.98, w: .62, d: 1.5 },
-  // (the Supra or the Avant on the gravel before the garage, its nose towards the road; w: across, d: along)
+  // (the player's own on the gravel before the garage, its nose towards the road; w: across, d: along)
+  passat: { x: 9.15, y: .02, z: 9.05, w: 1.86, d: 4.77 },
+  m5: { x: 9.15, y: .02, z: 9.22, w: 2.0, d: 5.1 },
   supra: { x: 9.15, y: .02, z: 8.95, w: 1.86, d: 4.36 },
   avant: { x: 9.15, y: .02, z: 8.9, w: 1.74, d: 4.48 },
   s1000rr: { x: 9.15, y: .02, z: 8.1, w: .85, d: 2.08 },

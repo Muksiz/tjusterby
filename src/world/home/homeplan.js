@@ -144,7 +144,9 @@ export function homeLintelAt(x, z, feet = 0) {
 export const BARREL = { x: -5.355, z: -6.76, r: .4, top: .52 }
 
 // The outlines from the side: how far behind the nose, and how high the sheet metal is there (the bicycle has none: it is only in the way)
-const SIDES = { supra: [[0, .62], [.3, .7], [.55, .8], [.8, .85], [1.55, .86], [1.85, 1.02], [2.1, 1.16], [2.35, 1.23], [2.85, 1.29], [3.3, 1.25], [3.8, 1.13], [4.1, 1.02], [4.4, .99]],
+const SIDES = { passat: [[0, .68], [.22, .8], [.5, .86], [1.22, .95], [1.5, 1.1], [2.06, 1.42], [2.4, 1.46], [4.28, 1.41], [4.4, 1.3], [4.64, .99], [4.77, .95]],
+  m5: [[0, .8], [.45, .94], [1.45, .99], [1.9, 1.19], [2.35, 1.43], [3, 1.47], [3.58, 1.43], [4.48, 1.1], [4.8, 1.11], [5.1, 1.05]],
+  supra: [[0, .62], [.3, .7], [.55, .8], [.8, .85], [1.55, .86], [1.85, 1.02], [2.1, 1.16], [2.35, 1.23], [2.85, 1.29], [3.3, 1.25], [3.8, 1.13], [4.1, 1.02], [4.4, .99]],
   avant: [[0, .6], [.24, .76], [.56, .85], [1.16, .93], [1.34, 1.05], [1.88, 1.4], [2.3, 1.43], [3.95, 1.42], [4.05, 1.36], [4.37, .97], [4.48, .94]],
   van: [[0, .9], [.1, 1.02], [.68, 1.24], [1.5, 2.13], [2.16, 2.31], [5.2, 2.28], [5.32, 1.7]],
   truck: [[0, 2.9], [2, 2.9], [2.1, 2.66], [10.8, 2.66]] }
@@ -298,7 +300,7 @@ function buildLoftSolids() {
 // cars: which of them stand at home; one that is away is not in the way. floorAt(x, z, feet): what one stands on there, the
 // floor or the highest top within reach of the feet. land(x, z), wet(x, z): outside the fence, how high the ground lies and
 // whether there is water, which one doesn't walk out into
-export function createHomeEnv({ cars = { supra: true }, land = null, wet = null } = {}) {
+export function createHomeEnv({ cars = { [CARS[0]]: true }, land = null, wet = null } = {}) {
   const { doors } = HOME_LAYOUT
   const one = (x0, x1, z0, z1) => solidGrid([{ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, a: 0 }], 6)
   const env = {

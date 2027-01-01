@@ -34,7 +34,9 @@ import {
 } from './game.js'
 import { freightShown } from './caps.js'
 import { speedo } from './speedo.js'
+import { createExtras } from './extraspanel.js'
 import { drivetrain } from '../world/m5drive.js'
+import { OWN } from '../world/home/homelayout.js'
 import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish } from './paper.js'
@@ -367,8 +369,19 @@ function structure() {
 function text(el, value) { if (el.textContent !== value) el.textContent = value }
 function disabled(el, value) { if (el.disabled !== value) el.disabled = value }
 function hidden(el, value) { if (el.hidden !== value) el.hidden = value }
+// the cars the player has, as the story tells as they come out (have: outing.js); by itself the map has only the first
+const have = new Set(OWN)
+const mine = createExtras($('#panel'), {
+  game: () => S, have,
+  changed(what, id) {
+    if (what !== 'wear') sfx('buy')
+    afterChange()
+    if (what === 'car') outside?.tellParent({ bought: id })
+  },
+})
 function update() {
   structure()
+  mine.update()
   if (S.contract && $('#gtext')) {
     text($('#gtext'), `Tågen bär inga passagerare nu. Leverans om ${Math.ceil(S.contract.left)} s: +${eur(S.contract.pay)}`)
     $('#gbar').style.width = `${(1 - S.contract.left / S.contract.dur) * 100}%`
@@ -1074,6 +1087,7 @@ function restart() {
 // a game begins with the cult's donation (a kept one from before there was any gets it too)
 // (params: what the story's page says as the player comes out, outing.js)
 function start(params = new URLSearchParams(location.search)) {
+  for (const kind of params.get('have')?.split(',') ?? []) have.add(kind)
   if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik.`); save() }
   // (and what has been won in the story's levels since last time: story/state.js payRun)
   const won = collect(S, +params.get('prizes'))

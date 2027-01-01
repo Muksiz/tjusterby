@@ -21,7 +21,7 @@ import { UP, topAt, glideStep } from './carride.js'
 import { rock } from './rocking.js'
 import { angleOf, behind, follow, seat, straight, wrap } from './oil/oilhaul.js'
 import { freshWheelie } from './oil/oilwheelie.js'
-import { AVANT, BIKE, M5, S1000RR, SUPRA, TRUCK, VAN, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
+import { AVANT, BIKE, M5, PASSAT, S1000RR, SUPRA, TRUCK, VAN, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
 import { castor, tyreStep } from './tyres.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
@@ -59,6 +59,13 @@ export const AVANT_CAR = {
   coast: 1.1, drag: .0025, steer: .65, steerV: 10.3, grip: 15.2, steerQuick: 1.2, rideScale: 1.02, squatScale: .92, rollScale: .95,
   grade: .75, step: .4, drop: 1.6, bounce: .2, side: .72, wheels: [1.161, -1.188, .67], belly: .15,
 }
+// The Passat (B8 Variant 4Motion): a family car, comfortable, heavier on its feet than the others and safe in a bend
+export const PASSAT_CAR = {
+  id: 'passat', awd: true,
+  r: .9, axle: 1.26, wheelbase: 2.511, top: PASSAT.top / KMH, back: 7, rev: 4, brake: 13.6 * 3.6 / KMH, brakeFade: .00012,
+  coast: 1.1, drag: .0025, steer: .64, steerV: 9.4, grip: 14.6, steerQuick: 1.05, rideScale: .96, squatScale: 1, rollScale: 1.05,
+  grade: .75, step: .4, drop: 1.6, bounce: .2, side: .78, wheels: [1.341, -1.17, .71], belly: .15,
+}
 // Näste's van: tall, soft and slow to turn (rocks: its body on the springs of rocking.js)
 export const VAN_CAR = {
   id: 'van', awd: false, rocks: true,
@@ -93,8 +100,8 @@ export const TRUCK_CAR = {
   H: { pin: -1.73 * SIZE, axle: 10.97 * SIZE, nose: 1.2 * SIZE, tail: 13.1 * SIZE, most: 1.35, track: 1.42 * SIZE, r: 1.6 * SIZE, body: [1.4, 3.7, 6, 8.3, 10.4, 11.5].map(d => d * SIZE) },
 }
 // how big each is round its middle, for what meets it (trailer: what the truck pulls)
-export const SIZES = { m5: { half: 2.3, hw: .95, mass: 1.5 }, supra: { half: 2.3, hw: .95, mass: 1.5 }, avant: { half: 2.15, hw: .88, mass: 1.5 }, s1000rr: { half: .98, hw: .36, mass: .28 }, van: { half: 2.4, hw: .92, mass: 2.3 }, bike: { half: .82, hw: .25, mass: .1 }, truck: { half: 3.8 * SIZE, hw: 1.7 * SIZE, mass: 7 }, trailer: { half: 7.15 * SIZE, hw: 1.7 * SIZE, mass: 7 } }
-export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR, avant: AVANT_CAR, s1000rr: S1000RR_CAR, van: VAN_CAR, bike: BIKE_CAR, truck: TRUCK_CAR }
+export const SIZES = { m5: { half: 2.3, hw: .95, mass: 1.5 }, supra: { half: 2.3, hw: .95, mass: 1.5 }, avant: { half: 2.15, hw: .88, mass: 1.5 }, passat: { half: 2.2, hw: .9, mass: 1.5 }, s1000rr: { half: .98, hw: .36, mass: .28 }, van: { half: 2.4, hw: .92, mass: 2.3 }, bike: { half: .82, hw: .25, mass: .1 }, truck: { half: 3.8 * SIZE, hw: 1.7 * SIZE, mass: 7 }, trailer: { half: 7.15 * SIZE, hw: 1.7 * SIZE, mass: 7 } }
+export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR, avant: AVANT_CAR, passat: PASSAT_CAR, s1000rr: S1000RR_CAR, van: VAN_CAR, bike: BIKE_CAR, truck: TRUCK_CAR }
 export const carSpec = car => CAR_SPECS[typeof car === 'string' ? car : car?.kind] ?? CAR
 // The follow camera: how far behind and above the car (back a little further at speed: far), the point it looks
 // at (up from the car's middle and ahead of it), how fast it swings round behind the car as it turns (1/s), how fast
