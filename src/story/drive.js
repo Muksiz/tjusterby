@@ -9,6 +9,13 @@ import { bathDoor, bathEntryAt, bathExitPose } from '../world/bathentry.js'
 import { HOLE_ON_MAP as HOLE } from '../world/oil/oilstory.js'
 import { PLAYER_HOME, homeEntryAt, homeLocalToWorld, playerHomeFront } from '../world/playerhome.js'
 
+// the cabin's gate on Emsalö, by the end of Norrviksvägen, and where the boat from its jetty comes out onto the sea (h: as a
+// car's, walk.js): what one goes in by and comes out with in the third level
+export const CABIN_GATE = { x: 1160.7, z: 1719 }
+export const BOAT_OUT = { x: 1131, z: 1723, h: Math.PI }
+// where it lies, by the shore there, if it was left where nobody gets to it from land
+export const BOAT_MOORED = { x: 1138.5, z: 1723.5, h: 2.2 }
+
 export { HOLE, OIL_PARKED, oilParked }
 const { hypot, PI } = Math
 
@@ -20,6 +27,8 @@ export const START = {
   grind: playerHomeFront(),
   hal: { x: HOLE.x, z: HOLE.z + 4.5, yaw: PI },
   port: oilExitPose(),
+  // (at the motor of the boat: outside.js)
+  bat: { ...BOAT_OUT, yaw: PI / 2 },
   // (the hall's place is known once the map is loaded)
   get simhall() { return bathExitPose() },
 }
@@ -61,8 +70,8 @@ export const FADE = .5
 // no film plays and the clock stands still, but the hole and the main gate are open at any hour and the men stand aside (cars:
 // those left out there); nightfall: whether night has fallen in the film. That happens once in a
 // game, and from then on the men are gone whatever the hour; swim: on the way to the parkour run
-// instead, so its doors are open; swum: come out from it again, so nothing leads there any more
-export function createOuting({ tod = START_T, seen = false, job = true, done = false, nightfall = false, swim = false, swum = false, cars = [] } = {}) {
+// instead, so its doors are open; cabin: 'hit' once it has been lent and is to be gone to, 'oppen' after that, '' before; swum: come out from it again, so nothing leads there any more
+export function createOuting({ tod = START_T, seen = false, job = true, done = false, nightfall = false, swim = false, swum = false, cabin = '', cars = [] } = {}) {
   // (open: there is nobody in the hole)
   const open = done || nightfall, aside = done ? standAside(cars) : []
   let fading = 0
@@ -89,13 +98,14 @@ export function createOuting({ tod = START_T, seen = false, job = true, done = f
       if (hypot(x - homeAt[0][0], z - homeAt[0][1]) < homeAt[1]) { const e = homeEntryAt(x, z); return e.near || e.enter ? { id: 'home', near: e.near, enter: e.enter } : null }
       const b = swim ? bathEntryAt(x, z) : null
       if (b && (b.near || b.enter)) return { id: 'simmaren', ...b }
+      if (cabin) { const d = hypot(x - CABIN_GATE.x, z - CABIN_GATE.z); if (d < 6) return { id: 'emsalo', near: true, enter: d < 1.2 } }
       if (done && oilEntryAt(x, z).enter) return { id: 'raffinaderi', by: 'port', near: false, enter: true }
       return open && job && inHole(x, z) ? { id: 'raffinaderi', by: 'hal', near: false, enter: true } : null
     },
     // the one a car goes in by (h: its heading), likewise
-    driveAt: (x, z, h) => done && oilDriveIn(x, z, h) ? { id: 'raffinaderi', by: 'port', near: false, enter: true } : null,
+    driveAt: (x, z, h) => done && oilDriveIn(x, z, h) ? { id: 'raffinaderi', by: 'port', near: false, enter: true } : cabin && hypot(x - CABIN_GATE.x, z - CABIN_GATE.z) < 3.6 ? { id: 'emsalo', near: false, enter: true } : null,
     // where the player is to go now, or null
-    get target() { return swim && !swum ? poolDoor() : job && !done ? HOLE : null },
+    get target() { return swim && !swum ? poolDoor() : job && !done ? HOLE : cabin === 'hit' ? CABIN_GATE : null },
   }
   return o
 }

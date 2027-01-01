@@ -2,12 +2,13 @@
 // Tjusterbyvägen, right onto Storkärrsvägen and into the farm's drive, its speeds, gears and shots.
 import '../scripts/lib/canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
-import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, wheelTracks, halfBumps, slipAt, slideAt, limiterAt, introShots, BLACK, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD, MAX_STEER } from '../cinematics/game-intro/film/route.js'
+import { TJ_SIGN, streetPath, filmRoute, drive, gearbox, filmShots, routeAt, sNear, timeAt, wheelTracks, halfBumps, slipAt, slideAt, limiterAt, introShots, LEGS, SPEED, GEARS, RPM, BREAK_SHORT, HOLD, MAX_STEER } from '../cinematics/game-intro/film/route.js'
 import { HOMESTEAD } from '../src/world/homestead.js'
 import { limiterWaves } from '../cinematics/game-intro/film/diesel.js'
 import { scrapeSamples } from '../cinematics/game-intro/film/scrape.js'
 import { rng } from '../src/world/geo.js'
-import video, { DRIVE } from '../cinematics/game-intro/film.js'
+import video from '../cinematics/game-intro/film.js'
+import { DRIVE_IN, MUSIC } from '../cinematics/game-intro/film/edit.js'
 import { TITLE_CARDS, TITLE_ENDS, TITLE_TOTAL, titleFrame } from '../cinematics/game-intro/film/titles.js'
 import { CURTAINS, LENGTH, POINTS, foldedLine } from '../cinematics/game-intro/film/aurora.js'
 import { readFileSync } from 'node:fs'
@@ -160,12 +161,17 @@ describe('the film', () => {
     expect(mid).toBeGreaterThan(.05)
     expect(tail).toBeLessThan(mid / 2)
   })
-  test("the opening turn and its sound tail still match the map before the extended titles", () => {
+  test("the opening is cut from the turn on the map: in before the slide, out on the sign alone, then the reel without gaps", () => {
     const I = introShots(R, D), len = I[0].time[1] - I[0].time[0]
     expect(I.map(s => s.name)).toEqual(['turn1'])
-    expect(Math.abs(video.shots.turn1[1] - len)).toBeLessThan(.02)
-    expect(Math.abs(DRIVE - len - BLACK)).toBeLessThan(.02)
-    // The title starts on black. The receding engine continues underneath.
+    // (DRIVE_IN is trimmed off its start, the music ends it: what is left lies within the shot)
+    expect(video.shots.turn1).toEqual([0, MUSIC])
+    expect(DRIVE_IN + MUSIC).toBeLessThanOrEqual(len)
+    expect(timeAt(D, slideAt(R)) - I[0].time[0]).toBeGreaterThan(DRIVE_IN + .5)
+    // (the car is gone when the sign is said to be alone, and a while before the cut)
+    const gone = I[0].sign.gone - DRIVE_IN
+    expect(video.beats.find(b => b[1] === 'The sign alone')[0]).toBeGreaterThan(gone)
+    expect(MUSIC - gone).toBeGreaterThan(1)
     const { turn1, ...reel } = video.shots
     let end = turn1[1]
     for (const [start, stop] of Object.values(reel)) {

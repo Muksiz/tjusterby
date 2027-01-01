@@ -11,6 +11,7 @@ import { SITES, SNIGEL_TANK, snigelAt, ROAD_UP, DEPOT_LOT, depotAt, KREP, krepAt
 import { KREPPELBY } from './data.js'
 import { gateLots, yardGround, onYard, yardAt, yardBox, YARDS } from './industry.js'
 import { CITY, ASSA, KGUPI, lotXZ, STATION, OUTLINE, inPoly, inSouth } from './citydraft.js'
+import { finish } from './slices.js'
 
 const IN = .8, TOP = .2, KERB = 0xb9b6ad, ASPHALT = 0x6d6e70
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t) }
@@ -209,12 +210,15 @@ export function planAprons(L, N, lotY, places, lanes = []) {
 }
 
 // (later: only those that come with that place of the game's own ('depot', 'krep'), kept out else: index.js shows them with it)
-export function drawAprons(scene, plan, later = null) {
+export function drawAprons(...of) { return finish(drawApronsSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* drawApronsSteps(scene, plan, later = null) {
   const pos = [], loose = [], P = [], D = []
   // (deep: a way in's own reaches down into the ground, its skirt)
   const kerb = (a, b, w = .22, deep = .5, color = KERB) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]); if (l > .02) P.push(part(box(l + .05, deep, w), color, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 + .11 - deep, z: (a[2] + b[2]) / 2, ry: -Math.atan2(b[2] - a[2], b[0] - a[0]) })) }
   for (const o of plan.list) {
     if ((o.s.later ?? null) !== later) continue
+    yield
     const topAt = o.topAt ?? (() => o.top)
     for (const g of o.gates) {
       if (g.bend) {

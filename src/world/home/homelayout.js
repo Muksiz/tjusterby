@@ -79,6 +79,8 @@ export const HOME_LAYOUT = {
   book: { x: -.9, z: -4.83, w: .19, l: .265, turn: -.12 },
   // (the swimming bag by the front door, once the story has put it there)
   bag: { x: .6, z: 5.1 },
+  // (GEM-1's board game on the coffee table, between the books and the bowl: its middle, y over the floor, its long side; the story puts it there too)
+  board: { x: 2.7, y: .43, z: 3.268, w: .42, turn: -.03 },
   // (the wardrobe in the garage, against its right wall between the workbench and the winter tyres, its doors towards
   // the car's place; y: the slab it stands on)
   wardrobe: { x: 11.44, z: .84, w: 1.12, d: .56, h: 1.9, y: .07 },

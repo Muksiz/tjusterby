@@ -24,7 +24,7 @@ function hall(p) {
   const beam = new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
     vertexShader: 'varying vec3 n,v;varying float h;void main(){h=uv.y;vec4 e=modelViewMatrix*vec4(position,1.);v=normalize(-e.xyz);n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*e;}',
-    fragmentShader: 'varying vec3 n,v;varying float h;void main(){gl_FragColor=vec4(vec3(1.,.87,.68)*pow(abs(dot(normalize(n),normalize(v))),1.7)*pow(h,2.2)*.08,1.);}',
+    fragmentShader: 'varying vec3 n,v;varying float h;void main(){gl_FragColor=vec4(vec3(1.,.87,.68)*pow(abs(dot(normalize(n),normalize(v))),1.7)*pow(max(h,0.),2.2)*.08,1.);}',
   })
   for (const x of [-21, -3, 14]) for (let z = 4; z > z0; z -= 13) {
     lathe(p, iron, x, TOP - 3, z, [[0.8, 0], [0.7, 0.2], [0.3, 0.5], [0.1, 0.8], [0, 0.82]], 32).material.side = T.DoubleSide

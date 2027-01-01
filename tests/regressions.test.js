@@ -19,8 +19,8 @@ test('funds alone cannot bypass project prerequisites or change an existing rout
 
 test('the first flight releases outstanding jobs and precludes a prison ending', () => {
   const s = fresh()
-  Object.assign(s, { route: 'ostbanan', money: 4e7, infl: 100, exposed: 1, susp: 100 })
-  s.done.p_air4 = true
+  Object.assign(s, { route: 'ostbanan', money: 1e8, infl: 100, exposed: 1, susp: 100 })
+  for (const id of ['p_station', 'p_godstag', 'p_dubbel', 'p_snabb', 'p_air0', 'p_air1', 'p_air2', 'p_air3', 'p_air4']) s.done[id] = true
   s.contract = { left: 70, n: 5 }
   s.gravel.job = { left: 4 }
   s.sop.job = { left: 5, n: 2 }

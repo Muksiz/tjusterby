@@ -3,6 +3,7 @@
 // The list of those is activities.js's, which the level's map shows too, with the odd thing more; pause.js draws it. No DOM, no three.js (tests/journal.test.js).
 import { KINDS, activitiesOf } from './activities.js'
 import { isHome } from './bensa.js'
+import { emsaloDone } from './emsalo.js'
 import { hasKeys, isOpen } from './keys.js'
 import { INSIDE, metThem } from './naste.js'
 import { MISSIONS } from './state.js'
@@ -24,6 +25,11 @@ function wayToNaste(S) {
 // and the second, which is told of only once the bag by the door has been taken (state.js MISSIONS; it is what opens the hall:
 // drive.js). No word of the drive there either
 const wayToHall = ({ missions: { simmaren: M } }) => [{ text: 'Ta badväskan vid dörren', done: true }, { text: 'Gå in i Borgå simhall', done: M.begun }, ...(M.begun ? [{ text: 'Klara parkourbanan', done: M.done }] : [])]
+// the data center's, a board game at home (boardgame.js): told of once the player has sat down to it
+const wayToCore = S => [{ text: 'Läs e-posten', done: !!S.mails.spel?.read }, { text: 'Hitta kärnan i brädspelet', done: S.missions.datacenter.done }].slice(S.mails.spel ? 0 : 1)
+
+// and the third, which Familjen's mail gives
+const wayToCabin = S => { const M = S.missions.emsalo; return [{ text: 'Läs e-posten', done: S.mails.stugan.read || M.begun }, ...(S.mails.stugan.read || M.begun ? [{ text: 'Gå in till stugan på Emsalö', done: M.begun }] : []), ...(M.begun ? [{ text: 'Ta dig ut från stugan', done: M.done }] : [])] }
 
 // what has been done of a level's mission, in order. What to do now is the list's own (kind 'main')
 const DONE = {
@@ -31,6 +37,7 @@ const DONE = {
     const M = S.missions.naste, { begun, photos } = M
     return [...mail(S), ...[[begun, HOLE], [met(M), 'Ta på dig arbetskläder'], [photos.fat, 'Ta en bild av arseniken i lager 5'], [photos.skepp, 'Ta en bild av Eagle S'], [isHome(M) || M.bensa === 'famnen', 'Ta tillbaka kameran från katten'], [isHome(M), 'Ta med dig Bensa till huvudporten'], [isHome(M) && hasKeys(M), 'Hämta nycklarna i gamla kontoret'], [isHome(M) && isOpen(M), 'Lås upp kontrollhuset'], [M.cult || metThem(M), INSIDE.null], [metThem(M), 'Knäböj för ledaren']].filter(([on]) => on).map(([, text]) => ({ text, done: true }))]
   },
+  emsalo: S => emsaloDone(S.missions.emsalo).map(text => ({ text, done: true })),
 }
 
 
@@ -43,7 +50,7 @@ const FEW = 12
 export function journalOf(S, level = null, room = null) {
   const list = level ? activitiesOf(level, S).filter(a => a.kind !== 'other') : [], mission = missionIn(level)
   if (!list.length) return [
-    [S.mails.naste, 'naste', wayToNaste], [MISSIONS.simmaren.when(S), 'simmaren', wayToHall],
+    [S.mails.naste, 'naste', wayToNaste], [MISSIONS.simmaren.when(S), 'simmaren', wayToHall], [S.mails.stugan, 'emsalo', wayToCabin], [S.missions.datacenter.begun, 'datacenter', wayToCore],
   ].filter(([told]) => told).map(([, id, way]) => ({ id, title: MISSIONS[id].title, items: way(S), at: null, groups: [] }))
   const now = list.find(a => a.kind === 'main'), names = Object.values(KINDS)
   const rest = list.filter(a => a.kind !== 'main'), groups = names.map(title => ({ title, all: rest.filter(a => KINDS[a.kind] === title) })).filter(g => g.all.length)
@@ -53,7 +60,7 @@ export function journalOf(S, level = null, room = null) {
     items: [...DONE[mission](S), { text: now.text, done: now.done, progress: now.progress }],
     at: !now.done && now.at ? now.id : null,
     groups: groups.map(g => ({
-      title: g.title, count: `${g.all.filter(a => a.done).length} av ${g.all.length}`, open: rest.length <= FEW || g === here,
+      title: g.title, count: g.title === KINDS.clue ? '' : `${g.all.filter(a => a.done).length} av ${g.all.length}`, open: rest.length <= FEW || g === here,
       // (what is left comes first)
       entries: [...g.all].sort((a, b) => a.done - b.done).map(a => ({ title: a.title, where: a.place, text: a.text, progress: a.progress, done: a.done, at: a.at ? a.id : null })),
     })),
@@ -64,7 +71,7 @@ export function journalOf(S, level = null, room = null) {
 // In a level it is what the player has chosen to follow there (S.follow: wayfind.js), or else its mission; at home, out on the
 // map and in a level whose mission is done, the first step left of those told of at home
 export function nextOf(S, level = null) {
-  const list = level ? activitiesOf(level, S).filter(a => !a.done && a.kind !== 'other') : []
+  const list = level ? activitiesOf(level, S).filter(a => !a.done && a.kind !== 'other' && a.kind !== 'clue') : []
   const now = list.find(a => a.id === S.follow[level]) ?? list.find(a => a.kind === 'main')
   return now ? now.text || now.title : journalOf(S).flatMap(s => s.items).find(i => !i.done)?.text ?? null
 }

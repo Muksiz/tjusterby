@@ -9,6 +9,7 @@ import * as THREE from 'three/webgpu'
 import { part, merge, box, cyl, ball, mesh, MAT, NIGHT_MATS } from '../../world/kit.js'
 import { CHURCH_WALLS } from '../../world/oldstreets.js'
 import { standardMat } from '../../world/material.js'
+import { KIND, facade, kindsOf } from '../../world/facade.js'
 
 export const BELL_TOWER_POS = [-31, 0, 19]
 
@@ -41,6 +42,15 @@ export function cathedralGlassMat() {
     NIGHT_MATS.push([_glassMat, 0, 1.15])
   }
   return _glassMat
+}
+
+// The church and its tower: rendered walls, brick gables, granite below and shingles above
+const PAINTS = [[STONE_WHITE, KIND.plaster], [STONE_WARM, KIND.plaster], [PLINTH, KIND.stone], [BRICK, KIND.brick], [ROOF_DARK, KIND.shingles]]
+let _mat = null
+function masonry(parts) {
+  const geo = merge(parts)
+  geo.setAttribute('facade', new THREE.Float32BufferAttribute(kindsOf(geo.attributes.color.array, PAINTS), 1))
+  return mesh(geo, _mat ??= facade(standardMat({ vertexColors: true, roughness: MAT.vc.roughness, metalness: MAT.vc.metalness })))
 }
 
 // Triangular vertical gable slab on an x-plane (normal ±x) or z-plane (normal ±z), base at y = 0, peak at y = h
@@ -403,7 +413,7 @@ function buildMainCathedral() {
 
   const g = new THREE.Group()
   g.name = 'cathedralBody'
-  g.add(mesh(merge(solid), MAT.vc))
+  g.add(masonry(solid))
   if (glass.length) g.add(mesh(merge(glass), cathedralGlassMat(), { shadow: false }))
   return g
 }
@@ -508,7 +518,7 @@ function buildBellTower(cross = false) {
 
   const g = new THREE.Group()
   g.name = 'bellTower'
-  g.add(mesh(merge(solid), MAT.vc))
+  g.add(masonry(solid))
   g.position.set(...BELL_TOWER_POS)
   return g
 }

@@ -22,6 +22,8 @@ const LIST = [
   ...S(340, 240, names('spel', 8)), ...S(256, 256, 'schack', 'ludo'), ...S(300, 210, 'pussel'), ...S(100, 140, 'kortrygg', 'kortA', 'kortB', 'kortC', 'kortD'), ...S(120, 120, names('kloss', 6)), ...S(512, 256, 'jordglob'), ...S(256, 512, 'dockhus'), ...S(256, 128, 'tag'),
   // faces of clocks and instruments
   ...S(256, 256, 'urtavla', 'urtavlaB', 'barometer', 'kompass', 'taljare'), ...S(90, 330, 'termometer'), ...S(480, 160, 'radio'), ...S(420, 140, 'bandspelare'), ...S(1024, 110, 'klaviatur'), ...S(256, 200, 'teve'), ...S(256, 80, 'skrivmaskin'), ...S(200, 120, 'elmatare'), ...S(120, 200, 'spelkort'),
+  // the puzzles' (cluepictures.js)
+  ...S(120, 120, names('gronsak', 5)), ...S(420, 200, 'bikupeskylt'),
   // signs and boxes
   ...S(360, 120, 'bastu', 'valkommen', 'ladaJul', 'ladaFoto', 'ladaKlader', 'ladaBocker', 'ladaDiverse', 'ladaPappa', 'gerda', 'bryggeri', 'vagen', 'fisk'), ...S(120, 160, 'dass'), ...S(100, 60, names('lapplada', 12)), ...S(140, 90, 'skylt'), ...S(256, 170, 'flagga'), ...S(128, 256, 'mora'),
 ]

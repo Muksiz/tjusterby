@@ -21,8 +21,16 @@ in [optimisations_tricks.md](optimisations_tricks.md).
   copy, when another part adds to it (`windowMats`).
 - **State left over from last time.** `start()` sets every field again, also those only an odd ending leaves behind (the
   bowling's `stopped`, the feet and the lift in `standAt()`). Try: start, leave in the middle, start again.
+- **A world that is kept has been somewhere before.** The map and the house are left and come back to without being built
+  again (`src/story/keeper.js`). What is read once from `location.search` or taken as an option at the start is old by the
+  second time: pass it along in `again`, or make it part of the key that has the world built anew.
+- **A hidden frame hardly runs.** Firefox calls `requestAnimationFrame` about once a second in an iframe that isn't seen. Work
+  to be done there counts the frames of the page around it (`pageFrame` in `src/tycoon/main.js`).
 - **After an `await` the world has moved on.** The player may have left, closed the page or begun something else. Check
   again before opening, playing or moving anything, and let a failure release what was locked.
+- **A placeholder texture of another kind.** A shader is written for the texture it is first compiled with: one with
+  `NearestFilter` (a `DataTexture`'s own) is read without filtering or repeating, also after the real one is put in its place. Give the
+  placeholder the same filters, wrapping and type (`skymirror.js` `EMPTY`).
 - **A partly rendered picture.** If the view resets during a six-face reflection update, reset the pending room and
   face index along with the completed picture. Otherwise the next full capture can start in the middle and run past
   the last cube camera (`bathworld.js`, `look`).
@@ -60,7 +68,9 @@ in [optimisations_tricks.md](optimisations_tricks.md).
 - **Signs and directions.** Write in the comment which way a normal, a side or a heading points, and test both sides. Traffic
   was once knocked towards the car that hit it.
 - **Division by zero.** A length, a speed or a sum of weights can be 0: guard it (`|| 1`). A `NaN` spreads to everything that
-  reads it. In a shader, `normalize` of a zero vector is the same fault.
+  reads it. In a shader, `normalize` of a zero vector is the same fault, and so is `pow` of a
+  negative number: an interpolated `uv` can land just below 0 at a triangle's edge, so write `pow(max(h, 0.), 2.2)`. Bloom spreads
+  one such pixel over the whole picture, which goes black. A software renderer may not show it: look on a real GPU.
 - **One too many or too few.** "Blink n times" and the last segment of a line (`k < n - 1`) deserve a test that counts.
 - **Texture array indices.** Round a layer ID after interpolation and before passing it to TSL's `.depth()`.
   Even with the same ID at every corner, a GPU can give the fragment 4.999999 for 5. The integer conversion

@@ -10,7 +10,8 @@ import { attribute, mix, varying, vec3 } from 'three/tsl'
 import { standardMat } from '../../world/material.js'
 import { merge, box, cyl, cone, NIGHT_MATS } from '../../world/kit.js'
 import { sunGlass } from '../../world/glints.js'
-import { HOME_STYLES } from './homeStyles.js'
+import { KIND, facade, kindsOf } from '../../world/facade.js'
+import { HOME_STYLES, roofMade, wallMade } from './homeStyles.js'
 
 import {
   kit, poly, ALL_PARTS, SKIRT, PAINT, SHADE, TRIM, GLASS, PLINTH, STACK, CAP, DECK, METAL, CONCRETE, TIMBER_PANEL,
@@ -610,21 +611,25 @@ export function homeGeos(name) {
 
 // Draw all the opaque surfaces of a style in a single batch. Each vertex takes either the wall paint, the roof
 // paint or its own colour. Windows keep their night material and only nearby houses get their joinery.
+const FIXED = [[PLINTH, KIND.stone], [STACK, KIND.brick], [CONCRETE, KIND.plaster]]
 export function homeModel(name, items) {
   const k = styled(name)
   const { wall, roof, fixed, lit, trim } = k.out, juts = jutsOf(k, HOME_STYLES[name])
   const body = merge([wall, roof, fixed])
-  const paint = new THREE.BufferAttribute(new Float32Array(body.attributes.position.count * 2), 2)
-  const c = new THREE.Color()
+  // which paint each vertex takes (1 in x: the walls', in y: the roof's) and, for what has neither, what it is made of (z);
+  // what the walls and the roof are made of is with each house's paints
+  const paint = new THREE.BufferAttribute(new Float32Array(body.attributes.position.count * 3), 3)
+  const c = new THREE.Color(), made = { wall: h => wallMade(name, h.wall), roof: h => roofMade(h.roof) }
   let start = 0
   for (const [part, axis] of [['wall', 0], ['roof', 1]]) {
     const end = k.out[part].reduce((count, geo) => count + geo.attributes.position.count, start)
     for (let i = start; i < end; i++) paint.setComponent(i, axis, 1)
     start = end
-    const tint = new THREE.InstancedBufferAttribute(new Float32Array(items.length * 3), 3)
-    items.forEach((h, i) => c.setHex(h[part]).toArray(tint.array, i * 3))
+    const tint = new THREE.InstancedBufferAttribute(new Float32Array(items.length * 4), 4)
+    items.forEach((h, i) => { c.setHex(h[part]).toArray(tint.array, i * 4); tint.array[i * 4 + 3] = KIND[made[part](h)] })
     body.setAttribute(part + 'Paint', tint)
   }
+  kindsOf(body.attributes.color.array, FIXED).forEach((kind, i) => { if (i >= start) paint.setZ(i, kind) })
   body.setAttribute('homePaint', paint)
   return { body, lit: merge(lit), trim: merge(trim), flues: k.stacks, balconies: k.balconies, juts }
 }
@@ -687,9 +692,9 @@ export function homeMats() {
   if (!_mats) {
     const painted = () => standardMat({ vertexColors: true, roughness: .8 })
     const body = painted()
-    const paint = attribute('homePaint', 'vec2')
-    const wall = mix(vec3(1), attribute('wallPaint', 'vec3'), paint.x)
-    body.colorNode = varying(mix(wall, attribute('roofPaint', 'vec3'), paint.y))
+    const paint = attribute('homePaint', 'vec3'), walls = attribute('wallPaint', 'vec4'), roofs = attribute('roofPaint', 'vec4')
+    body.colorNode = varying(mix(mix(vec3(1), walls.xyz, paint.x), roofs.xyz, paint.y))
+    facade(body, walls.w.mul(paint.x).add(roofs.w.mul(paint.y)).add(paint.z))
     const lit = standardMat({ vertexColors: true, roughness: .25, metalness: .3, emissive: 0xffca72, emissiveIntensity: 0 })
     NIGHT_MATS.push([lit, 0, 1.05])
     sunGlass(lit)

@@ -6,6 +6,7 @@ import { mapCheck } from '../devtools/mapcheck.js'
 import { PINNED, heldOf, readClock, worldClimate } from '../climate.js'
 import { PREFS, prefsOf } from '../prefs.js'
 import { fairClouds } from '../world/cloudswitch.js'
+import { createBreather } from '../world/slices.js'
 import { keyTyping, menuKey } from '../world/keys.js'
 import { createTouch } from '../touch.js'
 import '../touch.css'
@@ -22,9 +23,9 @@ import '../placethemes.css'
 import './bladet.css'
 import './style.css'
 import {
-  BUILD, PROJECTS, POLITICIANS, fresh, restore, donate, DONATION, tick, buy, project, bribe, canBribe, party, dinner,
+  BUILD, PROJECTS, POLITICIANS, fresh, restore, donate, DONATION, collect, tick, buy, project, bribe, canBribe, party, dinner,
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, incomeFactor,
-  visibleProjects, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
+  visibleProjects, nextStep, FIRST_EARNED, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt, gupiOnAir,
   contractStep, acceptOffer, declineOffer, contractsOpen, busyTrains, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_ANG, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, villeCrash, VILLE_CRASH_INFL, CRUISE_ANG, CRUISE_MOOD, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_TRIP, gravelTrip, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
@@ -38,9 +39,11 @@ import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish } from './paper.js'
 import { TYCOON_SAVE, face, paperPage } from './bladet.js'
+import { eur, nf0, nf1 } from './euro.js'
 import { darkness } from '../story/regions.js'
 import { storyTimers } from '../story/timers.js'
 import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio, preloadCrashAudio } from '../audio/sound.js'
+import { BOAT } from '../world/boatride.js'
 import { createEngineSound } from '../audio/enginesound.js'
 import { radio, radioNews, radioListener, radioPoor, stationName, setStation } from '../audio/radio.js'
 import { createLoadState, isMapLoading } from './loader.js'
@@ -62,6 +65,10 @@ const CLOCK = OUT ? (([tod, year]) => readClock({ tod: +tod, year: +year }))((ne
 // (the regions of the map that are open, story/regions.js: the rest is black. null: nothing is, as in developer mode)
 const OPEN = OUT ? window.frameElement?.dataset.open?.split(',') ?? null : null
 let outside = null, outing = null, outsideLocked = false
+// (built while the player is still at home, story/outing.js: it stands still from the start, and is built in the time the
+// page gives it of each frame, ms)
+const AHEAD = OUT && new URLSearchParams(location.search).has('ahead')
+let pace = 4
 const SAVE = TYCOON_SAVE + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/devtools/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
@@ -90,7 +97,8 @@ function inGame(fn) {
 }
 // (paused: the page's pause menu is up. The game stands still, its delayed events too)
 const delays = storyTimers()
-let paused = false
+let paused = AHEAD
+if (paused) pauseAudio(true)
 const later = (fn, delay) => delays.after(inGame(fn), delay)
 const prefs = prefsOf((() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })())
 fairClouds.on = prefs.clouds
@@ -143,20 +151,19 @@ $('#panel .head').addEventListener('click', e => { if (PHONE.matches && !panelSh
 PHONE.addEventListener('change', () => setPanel(panelShown))
 $('#showp').addEventListener('click', () => { const show = !panelShown; setPanel(show, show); keepPanel() })
 $('.game').classList.toggle('locked', LOCKED)
-if (LOCKED && new URLSearchParams(location.search).get('done') === '1') $('.lockedt').textContent = 'Åk hem och sov först'
+// (until the first mission is done the page's own words stand there)
+const lockedText = $('.lockedt').textContent
+function sayLocked(params) { if (LOCKED) $('.lockedt').textContent = params.get('done') === '1' ? 'Åk hem och sov först' : lockedText }
+sayLocked(new URLSearchParams(location.search))
 setPanel(!LOCKED && prefs.panel !== false)
 // graphics quality: 'high' by default, or 'low'; the world is built at the quality it has at load
 const quality = prefs.quality
 const urlWebGL = new URLSearchParams(location.search).has('webgl')
 const bootRenderer = urlWebGL ? 'webgl' : prefs.renderer
-const setVols = () => setVolume({ master: prefs.vol.master / 100 })
+const setVols = () => setVolume({ master: paused ? 0 : prefs.vol.master / 100 })
 setVols()
 
 // ---------- formatting ----------
-const nf0 = new Intl.NumberFormat('sv-FI', { maximumFractionDigits: 0 })
-const nf1 = new Intl.NumberFormat('sv-FI', { maximumFractionDigits: 1 })
-const nf2 = new Intl.NumberFormat('sv-FI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const eur = n => n >= 1e6 ? `${nf2.format(n / 1e6)} milj. €` : `${(n < 10 && n % 1 ? nf1 : nf0).format(n)} €`
 const eurFloor = n => n >= 1e6 ? eur(n) : `${nf0.format(Math.floor(n))} €`
 const mmss = t => `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`
 
@@ -260,10 +267,21 @@ function faces() {
   facesSig = sig
   $('#faces').innerHTML = moods.map((m, i) => face(m, POLITICIANS[i])).join('')
 }
+// the next step, which isn't on offer yet (game.js nextStep): the one locked row, among the buildings or the projects
+const MANY = { lastbil: ['lastbil', 'lastbilar'], grav: ['grävmaskin', 'grävmaskiner'], buss: ['buss', 'bussar'], tag: ['tåg', 'tåg'], dc: ['datacenter', 'datacenter'] }
+function nextWhen({ after, need }) {
+  if (after) return `Öppnas efter ${PROJECTS.find(p => p.id === after).n}`
+  if (!need) return `Öppnas när du har tjänat ${eur(FIRST_EARNED)}`
+  const [id, n] = need
+  return n === 1 ? `Öppnas med en ${MANY[id][0]}` : `Öppnas med ${n} ${MANY[id][1]} (${S.own[id]}/${n})`
+}
+// envelopes: on offer once something takes influence; the sausage party once the villagers are cross
+const kuvertOn = () => S.kuvert > 0 || S.route === 'googol' || visibleProjects(S).some(p => p.i)
+const festOn = () => !councilOn(S) && (S.fest > 0 || S.ang >= 5)
 let sig = '', armedFork = null, cfaces = []
 function structure() {
-  const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork)
-  const s = JSON.stringify([vis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), armedFork, contractsOpen(S), !!S.offer, !!S.contract, gravelOpen(S), !!S.gravel.offer, !!S.gravel.job, !!S.done.p_haxvag, lovisaOpen(S), !!lovisaRise(S), klagOpen(S), !!S.klag.offer, sopOpen(S), !!S.sop.offer, !!S.sop.job, S.own.sopbil > 0])
+  const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork), next = nextStep(S)
+  const s = JSON.stringify([vis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), next?.id, kuvertOn(), festOn(), S.won, S.route, councilOn(S), armedFork, contractsOpen(S), !!S.offer, !!S.contract, gravelOpen(S), !!S.gravel.offer, !!S.gravel.job, !!S.done.p_haxvag, lovisaOpen(S), !!lovisaRise(S), klagOpen(S), !!S.klag.offer, sopOpen(S), !!S.sop.offer, !!S.sop.job, S.own.sopbil > 0])
   if (s === sig) return
   sig = s
 
@@ -276,23 +294,23 @@ function structure() {
       <span class="fa">${armedFork === p.id ? 'Klicka igen för att välja. Det går inte att ångra.' : 'Välj'}</span></button>`).join('')
 
   // Neste's contracts (Östbanan)
-  $('#gosec').hidden = !contractsOpen(S)
+  $('#gosec').hidden = !contractsOpen(S) || !S.contract && !S.offer // (there only while Neste wants something)
   $('#gods').innerHTML = S.contract
     ? `<div class="gcard on"><b>${S.contract.n} tåg kör ${CARGO_TO[S.contract.cargo]}</b><span id="gtext"></span><span class="gbar"><i id="gbar"></i></span></div>`
     : S.offer
       ? `<div class="gcard"><b>Neste behöver ${S.offer.n} tåglaster ${CARGO_TO[S.offer.cargo]}</b><span id="gtext"></span><span class="gbar offer"><i id="gbar"></i></span>
           <span class="gbtns"><button class="btn" id="gyes" type="button">Ta uppdraget</button><button class="btn ghost" id="gno" type="button">Nej tack</button></span></div>`
-      : '<p class="gnote">Raffinaderiet i Sköldvik hör av sig när det behöver tåg.</p>'
+      : ''
 
   // gravel orders (Hax: high risk, high pay)
   const G = S.gravel
-  $('#haxsec').hidden = !gravelOpen(S)
+  $('#haxsec').hidden = !gravelOpen(S) || !G.job && !G.offer
   $('#haxjob').innerHTML = G.job
     ? `<div class="gcard on"><b>En dumper kör grus till ${G.job.where}</b><span id="htext"></span><span class="gbar"><i id="hbar"></i></span></div>`
     : G.offer
       ? `<div class="gcard${G.offer.place === 'hax' && haxRisky(S) ? ' risky' : ''}"><b>${G.offer.from} vill ha grus</b><span id="htext"></span><span class="gbar offer"><i id="hbar"></i></span>
           <span class="gbtns"><button class="btn" id="hyes" type="button">Kör dit</button><button class="btn ghost" id="hno" type="button">Nej tack</button></span></div>`
-    : '<p class="gnote">Byarna ringer när de behöver grus.</p>'
+    : ''
 
   // Lovisa: its own anger, crayfish parties, and complaints about the rubbish
   const K = S.klag
@@ -305,36 +323,37 @@ function structure() {
     : J.job ? `<div class="gcard"><b>Sopor från ${J.job.from}</b><span id="stext"></span><span class="gbar"><i id="sbar"></i></span></div>`
     : J.offer ? `<div class="gcard"><b>${J.offer.from} vill bli av med sina sopor</b><span id="stext"></span><span class="gbar offer"><i id="sbar"></i></span>
           <span class="gbtns"><button class="btn" id="syes" type="button">Kör dit</button><button class="btn ghost" id="sno" type="button">Nej tack</button></span></div>`
-    : '<p class="gnote">Kommunerna i Nyland ringer när de vill bli av med sina sopor.</p>'
+    : ''
   $('#klag').innerHTML = !klagOpen(S) ? ''
     : K.offer
       ? `<div class="gcard risky"><b>${K.offer.from} klagar</b><span class="kq">”${K.offer.what}.”</span><span id="ktext"></span><span class="gbar offer"><i id="kbar"></i></span>
           <span class="gbtns"><button class="btn" id="kyes" type="button">Städa upp</button><button class="btn ghost" id="kno" type="button">Strunta i det</button></span></div>`
-      : '<p class="gnote">Lovisaborna hör av sig när soporna stör dem.</p>'
+      : ''
 
   // projects
-  $('#projsec').hidden = !plain.length
+  const building = BUILD.find(b => b.id === next?.id), nextProj = next && !building
+  $('#projsec').hidden = !plain.length && !nextProj
   $('#projects').innerHTML = plain.map(p => `<button class="proj${p.win ? ' final' : ''}" data-p="${p.id}" type="button">
       <span class="pt"><b>${p.n}</b><span>${desc(p)}</span></span>
-      <span class="pc"><span class="cost">${eur(p.m)}</span>${p.i ? `<span class="cost infl" data-i="${p.id}"></span>` : ''}${digChip(p)}</span></button>`).join('')
+      <span class="pc"><span class="cost">${eur(p.m)}</span>${p.i ? `<span class="cost infl" data-i="${p.id}"></span>` : ''}${digChip(p)}</span></button>`).join('') +
+    (nextProj ? `<div class="proj locked"><span class="pt"><b>${next.id === 'fork' ? 'Vägskäl' : PROJECTS.find(p => p.id === next.id).n}</b><span id="nextwhen"></span></span></div>` : '')
 
   // shop
   // (what is sold no more isn't there)
   const shown = BUILD.filter(b => unlocked(S, b.id) && !stopped(S, b.id))
-  const next = BUILD.find(b => !b.route && !unlocked(S, b.id))
   $('#shop').innerHTML = shown.map(b => `<button class="row" data-b="${b.id}" type="button">
       <span class="ic">${ICONS[b.id]}</span>
       <span class="rt"><b>${b.n}</b><span>${b.d}</span></span>
       <span class="rc"><span class="cost${b.id === 'dc' ? ' infl' : ''}" id="c-${b.id}"></span><span class="own" id="o-${b.id}"></span></span></button>`).join('') +
-    (next ? `<div class="row locked"><span class="ic">${ICONS[next.id]}</span><span class="rt"><b>${next.n}</b><span>Låses upp av ett projekt</span></span></div>` : '')
+    (building ? `<div class="row locked"><span class="ic">${ICONS[building.id]}</span><span class="rt"><b>${building.n}</b><span id="nextwhen"></span></span></div>` : '')
 
   // politics
-  $('#polsec').hidden = !(S.earned >= 40 || S.kuvert > 0)
+  $('#polsec').hidden = !councilOn(S) && !kuvertOn() && !festOn()
   // after the election the council wants lobster, not sausage
-  $('#fest').hidden = councilOn(S)
+  $('#fest').hidden = !festOn()
   $('#dinner').hidden = !councilOn(S)
   // after the election every envelope goes to a councillor of your choice
-  $('#kuvert').hidden = councilOn(S)
+  $('#kuvert').hidden = councilOn(S) || !kuvertOn()
   $('#council').hidden = !councilOn(S)
   $('#council').innerHTML = councilOn(S) ? '<p class="cnote" id="cnote"></p>' + COUNCIL.map((c, i) => `<div class="cm" id="cm${i}">
       <span class="cface" id="cf${i}"></span>
@@ -386,7 +405,7 @@ function update() {
   text($('#rate'), `${eur(r)} per sekund`)
   const council = councilOn(S)
   hidden($('#angp'), council); hidden($('#moodp'), !council)
-  hidden($('#inflp'), !(S.kuvert > 0 || visibleProjects(S).some(p => p.i) || S.route === 'googol'))
+  hidden($('#inflp'), !kuvertOn())
   text($('#infl'), nf0.format(Math.floor(S.infl)))
   text($('#ang'), `${Math.round(S.ang)} %`)
   $('#angbar').style.width = `${S.ang}%`
@@ -468,6 +487,8 @@ function update() {
     text($(`#o-${b.id}`), `${S.own[b.id]} st · +${eur(unitRate(S, b.id))}/s`)
     disabled(c.closest('button'), !canBuy(S, b.id))
   }
+  const next = $('#nextwhen')
+  if (next) text(next, nextWhen(nextStep(S)))
   for (const el of document.querySelectorAll('[data-p]')) disabled(el, !canProject(S, PROJECTS.find(p => p.id === el.dataset.p)))
   for (const el of document.querySelectorAll('[data-d]')) {
     const p = PROJECTS.find(p => p.id === el.dataset.d)
@@ -690,13 +711,15 @@ function walkUI(st) {
   steering = st?.mode ?? null
   // (Näste's van and bicycle have the buttons they have at the refinery; S1000RR has Wheelie instead of clutch: touch.js)
   if (steering === 'drive') steering = { van: 'van', truck: 'van', bike: 'ride', s1000rr: 'moto' }[st.carKind] ?? steering
+  if (steering === 'boat') steering = 'bat'
   touchUI()
-  const drive = st?.mode === 'drive'
+  const boat = st?.mode === 'boat', drive = st?.mode === 'drive' || boat
   // (on foot only beside a car of one's own; a crash shows no words at all)
-  $('#fpbar').hidden = crashed || !drive && !st?.near
+  // (out of the boat only by the shore)
+  $('#fpbar').hidden = crashed || (boat || !drive) && !st?.near
   if (!st || crashed) return
   $('#fpcar').setAttribute('aria-pressed', String(drive))
-  const kind = drive ? st.carKind : st.near, bike = kind === 'bike', moto = kind === 's1000rr'
+  const kind = boat ? 'bat' : drive ? st.carKind : st.near, bike = kind === 'bike', moto = kind === 's1000rr'
   $('#fpcart').textContent = drive ? (bike || moto) ? 'Kliv av' : 'Kliv ur' : bike ? 'Cykla' : 'Kör'
   // (both E and F get in; only F gets out)
   $('#fpcare').hidden = drive
@@ -750,12 +773,16 @@ function mapEditsKept() {
   // (less those in the file since: taken.js)
   try { return lessTaken(JSON.parse(localStorage.getItem(MAP_EDITS) || '{}') || {}, TAKEN) } catch { return {} }
 }
+// (ms of each frame: with this much for the building a film is playing over the house, story/main.js PACE)
+const UNSEEN = 20
+// (the page's next frame, not this one's: Firefox gives a hidden frame hardly any. Let go of meanwhile, the building stops there)
+const pageFrame = fn => { if (!window.frameElement?.isConnected) return; if (parent.document.hidden) setTimeout(fn, 16); else parent.requestAnimationFrame(() => fn()) }
 const nextFrame = () => new Promise(r => requestAnimationFrame(r))
 
 const engine = createEngineSound(engineAudio)
 // Näste's own out on the map sound as they do at the refinery: the diesel (loaded with the van or the truck), the horn, the
 // bell, the air brake and the freewheel (ridesound.js, loaded with any of them)
-let diesel = null, rides = null
+let diesel = null, rides = null, boatSound = null
 const motor = { rpm: 0, load: 0, speed: 0, slack: 0, outside: false, pitch: 1 }
 function rideSound(car, cockpit, distance) {
   const mine = car && !distance ? car : null, truck = mine?.kind === 'truck', van = truck || mine?.kind === 'van'
@@ -797,6 +824,10 @@ async function boot() {
         rideSound(ride ? car : null, cockpit, distance)
         engine.update(ride ? null : car, cockpit || (cabinAudio && !distance), distance)
       },
+      onBoat: boat => {
+        if (boat && !boatSound) boatSound = import('../audio/boatsound.js').then(m => { boatSound = m.createBoatSound(engineAudio) })
+        boatSound?.update?.(boat, BOAT.top)
+      },
       onImpact: imp => sfx(imp.fatal ? 'carCrash' : 'carBump', imp.severity),
       onSplash: k => sfx('carSplash', k),
       // the raggare's meetup at Kungsporten (vehicles.js): only the news
@@ -831,7 +862,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa.' : 'Östbanan går hela vägen till Lovisa.') }
       },
-    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...worldClimate(CLOCK, heldNow()), ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(AHEAD && { breathe: createBreather(() => pace, { frame: pageFrame }) }), ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...worldClimate(CLOCK, heldNow()), ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -848,7 +879,9 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) { outing = outside.goOutside(world, new URLSearchParams(location.search), () => !!heldNow().time); await outing.ready }
+  if (OUT) await comeOut(new URLSearchParams(location.search))
+  // (drawn for the first time now, which holds up the page for a moment, only if nobody notices)
+  if (AHEAD && paused && pace >= UNSEEN) { world.paused = false; await drawn(2); world.paused = paused }
   renderLoad(loadState.finish())
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
@@ -1039,7 +1072,13 @@ function restart() {
   world?.home()
 }
 // a game begins with the cult's donation (a kept one from before there was any gets it too)
-function start() { if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik.`); save() } }
+// (params: what the story's page says as the player comes out, outing.js)
+function start(params = new URLSearchParams(location.search)) {
+  if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik.`); save() }
+  // (and what has been won in the story's levels since last time: story/state.js payRun)
+  const won = collect(S, +params.get('prizes'))
+  if (won) { news(`Tjusterby Hö har fått ${eur(won)} i prispengar.`); save() }
+}
 function afterChange() { update(); drawWorld(); save() }
 
 // ---------- map tools ----------
@@ -1533,8 +1572,39 @@ setInterval(() => {
   }
   update(); drawWorld()
 }, 100)
-setInterval(save, 2000)
+// (it is saved as it is paused too)
+setInterval(() => { if (!paused) save() }, 2000)
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) save() })
+
+function rest(on, esc) {
+  if (on !== paused) { paused = on; last = performance.now(); pauseAudio(on); touchUI() }
+  if (world) { world.paused = on; world.storyRest(on, esc) }
+  setVols()
+  if (on) save()
+}
+// The player comes out on the map, as params say (outside.js)
+async function comeOut(params) {
+  outing?.dispose()
+  outing = outside.goOutside(world, params, () => !!heldNow().time)
+  await outing.ready
+}
+// n frames more have been drawn
+async function drawn(n) { const to = world.drawn + n; while (world.drawn < to && !world.lost) await nextFrame() }
+// Out again on a map that was kept while the player was at home, or built ahead: as it would be if it were built now. Whether it could be done
+async function again(params) {
+  if (!booted || world.lost) return false
+  for (const d of document.querySelectorAll('dialog[open]')) d.close()
+  if (roadEd) closeRoads()
+  world.stopFollow(); followChip(null)
+  await world.readyFor('main')
+  rest(false)
+  if (!LOCKED) start(params)
+  sayLocked(params)
+  world.home(true)
+  await comeOut(params)
+  await drawn(3)
+  return !world.lost
+}
 
 // In the game's page: its pause menu stops the business, the map, their sounds and what was to come later, and changes the
 // settings meanwhile
@@ -1560,18 +1630,18 @@ if (OUT) {
     if (e.data?.story === 'above') { world?.leaveWalk(); return }
     if (e.data?.story === 'tool') { devTool(e.data.id); return }
     if (e.data?.story === 'back') { outing?.back(); return }
+    if (e.data?.story === 'pace') { pace = e.data.ms; return }
+    if (e.data?.story === 'again') { again(new URLSearchParams(e.data.q)).catch(err => { console.error(err); return false }).then(woken => outside.tellParent({ woken })); return }
     if (!['pause', 'wake'].includes(e.data?.story)) return
-    const on = e.data.story === 'pause'
-    if (on !== paused) { paused = on; last = performance.now(); pauseAudio(on); touchUI() }
-    if (world) { world.paused = on; world.storyRest(on, e.data.esc) }
-    if (on) { setVolume({ master: 0 }); save() } else setVols()
+    rest(e.data.story === 'pause', e.data.esc)
   })
-  addEventListener('pagehide', save)
+  addEventListener('pagehide', () => { if (!paused) save() })
 }
 
 // ---------- start ----------
 if (DEV) { devFill(S); document.title += ' · DEV' }
-if (!LOCKED) start()
+// (built ahead: as the player comes out, again())
+if (!LOCKED && !AHEAD) start()
 update()
 if (S.won) showWin()
 if (S.albert) showAlbert()

@@ -35,9 +35,12 @@ import { workers as workerMesh } from '../assets/people/worker.js'
 import { WIND } from './particles.js'
 import { CLOTH_STEP } from './breeze.js'
 import { ROAD_UP } from './ground.js'
+import { finish } from './slices.js'
 
 // sites: { name: [x, z, a] } (a: rotation.y, its front towards the nearest road)
-export function buildPlaces(scene, { sites }, yAt, { manorAt = null, lotTop = null } = {}) {
+export function buildPlaces(...of) { return finish(buildPlacesSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* buildPlacesSteps(scene, { sites }, yAt, { manorAt = null, lotTop = null } = {}) {
   const g = new THREE.Group()
   g.name = 'places'
   const put = (m, [x, z, a]) => { m.position.set(x, yAt(x, z), z); m.rotation.y = a; g.add(m); return m }
@@ -57,15 +60,19 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null, lotTop = nu
       bt.position.y = (yAt(bx, bz) - yAt(cx, cz)) / k
     }
   }
+  yield
   g.marketObj = put(marketSquare(MARKET.w, MARKET.d, marketGround(yAt)), MARKET.site)
+  yield
   g.marketObj.name = 'Borgå torg'
   g.marketObj.position.y = marketFloor(yAt)
   // (Kungsporten's stores can be clicked and named: index.js pick)
   g.kungsObj = sites?.kungsporten ? put(kungsportenStores({ ground: ROAD_UP }), sites.kungsporten) : null
   // Tjusterby manor (world/towns.js placeManor), where the police come for the player and the envelopes leave from
+  yield
   g.manorObj = manorAt ? put(manor(), [manorAt[0], manorAt[1], -.04]) : null
   // Borgå's sights (sights.js), each clicked and named by its id
-  g.sights = SIGHTS.map(({ id, x, z, a, afloat }) => { const m = put(sight(id), [x, z, a]); if (afloat) m.position.y = 0; m.name = 'sight-' + id; m.userData.kind = 'sight'; m.userData.sight = id; m.scale.setScalar(sightOf(id).k ?? 1); return m })
+  g.sights = []
+  for (const { id, x, z, a, afloat } of SIGHTS) { yield; const m = put(sight(id), [x, z, a]); if (afloat) m.position.y = 0; m.name = 'sight-' + id; m.userData.kind = 'sight'; m.userData.sight = id; m.scale.setScalar(sightOf(id).k ?? 1); g.sights.push(m) }
   // the cars parked on their lots, drawn together a square of the map at a time (again when the map editor moves a lot)
   g.parkOnLots = () => {
     if (g.parked) { g.remove(g.parked); g.parked.traverse(m => { if (m.isInstancedMesh) m.dispose() }) }
@@ -84,6 +91,7 @@ export function buildPlaces(scene, { sites }, yAt, { manorAt = null, lotTop = nu
     for (const list of cells.values()) g.parked.add(carParts(list))
     g.add(g.parked)
   }
+  yield
   g.parkOnLots()
   scene.add(g)
   return g
@@ -129,19 +137,23 @@ export function buildSigns(scene, signs, yAt, { directional = false } = {}) {
 // the process units in their lines with their small control houses, the buildings (the main control house among
 // them), the cooling tower, the pipe racks, the stacks, the light masts, the workers, the flare and the entrance sign.
 // The static parts merge into a few meshes by material.
-export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {}) {
+export function buildRefinery(...of) { return finish(buildRefinerySteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* buildRefinerySteps(scene, plan, heightAt, emit, { sign = null } = {}) {
   const g = new THREE.Group()
   g.name = 'refinery'
   // (the site is levelled but for its green hills: one height under all that stands there, refinery.js levelRefinery)
   const [gx, gz] = [plan.gate.x + 8, plan.gate.z]
   const y = heightAt(gx, gz)
   g.add(sitePaving(ROADS, y, heightAt))
+  yield
   // the fence: its steel in the big merge below, its mesh see-through
   const fence = fenceParts(fenceRuns(plan.holes), y)
   // (the ones over the shore stand on the ground, and in the sea never far under it)
   const yard = yardModel(y, heightAt)
   const shore = fenceParts(SHORE_FENCES, (x, z) => Math.max(heightAt(x, z), -.6))
   g.add(mesh(merge([fence.fabric, shore.fabric]), fenceFabricMat(), { shadow: false }), yard)
+  yield
   const gate = gateModel(y), terminal = terminalModel(y)
   g.add(gate.group, terminal.group)
   // tanks (crude: floating roofs, products: cone roofs), each bund's floor level at its highest ground
@@ -150,10 +162,12 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   g.add(bundsOf(false))
   const farm = old => tankFarm(plan.tanks.map((t, i) => ({ ...t, y: floors[t.bund].y, color: t.roof === 'float' ? 0xe4e6e3 : TANK_WHITES[i % TANK_WHITES.length] })).filter(t => isOld(t) === old))
   g.add(farm(false))
+  yield
   // the abandoned corner's, rusty: its bunds, tanks and units (below)
   const oldBunds = bundsOf(true), oldTanks = farm(true), oldSteel = []
   rusted(oldBunds.geometry, y); rusted(oldTanks.geometry, y); oldTanks.material = MAT.vcDull
   g.add(oldBunds, oldTanks)
+  yield
   g.add(bushMesh(oldBushes().map(b => ({ ...b, y: b.up ? y + b.up : heightAt(b.x, b.z) }))))
   g.add(sphereSet(plan.spheres.map(s => ({ ...s, y: heightAt(s.x, s.z) }))))
   // everything else of steel and concrete in one mesh, the windows in one, the lamps in one
@@ -161,13 +175,16 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   steel.push(...bulletParts(plan.bullets.map(b => ({ ...b, y: heightAt(b.x, b.z) }))))
   const pipes = []
   for (const u of plan.units) {
+    yield
     const uy = heightAt(u.x, u.z) + .1, up = unitParts(u), at = q => q.translate(u.x, uy, u.z)
     if (u.old) oldSteel.push(...up.map(at))
     else { steel.push(...up.map(at)); lamps.push(...up.lamps.map(at)); red.push(...up.red.map(at)) }
     for (const q of up.pipes) pipes.push({ ...q, ...(u.old ? { color: rustPipe(pipes.length) } : {}), pts: q.pts.map(([x, y, z]) => [x + u.x, y + uy, z + u.z]) })
   }
   // (the units' tangles of pipes, all of them in three instanced meshes)
+  yield
   g.add(...mazeMeshes(pipes))
+  yield
   // night: a lamp on each tank's rim and on top of each sphere, a red light on each stack's top
   for (const t of plan.tanks) if (!isOld(t)) lamps.push(part(box(.3, .3, .3), 0xffffff, { x: t.x + t.r * .7, z: t.z - t.r * .7, y: floors[t.bund].y + t.h + .2 }))
   for (const sp of plan.spheres) lamps.push(part(box(.4, .3, .4), 0xffffff, { x: sp.x, z: sp.z, y: heightAt(sp.x, sp.z) + 2 * sp.r + 1.9 }))
@@ -183,12 +200,13 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
       signs.push(m)
     }
   }
-  for (const b of plan.buildings) house(b)
+  for (const b of plan.buildings) { house(b); yield }
   for (const u of plan.units) house(unitHut(u), u.old)
   for (const [at, parts] of [[plan.vapour, vapourParts], [plan.pumps, pumpParts]]) { const { body, lamps: lm } = parts(at), put = q => q.translate(at.x, heightAt(at.x, at.z), at.z); steel.push(...body.map(put)); lamps.push(...lm.map(put)) }
   for (const c of plan.coolers) steel.push(...coolerParts(c).map(q => q.translate(c.x, heightAt(c.x, c.z), c.z)))
   // pipe racks joining the units, the tanks, the terminal and the jetty
   for (const { path, loop } of plan.racks) {
+    yield
     let ry = .5
     for (const run of rackRuns(path)) for (let t = 0; t <= 1; t += .1) {
       ry = Math.max(ry, heightAt(run.from[0] + (run.to[0] - run.from[0]) * t, run.from[1] + (run.to[1] - run.from[1]) * t))
@@ -208,6 +226,7 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
     for (let k = 0; k < 4; k++) { const q = k / 4 * Math.PI * 2 + Math.PI / 4; lamps.push(part(box(.6, .4, .25), 0xffffff, { x: x + Math.cos(q) * .8, z: z + Math.sin(q) * .8, y: my + MAST_H - .1, ry: -q + Math.PI / 2 })) }
   }
   // tall stacks (the first one smokes)
+  yield
   const smokes = []
   plan.stacks.forEach(([x, z, h], i) => {
     const sy = heightAt(x, z), m = stack(h, { banded: BANDED.includes(i) })
@@ -221,9 +240,12 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   const [hx, hz, hh] = HEATER_STACK
   if (emit) smokes.push(emit.add({ x: px + hx * CDU_K, y: py + hh * CDU_K + .5, z: pz + hz * CDU_K, rate: .7, size: 3, grow: 10, life: 4, color: 0xf4f6f6, rise: 4, drift: 2 }))
   for (const c of plan.coolers) if (emit) smokes.push(emit.add({ x: c.x, y: heightAt(c.x, c.z) + c.h + 2.5, z: c.z, rate: 1.4, size: 5, grow: 14, life: 4, color: 0xfafafa, rise: 3, drift: 2, alpha: .55 }))
+  yield
   g.add(mesh(rusted(merge(oldSteel), y), MAT.vcDull))
+  yield
   g.add(mesh(merge(steel), MAT.vcShiny), mesh(merge(glass), MAT.glass, { shadow: false }), mesh(merge(lamps), MAT.lamp, { shadow: false }), mesh(merge(red), MAT.red, { shadow: false }), ...signs)
   // the light on the ground round the masts, under the canopies, in the units and before the buildings' doors
+  yield
   const pools = lightPools([
     ...plan.masts.map(([x, z]) => ({ x, z, r: 17, k: 1 })),
     ...plan.units.filter(u => !u.old).map(u => ({ x: u.x, z: u.z, r: Math.max(u.w, u.d) * .62, k: .7 })),
@@ -235,6 +257,7 @@ export function buildRefinery(scene, plan, heightAt, emit, { sign = null } = {})
   g.add(pools)
   const crew = workerMesh(plan.workers(heightAt))
   g.add(crew)
+  yield
   // The flares: each its stack, a 3-layer teardrop flame (burns after dark only), smoke and sparks. They burn in turn
   // (flareTurn) and share one PointLight, which stands at the one whose turn it is: every light in the scene costs each
   // lit pixel of the map, by day too, and a change in their number builds every lit shader again

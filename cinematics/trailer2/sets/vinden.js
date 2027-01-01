@@ -105,7 +105,7 @@ function torch(p, tint, power, size, edge = 99) {
   const beam = form(g, new T.CylinderGeometry(0.03, 1.55, 5, 64, 1, true).translate(0, -2.5, 0).rotateX(PI / 2), new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { tint: { value: new T.Color(tint) }, gain: { value: size } },
     vertexShader: 'varying vec3 n,v;varying float h,z;void main(){h=uv.y;z=(modelMatrix*vec4(position,1.)).z;vec4 e=modelViewMatrix*vec4(position,1.);v=normalize(-e.xyz);n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*e;}',
-    fragmentShader: `varying vec3 n,v;varying float h;uniform vec3 tint;uniform float gain;varying float z;void main(){if(z>${edge.toFixed(2)})discard;gl_FragColor=vec4(tint*gain*pow(abs(dot(normalize(n),normalize(v))),1.6)*pow(h,2.6),1.);}`,
+    fragmentShader: `varying vec3 n,v;varying float h;uniform vec3 tint;uniform float gain;varying float z;void main(){if(z>${edge.toFixed(2)})discard;gl_FragColor=vec4(tint*gain*pow(abs(dot(normalize(n),normalize(v))),1.6)*pow(max(h,0.),2.6),1.);}`,
   }))
   beam.castShadow = beam.receiveShadow = false
   beam.userData.unshaded = true

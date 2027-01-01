@@ -7,7 +7,8 @@ import { standardMat } from '../../world/material.js'
 import { NIGHT_MATS } from '../../world/kit.js'
 import { sunGlass } from '../../world/glints.js'
 import { rng } from '../../world/geo.js'
-import { shade, createBuf, bufToGeo, pushTri, pushBox, pushBoxRx, pushQuad, pushHipRoof, pushGableEnds } from './meshbuf.js'
+import { KIND, facade } from '../../world/facade.js'
+import { shade, createBuf, bufToGeo, madeOf, pushTri, pushBox, pushBoxRx, pushQuad, pushHipRoof, pushGableEnds } from './meshbuf.js'
 
 const SKIRT = 2.4
 
@@ -214,6 +215,8 @@ function emitStorehouse(out, { w, d, h, rh, wall, roof }, r, world) {
     }
   }
   if (r() < .45) addBrickChimney(solid, world, 1.46, h + rh * .52, h + rh + .44, r.pick([-1, 1]))
+  // (its seams are modelled, and so are the boards of its gables)
+  return [[red, KIND.boards], [roof, KIND.sheet], [0x605953, KIND.stone], [0x8b4232, KIND.brick]]
 }
 
 // The Old Town Hall's salmon plaster, white-framed gable over the door (bay: a window bay's width) and clock cupola, which
@@ -290,7 +293,13 @@ function shopFront(out, world, b, r) {
   pushQuad(glassWarm, .25, .34, 0xffffff, x, y - .32, z + .66, 0, world)
 }
 
-function emitOldHouse(out, b, seed, world) {
+// The small houses have upright boards, the merchants' are boarded level, and the town hall is plaster
+const roofKind = hex => hex === 0x6b352a ? KIND.tiles : hex === 0x2c2a29 ? KIND.shingles : KIND.tin
+const STONES = [[0x76726a, KIND.stone], [0x625e57, KIND.plaster], [0x8b4232, KIND.brick]]
+
+const emitOldHouse = (out, b, seed, world) => madeOf(out.solid, () => pushOldHouse(out, b, seed, world))
+// Returns what its paints are on, for madeOf
+function pushOldHouse(out, b, seed, world) {
   const r = rng(seed)
   if (b.style === 'storehouse') return emitStorehouse(out, b, r, world)
   const solid = out.solid
@@ -335,7 +344,7 @@ function emitOldHouse(out, b, seed, world) {
     pushHipRoof(solid, w, d, rh, .45, 0x2d3035, 0, h, 0, world, .48)
     pushBox(solid, .14, 1.8, .14, 0x25282c, 0, h + rh - .1, 0, world)
     pushBox(solid, .14, .16, 1.05, 0x25282c, 0, h + rh + 1.15, 0, world)
-    return
+    return [[0x9b2c22, KIND.boards], [0x2d3035, KIND.shingles], ...STONES]
   }
 
   if (style === 'mansion' || style === 'hall') {
@@ -424,7 +433,7 @@ function emitOldHouse(out, b, seed, world) {
     const cx = w * (style === 'hall' ? .34 : .22) // (clear of the hall's tower)
     addBrickChimney(solid, world, -cx, h + roofH * .45, h + roofH + .85, -d * .08)
     addBrickChimney(solid, world, cx, h + roofH * .45, h + roofH + .85, d * .08)
-    return
+    return [[wallCol, style === 'hall' ? KIND.plaster : KIND.clapboard], [roofCol, roofKind(roofCol)], [shade(roofCol, 1.07), roofKind(roofCol)], ...STONES]
   }
 
   // Classic 1-to-1.5 story Old Porvoo wooden townhouse / cottage
@@ -496,12 +505,13 @@ function emitOldHouse(out, b, seed, world) {
   // Traditional red-brick chimney
   const chX = r.range(-w * .22, w * .22), chZ = r() < .5 ? -d * .12 : d * .12
   addBrickChimney(solid, world, chX, h + rise * .35, h + rise + .72, chZ)
+  return [[wallCol, KIND.boards], [roofCol, roofKind(roofCol)], ...STONES]
 }
 
 let _mats = null
 export function oldPorvooMats() {
   if (!_mats) {
-    const solid = standardMat({ vertexColors: true, roughness: .84, metalness: .03 })
+    const solid = facade(standardMat({ vertexColors: true, roughness: .84, metalness: .03 }))
     const glassOff = standardMat({ color: 0x354654, roughness: .22, metalness: .35 })
     const glassWarm = standardMat({ color: 0x3a4a56, roughness: .22, metalness: .32, emissive: 0xffc86e, emissiveIntensity: 0 })
     NIGHT_MATS.push([glassWarm, 0, 1.1])

@@ -1,5 +1,5 @@
 // Dedicated lazy-loaded 3D scene for the player's starting house & fenced backyard: a first-person place (fpplaces.js).
-// Built when the player walks in and disposed of on the way out; the map is unloaded while it is on show (index.js).
+// Built when the player first walks in, and kept while they are out on the map (story/keeper.js); disposed of before a level.
 // 1 unit = 1 metre. Owns its own scene, sunlit skylight shadow lighting, first-person walking/sitting
 // controls, interactive multi-person backyard swing, sunlit hammock, sauna löyly steam, and the dog’s daily routine.
 import { viewHeight } from '../viewheight.js'
@@ -25,6 +25,7 @@ import { buildHomeInterior } from '../../assets/home/interior.js'
 import { buildHomeBackyard } from '../../assets/home/backyard.js'
 import { buildDesk } from '../../assets/home/desk.js'
 import { buildBag } from '../../assets/home/bag.js'
+import { buildBoardGame } from '../../assets/home/boardgame.js'
 import { buildRedBook } from '../../assets/home/redbook.js'
 import { buildWardrobe } from '../../assets/home/wardrobe.js'
 import { buildParkedCar } from '../../assets/home/parkedcars.js'
@@ -52,8 +53,8 @@ const UP = 'Res dig ur hängmattan'
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
 // art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; car: { kind, home }: the player's vehicle, and whether it stands at home (setCar changes it); onDrive(kind): got into it; onRecall(kind): the button in the garage, true if it was away and now is home; onFleet(): the clipboard with the vehicles is to be opened;
 // computer (story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
-// where its screen is in the view, 0..1: { x, y, w, h } }; bag: { there: whether it stands by the door just now, onTake() }, or none. book: { onOpen() }: the red book lies on the desk, or none. bed: { may: whether one can go to sleep in it just now, onSleep(): the player has lain down }, or none. wardrobe: { robe: Näste's hangs in it }; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId }; onSound(name): a sound effect (main.js sfx)
-export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, dogSleep = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, book = null, bed = null, wardrobe: clothes = {}, car = { kind: CARS[0], home: true }, start = null, progress = () => {}, onExit, onDrive, onRecall, onFleet, onCatalog, onState, onSound }) {
+// where its screen is in the view, 0..1: { x, y, w, h } }; bag: { there: whether it stands by the door just now, onTake() }, or none. book: { onOpen() }: the red book lies on the desk, or none. game: { there: whether GEM-1's board game lies on the coffee table, onPlay() }, or none. bed: { may: whether one can go to sleep in it just now, onSleep(): the player has lain down }, or none. wardrobe: { robe: Näste's hangs in it }; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId }; onSound(name): a sound effect (main.js sfx)
+export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, dogSleep = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, book = null, game = null, bed = null, wardrobe: clothes = {}, car = { kind: CARS[0], home: true }, start = null, progress = () => {}, onExit, onDrive, onRecall, onFleet, onCatalog, onState, onSound }) {
   progress('Bygger huset och takfönstren…')
   await new Promise(r => requestAnimationFrame(r))
 
@@ -164,6 +165,10 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   const bagged = bag && buildBag(S)
   if (bagged) scene.add(bagged)
   if (book) scene.add(buildRedBook(S))
+  // (it may come while the player is at home, and is made then)
+  let played = null, laying = false, gone = false
+  async function layGame() { laying = true; try { const made = await buildBoardGame(S); if (gone) made.dispose(); else { scene.add((played = made).group); sun.shadow.needsUpdate = true } } catch (err) { console.error(err) } }
+  if (game?.there) await layGame()
 
   // (Tjusterby itself, a piece a turn)
   let view = null
@@ -216,7 +221,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   let rested = 0 // seconds in the hammock
   const seat = { x: 0, y: 0, z: 0 } // the eyes of whoever sits in one of the others
   let blinds = false, tub = false // the blinds let down; the jacuzzi open (summer)
-  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'bag' && !bag?.there || it.id === 'bed' && !bed?.may || it.id === 'catalog' && !onCatalog || it.id === 'book' && !book || it.id in env.cars && !(onDrive && env.cars[it.id].home) || it.id === 'recall' && (!onRecall || it.car !== mine || env.cars[mine].home) || it.id === 'fleet' && !onFleet }
+  const aim = { yaw: 0, y: 0, not: it => it.id === 'jacuzzi' && !tub || it.id === 'bag' && !bag?.there || it.id === 'bed' && !bed?.may || it.id === 'catalog' && !onCatalog || it.id === 'book' && !book || it.id === 'board' && !played || it.id in env.cars && !(onDrive && env.cars[it.id].home) || it.id === 'recall' && (!onRecall || it.car !== mine || env.cars[mine].home) || it.id === 'fleet' && !onFleet }
   const nearest = () => { aim.yaw = me.yaw; aim.y = me.y; return nearestHomeInteractable(me.x, me.z, aim) }
   let savedPos = null
   let exiting = false
@@ -345,6 +350,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     if (near.id === 'catalog') { onSound?.('paper'); onCatalog?.(); return true }
     if (near.id === 'bed') { layInBed(); pushState(true); bed.onSleep(); return true }
     if (near.id === 'book') { onSound?.('paper'); book.onOpen(); return true }
+    if (near.id === 'board') { onSound?.('paper'); game.onPlay(); return true }
     if (near.id === 'bag') { onSound?.('paper'); bag.onTake(); return true }
     return take(near)
   }
@@ -567,6 +573,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     const astir = quality !== 'low' && (dog.speed > .02 || Math.abs(swing.vel) + Math.abs(hammock.vel) > .02)
     const put = !!bagged && bagged.visible !== bag.there
     if (put) bagged.visible = bag.there
+    if (!laying && game?.there) layGame()
     const doors = wardrobe.step(dt), swings = arch.step(dt) || doors || put
     if (moved || flash > 0 || swings || astir && shadowFrame++ % (shadowEvery * 2) === 0) {
       sun.shadow.needsUpdate = true
@@ -624,6 +631,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   }
 
   function dispose() {
+    gone = true; played?.dispose()
     el.removeEventListener('pointerdown', onDown)
     removeEventListener('pointerup', onUp)
     removeEventListener('pointermove', onMove)
@@ -670,6 +678,19 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     sitting = 'bed'
     Object.assign(seat, { x: BED_EYE.x, y: BED_EYE.y, z: BED_EYE.z }); me.yaw = BED_EYE.yaw; me.pitch = BED_EYE.pitch
   }
+  function keep() { return { x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting === 'computer' ? null : sitting, doors: Object.keys(env.doors).filter(k => env.doors[k].open), blinds, wardrobe: wardrobe.open } }
+  function back(k) {
+    for (const d in env.doors) { env.doors[d].open = k.doors.includes(d); arch.shut(d, !env.doors[d].open, true) }
+    blinds = k.blinds; arch.shut('blinds', blinds, true); wardrobe.open = k.wardrobe
+    standUp(true)
+    Object.assign(me, { x: k.x, z: k.z, y: env.floorAt(k.x, k.z, k.y) })
+    if (k.sitting === 'bed') layInBed()
+    else if (k.sitting) { const it = HOME_INTERACTABLES.filter(o => o.id === k.sitting).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; if (it) take(it, true, true) }
+    me.yaw = k.yaw; me.pitch = k.pitch
+    pushState(true)
+  }
+  // (as it is for whoever comes in: again)
+  const fresh = keep()
   if (start === 'hammock') {
     // (where the walker is meanwhile: beside it)
     Object.assign(me, { x: HOME_LAYOUT.hammock.x - .75, z: HOME_LAYOUT.hammock.z + 1.35 })
@@ -698,16 +719,15 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       Object.assign(me, { x, z, y: env.floorAt(x, z, y), yaw, pitch })
     },
     // where the player is and what they have changed there, as JSON; and back to it in a place just built (story/resume.js)
-    keep: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting === 'computer' ? null : sitting, doors: Object.keys(env.doors).filter(k => env.doors[k].open), blinds, wardrobe: wardrobe.open }),
-    back(k) {
-      for (const d in env.doors) { env.doors[d].open = k.doors.includes(d); arch.shut(d, !env.doors[d].open, true) }
-      blinds = k.blinds; arch.shut('blinds', blinds, true); wardrobe.open = k.wardrobe
-      standUp(true)
-      Object.assign(me, { x: k.x, z: k.z, y: env.floorAt(k.x, k.z, k.y) })
-      if (k.sitting === 'bed') layInBed()
-      else if (k.sitting) { const it = HOME_INTERACTABLES.filter(o => o.id === k.sitting).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; if (it) take(it, true, true) }
-      me.yaw = k.yaw; me.pitch = k.pitch
-      pushState(true)
+    keep, back,
+    // the house was kept while the player was out on the map (story/keeper.js): in again, as if it were built now. car: as above
+    sleep() {},
+    async again(car) {
+      exiting = false; mine = car.kind
+      await park(mine)
+      for (const c of CARS) { env.cars[c].home = c === mine && car.home; if (parked[c]) parked[c].visible = env.cars[c].home }
+      sun.shadow.needsUpdate = true
+      back(fresh)
     },
     state: () => ({ x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting, dog: { x: dog.x, z: dog.z, mode: dog.mode }, swingAngle: swing.angle, haze: thick.value }),
     dispose,

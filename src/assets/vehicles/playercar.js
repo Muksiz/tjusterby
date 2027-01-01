@@ -70,34 +70,13 @@ export function spokedWheel(radius, rim, { tyre, dish, metal, hub }) {
 // the brake behind it, one block (r: how far out)
 export const caliper = (c, r) => merge([block(c, -r, .03, .064, .07, .19, .04)])
 
-// What the paint and the glass reflect: a sky over a dark ground with a bright horizon and a few lamps of a studio, in
-// a small picture of its own, so it shines alike at every quality
-function reflections() {
-  const W = 128, H = 64, data = new Uint8Array(W * H * 4)
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    // (row 0 is straight down)
-    const v = j / (H - 1), sky = v > .5
-    let k = sky ? 225 - (v - .5) * 220 : 40 + v * 90
-    k += 76 * Math.exp(-(((v - .54) / .035) ** 2))
-    if (v > .66 && v < .82 && (i + 8) % 32 < 7) k = 255
-    const o = (j * W + i) * 4
-    data[o] = Math.min(255, k * .96); data[o + 1] = Math.min(255, k); data[o + 2] = Math.min(255, sky ? k * 1.08 : k * .9); data[o + 3] = 255
-  }
-  const map = new THREE.DataTexture(data, W, H)
-  map.mapping = THREE.EquirectangularReflectionMapping
-  map.colorSpace = THREE.SRGBColorSpace
-  map.magFilter = map.minFilter = THREE.LinearFilter
-  map.needsUpdate = true
-  return map
-}
-
-// a car's own materials: it is always out driving, so no snow settles on it
+// a car's own materials: it is always out driving, so no snow settles on it, and it
+// mirrors the sky at every quality (../../world/skymirror.js; shine: how much of it)
 export function carMaterials() {
-  const envMap = reflections()
-  const mat = (roughness, metalness, envMapIntensity) => {
-    const m = standardMat({ vertexColors: true, roughness, metalness, envMap, envMapIntensity })
+  const mat = (roughness, metalness, shine) => {
+    const m = standardMat({ vertexColors: true, roughness, metalness })
     m.userData.noSnow = true
-    m.userData.shine = envMapIntensity
+    m.userData.mirrorsSky = shine
     return m
   }
   return { paint: mat(.34, .3, .6), trim: mat(.32, .25, .5), wheel: mat(.6, .2, .4) }
@@ -274,6 +253,4 @@ export function poseCar(car, distance, steer, braking, box = null, night = 0, re
     wheel.userData.spin.rotation.z -= (isFront ? distance : rearDistance) / wheelRadius
   }
   fire.burn(box?.bangs ? box.bangAge : 1, box?.bangs ?? 0, night, box?.intensity)
-  // (less to reflect after dark)
-  for (const m of car.userData.reflective) m.envMapIntensity = m.userData.shine * (1 - .82 * night)
 }

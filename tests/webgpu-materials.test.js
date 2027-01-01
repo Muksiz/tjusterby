@@ -28,7 +28,10 @@ import { buildParticles } from '../src/world/particles.js'
 import { buildSky } from '../src/world/sky.js'
 import { rainField, mistField } from '../src/world/precipitation.js'
 import { buildTanker } from '../src/world/tanker.js'
-import { gravelMaterial } from '../src/world/roadmesh.js'
+import { gravelMaterial, mats } from '../src/world/roadmesh.js'
+import { laneMaterial } from '../src/world/lanemesh.js'
+import { mirrorSky } from '../src/world/skymirror.js'
+import { carMaterials } from '../src/assets/vehicles/playercar.js'
 import { bake as bakeRoads } from '../src/world/roads.js'
 import { buildVehicles } from '../src/world/vehicles.js'
 import { crownMat, chunkTreeMat, breeze } from '../src/assets/nature/tree.js'
@@ -40,6 +43,8 @@ import { createBackfire } from '../src/assets/vehicles/backfire.js'
 import { sopbil } from '../src/assets/vehicles/rubbishTruck.js'
 import { raggCar } from '../src/assets/vehicles/raggare.js'
 import { cathedral } from '../src/assets/buildings/cathedral.js'
+import { homeMats, homeModel } from '../src/assets/buildings/homes.js'
+import { oldPorvooGeos, oldPorvooMats } from '../src/assets/buildings/oldporvoo.js'
 import { dataCentre } from '../src/assets/buildings/dataCentre.js'
 import { pitch } from '../src/assets/buildings/pitch.js'
 import { rink } from '../src/assets/buildings/rink.js'
@@ -85,7 +90,7 @@ function stubRenderer(isWebGPU) {
   return r
 }
 
-function compileShaders(object, isWebGPU, fogNode = null) {
+function compileShaders(object, isWebGPU, fogNode = null, around = null) {
   const renderer = stubRenderer(isWebGPU)
   const scene = new THREE.Scene()
   scene.add(new THREE.DirectionalLight(0xffffff, 1))
@@ -96,6 +101,7 @@ function compileShaders(object, isWebGPU, fogNode = null) {
   builder.camera = camera
   builder.scene = scene
   builder.fogNode = fogNode
+  if (around) builder.environmentNode = around
   builder.lightsNode = renderer.lighting.getNode(scene, camera)
   builder.build()
   return { vs: builder.vertexShader || '', fs: builder.fragmentShader || '', builder }
@@ -722,6 +728,47 @@ describe('no shader asks Firefox for a mix() or smoothstep() of numbers only', (
     for (const rough of [.05, .1, .5]) {
       const m = new THREE.MeshBasicNodeMaterial(); m.colorNode = S.mirrored(vec3(0, 1, 0), rough)
       const { fs } = compileShaders(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m), true); expect(fs).toContain('texture_cube'); expect(only(fs)).toEqual([])
+    }
+  })
+  test("the refinery's steel, rust and concrete: relief and metal on Hög, neither on Låg", () => {
+    const steps = lightSteps([], { x0: -8, z0: -8, x1: 8, z1: 8, y0: 0, y1: 8 }); let s = steps.next(); while (!s.done) s = steps.next()
+    const g = new THREE.BoxGeometry(1, 1, 1), n = g.attributes.position.count, flares = [{ x: 0, y: 50, z: 0 }, { x: 9, y: 50, z: 0 }]
+    for (const k of ['nrm', 'col', 'aux']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 4), 4))
+    for (const day of [false, true]) for (const isWebGPU of [true, false]) {
+      const [low, high] = [true, false].map(low => compileShaders(new THREE.Mesh(g, createAir({ light: s.value, flares, low, day }).solid), isWebGPU).fs)
+      const reads = fs => fs.match(isWebGPU ? /textureSample\w*\(/g : /\btexture(?:Lod|Grad)?\(/g).length
+      // (two looks beside the noise for its slope, one into the lit air for what is mirrored; by day two more of the sun's shadow)
+      expect(reads(high)).toBe(reads(low) + 3 + (day ? 2 : 0))
+      if (isWebGPU) { expect(only(low)).toEqual([]); expect(only(high)).toEqual([]) }
+    }
+  })
+  test("the houses' boards, tin, tiles, stone and brick (facade.js), and the homes', which have theirs in their paints", () => {
+    const old = oldPorvooGeos({ x: 3, z: 4, w: 7, d: 6, h: 4, style: 'townhouse' }).solid, home = homeModel('stuga', [{ wall: 0x8c2a20, roof: 0x2e3032 }]).body
+    const scene = new THREE.Scene()
+    mirrorSky(scene, vec3(.2))
+    for (const isWebGPU of [true, false]) for (const mesh of [new THREE.Mesh(old, oldPorvooMats().solid), new THREE.InstancedMesh(home, homeMats().body, 1)]) {
+      const { fs } = compileShaders(mesh, isWebGPU, null, scene.environmentNode)
+      // (its reads stand in a branch, which has no derivatives: each at a given sharpness. Four, and no more when a kind is added)
+      expect(fs.split(isWebGPU ? 'textureSampleGrad(' : 'textureGrad(').length - 1).toBe(4)
+      if (isWebGPU) expect(only(fs)).toEqual([])
+    }
+  })
+  test('the cobbles, deep as the eye nears them, and what mirrors the sky', () => {
+    const geo = new THREE.PlaneGeometry(1, 1), n = geo.attributes.position.count, scene = new THREE.Scene(), around = vec3(.2)
+    for (const [k, size] of [['snowCell', 2], ['wide', 1], ['tip', 1], ['feather', 1], ['color', 3]]) geo.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * size), size))
+    mirrorSky(scene, around)
+    for (const isWebGPU of [true, false]) {
+      const of = m => compileShaders(new THREE.Mesh(geo, m), isWebGPU, null, scene.environmentNode).fs
+      // (the march into them, and every read of a picture in it at a given sharpness: a branch has no derivatives)
+      for (const m of [laneMaterial(), mats().cobble, mats().cobbleNode]) {
+        const fs = of(m); expect(fs).toMatch(/for\s*\(/); expect(fs).toContain(isWebGPU ? 'textureSampleGrad(' : 'textureGrad(')
+        if (isWebGPU) expect(only(fs)).toEqual([])
+      }
+      const { paint } = carMaterials(), glass = standardMat({ roughness: .06 }), wall = standardMat({ roughness: .9 })
+      for (const m of [paint, glass, wall]) { const fs = of(m); expect(fs.length).toBeGreaterThan(500); if (isWebGPU) expect(only(fs)).toEqual([]) }
+      // (the glass reads the clouds' picture; a wall, too rough to show them, doesn't)
+      const reads = m => of(m).split(isWebGPU ? 'textureSampleLevel(' : 'textureLod(').length
+      expect(reads(glass)).toBe(reads(wall) + 1)
     }
   })
 })

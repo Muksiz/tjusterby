@@ -6,6 +6,7 @@ import { climateOf } from '../climate.js'
 import { homeLocalToWorld } from '../world/playerhome.js'
 import { HOLE_ON_MAP } from '../world/oil/oilstory.js'
 import { skyMaps } from './skymaps.js'
+import { openOuting } from './outing.js'
 import { MISSIONS } from './state.js'
 import { landView, loadHome, loadLand, loadTown } from './view.js'
 
@@ -23,10 +24,12 @@ export const PLACES = {
   },
   // the simhall endurance run (parkour.js)
   simmaren: { at: MISSIONS.simmaren.at, entering: 'Du går in i Borgå Simhall…', async load() { const [m, land] = await Promise.all([import('../world/bath/bathworld.js'), loadTown()]); return o => m.buildBathWorld({ ...o, surroundings: land && { ...land, season: climateOf('simmaren').season } }) } },
-  // (the map in a frame: at: where one comes out)
-  ute: { entering: 'Går ut…', async load() { const m = await import('./outing.js'); return o => m.openOuting(o) } },
+  // (the map in a frame: at: where one comes out.)
+  ute: { entering: 'Går ut…', load: async () => openOuting },
   // (the place only: its mission, and the way there from the computer, are not made yet: /?dev&place=emsalo)
   emsalo: { map: () => import('../world/cabin/cabinmap.js'), at: [1144, 1725], entering: 'Du kör ut till Emsalö…', async load() { const [m, land] = await Promise.all([import('../world/cabin/cabinworld.js'), loadLand().catch(err => { console.error(err); return null })]); return o => m.buildCabinWorld({ ...o, surroundings: land && landView(land) }) } },
   // (the place only: /?dev&place=datacenter)
   datacenter: { map: () => import('../world/datacenter/dcmap.js'), entering: 'Du kör ut till grusgroparna…', async load() { const m = await import('../world/datacenter/datacenterworld.js'); return o => m.buildDatacenterWorld(o) } },
+  // (its level: a board game of those rooms, on the coffee table at home)
+  karnan: { at: homeLocalToWorld(0, 0), entering: 'GEM-1 vaknar…', async load() { const [m, { createBoardGame }] = await Promise.all([import('../world/boardgame/boardworld.js'), import('./boardgame.js')]); return async o => createBoardGame(await m.buildBoardWorld(o), o.play) } },
 }

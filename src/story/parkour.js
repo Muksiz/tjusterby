@@ -5,6 +5,7 @@ import { moves, surface, swingHeight } from '../world/bath/obstacles.js'
 import { BATHER, ROOMS } from '../world/bath/bathplan.js'
 import { EVENING_T, NIGHT_T } from '../world/daytime.js'
 import { createPace } from './parkourpace.js'
+import { eur } from '../tycoon/euro.js'
 
 const { min, max, abs, sin, cos, hypot, sqrt, ceil } = Math
 const clamp = (x, a, b) => min(b, max(a, x))
@@ -15,7 +16,8 @@ const step = 1 / 120
 const riding = new Set(['surf', 'current', 'ice', 'rail', 'wall', 'slide', 'rope'])
 const sounds = { surf: 'stroke', current: 'wade', skim: 'skip', ice: 'skate', rail: 'grind', wall: 'step', kick: 'kick', slide: 'skate', rope: 'swing', vault: 'step' }
 
-export function createParkour(record, save, reduce = false) {
+// pay(fresh): the run is completed, with a new record or not: what it pays in euros (state.js payRun)
+export function createParkour(record, save, reduce = false, pay = () => 0) {
   const pads = track.map(p => ({ ...p, cx: p.x, cz: p.z, top: p.y }))
   const sinking = pads.filter(p => p.kind === '!' || p.kind === '^')
   const pace = createPace(record), hit = {}
@@ -23,9 +25,9 @@ export function createParkour(record, save, reduce = false) {
   let vx, vz, vy, chain, boost, rest, air, sunk, pending, gravity, speed
   let buffer, held, edge, pull, charge, ride, progress, lateral, drift, flow, carried, wallTime
   let duck, roll, dip, lens, praise, praiseUntil, streak, longest, sliding, wasDown, slideWindow, kickPush, launch
-  let beat, gained, burst, previousBest
+  let beat, gained, burst, previousBest, won
   function restart() {
-    checkpoint = elapsed = misses = pending = longest = 0
+    checkpoint = elapsed = misses = pending = longest = won = 0
     previousBest = record.best
     running = cleared = fresh = false
     pace.reset()
@@ -54,6 +56,7 @@ export function createParkour(record, save, reduce = false) {
     if (fresh) { record.best = elapsed; record.pace = pace.keep() }
     record.done = true
     record.run = null
+    won = pay(fresh)
     save()
   }
   function on(p, extra = 0) {
@@ -389,7 +392,7 @@ export function createParkour(record, save, reduce = false) {
       return record.best ? 'Bäst ' + time(record.best) : at + '/' + (pads.length - 1)
     },
     get hint() {
-      if (cleared) return (fresh ? 'Nytt rekord!' : 'I mål!') + '   ·   ' + misses + ' missar'
+      if (cleared) return (fresh ? 'Nytt rekord!' : 'I mål!') + '   ·   ' + misses + ' missar' + (won ? '   ·   +' + eur(won) : '')
       if (wait > 0) return 'Försök igen!'
       if (pull > 0) return 'Grepp!'
       if (!at) return 'Håll W och mellanslag för att kedjehoppa'

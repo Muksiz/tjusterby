@@ -12,8 +12,8 @@ The story and Tjusterby Tycoon are one game, with one house and one save. It is 
 |---|---|---|---|
 | 1 | *Välkommen till familjen* | Sköldvik | Find out whether Näste is about to dump arsenic at sea again, with Eagle S. Snoop round the refinery at night with a camera, without stealth mechanics. |
 | 2 | *Simhallsparkour* | Simhall | Chain jumps through 33 connected rooms in one timed run. |
-| 3 | *Det som blir kvar* | Emsalö | Clean out the house of the journalist's dead relative. No choosing what to keep. |
-| 4 | *Fråga mig vad som helst* | Googol data center | Explore the data center while GEM-1, a strange AI, talks to you. |
+| 3 | *Den som var här före dig* | Emsalö | Get out of the cabin Familjen has lent you, as somebody before you did not. |
+| 4 | *Den försvunna kärnan* | Googol data center | A board game of the data center's rooms on the coffee table at home. The player is GEM-1, the AI, looking for its lost core. |
 
 ## What exists now
 
@@ -41,9 +41,10 @@ The story and Tjusterby Tycoon are one game, with one house and one save. It is 
   - They drive as in the refinery, with the same keys (E the lamps, Q the horn or bell, Space the handbrake, Shift on the bicycle its wheelie, B gets one that is stuck loose: at the refinery back a bit of the way it came, on the map to the nearest road). Driven in by the gate again they wait outside it, as the Supra does: the truck along the forecourt.
 - **The first mission**, from the editor's mail to the picture of Eagle S, the cult under the control building and the way out. See [Välkommen till familjen](#välkommen-till-familjen).
 - **The second mission** is one parkour run through Borgå simhall. See [Simhallsparkour](#simhallsparkour).
-- **The cabin on Emsalö** (mission 3), the place only: no mission, and no way there in the story yet. See [Det som blir kvar](#det-som-blir-kvar).
+- **The cabin on Emsalö** (mission 3), an escape room that one leaves by boat. See [Den som var här före dig](#den-som-var-här-före-dig).
 
-- **The data center** (mission 4), the place only: no mission, no building on the map and no way there in the story yet. See [Fråga mig vad som helst](#fråga-mig-vad-som-helst).
+- **The fourth mission**, a board game played at home. See [Den försvunna kärnan](#den-försvunna-kärnan).
+- **The data center** in first person, which the board game is drawn from: no mission, no building on the map and no way there in the story. See [The data center in first person](#the-data-center-in-first-person).
 
 Missions do not yet open vehicles.
 
@@ -53,7 +54,7 @@ Inside a level *Dagbok* (`src/story/journal.js`) shows only that level: its miss
 
 - **Groups** fold, each with a count (*1 av 6*). The simhall shows just the current instruction.
 - **An entry** is only its name, and how far one has come if it has begun. Pressed, it unfolds: where it is, one line of what to do and *Visa på kartan*, which opens the level's map there. One is unfolded at a time. What has been completed once lies last, struck through with the green line for good: a race, a ride or a game played to its end counts however it went.
-- **Secrets** are not there before they are found, and a level with no mission yet (Emsalö, the data center) shows the same as at home.
+- **Secrets** are not there before they are found, and a level with no mission yet (the data center in first person) shows the same as at home.
 
 ### The way there
 
@@ -74,22 +75,46 @@ In the refinery each press of T lays footsteps on the ground to what the player 
 
 - Everything is there from the start, as the missions' dots are on the big map, also where the player has not been.
 - The hall under the control building is named only once the player has been in it.
-- The data center has no mission yet. Its mazes get a mark once the player has been in them, in the room that is called so on the map, so the marks lie as the map does. The cabin has nothing to do yet, and no marks.
+- The data center in first person has no mission. Its mazes get a mark once the player has been in them, in the room that is called so on the map, so the marks lie as the map does.
 
-## Det som blir kvar
+## Den som var här före dig
 
-Only the place is built. Open it at `/?dev&place=emsalo`, or look round with `bun scripts/look.js stuga --in emsalo`.
+An escape room, about 30 to 45 minutes (a guess: nobody has timed it). Familjen lends the player their cabin. The gate is locked once one is in, and the way out is the boat by the jetty. Somebody was lent it before, and hid what the boat needs for whoever comes after them. Open it at `/?dev&place=emsalo`, or look round with `bun scripts/look.js stuga --in emsalo`. Nobody of the cult is seen here.
+
+- **The way there.** The next time the player is at home after having been out to Tycoon a mail comes from Familjen (*Låna vår stuga*). It is optional, as the simhall is. From then on one goes in at the gate by the end of Norrviksvägen on the map, on foot with E or by driving up to it (`drive.js` `CABIN_GATE`), and the car's GPS leads there.
+- **Three chains**, in any order, each with a page of a diary at its end. Every clue is something to be seen in the place:
+  1. *The motor.* The guest book in the hall has a piano key drawn beside some of the names. Played from the top on the piano they open a panel on the loft, with the key to the boathouse behind it. The motor is in there.
+  2. *The petrol.* The signs on the vegetable beds have strokes on them, one to four. The jars by the greenhouse have the same vegetables on their labels and seeds to count. The seeds in the order of the strokes are the code to the cupboard by the woodshed.
+  3. *The chart.* The sign by the beehives shows a smoker lit at a fire. The smoker is in the attic, the fire in the big room. Calm bees let go of the crank, the crank winds up the well's bucket, and the chart in it is blank until it is warmed by the kitchen stove.
+- **The lights.** Five lamps stand on the shore. The boat starts only when those the chart shows are lit, and no others. The chart can be read again at the stove and in the boat.
+- **The twist.** The last page says that they never got to the boat, and that the player's name is in the guest book already. It is, from then on.
+- **Out by boat.** The motor started, the boat puts out, it goes black, and the player is at the motor of the same boat on the real map (`drive.js` `BOAT_OUT`). The mission is done, and pays in Tycoon what the simhall's first run does (`state.js` `payCabin`). The boat stays on the map where it is left ([game-design.md](game-design.md)), the car is at home, and the cabin can be visited again, and left by car.
+- **Dagbok** has what to do next without saying how, and the clues come across (*Ledtrådar*): what was seen, never what it means. They have marks on the level's map.
+
+The rules are `src/story/emsalo.js`, what the clues say and where things stand `src/world/cabin/cabinclues.js`; change a clue there only. Not decided by Jani: the way there by a mail, that the cult is never seen, and that the mission pays as the simhall does.
 
 - **The house.** A red log house by the sea, on an autumn evening with the lamps lit and fires burning. Downstairs: hall, corridor, kitchen with a pantry, the big room (open to the roof, with the fireplace), study, bedroom, bathroom and a glazed veranda. Upstairs: a loft for sewing and weaving, the children's room and the attic.
 - **The yard.** Porch and terrace, sauna, woodshed, outhouse, greenhouse and beds, well, swing, hammock (interactive pendulum to lie in and rise from), fire pit, beehives, clothes line, the car, and down by the shore a jetty, a moored wooden boat to step down into (rocking on the water), a skiff and a boathouse. One bumps into the trees.
 - **The view.** The cabin stands on Emsalö's real west shore. Behind it is a Finnish autumn wood, with moss, blueberry, bracken and windfalls under pines, spruces and yellow birches, and the road goes off through it. In front are skerries in the strait and, across it, Sköldvik: the refinery's stacks and its two flares, mirrored in the water at night. The place of the first mission is in sight from the third.
-- **The things.** Some 3,500 of them, of more than 150 small kinds, meant to be looked at close up. It is comfy, not sad: somebody lived here and has just gone out. The study's typewriter, tape recorder and pinboard leave room for the relative to have a story.
+- **The things.** Some 3,500 of them, of more than 150 small kinds, meant to be looked at close up. It is comfy, not sad: somebody lived here and has just gone out. The study's typewriter, tape recorder and pinboard are for looking at only.
 
-Not decided: who the relative was, and what the player does with the things.
+## Den försvunna kärnan
 
-## Fråga mig vad som helst
+The whole level is one board game (`/?dev&place=karnan`), in the manner of the old Finnish game with a star to be found, with its own board, name and art. The player is GEM-1, switched off and woken up in *Vita rummet* without its core. Googol's two technicians, Göran and Anneli, look for it too.
 
-Only the place is built. Open it at `/?dev&place=datacenter`, or look round with `bun scripts/look.js hall --in datacenter` (`find <text>` lists the rooms).
+- **The way there.** Once Tycoon has begun and the cabin's mail has been read, a mail comes from GEM-1 and the board lies on the coffee table: E, *Spela*. *Res dig* or the end of a game leads back to the sofa. A game stops where it is left and goes on next time. Once begun it stands in *Dagbok*.
+- **The board** is a cut through the data center: 27 rooms on six floors, each with a tile, joined by cables, cooling pipes and five lifts, and two ways out, Entrén and Grusgropen (`src/world/boardgame/board.js`).
+- **A turn** (`rules.js`). Roll and go along the cables; one may stop in any room passed. A tile is turned for 1 ström, or for nothing with a 4 to 6 the turn after. Going into a pipe costs 1, a lift 3 and the whole turn. Everybody begins with 3.
+- **The tiles**: the core, nine memories (worth 3, 5 or 8), two access cards, three viruses that take all one's ström, and empty ones. The core lies at least 13 steps from the ways out.
+- **Winning.** Whoever carries the core to a way out wins. Once it has been found, so does whoever gets there with an access card.
+- **The technicians** (`technician.js`) never pay for a tile, only turn by luck, and go to the nearest one. Played by the same simple player in all three seats GEM-1 wins about four games in ten, and a game is 25 rounds in the middle.
+- **Memories** (`src/story/boardrecord.js`). Each is a picture from a camera GEM-1 has had in the places the player has been: the home, Sköldvik, the simhall, Emsalö, the E18. The player has always just left. Brought out with the core they all pass, and then the last: the sofa, now, with the player at the board.
+
+Not decided: whether the technicians are to be met anywhere else, and whether winning gives anything in Tycoon.
+
+## The data center in first person
+
+Only the place is built, and the board game's rooms are its rooms. Open it at `/?dev&place=datacenter`, or look round with `bun scripts/look.js hall --in datacenter` (`find <text>` lists the rooms).
 
 It is not built by the player but always there: the plan is the old gravel pits south of Seitlax, with most of it under the ground. The top floor is a data center. Every floor below understands a little less of what one is. Six lifts and a shaft join them, and most rooms are mazes. One can jump up on nearly everything there and over the shaft's railings, but never out of a maze.
 
@@ -107,7 +132,7 @@ It is not built by the player but always there: the plan is the old gravel pits 
 - **Jumping.** The refinery's heights hold here too ([game-design.md](game-design.md), *Jumping and crouching*): chairs, desks and sofas with a normal jump, railings and higher furniture with a crouch-jump. Over the shaft's railing the player falls to the bottom, unhurt (compressing low and pushing back up after a big drop), and can jump back up over the lowest one. The mazes' walls can't be got up on or over, plants and lamps can't be stood on, and the endless stairs and the lake stay shut. In *Vita rummet* (floor −∞) E glides slowly into the old computer; in *Tjusterby, ur minnet* (floor −3) one can lie on the bed and rise with a quiet uncanny hitch.
 - **Rules.** No monsters, no chase, no way to fail or get stuck. Whatever moves never shuts the way.
 
-Not decided: what the player does here, what GEM-1 wants, and the outside.
+Not decided: whether the player ever comes here, and the outside.
 
 ## Simhallsparkour
 
@@ -120,6 +145,7 @@ There is one route. Every gold ring counts in order, even while riding a continu
 - **Walls and rails.** Follow the striped tiles along the wall and kick off towards the next ring. Stay centred on rails. Running at a low hurdle vaults it. The runner ducks under the overhead bars automatically, and C makes the slide faster.
 - **Ropes.** Hold jump to catch a rope and swing through. Let go on the far half to launch by hand. Keep holding to let go automatically.
 - **Timing.** The clock starts on the first move. Green platforms save progress every nine steps. A miss returns to the last checkpoint with the clock still running. X leaves and the next visit resumes at the saved checkpoint. R starts again. The only chequered finish is over the racing pool in Stora hallen. E leaves after the finish.
+- **Prize money.** Completing the run pays into Tycoon: three minutes of the business's income the first time and one minute for each new record, never less than the donation (`PRIZE_TIME`, `PRIZE_AGAIN`, `prize` in `tycoon/game.js`; `payRun` in `state.js`). A slower run pays nothing. The sum stands in the panel at the finish.
 - **Replay.** The best full run sets the pace. The cyan rings trace that run, and the time difference at each green gate shows how far ahead or behind you are. Reduced motion keeps the moving floats still and disables the ghost, camera roll, speed zoom and landing dip.
 
 ## Välkommen till familjen

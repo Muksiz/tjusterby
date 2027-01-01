@@ -24,8 +24,8 @@ describe('the pictures', () => {
   })
   // (ute: out on the map, where any scene does)
   test('the house and the levels but the data center have scenes of their own', () => {
-    // (the data center and the story's way out on the map, ute, have the ones shown on the way to anywhere, as the map itself has)
-    expect(Object.keys(OWN).sort()).toEqual(Object.keys(PLACES).filter(id => id !== 'ute' && id !== 'datacenter').sort())
+    // (the data center, its board game and the story's way out on the map, ute, have the ones shown on the way to anywhere, as the map itself has)
+    expect(Object.keys(OWN).sort()).toEqual(Object.keys(PLACES).filter(id => id !== 'ute' && id !== 'datacenter' && id !== 'karnan').sort())
     for (const own of Object.values(OWN)) expect(own.length).toBeGreaterThan(0)
   })
   test('each is 1920 x 1080, as the films are', () => {
