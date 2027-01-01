@@ -3,8 +3,9 @@
 // and the haze are one function of the direction, so the far land fades into exactly the sky behind it. With `day` the sun and
 // the sky light it instead (day.js), and lamps only the rooms.
 import * as THREE from 'three/webgpu'
-import { Fn, If, Discard, attribute, cameraPosition, cos, exp, float, floor, fract, max, mix, modelWorldMatrix, normalize, positionWorld, pow, select, sin, smoothstep, texture, texture3D, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, Discard, attribute, cameraPosition, cos, cross, dFdx, dFdy, exp, float, floor, fract, max, mix, modelWorldMatrix, normalize, positionWorld, pow, select, sin, smoothstep, texture, texture3D, uniform, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { rng } from '../../world/geo.js'
+import { TEX } from '../../world/oil/oilkit.js'
 import { DAY_CLEAR, createDay } from './day.js'
 
 export const MOON_AT = new THREE.Vector3(.62, .46, .64).normalize()
@@ -69,8 +70,17 @@ export function createAir({ light, flares, low = false, day = false, renderer = 
     const v = p.sub(u.beamAt), r2 = v.dot(v), D = v.div(r2.sqrt()), ahead = D.dot(u.beamTo), lie = D.y.sub(u.beamTo.y)
     return vec3(1, .95, .84).mul(u.beam).mul(smoothstep(.8, .985, ahead)).mul(smoothstep(.09, -.03, lie).mul(.92).add(.08)).mul(max(n.dot(D).negate(), 0).mul(.8).add(.2)).mul(float(day ? 40 : 260).div(r2.add(34)))
   }
-  // the light on a surface: p, n in the world; albedo linear; gloss 0..1; glow 0..1; room 0..1
-  const shade = ({ p, n, albedo, gloss = float(0), glow = float(0), room = float(0), wrap = .15, trace = false, thin = 0 }) => {
+  // what lies in the direction R as seen from p, mirrored in something so glossy (0..1): the sky or the ground under it, or
+  // the room, and the lit air the lamps hang in
+  const mirrored = (p, R, gloss, room, one) => {
+    const wide = gloss.oneMinus().mul(.55).add(.04), up = smoothstep(wide.negate(), wide, R.y), sky = haze(R)
+    const out = mix(sun ? sky.mul(.34) : vec3(.016, .014, .013), sky, up), M = lampsAtV(p.add(R.mul(4))).mul(one.mul(.5).add(.5)).toVar()
+    M.assign(M.div(M.dot(vec3(.3, .6, .1)).mul(.6).add(1)))
+    return mix(out, vec3(.4, .37, .31).mul(up.mul(.5).add(.6)), room).add(M)
+  }
+  // the light on a surface: p, n in the world; albedo linear; gloss 0..1; glow 0..1; room 0..1. metal: 0..1, how much of it is bare
+  // metal, which mirrors in its own colour (null: nothing mirrors its surroundings, as on Låg)
+  const shade = ({ p, n, albedo, gloss = float(0), glow = float(0), room = float(0), wrap = .15, trace = false, thin = 0, metal = null }) => {
     const V = normalize(cameraPosition.sub(p)), q = p.add(n.mul(1.1)), L = lampsAt(q), W = wayAt(q), dir = W.xyz.mul(2).sub(1), one = W.w
     const out1 = float(1).sub(room)
     const nl = max(n.dot(dir), -.3).add(.3).div(1.3)
@@ -98,7 +108,12 @@ export function createAir({ light, flares, low = false, day = false, renderer = 
       E.addAssign(e.mul(max(n.dot(D).add(wrap).div(1 + wrap), thin)))
       spec.addAssign(e.mul(pow(max(n.dot(normalize(V.add(D))), 0), sharp)))
     })
-    const c = albedo.mul(E).add(spec.mul(bright)).toVar()
+    const c = (metal ? albedo.mul(E).mul(metal.mul(.8).oneMinus()).add(spec.mul(mix(vec3(bright), albedo.mul(sharp.mul(.045).add(.5)), metal))) : albedo.mul(E).add(spec.mul(bright))).toVar()
+    // (rough paint and concrete mirror next to nothing: not worked out)
+    if (metal) If(max(metal, gloss).greaterThan(.2), () => {
+      const F0 = mix(vec3(.04), albedo, metal), F = F0.add(max(vec3(gloss), F0).sub(F0).mul(pow(float(1).sub(max(n.dot(V), 0)), 4)))
+      c.addAssign(mirrored(p, V.negate().reflect(n), gloss, room, one).mul(F).mul(mix(gloss, float(1), metal)))
+    })
     if (trace) {
       // (what shines shows the lit air it mirrors: two looks into the volume along the mirrored ray)
       const R = V.negate().reflect(n), f = pow(float(1).sub(max(n.dot(V), 0)), 4).mul(.85).add(.05).mul(trace)
@@ -128,17 +143,22 @@ export function createAir({ light, flares, low = false, day = false, renderer = 
   // paint as the years leave it: grime in streaks down the walls, blotches of rust where there is any, snow on top. Indoors
   // the same two looks at the noise give what a floor, a wall or a chair is made of its grain (tex: oilkit.js TEX)
   const hash = v => fract(sin(v.dot(vec2(12.9898, 78.233))).mul(43758.5453))
-  const weather = ({ p, n, albedo, rust = float(0), gloss, room = float(0), tex = null }) => {
-    const side = p.x.mul(n.z.abs()).add(p.z.mul(n.x.abs())), wallUv = vec2(side.mul(.23).add(p.x.add(p.z).mul(.03)), p.y.mul(.045)), flat = smoothstep(.6, .8, n.y.abs())
+  // deep: also its relief (the normal it has with it, near the eye) and how much of it is bare metal (not on Låg)
+  const weather = ({ p, n, albedo, rust = float(0), gloss, room = float(0), tex = null, deep = false }) => {
+    const side = p.x.mul(n.z.abs()).add(p.z.mul(n.x.abs())), N = n.abs()
+    // (the grime and the rust are laid on from the one side a surface faces most: blended between two, as `side` is, they would
+    // be drawn out into long streaks round a pipe or a tank)
+    const face = select(N.x.greaterThan(N.z), p.z, p.x), lies = select(N.y.greaterThan(.7), 1, 0)
+    const wallUv = vec2(face.mul(.23).add(p.x.add(p.z).mul(.03)), p.y.mul(.045)), flat = smoothstep(.6, .8, n.y.abs())
     const far = p.distance(cameraPosition), id = tex === null ? null : floor(tex.mul(25.5).add(.5)).toVar(), made = id === null ? null : id.lessThan(24.5).and(room.greaterThan(.4)), is = k => id.equal(k), on = mix(vec2(side, p.y), p.xz, flat)
-    let ua = mix(wallUv, p.xz.mul(.11), flat), ub = mix(vec2(side.mul(.61), p.y.mul(.57)), p.xz.mul(.53), flat)
+    let ua = mix(wallUv, p.xz.mul(.11), lies), ub = mix(vec2(face.mul(.61), p.y.mul(.57)), p.xz.mul(.53), lies)
     if (made) {
       // (along the grain of a board, or the grain of what is not wood)
       const grainA = select(is(1), p.xz.mul(vec2(.16, 1.9)), select(is(2), p.zx.mul(vec2(.16, 1.9)), select(is(5), vec2(p.x.add(p.z.mul(.2)).mul(.45), p.z.sub(p.x.mul(.2)).add(p.y).mul(3.1)), select(is(13), on.mul(vec2(.3, 9)), select(is(6), on.mul(1.7), on.mul(.31))))))
       const grainB = select(is(1).or(is(2)).or(is(5)), grainA.mul(vec2(2.3, 3.1)), select(is(6), on.mul(4.3), on.mul(3.7)))
       ua = select(made, grainA, ua); ub = select(made, grainB, ub)
     }
-    const a = texture(noise, ua), b = texture(noise, ub)
+    const a = texture(noise, ua).toVar(), b = texture(noise, ub).toVar()
     const out1 = float(1).sub(room), dirt = smoothstep(.42, .78, a.x.mul(.7).add(b.x.mul(.3))).mul(mix(float(.5), float(.2), flat)).mul(out1)
     const spots = smoothstep(rust.oneMinus().mul(.62).add(.12), rust.oneMinus().mul(.62).add(.34), a.w.mul(.55).add(b.y.mul(.45))).mul(smoothstep(0, .1, rust))
     const iron = mix(vec3(.06, .031, .02), vec3(.36, .165, .07), b.x.mul(.75).add(a.x.mul(.35))).mul(b.z.mul(.5).add(.72))
@@ -147,6 +167,14 @@ export function createAir({ light, flares, low = false, day = false, renderer = 
     const plain = select(gloss.lessThan(.14).or(room.greaterThan(.5).and(gloss.greaterThan(.45))), .4, 0)
     const step = mix(float(4.5), float(1.2), room), j = fract(p.xz.div(step)).sub(.5).abs().mul(step), joint = smoothstep(float(.014).add(far.mul(u.px)), .004, step.mul(.5).sub(max(j.x, j.y))).mul(smoothstep(.95, .99, n.y)).mul(made ? select(made, 0, plain) : plain).mul(smoothstep(50, 10, far))
     col.mulAssign(float(1).sub(joint))
+    // (the relief, in metres: the joints and seams, which lie deep, and how high each of the noises in b stands)
+    const high = deep ? joint.mul(-.006).toVar() : null, rough = deep ? vec3(0).toVar() : null
+    const deepens = h => { if (deep) high.subAssign(h) }, grainy = h => { if (deep) rough.assign(vec3(0, 0, h)) }
+    if (deep) {
+      // (rust flakes off in scabs and pits; cast concrete is grainy; a metal sheet is never quite flat)
+      const cast = smoothstep(.16, .12, gloss)
+      rough.assign(vec3(.016, 0, .011).mul(spots).add(vec3(.008, 0, .007).mul(cast)).add(vec3(0, select(is(TEX.sheet), .016, select(is(TEX.zinc), .009, .0025)), 0)).mul(out1))
+    }
     if (made) {
       const near = smoothstep(26, 5, far), px = far.mul(u.px)
       // the seams of a pattern `w` wide: 1 in the seam, t half as wide as it is
@@ -155,33 +183,50 @@ export function createAir({ light, flares, low = false, day = false, renderer = 
         If(is(1).or(is(2)), () => {
           const q = select(is(1), p.xz, p.zx), row = floor(q.y.div(.145)), l = q.x.add(hash(vec2(row, 3)).mul(1.9)), one = hash(vec2(row, floor(l.div(1.9))))
           col.mulAssign(one.mul(.34).add(.8).mul(a.x.mul(.34).add(b.z.mul(.2)).add(.72)).mul(float(1).sub(max(seam(q.y, .145, .0022), seam(l, 1.9, .002)).mul(.62).mul(near))))
-          shiny.mulAssign(a.x.mul(.35).add(.82))
+          shiny.mulAssign(a.x.mul(.35).add(.82)); deepens(max(seam(q.y, .145, .0022), seam(l, 1.9, .002)).mul(.004))
         }).ElseIf(is(3), () => {
           const c = floor(p.xz.div(.5)), odd = fract(c.x.add(c.y).mul(.5)).mul(2)
-          col.mulAssign(odd.mul(.09).add(.9).mul(b.z.mul(.55).add(.72)).mul(sin(select(odd.greaterThan(.5), p.x, p.z).mul(420)).mul(.07).mul(smoothstep(7, 1.5, far)).add(1)))
+          col.mulAssign(odd.mul(.09).add(.9).mul(b.z.mul(.55).add(.72)).mul(sin(select(odd.greaterThan(.5), p.x, p.z).mul(420)).mul(.07).mul(smoothstep(7, 1.5, far)).add(1))); grainy(.0025)
         }).ElseIf(is(4), () => {
           const bar = max(seam(p.x, .6, .013), seam(p.z, .6, .013)), shade2 = max(seam(p.x, .6, .024), seam(p.z, .6, .024))
-          col.mulAssign(float(1).sub(shade2.mul(.24)).add(bar.mul(.3)).mul(float(1).sub(smoothstep(.62, .75, b.z).mul(.22).mul(smoothstep(9, 2, far)))).mul(b.x.mul(.08).add(.94)))
+          col.mulAssign(float(1).sub(shade2.mul(.24)).add(bar.mul(.3)).mul(float(1).sub(smoothstep(.62, .75, b.z).mul(.22).mul(smoothstep(9, 2, far)))).mul(b.x.mul(.08).add(.94))); deepens(shade2.mul(.004)); grainy(.0008)
         }).ElseIf(is(5), () => { col.mulAssign(a.x.mul(.55).add(b.z.mul(.16)).add(.62)); shiny.mulAssign(a.x.mul(.3).add(.84)) })
           .ElseIf(is(6), () => {
             const chip = smoothstep(.6, .66, a.z), chip2 = smoothstep(.63, .69, b.z), l = max(seam(p.x, 1.8, .004), seam(p.z, 1.8, .004))
             col.assign(mix(mix(col.mul(b.y.mul(.12).add(.92)), col.mul(.48), chip.mul(.75)), vec3(.78, .72, .6), chip2.mul(.5)).mul(float(1).sub(l.mul(near).mul(.45))))
-          }).ElseIf(is(7), () => { col.mulAssign(a.x.mul(.12).add(b.z.mul(.07)).add(.905)) })
+          }).ElseIf(is(7), () => { col.mulAssign(a.x.mul(.12).add(b.z.mul(.07)).add(.905)); grainy(.0006) })
           .ElseIf(is(8), () => {
             const g = max(seam(on.x, .15, .0022), seam(on.y, .15, .0022)), one = hash(floor(on.div(.15)))
-            col.mulAssign(one.mul(.1).add(.93).mul(float(1).sub(g.mul(.4).mul(near)))); shiny.mulAssign(float(1).sub(g.mul(.8)))
-          }).ElseIf(is(9), () => { col.mulAssign(b.z.mul(.6).add(.68).mul(sin(on.x.mul(900)).mul(sin(on.y.mul(900))).mul(.16).mul(smoothstep(3, .6, far)).add(1))) })
-          .ElseIf(is(10), () => { const g = max(seam(p.x, 3, .004), seam(p.z, 3, .004)); col.mulAssign(a.x.mul(.3).add(b.x.mul(.14)).add(.76).mul(float(1).sub(g.mul(.5).mul(near)))); shiny.mulAssign(a.w.mul(.7).add(.55)) })
+            col.mulAssign(one.mul(.1).add(.93).mul(float(1).sub(g.mul(.4).mul(near)))); shiny.mulAssign(float(1).sub(g.mul(.8))); deepens(g.mul(.003))
+          }).ElseIf(is(9), () => { col.mulAssign(b.z.mul(.6).add(.68).mul(sin(on.x.mul(900)).mul(sin(on.y.mul(900))).mul(.16).mul(smoothstep(3, .6, far)).add(1))); grainy(.002) })
+          .ElseIf(is(10), () => { const g = max(seam(p.x, 3, .004), seam(p.z, 3, .004)); col.mulAssign(a.x.mul(.3).add(b.x.mul(.14)).add(.76).mul(float(1).sub(g.mul(.5).mul(near)))); shiny.mulAssign(a.w.mul(.7).add(.55)); deepens(g.mul(.004)); grainy(.0008) })
           .ElseIf(is(11), () => {
             const c = floor(p.xz.div(.6)), g = max(seam(p.x, .6, .003), seam(p.z, .6, .003)), air1 = smoothstep(.9, .91, hash(c)), d = fract(p.xz.div(.04)).sub(.5).length()
-            col.mulAssign(hash(c.add(7)).mul(.07).add(.94).mul(b.z.mul(.2).add(.88)).mul(float(1).sub(g.mul(.55).mul(near))).mul(float(1).sub(air1.mul(smoothstep(.34, .26, d)).mul(.8).mul(smoothstep(9, 3, far)))))
-          }).ElseIf(is(12), () => { const f = fract(side.div(.07)), k = smoothstep(0, .1, f).mul(smoothstep(.72, .62, f)), one = hash(vec2(floor(side.div(.07)), 1)); col.mulAssign(mix(k.mul(.82).add(.18).mul(one.mul(.3).add(.8)), float(.62), smoothstep(4, 12, far)).mul(a.x.mul(.3).add(.8))) })
+            col.mulAssign(hash(c.add(7)).mul(.07).add(.94).mul(b.z.mul(.2).add(.88)).mul(float(1).sub(g.mul(.55).mul(near))).mul(float(1).sub(air1.mul(smoothstep(.34, .26, d)).mul(.8).mul(smoothstep(9, 3, far))))); deepens(g.mul(.002))
+          }).ElseIf(is(12), () => { const f = fract(side.div(.07)), k = smoothstep(0, .1, f).mul(smoothstep(.72, .62, f)), one = hash(vec2(floor(side.div(.07)), 1)); col.mulAssign(mix(k.mul(.82).add(.18).mul(one.mul(.3).add(.8)), float(.62), smoothstep(4, 12, far)).mul(a.x.mul(.3).add(.8))); deepens(k.mul(-.01)) })
           .ElseIf(is(13), () => { col.mulAssign(a.z.mul(.3).add(.84)) })
-          .ElseIf(is(14), () => { col.mulAssign(b.z.mul(.3).add(.84)); shiny.mulAssign(b.z.mul(.6).add(.6)) })
+          .ElseIf(is(14), () => { col.mulAssign(b.z.mul(.3).add(.84)); shiny.mulAssign(b.z.mul(.6).add(.6)); grainy(.0015) })
       })
     }
     col.assign(mix(col, vec3(.7, .74, .8), snow))
-    return { col, gloss: shiny.mul(float(1).sub(spots.mul(.85))).mul(float(1).sub(dirt.mul(.5))).mul(float(1).sub(snow)) }
+    const made1 = { col, gloss: shiny.mul(float(1).sub(spots.mul(.85))).mul(float(1).sub(dirt.mul(.5))).mul(float(1).sub(snow)) }
+    if (!deep) return made1
+    // the normal leans with the relief. The noises' slope is taken from their picture a little to either side, along the two ways
+    // it lies on the surface; the seams', sharp lines, from how the height changes from pixel to pixel
+    const near1 = smoothstep(mix(float(6), float(3), room), mix(float(34), float(12), room), far).oneMinus().mul(snow.oneMinus()).toVar(), e = 1.5 / 256
+    const gx = dFdx(ub).toVar(), gy = dFdy(ub).toVar(), px1 = dFdx(p).toVar(), py1 = dFdy(p).toVar(), hx = dFdx(high).toVar(), hy = dFdy(high).toVar(), lean = vec3(0).toVar()
+    // (past where it shows, as most of the plant is, nothing of it is worked out)
+    If(near1.greaterThan(.01), () => {
+      const slope = d => texture(noise, ub.add(d)).grad(gx, gy).xyz.sub(b.xyz).dot(rough).div(e)
+      const per = select(made, vec2(select(is(6), 4.3, 3.7)), mix(vec2(.61, .57), vec2(.53), lies)).toVar()
+      const su = slope(vec2(e, 0)).mul(per.x).toVar(), sv = slope(vec2(0, e)).mul(per.y).toVar(), wall = select(N.x.greaterThan(N.z), vec3(0, sv, su), vec3(su, sv, 0))
+      const r1 = cross(py1, n).toVar(), r2 = cross(n, px1), det = px1.dot(r1).toVar()
+      lean.assign(r1.mul(hx).add(r2.mul(hy)).mul(det.sign()).div(det.abs().max(1e-9)).add(select(lies.greaterThan(.5), vec3(su, 0, sv), wall)).mul(near1))
+    })
+    lean.subAssign(n.mul(n.dot(lean)))
+    const bare = select(is(TEX.sheet), .85, select(is(TEX.zinc), .5, select(is(TEX.brushed), .6, 0)))
+    // (no steeper than 45 degrees, where the surface is seen from its edge)
+    return { ...made1, n: normalize(n.sub(lean.div(max(lean.length(), 1)))), metal: bare.mul(spots.oneMinus()).mul(dirt.mul(.5).oneMinus()).mul(snow.oneMinus()) }
   }
 
   const material = (side = THREE.FrontSide) => { const m = new THREE.MeshBasicNodeMaterial({ side }); m.fog = false; return m }
@@ -191,10 +236,10 @@ export function createAir({ light, flares, low = false, day = false, renderer = 
   // ----- steel, concrete, paint -----
   const solid = material()
   solid.colorNode = Fn(() => {
-    const p = positionWorld, n = worldNormal(), k = paints(), w1 = weather({ p, n, ...k })
+    const p = positionWorld, n = worldNormal(), k = paints(), w1 = weather({ p, n, ...k, deep: !low })
     // (a painted window that shines at night, oilkit.js PAINT.window, is dark glass by day)
     const albedo = sun ? w1.col.mul(mix(vec3(1), vec3(.05, .09, .16), smoothstep(.285, .3, k.glow).mul(smoothstep(.36, .34, k.glow)).mul(k.room.oneMinus()))) : w1.col
-    return vec4(veil(shade({ p, n, albedo, gloss: w1.gloss, glow: k.glow, room: k.room }), p), 1)
+    return vec4(veil(shade({ p, n: w1.n ?? n, albedo, gloss: w1.gloss, glow: k.glow, room: k.room, metal: w1.metal ?? null }), p), 1)
   })()
   // ----- the soft dark under things, and the light pools: patches laid on what is built (oilkit.js soft, fade) -----
   const soft = material(THREE.DoubleSide); soft.transparent = true; soft.depthWrite = false; soft.polygonOffset = true; soft.polygonOffsetFactor = -1; soft.polygonOffsetUnits = -2; soft.premultipliedAlpha = true; soft.blending = THREE.CustomBlending; soft.blendSrc = THREE.OneFactor; soft.blendDst = THREE.OneMinusSrcAlphaFactor
