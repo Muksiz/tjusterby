@@ -2067,7 +2067,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   const packed = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, Math.max(1, n)); m.setMatrixAt(0, ZERO); m.count = 1; m.frustumCulled = false; m.userData.dynamic = true; return m }
   const MODS = ROAD_MODELS.map(({ M }, mi) => {
     const n = cars.filter(c => c.mi === mi && !c.ragg).length
-    const paint = packed(M.paint, bareMat(MAT.vcShiny), n), rest = packed(M.rest, bareMat(MAT.vcShiny), n), rear = packed(M.lamps.rear, MAT.red, n)
+    const paint = packed(M.paint, bareMat(MAT.vcShiny), n), rest = packed(M.rest, bareMat(MAT.vcCar), n), rear = packed(M.lamps.rear, MAT.red, n)
     rest.instanceMatrix = rear.instanceMatrix = paint.instanceMatrix
     paint.castShadow = true; rest.castShadow = false
     paint.setColorAt(0, new THREE.Color())
@@ -3055,7 +3055,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
     // every other car on the other beat (k: i % 2): its ambers front and back and its headlights; the inner tail lights
     // just lit
     const half = k => k ? Math.floor(N / 2) : Math.ceil(N / 2), beats = f => [0, 1].map(k => f(k, half(k)))
-    cr.parts = { all: [body, roof, inst(cruiserRest, bareMat(MAT.vcShiny), N, true), inst(cruiserTail.steady, MAT.red, N)],
+    cr.parts = { all: [body, roof, inst(cruiserRest, bareMat(MAT.vcCar), N, true), inst(cruiserTail.steady, MAT.red, N)],
       beat: [beats((k, n) => inst(cruiserAmber, cr.amber[k], n)), beats((k, n) => inst(cruiserTail.flash, cr.amber[k], n)), beats((k, n) => inst(cruiserLamps.front, cr.head[k], n))] }
     const crBeamMat = beamMat(TONE.old.beam); cr.beam = inst(beamInstanced(beamPair(CRUISER_BEAM.front, CRUISER_BEAM.z), crBeamMat, N), crBeamMat, N); cr.beam.raycast = noPick; cr.parts.all.push(cr.beam)
     // the glow: a sprite at each side's flashers, front (AMBER_AT) and back (TAIL_AT), and at the headlights (HEAD_AT,
