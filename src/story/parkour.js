@@ -1,425 +1,298 @@
-// The simhall endurance run. Bathworld supplies input, pontoons draws the same centres,
-// banks and rope as the runner uses here. Coordinates are metres at the runner's feet.
-import { sections, track, INTERVAL, HALF_WIDTH, HEAD, SCALE } from '../world/bath/courses.js'
-import { moves, surface, swingHeight } from '../world/bath/obstacles.js'
-import { BATHER, ROOMS } from '../world/bath/bathplan.js'
-import { EVENING_T, NIGHT_T } from '../world/daytime.js'
+// The simhall's parkour: one timed run through all the rooms with real momentum, bunnyhopping over tiles that give way, surf ramps
+// and shortcuts, on the course in world/bath/courses.js. How the body moves is in airmove.js. bathworld.js draws and plays it,
+// assets/bath/pontoons.js its tiles. Metres at the runner's feet, in steps of 1/120 s.
+import { HALF_WIDTH, HEAD, PASSAGE, RAMP, SCALE, SPRING, face, ramps, sections, track } from '../world/bath/courses.js'
+import { ROOMS, floorAt } from '../world/bath/bathplan.js'
+import { MOVE, along, inAir, onGround } from './airmove.js'
 import { createPace } from './parkourpace.js'
+import { EVENING_T, NIGHT_T } from '../world/daytime.js'
 import { eur } from '../tycoon/euro.js'
 
-const { min, max, abs, sin, cos, hypot, sqrt, ceil } = Math
+const { min, max, abs, sin, cos, hypot, floor } = Math
 const clamp = (x, a, b) => min(b, max(a, x))
-const validTime = t => Number.isFinite(t) && t > 0
-const time = t => t.toFixed(2).replace('.', ',') + ' s'
-const hints = { '^': 'Håll Glid på svikten och släpp vid full laddning', '~': 'Blå flottar rör sig i sidled', '!': 'Rött sjunker – hoppa direkt', '+': 'Grönt sparar din plats', '|': 'Sikta mitt på bommen' }
+const time = t => t.toFixed(2).replace('.', ',') + ' s', kmh = v => Math.round(v * 3.6)
+const valid = t => Number.isFinite(t) && t > 0
 const step = 1 / 120
-const riding = new Set(['surf', 'current', 'ice', 'rail', 'wall', 'slide', 'rope'])
-const sounds = { surf: 'stroke', current: 'wade', skim: 'skip', ice: 'skate', rail: 'grind', wall: 'step', kick: 'kick', slide: 'skate', rope: 'swing', vault: 'step' }
+// late: how long after an edge a jump still counts; early: how long before landing; lip: a landing this much too low is lifted
+// up; clean: how long on a tile without losing speed; back: how long a fallen tile is away
+export const FEEL = { late: .1, early: .12, lip: .38, clean: .05, back: 2.5, wait: .25 }
+// the time for each medal, seconds, slowest last
+export const MEDALS = [['Guld', 255], ['Silver', 300], ['Brons', 390]]
+const medalOf = t => MEDALS.find(([, s]) => t <= s)?.[0] ?? null
+const green = p => p.kind === '+' || p.kind === 'start', safe = p => green(p) || p.kind === 'finish'
 
 // pay(fresh): the run is completed, with a new record or not: what it pays in euros (state.js payRun)
 export function createParkour(record, save, reduce = false, pay = () => 0) {
-  const pads = track.map(p => ({ ...p, cx: p.x, cz: p.z, top: p.y }))
-  const sinking = pads.filter(p => p.kind === '!' || p.kind === '^')
-  const pace = createPace(record), hit = {}
-  let me, at, checkpoint, elapsed, misses, wait, cleared, running, fresh
-  let vx, vz, vy, chain, boost, rest, air, sunk, pending, gravity, speed
-  let buffer, held, edge, pull, charge, ride, progress, lateral, drift, flow, carried, wallTime
-  let duck, roll, dip, lens, praise, praiseUntil, streak, longest, sliding, wasDown, slideWindow, kickPush, launch
-  let beat, gained, burst, previousBest, won
+  const pads = track.map(p => ({ ...p, cx: p.x, cz: p.z, top: p.y, used: 0, fall: 0, gone: 0 }))
+  const gates = pads.flatMap((p, i) => safe(p) ? [i] : []), pace = createPace(record), v = { x: 0, y: 0, z: 0 }, f = {}, hit = {}, flat = {}
+  let me, at, checkpoint, on, elapsed, pending, misses, wait, running, cleared, fresh, previous, buffer, coast, rest, ride, entered, sprayed
+  let chain, longest, best, told, praise, praiseUntil, gained, roll, dip, lens, missed, skipped, strafed, won, flown, scrape
+  const speedOf = () => hypot(v.x, v.z)
   function restart() {
-    checkpoint = elapsed = misses = pending = longest = won = 0
-    previousBest = record.best
+    checkpoint = elapsed = misses = pending = longest = best = won = skipped = 0
     running = cleared = fresh = false
+    previous = record.best
     pace.reset()
-    reset()
+    place()
   }
-  function reset() {
-    at = checkpoint
-    vx = vz = vy = chain = rest = sunk = wait = 0
-    flow = buffer = edge = pull = charge = progress = lateral = drift = carried = wallTime = 0
-    roll = dip = duck = lens = praiseUntil = streak = beat = gained = burst = 0
-    air = held = sliding = wasDown = false
-    slideWindow = kickPush = launch = 0
-    ride = null
-    boost = min(5, checkpoint)
-    for (const q of sinking) q.top = q.y
+  function place() {
+    at = on = checkpoint
+    v.x = v.y = v.z = 0
+    buffer = coast = rest = wait = entered = sprayed = chain = told = praiseUntil = gained = roll = dip = lens = strafed = flown = scrape = 0
+    ride = null; missed = false
+    for (const p of pads) mend(p)
     const p = pads[at]
-    if (me) {
-      me.x = p.x; me.z = p.z; me.y = p.y; me.yaw = p.yaw; me.pitch = -.4
-      me.legs.up = false
+    if (me) Object.assign(me, { x: p.x - sin(p.yaw) * -p.d * .3, z: p.z + cos(p.yaw) * p.d * .3, y: p.y, yaw: p.yaw, pitch: -.2 })
+    if (me) me.legs.up = false
+  }
+  function mend(p) { p.top = p.y; p.used = p.fall = p.gone = 0 }
+  const miss = () => { misses++; wait = FEEL.wait; v.x = v.y = v.z = 0; ride = on = null; me.legs.up = true; return 'splash' }
+  function reward(text) { praise = text; praiseUntil = elapsed + 1; gained = .24 }
+  const next = i => { let k = i + 1; while (k < pads.length - 1 && pads[k].kind === '*') k++; return min(k, pads.length - 1) }
+  // the ridge to surf next, thrown up by tile `at`
+  const ahead = () => pads[at].kind === '^' ? ramps.find((r, i) => i >= flown && r.from === at) : null
+  const over = (p, more = .15) => {
+    const dx = me.x - p.x, dz = me.z - p.z, c = cos(p.yaw), s = sin(p.yaw)
+    return abs(c * dx - s * dz) <= p.w / 2 + more && abs(s * dx + c * dz) <= p.d / 2 + more
+  }
+  const sectionAt = x => { let i = 0; while (i < sections.length - 1 && x >= (ROOMS[sections[i].room].box[1] + sections[i].dx + PASSAGE) * SCALE) i++; return sections[i] }
+
+  function land(i) {
+    const p = pads[i], gate = gates.find(g => g > checkpoint)
+    let short = false
+    if (v.y < -9) dip = min(.16, (-v.y - 9) * .02)
+    me.y = p.y; v.y = 0; me.legs.up = false
+    on = i; rest = 0; ride = null
+    if (i > gate) { missed = true; return 'step' }
+    if (i > at) {
+      // (what was jumped over, but for the small ones of a shortcut, which nobody has to take)
+      for (let k = at + 1; k < i; k++) if (pads[k].kind !== '*') { skipped++; short = true }
+      if (short) reward('Genväg!')
+      at = i
     }
+    longest = max(longest, ++chain)
+    if (i === gate) {
+      checkpoint = i
+      pace.gate(gates.indexOf(i), elapsed); pace.sample(me, elapsed)
+      if (p.kind === 'finish') { finish(); return 'key' }
+      return 'gate'
+    }
+    if (p.kind === '^') {
+      v.y = p.push || SPRING; on = null; me.legs.up = true
+      const s = speedOf(), k = max(s, 8.5) / (s || 1)
+      if (s) { v.x *= k; v.z *= k }
+      return 'spring'
+    }
+    return short || chain % 5 === 0 ? 'perfect' : 'wetstep'
   }
   function finish() {
-    cleared = true
-    vx = vz = 0
-    fresh = !validTime(record.best) || elapsed < record.best
+    cleared = true; v.x = v.z = 0
+    fresh = !valid(record.best) || elapsed < record.best
     if (fresh) { record.best = elapsed; record.pace = pace.keep() }
-    record.done = true
-    record.run = null
+    record.done = true; record.run = null
     won = pay(fresh)
     save()
   }
-  function on(p, extra = 0) {
-    const dx = me.x - p.cx, dz = me.z - p.cz, c = cos(p.yaw), s = sin(p.yaw)
-    return abs(c * dx - s * dz) <= p.w / 2 + .12 + extra && abs(s * dx + c * dz) <= p.d / 2 + .12 + extra
-  }
-  function miss() { misses++; wait = .28; vx = vz = 0; ride = null; return 'splash' }
-  function reward(text, amount) {
-    flow = min(1, flow + amount)
-    praise = text; praiseUntil = elapsed + .84; gained = .24
-  }
-  function clearChain() {
-    chain = streak = flow = 0
-    boost = at === checkpoint ? min(5, at) : 0
-  }
-  function land(p, q, caught = false) {
-    const impact = -vy
-    if (impact > 6) dip = min(.16, (impact - 6) * .026)
-    if (p.y > q.y + .32) flow = min(1, flow + min(.24, (p.y - q.y) * .14))
-    if (ride === 'wall') wallTime = .15
-    if (p.move === 'skim' || p.move === 'current' || p.move === 'surf') burst = .26
-    // A held jump chains reliably. A fresh press just before a clean landing earns a faster takeoff.
-    beat = buffer > 0 && !caught && on(q, -.18) && !ride ? .11 : 0
-    if (beat) reward('Perfekt tajming!', .14)
-    if (!caught && on(q, -min(.38, q.w * .2))) {
-      streak++
-      flow = min(1, flow + .05)
-      if (streak % 10 === 0) reward(streak + ' mitt i prick!', .2)
-    } else {
-      streak = 0
-      flow *= .82
+  function jump() {
+    const p = pads[on], s = speedOf()
+    // a green tile sends one off where one looks, at least as fast as the rooms after it ask for
+    if (green(p)) {
+      const want = max(s, p.push), way = s > 3 ? Math.atan2(-v.x, -v.z) : me.yaw
+      v.x = -sin(way) * want; v.z = -cos(way) * want
     }
-    me.y = q.banked && ride === 'surf' ? surface(p, q, 1, lateral) : q.y; me.legs.up = air = false
-    ride = null
-    rest = sunk = edge = charge = 0
-    p.top = p.y
-    at++
-    if (caught) clearChain()
-    else longest = max(longest, ++chain)
-    if (q.kind === '+') {
-      checkpoint = at
-      pace.gate(at / INTERVAL, elapsed)
-      pace.sample(me, elapsed)
-      record.run = keep()
-      save()
-      return 'gate'
-    }
-    if (q.kind === 'finish') { finish(); return 'key' }
-    if (caught) return 'step'
-    return beat ? 'perfect' : sounds[p.move] ?? (streak && streak % 10 === 0 ? 'gate' : 'wetstep')
+    v.y = MOVE.jump; on = null; buffer = coast = 0
+    me.legs.up = true
+    strafed = 0
   }
-  // Between the jambs the new open passage replaces the old floor plan's exterior walls.
-  function blocked(r, env) {
-    const box = ROOMS[r.room].box
-    const x = me.x / SCALE - r.dx, z = me.z / SCALE - r.dz, y = me.y / SCALE + r.y
-    const head = y + (BATHER.eye - (sliding ? .68 : 0)) / SCALE, radius = .19 / SCALE
-    if (x <= box[0] + radius || x >= box[1] - radius) {
-      const door = x <= box[0] + radius ? r.entry : r.exit
-      return door === null || abs(z - door) + radius > HALF_WIDTH || head > r.y + HEAD
+  // ---------- what is in the way ----------
+  const r = .25, half = HALF_WIDTH * SCALE - r
+  const stop = (axis, to) => { me[axis] = to; v[axis] = 0 }
+  // against the side of a passage: on along it just as fast. scrape: which side (-1, 1), 0 away from both
+  function slide(z, d) { me.z = z + Math.sign(d) * half; if (v.x > 0 && v.z * d > 0) v.x = speedOf(); v.z = 0 }
+  // into the doorway round z in the wall at x: a near miss slips round its jamb instead of stopping dead. way: out through it
+  function door(z, x, way) {
+    const d = me.z - z
+    if (me.y > HEAD * SCALE - 1.7 || abs(d) > half + 1.5) stop('x', x - way * r)
+    else if (abs(d) > half) { if (v.z * d > 0) slide(z, d); else me.z = z + Math.sign(d) * half }
+  }
+  function walls(s, env) {
+    const box = ROOMS[s.room].box, west = (box[0] + s.dx) * SCALE, east = (box[1] + s.dx) * SCALE, north = (box[2] + s.dz) * SCALE, south = (box[3] + s.dz) * SCALE
+    if (me.x > east) { // in the passage
+      const z = (s.exit + s.dz) * SCALE
+      if (abs(me.z - z) > half) slide(z, me.z - z)
+      if (abs(me.z - z) > half - .05) scrape = Math.sign(me.z - z)
+      if (me.y > HEAD * SCALE - 1.8) { me.y = HEAD * SCALE - 1.8; v.y = min(0, v.y) }
+      return
     }
-    if (x <= box[0] + .38 || x >= box[1] - .38 || !env.grid.push(x, z, radius, hit, y + .04, head)) return false
-    // Graze the side of a post without losing the run. Never push through a head-on hit.
-    const dx = hit.x - x, dz = hit.z - z, depth = hypot(dx, dz)
-    if (depth > .045 || dx * vx + dz * vz < -.7 * depth * hypot(vx, vz)) return true
-    me.x += dx * SCALE; me.z += dz * SCALE
+    if (me.z < north + r) stop('z', north + r); else if (me.z > south - r) stop('z', south - r)
+    if (me.x < west + r) { if (s.entry === null) stop('x', west + r); else door((s.entry + s.dz) * SCALE, west, -1) }
+    if (me.x > east - r) { if (s.exit === null) stop('x', east - r); else door((s.exit + s.dz) * SCALE, east, 1) }
+    if (me.y > s.top - 1.8) { me.y = s.top - 1.8; v.y = min(0, v.y) }
+    // columns, in the room's own metres (the furniture is lower than the tiles). over: the ramps run over them
+    if (s.over && me.y > 3) return
+    const x = me.x / SCALE - s.dx, z = me.z / SCALE - s.dz, y = me.y / SCALE + s.y
+    // (the walls themselves are done above: the plan's own have their doors in other places)
+    if (x < box[0] + .4 || x > box[1] - .4 || z < box[2] + .4 || z > box[3] - .4) return
+    if (!env.grid.push(x, z, r / SCALE, hit, max(y + .04, s.y + .85), y + .9)) return
+    const nx = hit.x - x, nz = hit.z - z, l = hypot(nx, nz)
+    if (!l) return
+    me.x += nx * SCALE; me.z += nz * SCALE
+    along(v, nx / l, 0, nz / l)
+  }
+  // Onto a ramp's face, or along it: what of the speed runs into it is turned along it
+  function surf() {
+    for (let i = 0; i < ramps.length; i++) {
+      const r = ramps[i]
+      if (!face(r, me.x, me.z, f) || me.y > f.y || me.y < f.y - RAMP.thick) continue
+      const first = ride !== r, deep = (f.y - me.y) * f.ny
+      me.x += f.nx * deep; me.y += f.ny * deep; me.z += f.nz * deep
+      along(v, f.nx, f.ny, f.nz)
+      if (first) { entered = speedOf(); chain++; longest = max(longest, chain) }
+      ride = r; flown = i + 1; coast = 0; sprayed = .2
+      roll += (f.side * .07 - roll) * .05
+      return first
+    }
     return false
-  }
-  function animate() {
-    for (let i = at; i <= min(at + 12, pads.length - 1); i++) {
-      const q = pads[i]
-      if (q.kind !== '~') continue
-      const d = sin(elapsed * 1.65 + q.x) * q.w * .38
-      const x = q.x + d * cos(q.yaw), z = q.z - d * sin(q.yaw)
-      if (i === at && !air) { me.x += x - q.cx; me.z += z - q.cz }
-      q.cx = x; q.cz = z
-    }
-  }
-  // Choose an arc once at takeoff. Extra momentum shortens the time across the gap.
-  // Keep the player's direction and air braking independent of the vertical motion.
-  function jump(p, q, power, crouch, release = false) {
-    const spring = p.kind === '^', kick = p.move === 'kick', skim = p.move === 'skim'
-    const timed = buffer > 0 && (air || chain > 0 || wallTime > 0)
-    const sweet = charge > .12 && charge < .27
-    const boostSlide = crouch && !spring && slideWindow > 0 && hypot(vx, vz) > 3
-    if (sweet) reward('Perfekt svikt!', .55)
-    else if (timed && (kick || skim || release)) reward(kick ? 'Väggspark!' : skim ? 'Perfekt studs!' : 'Perfekt släpp!', .36)
-    else if (boostSlide) reward('Glidhopp', .1)
-    const length = release ? max(.55, p.distance - progress) : p.distance
-    const forward = (p.cx - me.x) * -sin(p.yaw) + (p.cz - me.z) * -cos(p.yaw)
-    const reach = clamp(p.distance + forward, length * .55, length * 1.25)
-    const extra = max(0, hypot(vx, vz) - 7) * .027 + carried
-    const skill = sweet ? .53 : timed && (skim || release || kick) ? .24 : boostSlide ? .18 : 0
-    const scale = power + min(.29, extra) + max(beat, skill) + (skim ? .18 : 0)
-    const duration = ceil(clamp((.32 + length * .085) / scale, .23, spring ? .85 : .62) / step) * step
-    const rise = release ? .36 + (ride === 'surf' ? .42 * abs(lateral) : 0) : spring ? 1.85 + (sweet ? .85 : charge) : kick ? 1.22 : skim ? .47 :
-      p.move === 'vault' ? 1.05 : clamp(length * .23, .72, .87) + min(.5, carried)
-    gravity = 8 * rise / (duration * duration)
-    vy = (4 * rise + q.y - me.y) / duration
-    speed = reach / duration
-    // Push away from the tiles for the first part of the jump, then let air steering take over.
-    kickPush = kick || ride === 'wall' ? -p.side * 4.2 : 0
-    launch = .14
-    if (boostSlide) slideWindow = 0
-    beat = 0
-    air = me.legs.up = true
-    carried = buffer = edge = wallTime = charge = 0
-    ride = null
-  }
-  function mount(p) {
-    const c = cos(p.yaw), s = sin(p.yaw)
-    ride = p.move
-    if (!p.banked) {
-      progress = max(0, (p.cx - me.x) * s + (p.cz - me.z) * c)
-      lateral = (me.x - p.cx) * c - (me.z - p.cz) * s
-    } else progress = 0
-    drift = clamp(vx * c - vz * s, -2, 2)
-    speed = clamp(-vx * s - vz * c + beat * 14, 6.8, 13)
-    beat = 0
-    buffer = 0
-    me.legs.up = air = true
-  }
-  function traverse(p, q, input, along, across, released, env) {
-    const t = progress / p.distance, rope = ride === 'rope', surf = ride === 'surf'
-    sliding = ride === 'slide'
-    // On the return half of a swing, let go to launch. A held jump releases at the far end.
-    if (rope && released && t < .32) return miss()
-    if (t > .28 && t < .86 && ((rope && released) || (buffer && !sliding && !rope))) {
-      if (rope) buffer = .12
-      jump(p, q, 1 + flow * .2, input.slide, true)
-      return 'kick'
-    }
-    if (rope && t >= .64) {
-      jump(p, q, 1 + flow * .2, false, true)
-      return 'swing'
-    }
-    const rail = ride === 'rail', ice = ride === 'ice', current = ride === 'current'
-    const limit = rail ? .68 : ride === 'wall' ? .85 : surf ? 1.46 : 1.1
-    const sideways = drift * drift
-    const traction = ice ? .024 : rail || rope ? .13 : .068
-    const slope = (p.y - q.y) / p.distance
-    const drive = current ? 12 : input.slide && sliding ? 12 : surf || ice ? 9.5 : 8.6
-    speed += ((drive + flow * 2) * clamp(along + .13, 0, 1) - speed) * (ice ? .013 : .036)
-    speed = clamp(speed + step * (slope * 23 + (rope ? 18 * (1 - 2*t) : 0)), 0, 15)
-    drift += (across * 8 - drift) * traction
-    if (current) drift += sin(progress * 1.4 + at) * .035
-    if (surf) drift -= lateral * .12
-    lateral += drift * step
-    progress = min(p.distance, progress + speed * step)
-    if (abs(lateral) > limit || speed < 1.2) return miss()
-    const u = progress / p.distance, c = cos(p.yaw), s = sin(p.yaw)
-    const y = surface(p, q, u, lateral)
-    const height = rope ? y + swingHeight(p, u) : ride === 'wall' ? y + .25 * sin(Math.PI * u) : y
-    // Exchange height with forward speed when crossing the banks of the flume.
-    if (surf) {
-      const bankDrop = me.y - height - slope * speed * step
-      speed = sqrt(clamp(speed * speed + sideways - drift * drift + 36 * bankDrop, 4, 225))
-    }
-    vx = -s * speed + c * drift; vz = -c * speed - s * drift
-    vy = (height - me.y) / step
-    const ax = surf ? p.bankX + (q.bankX - p.bankX) * u : c
-    const az = surf ? p.bankZ + (q.bankZ - p.bankZ) * u : -s
-    me.x = p.cx - s * progress + ax * lateral
-    me.z = p.cz - c * progress + az * lateral
-    me.y = height
-    if (blocked(p.section, env)) return miss()
-    if (u === 1) {
-      if (surf || ice || current) carried = clamp((speed - 8) * .068, 0, .45)
-      if (!q.banked && !on(q, .14)) return miss()
-      if (sliding && input.slide) reward('Under bommen!', .14)
-      return land(p, q)
-    }
   }
   function move(input, env) {
     if (cleared) return
-    const { f, s } = input, len = hypot(f, s)
-    if (!running && !len && !input.jump && !buffer) return
+    if (!running && !input.f && !input.s && !input.jump && !buffer) return
     running = true; elapsed += step
-    if (wait > 0) { if ((wait -= step) <= 0) reset(); return }
-    const p = pads[at], q = pads[at+1]
-    if (!reduce) animate()
-    if (input.slide && !wasDown) slideWindow = .28
-    else slideWindow = max(0, slideWindow - step)
-    wasDown = !!input.slide
-    const released = held && !input.jump
-    if (!held && input.jump) buffer = .12
-    held = input.jump
-    const want = held || buffer > 0
-    buffer = max(0, buffer - step)
-    wallTime = max(0, wallTime - step)
-    if (pull > 0) {
-      // Only award the gate (including the finish) once both feet reach it.
-      const t = min(1, step / pull)
-      me.x += (q.cx - me.x) * t; me.z += (q.cz - me.z) * t
-      me.y += (q.y - me.y) * t
-      pull = max(0, pull - step)
-      if (!pull) return land(p, q, true)
-      return
+    if (wait > 0) { if ((wait -= step) <= 0) place(); return }
+    buffer = max(0, buffer - step); sprayed = max(0, sprayed - step)
+    for (const p of pads) {
+      if (p.gone) { if ((p.gone -= step) <= 0) mend(p) }
+      else if (p.fall) { p.fall += step; p.top = p.y - (reduce ? 0 : 10 * p.fall ** 2); if (p.fall > .6) { p.gone = FEEL.back; p.fall = 0 } }
+      else if (p.used && (p.used += step) > p.section.hold) { p.fall = step; if (pads[on] === p) { on = null; me.legs.up = true; coast = 0 } }
     }
-    const c = cos(me.yaw), b = sin(me.yaw)
-    const dx = (s * c - f * b) / (len || 1), dz = (-f * c - s * b) / (len || 1)
-    const along = -dx * sin(p.yaw) - dz * cos(p.yaw)
-    const across = dx * cos(p.yaw) - dz * sin(p.yaw)
-    const power = 1 + min(chain + boost, 5) * .04 + flow * .13
-    if (!air) {
-      rest += step
-      if (rest > .17 && !charge) clearChain()
-      sliding = !!input.slide && !!len
-      if (p.kind === '!') {
-        sunk += step
-        if (!reduce) me.y = p.top = p.y - .2 * (sunk / .62) ** 2
-        if (sunk > .62) return miss()
+    const want = input.jump || buffer > 0
+    let event
+    if (on !== null) {
+      const p = pads[on]
+      if (!safe(p) && !p.used) p.used = step
+      if (want) jump()
+      else {
+        // (the first moment after a landing costs nothing: a jump just late is still a clean one)
+        if ((rest += step) > FEEL.clean) { onGround(v, me.yaw, input.f, input.s, step); if (rest > .3) chain = 0 }
+        if (!over(p)) { on = null; coast = FEEL.late; v.y = 0; me.legs.up = true }
       }
-      if (p.kind === '^' && input.slide && charge < .32) {
-        charge += step
-        me.y = p.top = p.y - (reduce ? 0 : .18 * sin(charge * 8))
-        return
-      }
-      if (p.move === 'skim' && p.y < .1 && (rest > .12 || (want && hypot(vx, vz) < 3.2))) return miss()
-      if (riding.has(p.move)) {
-        // Give the player a moment to turn into a new surface at a sharp bend.
-        if (along > .45 && (want || input.slide || p.move !== 'rope' && p.move !== 'wall')) mount(p)
-        else if (want && rest <= .11) return
-      } else if (want || charge || p.move === 'vault' && along > .65) {
-        jump(p, q, power, sliding)
-        if (p.kind === '^') return 'spring'
-      }
+    } else if (coast > 0) {
+      coast -= step
+      if (want) { const y = me.y; on = at; jump(); me.y = y }
     }
-    if (ride) return traverse(p, q, input, along, across, released, env)
-    const target = air ? speed : sliding ? 9 : 6.35
-    // A quick change of heading just after landing should be enough for a hairpin.
-    const steer = !air ? sliding ? .1 : .36 : !len ? .08 : launch > 0 && along > .82 ? .26 : .19
-    vx += (dx * target - vx) * steer
-    vz += (dz * target - vz) * steer
-    if (air && launch > 0) {
-      launch -= step
-      vx += kickPush * cos(p.yaw) * steer
-      vz -= kickPush * sin(p.yaw) * steer
-      kickPush *= .94
+    // (a thumb pushing the stick forward is never quite straight: that is no strafe. Nor does one held into a passage's wall count: it would brake)
+    const was = me.y, speed = speedOf(), side = abs(input.s) < .4 || scrape * -input.s * sin(me.yaw) > 0 ? 0 : input.s
+    if (on === null) {
+      v.y -= MOVE.gravity * step
+      inAir(v, me.yaw, input.f, side, step, !!ride)
+      if (!ride && side) strafed += speedOf() - speed
     }
-    me.x += vx * step; me.z += vz * step
-    const prev = me.y
-    if (air) { me.y += (vy - gravity * step / 2) * step; vy -= gravity * step }
-    if (blocked(p.section, env)) return miss()
-    if (!air) {
-      if (on(p)) edge = 0
-      else if ((edge += step) > (p.move === 'kick' ? .15 : .1)) return miss()
-      return
+    me.x += v.x * step; me.z += v.z * step; me.y += v.y * step
+    const s = sectionAt(me.x)
+    scrape = 0
+    walls(s, env)
+    if (on !== null) return
+    const last = ride, first = surf()
+    if (first) event = 'stroke'
+    else if (last && (!ride || !onRamp())) {
+      ride = null
+      const won = speedOf() - entered
+      if (won > 3) { reward('Ren surf! +' + kmh(won) + ' km/h'); event = 'swing' }
     }
-    if (vy < 0) {
-      if (prev >= q.y && me.y <= q.y) {
-        if (on(q)) return land(p, q)
-        // Catch a near miss going towards the lip. Pulling up takes time and breaks flow.
-        if (q.y >= .1 && !q.banked && on(q, .36) && want && along > .25) {
-          pull = .26
-          clearChain()
-          me.y = q.y - .32
-          vx = vy = vz = 0
-          return 'step'
-        }
-      }
-      if (prev >= p.y && me.y <= p.y && on(p)) {
-        me.y = p.y; me.legs.up = air = false; rest = 0; clearChain()
-      } else if (me.y < min(p.y, q.y) - .24) return miss()
+    if (v.y <= 0) for (let i = max(0, at - 4); i < min(pads.length, at + 16); i++) {
+      const p = pads[i]
+      if (p.fall || p.gone || me.y > p.y || was < p.y - FEEL.lip || !over(p)) continue
+      // (under its top, but just: lifted up over the lip)
+      if (strafed > 1.3 && !p.kind.startsWith('^')) { reward('Strafe! +' + kmh(strafed) + ' km/h') }
+      return land(i)
     }
+    // the water, the deck, and the terraces of the great hall (not in the passage: its floor is its own)
+    const x = me.x / SCALE - s.dx, y = me.y / SCALE + s.y, inside = x < ROOMS[s.room].box[1] - .3
+    if (me.y < .1 || inside && y < floorAt(x, me.z / SCALE - s.dz, y + .3) - .05) return miss()
+    const top = kmh(speedOf())
+    best = max(best, top)
+    if (top >= told + 10 && top >= 30) { told = floor(top / 10) * 10; reward(told + ' km/h!'); return event ?? 'perfect' }
+    return event
   }
-  function keep() { return { version: 1, checkpoint, elapsed, misses, cleared, longest, pace: pace.keep() } }
+  // still on the face last surfed, or a hair over it
+  const onRamp = () => face(ride, me.x, me.z, flat) && me.y < flat.y + .12 && me.y > flat.y - RAMP.thick
   restart()
   return {
-    attach(player) { me = player; reset(); if (record.run) this.back(record.run) },
+    ramps, sections,
+    attach(player) { me = player; place(); if (record.run) this.back(record.run) },
     tick(dt, input, env) {
       pending += min(.25, dt)
       let event
       while (pending >= step) {
         pending -= step
-        burst = max(0, burst - step)
         gained = max(0, gained - step)
         event = move(input, env) || event
         if (!cleared && running) pace.sample(me, elapsed)
-        const v = hypot(vx, vz)
-        duck += ((sliding ? .67 : 0) - duck) * .24
-        dip *= .88
-        roll += ((ride === 'wall' ? pads[at].side * .104 : ride === 'surf' ? lateral * .065 : 0) - roll) * .09
-        lens += (clamp((v - 5) * 1.24, 0, 10) - lens) * .046
+        dip *= .9
+        if (!ride) roll += ((on === null ? -input.s * .018 : 0) - roll) * .05
+        lens += (clamp((speedOf() - 6.5) * 1.15, 0, 17) - lens) * .04
       }
       return event
     },
-    tap() { buffer = .12 },
-    restart() { restart(); record.run = null; save() },
-    sections,
-    get pads() { return pads }, get at() { return at },
-    get section() { return pads[at].section },
+    tap() { buffer = FEEL.early },
+    restart,
+    get pads() { return pads }, get at() { return at }, get next() { return next(at) },
+    get section() { return me ? sectionAt(me.x) : sections[0] },
+    // which room stands on its own site: the next one from half way through the passage
+    get frame() { const s = this.section, end = (ROOMS[s.room].box[1] + s.dx + PASSAGE / 2) * SCALE; return s.exit !== null && me?.x > end ? sections[s.index + 1] : s },
     get index() { return this.section.index },
-    get cleared() { return cleared }, get chain() { return chain }, get elapsed() { return elapsed },
-    get speed() { return hypot(vx, vz) },
-    get roll() { return reduce ? 0 : roll },
-    get lens() { return reduce ? 0 : lens },
-    get lower() { return reduce ? 0 : duck + dip },
-    get ride() { return ride },
-    get reduced() { return reduce },
-    get spray() { return reduce || wait ? 0 : max(burst / .26, ride === 'surf' || ride === 'current' ? .7 : 0) },
+    get cleared() { return cleared }, get chain() { return chain }, get elapsed() { return elapsed }, get misses() { return misses }, get skipped() { return skipped },
+    get speed() { return speedOf() }, get velocity() { return v }, get on() { return on },
+    get roll() { return reduce ? 0 : roll }, get lens() { return reduce ? 0 : lens }, get lower() { return reduce ? 0 : dip },
+    get ride() { return ride ? 'surf' : null }, get reduced() { return reduce },
+    get spray() { return reduce || wait ? 0 : ride ? .8 : sprayed },
     get feet() { return me },
-    get reward() { return elapsed < praiseUntil ? praise : '' },
-    get flash() { return reduce ? 0 : gained / .24 },
-    get swing() { return ride === 'rope' ? progress / pads[at].distance : null },
+    get reward() { return elapsed < praiseUntil ? praise : '' }, get flash() { return reduce ? 0 : gained / .24 },
     get ghost() { return !reduce && !cleared && pace.ghost.visible ? pace.ghost : null },
     get split() { return pace.split(elapsed) },
-    get moving() {
-      if (!running || cleared || reduce) return false
-      if (pads[at].kind === '!' || charge || ride === 'rope') return true
-      for (let i = at; i <= min(at + 12, pads.length - 1); i++) if (pads[i].kind === '~') return true
-      return false
-    },
-    get space() { return this.index >= sections.length - 5 },
-    get tod() { return this.space ? NIGHT_T : this.index >= 20 ? EVENING_T : null },
+    get moving() { return running && !cleared && pads.some(p => p.used || p.fall || p.gone) },
+    // the last rooms float among the stars, those before them have evening
+    get space() { return this.frame.index >= sections.length - 5 },
+    get tod() { return this.space ? NIGHT_T : this.frame.index >= 20 ? EVENING_T : null },
     get bearing() {
       if (!me || cleared) return 0
-      const t = pads[at + 1]
-      return me.yaw - Math.atan2(me.x - t.cx, me.z - t.cz)
+      const r = ahead(), a = ride ? ride.pts.at(-1) : r ? r.pts[r.pts.length >> 1] : pads[next(at)]
+      return me.yaw - Math.atan2(me.x - a.x, me.z - a.z)
     },
     get action() { return cleared ? 'Lämna simhallen' : null },
-    get goal() { return `Rum ${this.index + 1}/${sections.length} · ${ROOMS[this.section.room].name} · Kontrollpunkt ${Math.floor(checkpoint / INTERVAL)}` },
+    get goal() { return `Rum ${this.index + 1}/${sections.length} · ${ROOMS[this.section.room].name}` },
     get score() {
-      return time(elapsed) + (cleared ? '   ·   Längsta svit ' + longest : '   ·   ' + Math.round(this.speed * 3.6) + ' km/h   ·   ' + chain + ' i rad')
+      const speed = kmh(speedOf()) + ' km/h'
+      if (cleared) return [time(elapsed), medalOf(elapsed), 'Toppfart ' + best + ' km/h'].filter(Boolean).join('   ·   ')
+      return [time(elapsed), speed, chain + ' i rad'].join('   ·   ')
     },
     get progress() { return at / (pads.length - 1) },
-    get flow() { return flow },
+    get flow() { return clamp(speedOf() / 20, 0, 1) },
     get comparison() {
-      const diff = this.split
-      if (cleared && validTime(previousBest)) {
-        const gain = previousBest - elapsed
-        return gain > 0 ? '−' + time(gain) : '+' + time(-gain)
-      }
-      if (!cleared && diff !== null) return (diff <= 0 ? 'Före ' : 'Efter ') + time(abs(diff))
-      return record.best ? 'Bäst ' + time(record.best) : at + '/' + (pads.length - 1)
+      const d = this.split
+      if (cleared && valid(previous)) { const k = previous - elapsed; return (k > 0 ? '−' : '+') + time(abs(k)) }
+      if (!cleared && d !== null) return (d <= 0 ? 'Före ' : 'Efter ') + time(abs(d))
+      return valid(record.best) ? 'Bäst ' + time(record.best) : MEDALS[0][0] + ' ' + time(MEDALS[0][1])
     },
     get hint() {
-      if (cleared) return (fresh ? 'Nytt rekord!' : 'I mål!') + '   ·   ' + misses + ' missar' + (won ? '   ·   +' + eur(won) : '')
+      if (cleared) { const k = MEDALS.findLastIndex(([, t]) => t < elapsed), up = MEDALS[k]; return (fresh ? 'Nytt rekord!' : 'I mål!') + '   ·   ' + misses + ' missar' + (won ? '   ·   +' + eur(won) : '') + (up ? '   ·   ' + up[0] + ' ' + time(up[1]) : '') }
       if (wait > 0) return 'Försök igen!'
-      if (pull > 0) return 'Grepp!'
-      if (!at) return 'Håll W och mellanslag för att kedjehoppa'
-      if (charge > 0) return charge < .12 ? 'Ladda…' : 'Släpp!'
-      const p = pads[at], q = pads[at+1], move = moves[p.move ?? q.move]
-      if (p.kind === '^' || q.kind === '^') return hints['^']
-      if (move) return move[0] + ' · ' + move[2]
-      if (at < 5) return 'Tryck på hopp strax före landning för extra fart'
-      if (at === 9) return 'Grönt sparar din plats · Guld visar ditt flyt'
-      return hints[p.kind] ?? hints[q.kind] ?? 'Följ pilarna till mål'
+      if (missed) return 'Du missade en grön platta'
+      if (ride || ahead()) return 'Surfa: håll A eller D in mot rampen och titta längs den'
+      if (pads[next(at)].kind === '^') return 'Orange kastar upp dig mot rampen'
+      if (!at) return 'Håll mellanslag · W styr, men ger ingen fart'
+      return this.index < 6 ? 'Strafa: håll A och vrid musen åt vänster, sedan D åt höger' : ''
     },
-    keep,
+    keep: () => ({ version: 2, checkpoint, elapsed, misses, cleared, pace: pace.keep() }),
+    // on from a green tile, after the page has been loaded again or the hall has been left (at the finish: still there)
     back(k) {
-      if (k?.version !== 1 || (k.checkpoint && !validTime(k.elapsed)) || !Number.isInteger(k.checkpoint) || (k.checkpoint !== 0 && pads[k.checkpoint]?.kind !== '+')) return
+      const done = k?.cleared === true && valid(record.best)
+      if (k?.version !== 2 || !gates.includes(k.checkpoint) || !valid(k.elapsed) || (pads[k.checkpoint].kind === 'finish') !== done) return
       restart()
-      checkpoint = k.checkpoint
-      if (validTime(k.elapsed)) elapsed = k.elapsed
-      if (Number.isSafeInteger(k.misses) && k.misses > 0) misses = k.misses
-      if (Number.isSafeInteger(k.longest) && k.longest > 0 && k.longest < track.length) longest = k.longest
+      checkpoint = k.checkpoint; elapsed = k.elapsed; misses = Number.isSafeInteger(k.misses) && k.misses > 0 ? k.misses : 0
       pace.reset(k.pace, elapsed)
-      reset()
-      if (k.cleared && validTime(record.best)) {
-        cleared = true; at = pads.length - 1
-        const p = pads[at]
-        me.x = p.x; me.y = p.y; me.z = p.z; me.yaw = p.yaw
-      }
+      place()
+      cleared = done
     },
   }
 }

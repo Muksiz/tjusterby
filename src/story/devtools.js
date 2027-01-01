@@ -15,10 +15,9 @@ export const TOOLS = [
   { id: 'korsningar', name: 'Korsningar', href: './?dev&korsningar' },
   { id: 'editor', name: 'Fordonsredigerare', href: './editor.html', built: './editor/editor.html' },
 ]
-// what is done to the story (main.js), and then the game starts again. surf: into the trial of a new parkour (surfrun.js)
+// what is done to the story (main.js), and then the game starts again
 export const STORY_TOOLS = [
   { id: 'skipNaste', name: 'Hoppa över Näste-uppdraget' },
-  { id: 'surf', name: 'Ny simhallsparkour (provbana)' },
 ]
 // the hour, the season and the weather held still at home and on the map (climate.js HOLDS; '': as the game has it)
 export const CLIMATE_ROWS = [

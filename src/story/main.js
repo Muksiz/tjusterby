@@ -276,7 +276,6 @@ function drawTodo() {
   text($('#todot'), next)
   $('#race').hidden = !swim
   if (swim) {
-    text($('#raceKeys'), swim.keys ?? 'C Glid · R Omstart · X Ut')
     text($('#raceScore'), swim.score)
     text($('#raceSplit'), swim.comparison)
     text($('#raceReward'), swim.reward)
@@ -365,18 +364,11 @@ function arrived(to) {
   }
 }
 
-// ---------- simhall endurance run (parkour.js) ----------
+// ---------- the simhall's parkour (parkour.js) ----------
 // The bag by the door taken: from now on the way in the car leads to the hall, and its doors are open (drive.js). The player
 // stays where they are, and walks out to the car
 function takeBag() { S.missions.simmaren.out = true; save() }
-// (developer mode's trial with real momentum, surfrun.js: asked for with a reload, `at` its own. It is outside the story, and keeps its own record)
 async function buildSwim() {
-  if (DEV && backTo?.at?.parkour?.version === 2) {
-    const { createSurfRun, surfRecord, SURF_SAVE } = await import('./surfrun.js')
-    const record = surfRecord(read(SURF_SAVE))
-    swim = createSurfRun(record, () => { try { localStorage.setItem(SURF_SAVE, JSON.stringify(record)) } catch { /* private mode, or full */ } }, reduce)
-    return swim
-  }
   const { createParkour } = await import('./parkour.js')
   S.tod = climateOf('simmaren').tod
   S.missions.simmaren.begun = true
@@ -388,7 +380,7 @@ async function buildSwim() {
 async function leaveBoard() { if (busy) return; await go('home'); if (switcher.id === 'home') switcher.place.look(2.7, 2.15, Math.PI, -.55) }
 function leaveSwim() {
   const run = swim.keep()
-  if (run.version === 1 && !run.cleared && run.checkpoint) S.missions.simmaren.run = run
+  S.missions.simmaren.run = !swim.cleared && run.checkpoint ? run : null
   save(); leaveFor('ute', 'simhall')
 }
 // ---------- the cabin on Emsalö (emsalo.js) ----------
@@ -803,12 +795,8 @@ const menu = createPause(pause, {
   dev: DEV && {
     teleports: TELEPORTS, tools: TOOLS, climateRows: CLIMATE_ROWS, storyTools: STORY_TOOLS, mapTools: MAP_TOOLS, trafficTools: TRAFFIC_TOOLS,
     go: id => id === 'ute' ? outTheDoor() : go(id),
-    does: id => id === 'surf' ? swim?.keep().version !== 2 : !S.missions.naste.slept,
-    do(id) {
-      if (id === 'surf') keepPlace(sessionStorage, { place: 'simmaren', tod: S.tod, cars: S.cars, at: { parkour: { version: 2 } } })
-      else skipNaste(S)
-      save(); skipOnce(sessionStorage); location.reload()
-    },
+    does: () => !S.missions.naste.slept,
+    do() { skipNaste(S); save(); skipOnce(sessionStorage); location.reload() },
     // (the map's own: out there first, if need be)
     async use(id) { if (switcher.id !== 'ute') await outTheDoor(); switcher.place?.tool?.(id) },
     async open({ href, built }) {
