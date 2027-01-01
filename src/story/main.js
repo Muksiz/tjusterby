@@ -38,6 +38,8 @@ import { createNaste, overText } from './naste.js'
 import { CAR, CARS, CAR_NAMES, arrive, carHome, choose, has, place, recall, take } from './cars.js'
 import { OIL_OUT } from '../world/oilentry.js'
 import { PLACES } from './places.js'
+import { createKeeper, roomForBoth } from './keeper.js'
+import { createFrame, outingKey } from './outing.js'
 import { createPause } from './pause.js'
 import { createLeave } from './leave.js'
 import { createCarBox } from './carbox.js'
@@ -137,6 +139,7 @@ const size = () => { const w = Math.max(1, innerWidth), h = Math.max(1, innerHei
 // the hour, the season and the weather where the player is (climate.js). api.hour: another hour, for pictures
 const weather = createWeather(), sky = { tod: 0, night: 0, twilight: 0, sun: null, winterK: 0, weather, snowFall: 0, autumn: 0, spring: 0, rare: null, lapse: null }
 // (held: what developer mode's menu holds still)
+const compiled = new WeakSet()
 let skyOf = null, held = heldOf(DEV ? prefs : null)
 function conditions(dt = 0) {
   const { id } = switcher, clock = id === 'home' ? S.clock : null
@@ -157,24 +160,65 @@ function setSeason(season) {
   autumn.value = sky.autumn = +(season === 'autumn'); spring.value = sky.spring = +(season === 'spring'); sky.winterK = +(season === 'winter')
 }
 
+// The house and the map stay loaded while the player goes between the two (keeper.js), where there is room for both.
+// keyOf: what each is built from that can't be changed in it; builtFrom: what the ones there are were built from
+const ROOM = roomForBoth({ coarse: matchMedia('(pointer: coarse)').matches, memory: navigator.deviceMemory })
+const keeper = createKeeper({ may: () => ROOM }), builtFrom = {}
+const winterAtHome = () => climateOf('home', S.tod, S.clock, held).season === 'winter'
+const keyOf = { home: () => JSON.stringify([winterAtHome(), !!lootOf(S).book, !!lootOf(S).robe]), ute: () => outingKey(S, DEV) }
+// the kept one as the player comes into it again, or null: it has to be built
+async function awake(id) {
+  const p = keeper.take(id, builtFrom[id] = keyOf[id]())
+  if (!p) return null
+  try {
+    if (id === 'home') { await p.again({ kind: S.garage.chosen, home: carHome(S) }); p.setQuality(quality); p.setArt(artNow()); p.refreshScreen(); return p }
+    if (await p.again({ at: outAt, drive: driving, progress: outward })) return p
+  } catch (err) { console.error(err) }
+  p.dispose()
+  return null
+}
+// The map built ahead, while the player is at home: a little of each frame, more while the house stands still (the computer, the
+// pause menu), and most of it behind a film. ms of each frame (tycoon/main.js UNSEEN). If it fails it is not tried again: it is built as the player goes out
+const PACE = { walking: 4, still: 14, film: 30 }
+let aheadFailed = false, tendIn = 0
+function buildAhead() {
+  const { place, ready } = createFrame({ box: $('#view'), S, at: 'hem', dev: DEV, tell: heardOutside, ahead: true })
+  keeper.put('ute', place, keyOf.ute())
+  ready.catch(err => { console.error(err); aheadFailed = true; if (keeper.peek('ute') === place) keeper.drop('ute') })
+}
+function tendAhead() {
+  if (!ROOM || HELD || aheadFailed || switcher.id !== 'home' || busy) return
+  // (the night slept through: another map, with Tycoon on it)
+  if (!keeper.fits('ute', keyOf.ute())) keeper.drop('ute')
+  if (!keeper.has('ute')) return buildAhead()
+  keeper.peek('ute').pace(filming() ? PACE.film : pc.open || still() ? PACE.still : PACE.walking)
+}
+const outward = p => text($('#veilt'), `${backTo ? 'Laddar om…' : PLACES.ute.entering} ${Math.round(p * 100)} %`)
+
 const switcher = createPlaceSwitch(PLACES, {
   cover,
   uncover: () => { veil.classList.remove('on'); dropScenes(veil) },
   mapOff() {},
+  keep: (p, id, to) => keeper.keep(id, p, builtFrom[id], to),
   async build(id) {
     clearHud()
-    // (the place left is gone: nothing here holds on to it either. Only the world the player is in is kept loaded)
-    naste = nasteWorld = swim = atlas = steps = null; forgetDrawn(renderer)
+    // (the place left is gone: nothing here holds on to it either. In the levels only the world the player is in is kept loaded)
+    naste = nasteWorld = swim = atlas = steps = null
+    if (!keyOf[id]) keeper.clear()
     // (at home it is the story's hour, whatever a level made of it)
     if (id === 'home') S.tod = hourOf(S)
     // (and after a swim the bag stands by the door again, for the next one)
     if (id === 'home' && S.missions.simmaren.begun) S.missions.simmaren.out = false
     if (id !== 'ute') nightfall.drop()
+    else { lock.want(false); film = walking = false; atWheel = null; await pc.turnOff(); save() }
+    if (keyOf[id]) { const p = await awake(id); if (p) return p }
+    // (what was drawn of the house is still good while it is kept)
+    if (!keeper.has('home')) forgetDrawn(renderer)
     const made = await PLACES[id].load(), make = async o => putBack(await withSteps(await made(o), id))
     atlas = PLACES[id].map ? await PLACES[id].map() : null
-    const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: id === 'home' && climateOf('home', S.tod, S.clock, held).season === 'winter', progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
+    const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: id === 'home' && winterAtHome(), progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return tycoonOn(S) && !S.missions.simmaren.out }, onTake: takeBag }, book: lootOf(S).book ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: lootOf(S).robe }, car: { kind: S.garage.chosen, home: carHome(S) }, onRecall: () => { const away = recall(S); save(); return away }, onFleet: openFleet, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
-    if (id === 'ute') { film = walking = false; atWheel = null; await pc.turnOff(); save(); return made({ box: $('#view'), S, kept: backTo?.at, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${backTo ? 'Laddar om…' : PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
+    if (id === 'ute') return made({ box: $('#view'), S, kept: backTo?.at, at: outAt, drive: driving, dev: DEV, progress: outward, tell: heardOutside })
     if (id === 'emsalo') { S.missions.emsalo.begun = true; save(); return make({ ...common, skyMaps: skyMaps(), car: atWheel ?? S.garage.chosen, escape: cabinEscape(), onExit: goHome }) }
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), parkour: await buildSwim(), onExit: leaveSwim })
@@ -193,6 +237,8 @@ const switcher = createPlaceSwitch(PLACES, {
     if (p.frame) return
     freshBudget(p)
     zoom.reset(); size(); camera.fov = upright(p.fov ?? 60, camera.aspect); camera.updateProjectionMatrix(); walkMatrices(p.scene)
+    if (compiled.has(p)) return
+    compiled.add(p)
     const hidden = []; p.scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; hidden.push(o) } })
     try { await renderer.compileAsync(p.scene, camera) } catch { /* compiled when it is first drawn */ }
     for (const o of hidden) o.frustumCulled = true
@@ -519,6 +565,7 @@ setInterval(() => {
   const p = switcher.place
   showSpeed(p?.speedo ?? null)
   touch.mode(touchMode(), !!steps)
+  if ((tendIn -= dt) <= 0) { tendIn = .5; tendAhead() }
   if (focus.away) freeze()
   else if (atWheel === CAR && !S.carTold) tellCar()
   if (!p || still() || filming()) return
@@ -751,6 +798,7 @@ const menu = createPause(pause, {
     resetting = true
     // (Tycoon saves as its frame goes, so that first)
     if (switcher.place?.frame) switcher.place.dispose()
+    keeper.clear()
     eraseAll(localStorage, sessionStorage)
     // (as if opened for the first time: the film, and out of developer mode)
     location.replace(location.pathname)
@@ -760,6 +808,7 @@ const menu = createPause(pause, {
 function startOver() {
   resetting = true
   if (switcher.place?.frame) switcher.place.dispose()
+  keeper.clear()
   newTycoon(localStorage, TYCOON_SAVE + (DEV ? '-dev' : ''))
   try { localStorage.setItem(KEY, JSON.stringify(newGamePlus(S))) } catch { /* private mode, or full */ }
   skipOnce(sessionStorage); location.reload()
@@ -775,7 +824,7 @@ function switchDev(on) {
   location.replace(location.pathname + devQuery(location.search, on))
 }
 // (hour: a time of day to hold instead of the story's, for pictures: scripts/look.js)
-const api = { S, pc, switcher, keys, sky, THREE, hour: null, setSeason, setWeather: mode => weather.setMode(mode), paused: false, noRender: false, go, driveOff, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get steps() { return steps }, get budget() { return budget } }
+const api = { S, pc, switcher, keys, sky, THREE, hour: null, setSeason, setWeather: mode => weather.setMode(mode), paused: false, noRender: false, go, keeper, buildAhead, driveOff, sitDown, get camera() { return camera }, get renderer() { return renderer }, get frames() { return frames }, get naste() { return naste }, get swim() { return swim }, get steps() { return steps }, get budget() { return budget } }
 async function boot() {
   try {
     const made = await createWorldRenderer({ antialias: quality === 'high', forceWebGL: initialRenderer === 'webgl' })

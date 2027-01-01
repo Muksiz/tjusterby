@@ -6,6 +6,7 @@ import { mapCheck } from '../devtools/mapcheck.js'
 import { PINNED, heldOf, readClock, worldClimate } from '../climate.js'
 import { PREFS, prefsOf } from '../prefs.js'
 import { fairClouds } from '../world/cloudswitch.js'
+import { createBreather } from '../world/slices.js'
 import { keyTyping, menuKey } from '../world/keys.js'
 import { createTouch } from '../touch.js'
 import '../touch.css'
@@ -64,6 +65,10 @@ const CLOCK = OUT ? (([tod, year]) => readClock({ tod: +tod, year: +year }))((ne
 // (the regions of the map that are open, story/regions.js: the rest is black. null: nothing is, as in developer mode)
 const OPEN = OUT ? window.frameElement?.dataset.open?.split(',') ?? null : null
 let outside = null, outing = null, outsideLocked = false
+// (built while the player is still at home, story/outing.js: it stands still from the start, and is built in the time the
+// page gives it of each frame, ms)
+const AHEAD = OUT && new URLSearchParams(location.search).has('ahead')
+let pace = 4
 const SAVE = TYCOON_SAVE + (DEV ? '-dev' : '')
 const JED_PAGE = new URLSearchParams(location.search).get('korsningar')
 // (the map check's page, src/devtools/mapcheck.js: the map as it is, none of the player's roads on it, on a clear summer's day)
@@ -92,7 +97,8 @@ function inGame(fn) {
 }
 // (paused: the page's pause menu is up. The game stands still, its delayed events too)
 const delays = storyTimers()
-let paused = false
+let paused = AHEAD
+if (paused) pauseAudio(true)
 const later = (fn, delay) => delays.after(inGame(fn), delay)
 const prefs = prefsOf((() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })())
 fairClouds.on = prefs.clouds
@@ -145,13 +151,16 @@ $('#panel .head').addEventListener('click', e => { if (PHONE.matches && !panelSh
 PHONE.addEventListener('change', () => setPanel(panelShown))
 $('#showp').addEventListener('click', () => { const show = !panelShown; setPanel(show, show); keepPanel() })
 $('.game').classList.toggle('locked', LOCKED)
-if (LOCKED && new URLSearchParams(location.search).get('done') === '1') $('.lockedt').textContent = 'Åk hem och sov först'
+// (until the first mission is done the page's own words stand there)
+const lockedText = $('.lockedt').textContent
+function sayLocked(params) { if (LOCKED) $('.lockedt').textContent = params.get('done') === '1' ? 'Åk hem och sov först' : lockedText }
+sayLocked(new URLSearchParams(location.search))
 setPanel(!LOCKED && prefs.panel !== false)
 // graphics quality: 'high' by default, or 'low'; the world is built at the quality it has at load
 const quality = prefs.quality
 const urlWebGL = new URLSearchParams(location.search).has('webgl')
 const bootRenderer = urlWebGL ? 'webgl' : prefs.renderer
-const setVols = () => setVolume({ master: prefs.vol.master / 100 })
+const setVols = () => setVolume({ master: paused ? 0 : prefs.vol.master / 100 })
 setVols()
 
 // ---------- formatting ----------
@@ -764,6 +773,10 @@ function mapEditsKept() {
   // (less those in the file since: taken.js)
   try { return lessTaken(JSON.parse(localStorage.getItem(MAP_EDITS) || '{}') || {}, TAKEN) } catch { return {} }
 }
+// (ms of each frame: with this much for the building a film is playing over the house, story/main.js PACE)
+const UNSEEN = 20
+// (the page's next frame, not this one's: Firefox gives a hidden frame hardly any. Let go of meanwhile, the building stops there)
+const pageFrame = fn => { if (!window.frameElement?.isConnected) return; if (parent.document.hidden) setTimeout(fn, 16); else parent.requestAnimationFrame(() => fn()) }
 const nextFrame = () => new Promise(r => requestAnimationFrame(r))
 
 const engine = createEngineSound(engineAudio)
@@ -849,7 +862,7 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa.' : 'Östbanan går hela vägen till Lovisa.') }
       },
-    }, { ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...worldClimate(CLOCK, heldNow()), ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(AHEAD && { breathe: createBreather(() => pace, { frame: pageFrame }) }), ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...worldClimate(CLOCK, heldNow()), ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
@@ -866,7 +879,9 @@ async function boot() {
   }
   if (import.meta.env.DEV) { window.__world = world; window.__sound = bedLevels }
   drawWorld()
-  if (OUT) { outing = outside.goOutside(world, new URLSearchParams(location.search), () => !!heldNow().time); await outing.ready }
+  if (OUT) await comeOut(new URLSearchParams(location.search))
+  // (drawn for the first time now, which holds up the page for a moment, only if nobody notices)
+  if (AHEAD && paused && pace >= UNSEEN) { world.paused = false; await drawn(2); world.paused = paused }
   renderLoad(loadState.finish())
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
@@ -1057,10 +1072,11 @@ function restart() {
   world?.home()
 }
 // a game begins with the cult's donation (a kept one from before there was any gets it too)
-function start() {
+// (params: what the story's page says as the player comes out, outing.js)
+function start(params = new URLSearchParams(location.search)) {
   if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik.`); save() }
   // (and what has been won in the story's levels since last time: story/state.js payRun)
-  const won = collect(S, +new URLSearchParams(location.search).get('prizes'))
+  const won = collect(S, +params.get('prizes'))
   if (won) { news(`Tjusterby Hö har fått ${eur(won)} i prispengar.`); save() }
 }
 function afterChange() { update(); drawWorld(); save() }
@@ -1556,8 +1572,39 @@ setInterval(() => {
   }
   update(); drawWorld()
 }, 100)
-setInterval(save, 2000)
+// (it is saved as it is paused too)
+setInterval(() => { if (!paused) save() }, 2000)
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) save() })
+
+function rest(on, esc) {
+  if (on !== paused) { paused = on; last = performance.now(); pauseAudio(on); touchUI() }
+  if (world) { world.paused = on; world.storyRest(on, esc) }
+  setVols()
+  if (on) save()
+}
+// The player comes out on the map, as params say (outside.js)
+async function comeOut(params) {
+  outing?.dispose()
+  outing = outside.goOutside(world, params, () => !!heldNow().time)
+  await outing.ready
+}
+// n frames more have been drawn
+async function drawn(n) { const to = world.drawn + n; while (world.drawn < to && !world.lost) await nextFrame() }
+// Out again on a map that was kept while the player was at home, or built ahead: as it would be if it were built now. Whether it could be done
+async function again(params) {
+  if (!booted || world.lost) return false
+  for (const d of document.querySelectorAll('dialog[open]')) d.close()
+  if (roadEd) closeRoads()
+  world.stopFollow(); followChip(null)
+  await world.readyFor('main')
+  rest(false)
+  if (!LOCKED) start(params)
+  sayLocked(params)
+  world.home(true)
+  await comeOut(params)
+  await drawn(3)
+  return !world.lost
+}
 
 // In the game's page: its pause menu stops the business, the map, their sounds and what was to come later, and changes the
 // settings meanwhile
@@ -1583,18 +1630,18 @@ if (OUT) {
     if (e.data?.story === 'above') { world?.leaveWalk(); return }
     if (e.data?.story === 'tool') { devTool(e.data.id); return }
     if (e.data?.story === 'back') { outing?.back(); return }
+    if (e.data?.story === 'pace') { pace = e.data.ms; return }
+    if (e.data?.story === 'again') { again(new URLSearchParams(e.data.q)).catch(err => { console.error(err); return false }).then(woken => outside.tellParent({ woken })); return }
     if (!['pause', 'wake'].includes(e.data?.story)) return
-    const on = e.data.story === 'pause'
-    if (on !== paused) { paused = on; last = performance.now(); pauseAudio(on); touchUI() }
-    if (world) { world.paused = on; world.storyRest(on, e.data.esc) }
-    if (on) { setVolume({ master: 0 }); save() } else setVols()
+    rest(e.data.story === 'pause', e.data.esc)
   })
-  addEventListener('pagehide', save)
+  addEventListener('pagehide', () => { if (!paused) save() })
 }
 
 // ---------- start ----------
 if (DEV) { devFill(S); document.title += ' · DEV' }
-if (!LOCKED) start()
+// (built ahead: as the player comes out, again())
+if (!LOCKED && !AHEAD) start()
 update()
 if (S.won) showWin()
 if (S.albert) showAlbert()
