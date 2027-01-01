@@ -43,7 +43,7 @@ describe('what is kept', () => {
     expect(restoreStory(old).missions.naste.side).toEqual({ ...freshSide(), race: 91.4 })
   })
   test('a save from when there was coffee to fetch, a flare to put out and birds to photograph loads without them', () => {
-    const S = freshStory(); tickStory(S, 1e4); const old = JSON.parse(JSON.stringify(S))
+    const S = freshStory(); S.missions.naste.offered = true; tickStory(S, 1e4); const old = JSON.parse(JSON.stringify(S))
     Object.assign(old.missions.naste.side, { coffee: 'kopp', card: true, note: true, turned: 2, dark: true, quenched: true, birds: ['berguv', 'slaguggla', 'lappuggla', 'hornuggla', 'parluggla', 'havsorn'], race: 91.4 })
     old.mails.faglar = { read: false }; old.follow.raffinaderi = 'facklan'
     const N = restoreStory(old); expect(N.missions.naste.side).toEqual({ ...freshSide(), race: 91.4 }); expect(Object.keys(N.mails)).toEqual(['naste']); expect(tickStory(N, 1)).toEqual([])

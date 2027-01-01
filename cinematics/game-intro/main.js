@@ -27,6 +27,7 @@ const guests = {
   boat: async size => (await import('./film/emsalo.js')).init(size),
   gemini: async size => (await import('./film/memory.js')).init(size),
   homeDawn: async size => (await import('./film/home.js')).init(size),
+  glide: async size => (await import('./film/glide.js')).init(size),
 }
 
 export async function init({ width, height, plan }) {
@@ -77,7 +78,7 @@ export async function init({ width, height, plan }) {
           Math.random = random
         }
       }
-      guest.frame(u, t - s.start, t)
+      await guest.frame(u, t - s.start, t)
       if (!['jani', 'gemini'].includes(s.name)) {
         g.drawImage(guest.renderer.domElement, 0, 0)
         return

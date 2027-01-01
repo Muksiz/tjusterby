@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test'
 import { fresh, tick, bribe, advertise, project, moodRate, benkkuStep, exposeDue, EXPOSE_GAP, SUSP_AD_TIME, SUSP_KUVERT, PROJECTS } from '../src/tycoon/game.js'
 
-const rich = () => Object.assign(fresh(), { money: 1e12, earned: 1e12 })
+const rich = () => Object.assign(fresh(), { naste: true, money: 1e12, earned: 1e12 })
 // envelopes until the paper has its story
 const burst = S => { for (let i = 0; i < 40 && S.susp < 100; i++) bribe(S) }
 const wait = (S, t) => { for (let i = 0; i < t * 10; i++) tick(S, .1) }

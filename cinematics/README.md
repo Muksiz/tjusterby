@@ -58,7 +58,7 @@ Nightfall uses the local recording at `~/Dropbox/Musik/zenith.flac` when availab
 ambience on other machines. See [Nightfall](nightfall/README.md) for the score cues and master export.
 
 A build made without them works: the game skips a film that isn't there and goes straight on to what comes after it (the intro:
-to the hammock at home; the film of nightfall: to the car, by night). Code that plays a film must do the same (`src/story/intro.js` `showFilm` does, and other films use it), and must name the file in
+to the Tycoon view over the map (the intro); the film of nightfall: to the car, by night). Code that plays a film must do the same (`src/story/intro.js` `showFilm` does, and other films use it), and must name the file in
 JavaScript, not in the HTML, where Vite stops the build at a missing file. Render again after changing a film's code; an old
 video in `public/films/` is otherwise built in as it is.
 

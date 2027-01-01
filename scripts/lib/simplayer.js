@@ -4,7 +4,7 @@
 // The Googol route has no ending for now: its playthrough stops once the route has nothing left to buy (no project on
 // offer for OPEN_QUIET seconds), and openAt is when its last project was bought (0 on a playthrough that ended)
 import {
-  fresh, donate, tick, buy, project, bribe, dinner, BUILD, buildCost, unitRate, unlocked,
+  fresh, donate, nasteDue, tick, buy, project, bribe, dinner, BUILD, buildCost, unitRate, unlocked,
   visibleProjects, stopped, rate, dcInfl, projInfl, blocked, councilOn,
   moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, SUSP_KUVERT, contractStep, acceptOffer, digShort, stromOn, toggleStrom, haulShort, jokeritStep, laxfest, gravelStep, acceptGravel, cruise, cruiseCost, lfest, albertStep, RIOT, klagStep, cleanUp, sopStep, acceptSop, protestStep, nice, niceCost,
 } from '../../src/tycoon/game.js'
@@ -14,7 +14,6 @@ const OPEN_QUIET = 120
 export const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 export function play({ route = 'ostbanan', contracts = true, each } = {}) {
   const S = fresh(), log = []
-  donate(S)
   let contractsPaid = 0
   let protests = 0, maxAng = 0, minMood = 100, boycott = 0, electedAt = 0, maxSusp = 0, lastProj = 0, openAt = 0
   for (let step = 0; step < 36000 && !S.won && !S.jailed && !openAt; step++) {
@@ -45,6 +44,8 @@ export function play({ route = 'ostbanan', contracts = true, each } = {}) {
     if (cs.paid) contractsPaid = (contractsPaid || 0) + cs.paid
     if (S.offer && S.offer.left < 26 && contracts) acceptOffer(S)
     if (step % 5) continue
+    // (the story's first mission takes no time here)
+    if (nasteDue(S)) { S.naste = true; donate(S); log.push(`${fmt(S.t)} == Näste`) }
     each?.(S)
     // with the reporter close, a careful player saves up for the ad (about 50 s of income) rather than spend it all
     if (!S.ads && S.susp >= SUSP_CLOSE - 10 && !advertise(S)) continue

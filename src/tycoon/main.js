@@ -7,6 +7,7 @@ import { PINNED, heldOf, readClock, worldClimate } from '../climate.js'
 import { PREFS, prefsOf } from '../prefs.js'
 import { fairClouds } from '../world/cloudswitch.js'
 import { createBreather } from '../world/slices.js'
+import { MENU_AT, REST, RISE, RISE_MENU_AT, SHAPE, TAKEOVER, glideAt, lensAt, riseAt } from '../world/glide.js'
 import { keyTyping, menuKey } from '../world/keys.js'
 import { createTouch } from '../touch.js'
 import '../touch.css'
@@ -23,7 +24,7 @@ import '../placethemes.css'
 import './bladet.css'
 import './style.css'
 import {
-  BUILD, PROJECTS, POLITICIANS, fresh, restore, donate, DONATION, collect, tick, buy, project, bribe, canBribe, dinner,
+  BUILD, PROJECTS, POLITICIANS, fresh, restore, donate, startMoney, nasteDue, DONATION, collect, tick, buy, project, bribe, canBribe, dinner,
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, incomeFactor,
   visibleProjects, nextStep, FIRST_EARNED, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
@@ -62,10 +63,10 @@ const DEV = new URLSearchParams(location.search).has('dev')
 // The map is a part of the game's page (index.html): it runs there in a frame (?story=ute, src/story/outing.js) while the
 // player is out. By itself (OUT false) only for tools: ?dev, ?bench and ?nobudget (map.html's head)
 const OUT = new URLSearchParams(location.search).get('story') === 'ute'
-// what the story has come to, given by its page (story/outing.js). Until the player has slept after the first mission there is
-// nothing to build, and the panel starts out hidden and says so; from then on the hour, the season and the weather go
-// round by themselves, from where the story's clock is
-const LOCKED = OUT && !new URLSearchParams(location.search).has('tycoon')
+// how the camera comes to the map (world/glide.js): 'glide', as the game starts, or 'rise', out of the refinery when the first mission is done; null: it is there.
+// Until the story's page says so (land) everything stands still at the first picture of it, with the panel away
+let arriving = OUT ? new URLSearchParams(location.search).get('come') : null
+// (the hour, the season and the weather go round by themselves, from where the story's clock is)
 const CLOCK = OUT ? (([tod, year]) => readClock({ tod: +tod, year: +year }))((new URLSearchParams(location.search).get('clock') ?? 'x').split(',')) : null
 // (the regions of the map that are open, story/regions.js: the rest is black. null: nothing is, as in developer mode)
 const OPEN = OUT ? window.frameElement?.dataset.open?.split(',') ?? null : null
@@ -102,7 +103,7 @@ function inGame(fn) {
 }
 // (paused: the page's pause menu is up. The game stands still, its delayed events too)
 const delays = storyTimers()
-let paused = AHEAD
+let paused = AHEAD || !!arriving
 if (paused) pauseAudio(true)
 const later = (fn, delay) => delays.after(inGame(fn), delay)
 const prefs = prefsOf((() => { try { return JSON.parse(localStorage.getItem(PREFS)) } catch { return null } })())
@@ -136,31 +137,26 @@ const setPanel = (shown, focus) => {
 const PHONE = matchMedia('(max-width: 820px)')
 // (world.setCover once the map is up; `world` itself is declared further down)
 let setMapCover = () => {}
-function mapCover() {
+function mapCover(shown = panelShown) {
   const p = $('#panel')
   // (in first person the panel is put away: the map has the whole window)
   if ($('.game').classList.contains('walking')) return {}
   // (nor is it there on the map tools' own pages)
   if (CHECK_PAGE || JED_PAGE != null) return {}
-  if (PHONE.matches) return { bottom: !panelShown ? parseFloat($('.game').style.getPropertyValue('--peek')) || 64 : Math.max(0, innerHeight - p.offsetTop) }
-  if (!panelShown) return {}
+  if (PHONE.matches) return { bottom: !shown ? parseFloat($('.game').style.getPropertyValue('--peek')) || 64 : Math.max(0, innerHeight - p.offsetTop) }
+  if (!shown) return {}
   // the panel's right edge, and the same gap again beyond it
   return { left: p.offsetLeft * 2 + p.offsetWidth }
 }
 addEventListener('resize', () => setMapCover(mapCover(), true))
-// (while it is locked, how it stands is not the player's choice for later)
-const keepPanel = () => { if (!LOCKED) { prefs.panel = panelShown; savePrefs() } }
+const keepPanel = () => { prefs.panel = panelShown; savePrefs() }
 $('#hidep').addEventListener('click', () => { setPanel(PHONE.matches && !panelShown, true); keepPanel() })
 // (on a phone, a tap on the folded sheet's top row opens it)
 $('#panel .head').addEventListener('click', e => { if (PHONE.matches && !panelShown && !e.target.closest('#hidep')) { setPanel(true); keepPanel() } })
 PHONE.addEventListener('change', () => setPanel(panelShown))
 $('#showp').addEventListener('click', () => { const show = !panelShown; setPanel(show, show); keepPanel() })
-$('.game').classList.toggle('locked', LOCKED)
-// (until the first mission is done the page's own words stand there)
-const lockedText = $('.lockedt').textContent
-function sayLocked(params) { if (LOCKED) $('.lockedt').textContent = params.get('done') === '1' ? 'Åk hem och sov först' : lockedText }
-sayLocked(new URLSearchParams(location.search))
-setPanel(!LOCKED && prefs.panel !== false)
+$('.game').classList.toggle('arriving', !!arriving)
+setPanel(!arriving && prefs.panel !== false)
 // graphics quality: 'high' by default, or 'low'; the world is built at the quality it has at load
 const quality = prefs.quality
 const urlWebGL = new URLSearchParams(location.search).has('webgl')
@@ -274,13 +270,33 @@ function faces() {
   $('#faces').innerHTML = moods.map((m, i) => face(m, POLITICIANS[i])).join('')
 }
 // the next step, which isn't on offer yet (game.js nextStep): the one locked row, among the buildings or the projects
-const MANY = { lastbil: ['lastbil', 'lastbilar'], grav: ['grävmaskin', 'grävmaskiner'], buss: ['buss', 'bussar'], tag: ['tåg', 'tåg'], dc: ['datacenter', 'datacenter'] }
+const MANY = { traktor: ['traktor', 'traktorer'], lastbil: ['lastbil', 'lastbilar'], grav: ['grävmaskin', 'grävmaskiner'], buss: ['buss', 'bussar'], tag: ['tåg', 'tåg'], dc: ['datacenter', 'datacenter'] }
+const NASTE = $('#mission b').textContent
 function nextWhen({ after, need }) {
   if (after) return `Öppnas efter ${PROJECTS.find(p => p.id === after).n}`
   if (!need) return `Öppnas när du har tjänat ${eur(FIRST_EARNED)}`
   const [id, n] = need
   return n === 1 ? `Öppnas med en ${MANY[id][0]}` : `Öppnas med ${n} ${MANY[id][1]} (${S.own[id]}/${n})`
 }
+// The story's first mission, which the menu asks for (game.js nasteDue). It is told of in the story too from then on (story/main.js), and the GPS leads there.
+// Pressed, it puts the player at the wheel of their car
+let asked = false
+function askNaste() {
+  const due = OUT && nasteDue(S)
+  hidden($('#missec'), !due)
+  if (due === asked) return
+  asked = due
+  if (!due) return
+  $('#panel').scrollTop = 0
+  if (!paused) sfx('paper')
+  tellNaste()
+}
+// (said again as the game starts, for a save that had come this far: the page hears nothing before that)
+function tellNaste() { if (asked) { outside?.tellParent({ offered: true }); outing?.call() } }
+$('#mission').addEventListener('click', () => {
+  if (!outing || paused || world.filming || world.walking) return
+  tellNaste(); placeMode.end(); outing.setOff()
+})
 // envelopes: on offer once something takes influence
 const kuvertOn = () => S.kuvert > 0 || S.route === 'googol' || visibleProjects(S).some(p => p.i)
 let sig = '', placeMode = null, armedFork = null, cfaces = []
@@ -341,7 +357,7 @@ function structure() {
   $('#projects').innerHTML = plain.map(p => `<button class="proj${p.win ? ' final' : ''}" data-p="${p.id}" type="button">
       <span class="pt"><b>${p.n}</b><span>${desc(p)}</span></span>
       <span class="pc"><span class="cost">${eur(p.m)}</span>${p.i ? `<span class="cost infl" data-i="${p.id}"></span>` : ''}${digChip(p)}</span></button>`).join('') +
-    (nextProj ? `<div class="proj locked"><span class="pt"><b>${next.id === 'fork' ? 'Vägskäl' : PROJECTS.find(p => p.id === next.id).n}</b><span id="nextwhen"></span></span></div>` : '')
+    (nextProj ? `<div class="proj locked"><span class="pt"><b>${next.id === 'naste' ? NASTE : next.id === 'fork' ? 'Vägskäl' : PROJECTS.find(p => p.id === next.id).n}</b><span id="nextwhen"></span></span></div>` : '')
 
   // shop
   // (what is sold no more isn't there)
@@ -422,7 +438,8 @@ function update() {
     disabled($('#kyes'), S.money < o.cost)
   }
   const r = rate(S)
-  text($('#money'), eurFloor(S.money))
+  text($('#money'), eurFloor(S.money - ticking))
+  askNaste()
   text($('#rate'), `${eur(r)} per sekund`)
   const council = councilOn(S)
   hidden($('#moodp'), !council)
@@ -891,11 +908,11 @@ async function boot() {
         $('#golovisac').textContent = onMain ? 'Tåget från Borgå station' : 'Tåget från Lovisa station'
         if (m === 'lovisa' && !lovisaSeen) { lovisaSeen = true; news(byCar ? 'E18 går hela vägen till Lovisa.' : 'Östbanan går hela vägen till Lovisa.') }
       },
-    }, { ...(AHEAD && { breathe: createBreather(() => pace, { frame: pageFrame }) }), ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...worldClimate(CLOCK, heldNow()), ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), things: CHECK_PAGE ? [] : things(S), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
+    }, { ...(AHEAD && { breathe: createBreather(() => pace, { frame: pageFrame }) }), ...(OUT && { fenceHoles: [outside.HOLE] }), reduceMotion: reduce, carView, autoFollow: prefs.autoFollow, dynamicRes: prefs.dynamicRes, quality, forceWebGL: bootRenderer === 'webgl', ...worldClimate(CLOCK, heldNow()), ...(arriving && { weather: heldNow().weather ?? 'clear' }), ...(CHECK_PAGE && { time: 'day', season: 'summer', weather: 'clear' }), cover: mapCover(), things: CHECK_PAGE ? [] : things(S), roads: plans, mapEdits: mapEditsKept(), onProgress: (_m, p) => renderLoad(loadState.update(undefined, p)) })
     // (developer mode: shift-click a truck to send it to its depot, a bus to the bus station)
     world.setDev?.(DEV)
     setDebug()
-    if (paused) world.paused = true
+    if (paused && !arriving) world.paused = true
     setMapCover = (c, now) => world.setCover(c, now)
   } catch (err) {
     console.error(err)
@@ -911,6 +928,15 @@ async function boot() {
   if (OUT) await comeOut(new URLSearchParams(location.search))
   // (drawn for the first time now, which holds up the page for a moment, only if nobody notices)
   if (AHEAD && paused && pace >= UNSEEN) { world.paused = false; await drawn(2); world.paused = paused }
+  // (the first picture of the way here, whole, before anybody sees it)
+  if (arriving) {
+    const t0 = performance.now(), over = () => performance.now() - t0
+    await drawn(4); while (world.info.waiting && over() < 2e4) await drawn(2)
+    // (and the forest as it is close up, where the camera comes to and then here: none of it grows once it is seen)
+    const most = over() + GROW
+    for (const end of [true, false]) { if (arriving) hover(end); await drawn(3); while (arriving && world.info.planting && over() < most) await drawn(2) }
+    if (arriving && paused) world.paused = true
+  }
   renderLoad(loadState.finish())
   booted = true
   // wait two animation frames so initial LOD chunks, forest and shaders have rendered before lifting the veil
@@ -1158,14 +1184,20 @@ function restart() {
   afterChange()
   world?.home()
 }
-// a game begins with the cult's donation (a kept one from before there was any gets it too)
 // (params: what the story's page says as the player comes out, outing.js)
 function start(params = new URLSearchParams(location.search)) {
   for (const kind of params.get('have')?.split(',') ?? []) have.add(kind)
-  if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik.`); save() }
+  startMoney(S)
+  // (by itself, for tools, there is no story to play)
+  if (!OUT || params.get('all') === '1' && arriving !== 'rise') S.naste = true
+  if (arriving !== 'rise' && params.get('gift') === '1') gift()
   // (and what has been won in the story's levels since last time: story/state.js payRun)
   const won = collect(S, +params.get('prizes'))
   if (won) { news(`Tjusterby Hö har fått ${eur(won)} i prispengar.`); save() }
+}
+// the cult's donation, once its mission is done
+function gift() {
+  if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik.`); save() }
 }
 function afterChange() { update(); drawWorld(); save() }
 
@@ -1548,6 +1580,7 @@ setInterval(() => {
   // (nor does the game go on, or sound, on the map check's page)
   if (paused || CHECK_PAGE) return
   delays.step(dt * 1000)
+  if (ticking > 0) ticking = Math.max(0, ticking - DONATION * dt / 1.6)
   // the soundscape follows the camera (world.hear); without the map there is only the wind
   const scape = booted ? world.hear(S.route === 'googol' ? S.own.dc : 0) : null
   ambient({
@@ -1678,7 +1711,44 @@ function rest(on, esc) {
 async function comeOut(params) {
   outing?.dispose()
   outing = outside.goOutside(world, params, () => !!heldNow().time)
+  if (asked) outing.call()
   await outing.ready
+  if (arriving) hover()
+}
+// ---------- the way the camera comes to the map ----------
+const showMenu = () => { if (prefs.panel !== false || !(rate(S) > 0)) setPanel(true) }
+// where it ends: the map as it begins with the panel there, if it will be
+const homeAt = () => world.homePose({ cover: mapCover(prefs.panel !== false || !(rate(S) > 0)) })
+const seeing = v => ({ target: [v.x, v.y, v.z], dist: v.dist, phi: v.phi, theta: v.theta })
+const glide = s => { world.setLens(lensAt(s, world.aspect)); return seeing(glideAt(s, world.homePose({ w: SHAPE, h: 1 }), homeAt())) }
+const rise = s => seeing(riseAt(s, outing.you(), homeAt()))
+// held at its first picture, until land(); or where it ends, ms at most for the trees to grow there and here
+const GROW = 6000
+function hover(end = false) { const at = arriving === 'rise' ? rise(end ? RISE : 0) : glide(end ? REST : TAKEOVER); world.cinematic(() => at) }
+// s: how far into the film's last scene the film has come
+function land(s) {
+  const up = arriving === 'rise', way = up ? rise : glide, end = up ? RISE : REST, menuAt = up ? RISE_MENU_AT : MENU_AT
+  if (!arriving) return
+  arriving = null
+  rest(false); tellNaste()
+  let t = reduce ? end : up ? 0 : s, was = performance.now(), menu = false
+  world.cinematic(() => {
+    const now = performance.now()
+    t = Math.min(end, t + Math.min(.25, (now - was) / 1000)); was = now
+    if (!menu && t >= menuAt) { menu = true; $('.game').classList.replace('arriving', 'arrived'); showMenu(); if (up) later(welcome, reduce ? 0 : 900) }
+    // (the sky is as clear as in the film until now)
+    if (t >= end) { world.cinematic(null); holdClimate(); later(() => $('.game').classList.remove('arrived'), 3000) }
+    return way(t)
+  })
+}
+// Home from the first mission: the donation ticks in, and what it has opened comes up in the menu
+let ticking = 0
+function welcome() {
+  const had = S.money
+  S.naste = true; gift()
+  $('.game').classList.add('opened'); later(() => $('.game').classList.remove('opened'), 4000)
+  if (!reduce) ticking = S.money - had
+  sfx('buy'); afterChange()
 }
 // n frames more have been drawn
 async function drawn(n) { const to = world.drawn + n; while (world.drawn < to && !world.lost) await nextFrame() }
@@ -1690,8 +1760,7 @@ async function again(params) {
   world.stopFollow(); followChip(null)
   await world.readyFor('main')
   rest(false)
-  if (!LOCKED) start(params)
-  sayLocked(params)
+  start(params)
   world.home(true)
   await comeOut(params)
   await drawn(3)
@@ -1721,6 +1790,7 @@ if (OUT) {
     // (chosen in the pause menu: the map from above, and back down from there)
     if (e.data?.story === 'above') { world?.leaveWalk(); return }
     if (e.data?.story === 'tool') { devTool(e.data.id); return }
+    if (e.data?.story === 'land') { land(e.data.s); return }
     if (e.data?.story === 'back') { outing?.back(); return }
     if (e.data?.story === 'pace') { pace = e.data.ms; return }
     if (e.data?.story === 'again') { again(new URLSearchParams(e.data.q)).catch(err => { console.error(err); return false }).then(woken => outside.tellParent({ woken })); return }
@@ -1733,7 +1803,7 @@ if (OUT) {
 // ---------- start ----------
 if (DEV) { devFill(S); document.title += ' · DEV' }
 // (built ahead: as the player comes out, again())
-if (!LOCKED && !AHEAD) start()
+if (!AHEAD) start()
 update()
 if (S.won) showWin()
 if (S.albert) showAlbert()

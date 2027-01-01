@@ -2,22 +2,20 @@
 import { describe, expect, test } from 'bun:test'
 import { activitiesOf } from '../src/story/activities.js'
 import { journalOf, nextOf } from '../src/story/journal.js'
-import { TIP_AT, freshStory, readMail, restoreStory, tickStory } from '../src/story/state.js'
+import { TIP_AT, freshStory, restoreStory, tickStory } from '../src/story/state.js'
 
-const told = () => { const S = freshStory(); tickStory(S, TIP_AT); readMail(S, 'naste'); return S }
+const told = () => { const S = freshStory(); S.missions.naste.offered = true; return S }
 const entries = s => s.groups.flatMap(g => g.entries)
 
 describe('at home', () => {
-  test('the first mission comes with its mail, and its mail read is struck off', () => {
-    const S = freshStory(), section = done => [{ id: 'naste', title: 'Välkommen till familjen', items: [{ text: 'Läs e-posten', done }, ...done ? [{ text: 'Ta dig in genom hålet i staketet', done: false }] : []], at: null, groups: [] }]
-    expect(journalOf(S)).toEqual([])
-    tickStory(S, .1); expect(journalOf(S)).toEqual([])
-    tickStory(S, TIP_AT); expect(journalOf(S)).toEqual(section(false))
-    readMail(S, 'naste'); expect(journalOf(S)).toEqual(section(true))
-    expect(journalOf(restoreStory(JSON.parse(JSON.stringify(S))))).toEqual(section(true))
+  test('the first mission comes as Tycoon asks for it, and not with time at home', () => {
+    const S = freshStory(), section = [{ id: 'naste', title: 'Välkommen till familjen', items: [{ text: 'Ta dig in genom hålet i staketet', done: false }], at: null, groups: [] }]
+    tickStory(S, 9 * TIP_AT); expect(journalOf(S)).toEqual([])
+    S.missions.naste.offered = true; expect(journalOf(S)).toEqual(section)
+    expect(journalOf(restoreStory(JSON.parse(JSON.stringify(S))))).toEqual(section)
   })
-  test('the hole in the fence comes with the mail that tells of it, and never the drive', () => {
-    const S = told(), M = S.missions.naste, steps = () => journalOf(S)[0].items.slice(1).map(i => [i.text, i.done])
+  test('the hole in the fence is next until it is all done, and never the drive', () => {
+    const S = told(), M = S.missions.naste, steps = () => journalOf(S)[0].items.map(i => [i.text, i.done])
     expect(steps()).toEqual([['Ta dig in genom hålet i staketet', false]])
     M.seen = M.nightfall = true; expect(steps()).toEqual([['Ta dig in genom hålet i staketet', false]])
     // (in and out again without the picture: there is still something to go back for)
@@ -25,9 +23,9 @@ describe('at home', () => {
     M.done = true; expect(steps()).toEqual([['Ta dig in genom hålet i staketet', true], ['Åk hem och sov', false]])
     M.slept = true; expect(steps().every(([, done]) => done)).toBe(true)
   })
-  test('there before the mail is read: the hole is told of, the mail is still to be read', () => {
-    const S = freshStory(); tickStory(S, TIP_AT); S.missions.naste.seen = true
-    expect(journalOf(S)[0].items.map(i => i.done)).toEqual([false, false])
+  test('found by oneself before that, it is told of too', () => {
+    const S = freshStory(); S.missions.naste.begun = true
+    expect(journalOf(S)[0].items.map(i => i.done)).toEqual([false])
   })
   test('the second mission comes only once the bag has been taken, and says nothing of the drive', () => {
     const S = told(), M = S.missions.simmaren, steps = () => journalOf(S)[1]?.items.map(i => [i.text, i.done])
@@ -67,7 +65,7 @@ describe('in a level', () => {
   })
   test("the refinery: the mission's steps are struck off as they are done, and all is at once in sight", () => {
     const S = told(), M = S.missions.naste, done = () => journalOf(S, 'raffinaderi')[0].items.filter(i => i.done).map(i => i.text)
-    M.begun = true; expect(done()).toEqual(['Läs e-posten', 'Ta dig in genom hålet i staketet'])
+    M.begun = true; expect(done()).toEqual(['Ta dig in genom hålet i staketet'])
     M.photos.skepp = 'x'; expect(done()).toContain('Ta en bild av Eagle S')
     // (the drums are needed too, and then the way down over the bridge is next)
     Object.assign(M, { step: 'tak', tip: 'sedd' }); const next = () => journalOf(S, 'raffinaderi')[0].items.at(-1)
@@ -83,11 +81,10 @@ describe('in a level', () => {
 })
 
 describe('what is next, over the view', () => {
-  test('from the first mail to the bed, there is something to do all the way', () => {
+  test('from the card in Tycoon to the bed, there is something to do all the way', () => {
     const S = freshStory(), M = S.missions.naste
     expect(nextOf(S)).toBeNull()
-    tickStory(S, TIP_AT); expect(nextOf(S)).toBe('Läs e-posten')
-    readMail(S, 'naste'); expect(nextOf(S)).toContain('hålet i staketet')
+    M.offered = true; expect(nextOf(S)).toContain('hålet i staketet')
     const main = activitiesOf('raffinaderi', S).find(a => a.kind === 'main'); expect(nextOf(S, 'raffinaderi')).toBe(main.text)
     // (done, but still in there: the way home is next)
     M.done = true; for (const level of [null, 'raffinaderi']) expect(nextOf(S, level)).toBe('Åk hem och sov')

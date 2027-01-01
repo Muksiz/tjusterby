@@ -139,12 +139,13 @@ export function inViewZ(z, camera) {
 
 // Create and initialise a Three.js WebGPURenderer (automatically falls back to WebGL 2 if WebGPU is unavailable).
 // MSAA (antialias) on Hög, chosen at load: three can't switch it on a running renderer (main.js offers the reload).
-export async function createWorldRenderer({ antialias = true, forceWebGL = false, reversedDepthBuffer = true } = {}) {
+export async function createWorldRenderer({ antialias = true, forceWebGL = false, reversedDepthBuffer = true, preserveDrawingBuffer = false } = {}) {
   const renderer = new THREE.WebGPURenderer({
     antialias,
     powerPreference: 'high-performance',
     reversedDepthBuffer,
     forceWebGL,
+    preserveDrawingBuffer,
   })
   await renderer.init()
   const backend = renderer.backend?.isWebGPUBackend ? 'webgpu' : 'webgl2'

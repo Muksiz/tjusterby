@@ -197,15 +197,16 @@ export async function createWorld(container, hooks, opts = {}) {
   const ROAD_BOARD = board
   setRoadActions(opts.roads)
   const forceWebGL = Boolean(opts.forceWebGL) || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('webgl'))
-  const { renderer, backend } = await createWorldRenderer({ antialias: curQuality === 'high', forceWebGL })
+  const { renderer, backend } = await createWorldRenderer({ antialias: curQuality === 'high', forceWebGL, preserveDrawingBuffer: !!opts.capture })
   // the frame budget (budget.js): when the frame rate stays low, the shadow map every second frame, the far cars looking
   // round themselves less often, then fewer pixels; given back when there is room. ?nobudget: none of it
   // (dynamicRes: whether it may lower the resolution)
   let dynamicRes = opts.dynamicRes !== false
   const newBudget = () => createBudget({ steps: stepsFor(mapSteps(curQuality), dynamicRes) })
   let budget = newBudget()
-  const budgetOn = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobudget'))
-  const pixelRatio = () => Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1) * budget.settings.res
+  // (capture: for a film, each frame drawn when it is asked for and whole: api.captureFrame, cinematics/game-intro/film/glide.js)
+  const budgetOn = !opts.capture && !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobudget'))
+  const pixelRatio = () => opts.capture ? 1 : Math.min(devicePixelRatio, curQuality === 'high' ? 2 : 1) * budget.settings.res
   renderer.setPixelRatio(pixelRatio())
   renderer.shadowMap.enabled = curQuality === 'high'
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -1080,7 +1081,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   // (the camera starts over Tjusterby)
   const tj = places.labels.find(l => l[0] === 'Tjusterby') ?? [0, (S.x0 + S.x1) / 2, (S.z0 + S.z1) / 2]
-  const home = () => { const v = homeView(tj[1], tj[2], free); return view(v.x, v.z, v.dist, v.phi, v.theta) }
+  const home = (room = free) => { const v = homeView(tj[1], tj[2], room); return view(v.x, v.z, v.dist, v.phi, v.theta) }
   setView(home())
 
   // ---------- day, night and the seasons ----------
@@ -1584,7 +1585,7 @@ export async function createWorld(container, hooks, opts = {}) {
   resize()
 
   // ---------- every frame ----------
-  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, clock = 0, cpuAt = 0, cpuSum = 0, checkStill = null, stillAt = 0
+  let last = performance.now(), frames = 0, fpsAt = last, waiting = 0, planting = 0, clock = 0, cpuAt = 0, cpuSum = 0, checkStill = null, stillAt = 0
   const off = new THREE.Vector3()
   // what moves on the main map, and what is built round the camera there: the refinery (animated flare, day/night workers
   // and stacks), the sea (tanker, boats, gulls, anglers), the fleets, the terrain and the forest
@@ -1616,7 +1617,7 @@ export async function createWorld(container, hooks, opts = {}) {
     hindharMan.update(clock, night, reduce)
     houseMesh.updateDetails(camera.position)
     waiting = terrain.update(camera.position)
-    forest.update(controls.target, dist, camera)
+    planting = forest.update(controls.target, dist, camera)
     crops?.drive(vehicles.tractors.round, vehicles.tractors.starts)
     plants?.update(controls.target, dist, winterK > .5)
     yards?.update(camera.position)
@@ -1636,7 +1637,7 @@ export async function createWorld(container, hooks, opts = {}) {
     if (waiting) wake()
   }
   function frame(now) {
-    requestAnimationFrame(frame)
+    if (!opts.capture) requestAnimationFrame(frame)
     if (still && !fly && performance.now() > awakeTo) { last = now; return }
     cpuAt = performance.now()
     stream.begin(fp.active && !guest?.cam ? STREAM_MS : MAP_MS)
@@ -2630,7 +2631,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // the frame budget's step (budget.js STEPS: 0, all of it) and its frame rate
     get budget() { return { step: budget.step, fps: Math.round(budget.fps), on: budgetOn, ...budget.settings } },
     meta, N, L,
-    get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
+    get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, planting, trees: forest.count } },
     debug: import.meta.env.DEV ? { protests, roadblocks, placing: () => (placing ??= makePlacing()), L, lanes, TIPS, weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan, signs, surroundings, labels: places.labels, landmarks, lotFloor, trees: localTrees, aprons: () => aprons } : null,
     setView,
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
@@ -2739,6 +2740,14 @@ export async function createWorld(container, hooks, opts = {}) {
     },
     setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; changeSeason() },
     setTimeOfDay(v) { manualStart = null; tod = v },
+    // where the map begins, as a glide to it has it (glide.js): in a free part { w, h } of the window, or with cover over it; and how wide the camera sees, degrees
+    homePose({ cover: c, ...room } = {}) { const { target: [x, y, z], dist, phi, theta } = home(room.w ? room : viewWindow(VW, VH, c ?? coverTo).free); return { x, y, z, dist, phi, theta } },
+    get aspect() { return VW / VH },
+    // the next frame at ms on a clock that is the film's own (opts.capture)
+    captureFrame: ms => frame(ms),
+    get scene() { return scene },
+    get renderer() { return renderer },
+    setLens(fov) { if (camera.fov !== fov) { camera.fov = fov; frameView() } },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
     cinematic(fn) { cine = fn },
     // the follow chip's arrows: the next (dir 1) or previous (-1) kind of vehicle
@@ -3033,7 +3042,7 @@ export async function createWorld(container, hooks, opts = {}) {
   markCasters(scene); shadowLayers()
   walkMatrices(scene)
   try { await renderer.compileAsync?.(scene, camera) } catch { /* compiles lazily on first render */ }
-  requestAnimationFrame(frame)
+  if (opts.capture) last = 0; else requestAnimationFrame(frame)
   // (?bench: the production build's benchmark, tests/browser/performance.pw.js, reads fps, cpuMs and info)
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('bench')) window.__world = api
   return new Proxy(api, { get: (t, k) => k in t ? t[k] : typeof k === 'string' && k !== 'then' ? noop : undefined })

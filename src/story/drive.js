@@ -66,12 +66,12 @@ export const waitsByHole = car => car && car.board !== 'lovisa' && !car.sunk && 
 // how long the view takes to go black before the film (s; nightfall.js): only then is it night
 export const FADE = .5
 // The player's time out there. tod: the hour it starts at; seen: whether the men have been seen before; job: whether the
-// editor's mail has come, so the hole is there to be used; done: whether the mission is, so nothing sends the player there,
+// hole is there to be used (not on the way to the hall); called: whether the mission has been told of, so the way leads there; done: whether the mission is, so nothing sends the player there,
 // no film plays and the clock stands still, but the hole and the main gate are open at any hour and the men stand aside (cars:
 // those left out there); nightfall: whether night has fallen in the film. That happens once in a
 // game, and from then on the men are gone whatever the hour; swim: on the way to the parkour run
 // instead, so its doors are open; cabin: 'hit' once it has been lent and is to be gone to, 'oppen' after that, '' before; swum: come out from it again, so nothing leads there any more
-export function createOuting({ tod = START_T, seen = false, job = true, done = false, nightfall = false, swim = false, swum = false, cabin = '', cars = [] } = {}) {
+export function createOuting({ tod = START_T, seen = false, job = true, called = true, done = false, nightfall = false, swim = false, swum = false, cabin = '', cars = [] } = {}) {
   // (open: there is nobody in the hole)
   const open = done || nightfall, aside = done ? standAside(cars) : []
   let fading = 0
@@ -104,8 +104,9 @@ export function createOuting({ tod = START_T, seen = false, job = true, done = f
     },
     // the one a car goes in by (h: its heading), likewise
     driveAt: (x, z, h) => done && oilDriveIn(x, z, h) ? { id: 'raffinaderi', by: 'port', near: false, enter: true } : cabin && hypot(x - CABIN_GATE.x, z - CABIN_GATE.z) < 3.6 ? { id: 'emsalo', near: false, enter: true } : null,
+    call() { called = true },
     // where the player is to go now, or null
-    get target() { return swim && !swum ? poolDoor() : job && !done ? HOLE : cabin === 'hit' ? CABIN_GATE : null },
+    get target() { return swim && !swum ? poolDoor() : job && called && !done ? HOLE : cabin === 'hit' ? CABIN_GATE : null },
   }
   return o
 }

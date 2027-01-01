@@ -1,7 +1,7 @@
 // Keep the winter diesel, mix the local recording or the bundled instrumental,
 // and layer subtle Supra and background vehicle engine sounds under the montage.
 import { wav } from './soundtrack.js'
-import { DRIVE_IN, END, MUSIC, REPRISE, SKIP } from './edit.js'
+import { DRIVE_IN, END, LANDING, MUSIC, REPRISE, SKIP } from './edit.js'
 import { addVehicleAudio } from './vehiclesound.js'
 
 export async function mix(drive, song) {
@@ -27,11 +27,12 @@ export async function mix(drive, song) {
     const first = .51 + 1 / 150, overlap = .016
     const resume = REPRISE + .0065
     play(music, MUSIC, resume + overlap - MUSIC, .66, first, overlap, 1, .054)
-    play(music, resume, END - resume, .66, first + resume - MUSIC + SKIP - 75 / 48000, 1.8, 1, overlap)
+    play(music, resume, END - resume, .66, first + resume - MUSIC + SKIP - 75 / 48000, END - LANDING - 1, 1, overlap)
   } else {
-    // Fit two passes of the bundled score to the montage.
-    const half = (END - MUSIC) / 2
+    // Fit two passes of the bundled score to the montage, and begin a third that fades as the camera comes down to the game.
+    const half = (LANDING - MUSIC) / 2
     for (const at of [MUSIC, MUSIC + half]) play(music, at, half, .87, 0, .35, music.duration / half)
+    play(music, LANDING, END - LANDING, .87, 0, END - LANDING - 1, music.duration / half)
   }
   await addVehicleAudio(ctx, out)
   return wav(await ctx.startRendering())
