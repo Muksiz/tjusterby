@@ -1,14 +1,15 @@
 // The small roads drawn (lanes.js): a mesh of ribbons over the ground for each square of the board, all of one
 // material, so a draw call a square. No shadows cast.
 import * as THREE from 'three/webgpu'
-import { attribute, positionLocal, cameraPosition, positionWorld, materialColor, mix, smoothstep, step, texture, uv, vec3, abs, fract } from 'three/tsl'
+import { attribute, normalMap, positionLocal, vec2, cameraPosition, positionWorld, materialColor, mix, smoothstep, step, texture, uv, vec3, abs, fract, float } from 'three/tsl'
 import { standardMat } from './material.js'
 import { clipUnderLots } from './kit.js'
 import { laneTile } from './lanetex.js'
-import { squaresOf, ribbons, offRoads, toEdge, feather, STRIPS } from './lanes.js'
+import { squaresOf, ribbons, offRoads, toEdge, feather, STRIPS, TILE } from './lanes.js'
 import { asphaltMaps } from './roadmesh.js'
 import { asphaltTone, UV } from './roadsurface.js'
 import { createRoadFloor } from './roadfloor.js'
+import { cobbleNodes } from './cobblemat.js'
 
 // (drawn this share of the way to the camera: the same place on screen, but the ground, coarser far off, doesn't come
 // through it)
@@ -29,10 +30,16 @@ export function laneMaterial() {
   // where it runs onto a road's asphalt, the asphalt fading out over it (feather: 0 at the road's edge), broken up by its
   // stones as a dirt road's is (roadmesh.js approach)
   clipUnderLots(m)
-  const own = materialColor.rgb, share = smoothstep(.08, .92, attribute('feather', 'float').add(materialColor.r.sub(.35).mul(.22)))
+  // the cobbles, the last strip, are laid by their own measure, however wide the lane is (wide: lanes.js ribbons), and deep
+  const across = uv().x.mul(STRIPS), sett = step(STRIPS - 1, across)
+  const C = cobbleNodes(vec2(fract(across).sub(.5).mul(attribute('wide', 'float')), uv().y.mul(TILE)), { on: sett })
+  const own = mix(materialColor.rgb, C.color, sett), share = smoothstep(.08, .92, attribute('feather', 'float').add(materialColor.r.sub(.35).mul(.22)))
   m.colorNode = mix(texture(asphaltMaps().map, positionWorld.xz.mul(UV)).rgb.mul(vec3(...asphaltTone())), own, share)
+  const deep = sett.mul(share)
+  m.normalNode = normalMap(mix(vec3(.5, .5, 1), C.normal, deep))
+  m.roughnessNode = mix(float(1), C.rough, deep)
   // its sides fade into the ground, whatever its colour (the cobbles, the last strip, keep their kerb), and its own ends
-  const across = uv().x.mul(STRIPS), out = abs(fract(across).sub(.5)).mul(2)
+  const out = abs(fract(across).sub(.5)).mul(2)
   m.transparent = true
   m.depthWrite = false
   m.opacityNode = smoothstep(1, .74, out.add(materialColor.r.sub(.3).mul(.25))).max(step(STRIPS - 1, across)).mul(attribute('tip', 'float'))
@@ -62,6 +69,7 @@ export function buildLanes(scene, lanes, { height, asphalt, drawn = l => l }) {
     feather(made, under, isPaved(on), pos, soft)
     const g = new THREE.BufferGeometry()
     g.setAttribute('tip', new THREE.BufferAttribute(made.tip, 1))
+    g.setAttribute('wide', new THREE.BufferAttribute(made.wide, 1))
     g.setAttribute('feather', new THREE.BufferAttribute(soft, 1))
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
