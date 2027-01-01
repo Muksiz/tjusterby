@@ -45,6 +45,42 @@ function driverHead() {
   return head
 }
 
+// A foot in a ribbed sock, lying as the Croc does, its shin leaning forward up into the trouser leg. Shin, heel, instep and ankle
+// bones are soft shapes melted together, and the skin is found by going outwards from a line bent through them.
+function sock() {
+  const bones = [[.045, .15, 0, .04, -.017, .052, 0, .033], [-.046, .017, 0, .033, -.03, .016, 0, .034], [-.03, .014, 0, .032, .08, .008, 0, .032], [-.012, .05, 0, .03, .055, .018, 0, .028],
+    [-.019, .05, .027, .01, -.019, .05, .027, .01], [-.02, .045, -.027, .01, -.02, .045, -.027, .01]]
+  const from = (x, y, z) => {
+    let sum = 0
+    for (const [ax, ay, az, ar, bx, by, bz, br] of bones) {
+      const [dx, dy, dz] = [bx - ax, by - ay, bz - az], k = clamp(((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / (dx * dx + dy * dy + dz * dz || 1))
+      sum += Math.exp(-(Math.hypot(x - ax - dx * k, y - ay - dy * k, z - az - dz * k) - mix(ar, br, k)) / .0065)
+    }
+    return -.0065 * Math.log(sum)
+  }
+  const line = new THREE.CatmullRomCurve3([[.075, .012], [.035, .018], [-.002, .03], [-.008, .056], [.012, .094], [.042, .144]].map(([x, y]) => V(x, y, 0)), false, 'centripetal')
+  const LONG = 110, ROUND = 96, rings = []
+  for (let i = 0; i <= LONG; i++) {
+    const c = line.getPoint(i / LONG), t = line.getTangent(i / LONG), up = V(-t.y, t.x, 0), leg = ease(i / LONG, .55, .7)
+    rings.push(Array.from({ length: ROUND }, (_, j) => {
+      const a = j / ROUND * 2 * PI, d = up.clone().multiplyScalar(cos(a)).add(V(0, 0, sin(a)))
+      let lo = 0, hi = .1
+      for (let n = 0; n < 18; n++) { const m = (lo + hi) / 2; if (from(c.x + d.x * m, c.y + d.y * m, d.z * m) < 0) lo = m; else hi = m }
+      // (knitted ribs up the leg, and a fold or two where the ankle bends)
+      return c.clone().addScaledVector(d, lo + .0005 * leg * cos(a * 24) + .0007 * bell(i / LONG - .5, .1) * sin(i * .55) * Math.max(0, -cos(a)))
+    }))
+  }
+  const pos = []
+  for (let i = 0; i < LONG; i++) for (let j = 0; j < ROUND; j++) {
+    const k = (j + 1) % ROUND, [a, b, c, d] = [rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]]
+    for (const p of [a, b, c, a, c, d]) pos.push(p.x, p.y, p.z)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.computeVertexNormals()
+  return part(g, SOCK)
+}
+
 // A Croc lying flat, its toe along +x, round an ankle at x = -.022: a fat toe with holes in it, a low heel and the strap behind.
 function croc(s) {
   const p = [], toe = [[.012, .02, 0, .052, .046], [.06, .018, 0, .056, .042], [.11, .009, 0, .055, .034], [.15, 0, 0, .046, .025]]
@@ -112,17 +148,14 @@ function casual() {
     add(face, [[gx - .045, gy + .012, gz - s * .03, .014, .014], [gx - .035, gy - .016, gz - s * .044, .012, .012], [gx - .004, gy - .03, gz - s * .046, .0105, .0095]], { around: 20, along: 8 })
 
     // jeans: one leg from hip over the knee to a turned-up cuff, tight folds behind the knee
-    const ankle = [-.25, .46, s * .195], knee = [-.012, .722, s * .235]
+    const ankle = [-.25, .46, s * .195]
     add(JEANS, [[-.3, .872, s * .07, .088, .096], [-.2, .85, s * .135, .092, .097], [-.09, .792, s * .195, .084, .09], [-.018, .738, s * .23, .08, .082],
       [-.028, .668, s * .234, .078, .076], [-.095, .6, s * .222, .077, .079], [-.165, .54, s * .21, .073, .077], [-.212, .5, s * .2, .068, .07]],
     { crease: (u, a) => cloth(.024, .5, .07, 1 + s)(u, a) + .06 * bell(u - .9, .06) * sin(u * 70 + a), around: 72, ends: [1, .02] })
     add(HEM, [[-.203, .508, s * .2, .0745, .0765], [-.224, .487, s * .198, .0735, .0755]], { around: 56, ends: [.08, .08] })
 
-    // a sock, and a Croc built lying flat, then tipped onto the peg with the foot in it
-    add(SOCK, [[...along(ankle, knee, .2), .043, .045], [ankle[0] - .004, ankle[1] - .03, ankle[2], .042, .045]],
-      { around: 40, crease: u => .012 * sin(u * 60) })
-    const shoe = [limb(SOCK, [[-.04, .02, 0, .036, .028], [-.02, .034, 0, .043, .036], [.03, .024, 0, .045, .034]], { around: 48 }),
-      limb(SOCK, [[-.03, .03, 0, .04, .044], [-.022, .085, 0, .042, .046]], { around: 48 }), ...croc(s)]
+    // the foot in its sock and the Croc, built lying flat, then tipped onto the peg
+    const shoe = [sock(), ...croc(s)]
     for (const g of shoe) parts.push(g.rotateZ(-.16).translate(ankle[0] + .005, ankle[1] - .055, ankle[2]))
   }
   return smooth(merge(parts), .9)

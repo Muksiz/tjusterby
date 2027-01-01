@@ -7,24 +7,43 @@ import { nasteVan } from '../../../src/assets/vehicles/nasterides.js'
 import { damageCar, resetCarDamage } from '../../../src/assets/vehicles/playercar.js'
 import { clamp, contact, ease, gameCar, hash, mix, puffs } from '../art.js'
 
+// The ground: flat where they drive, rising into banks on both sides and behind. It is drawn as a grid of CELL metres, and
+// lay() is how high the drawn grid is at x, z: everything that stands in the pit is put there.
+const CELL = 1.8
+const bank = (x, z) => ease(Math.abs(x), 6, 48) * (8 + 4 * sin(x * .17 + z * .07) + 2 * cos(z * .2)) + ease(-z, 40, 100) * (10 + 3 * sin(x * .11))
+function lay(x, z) {
+  const a = Math.floor(x / CELL) * CELL, b = Math.floor(z / CELL) * CELL, u = (x - a) / CELL, v = (z - b) / CELL
+  return mix(mix(bank(a, b), bank(a + CELL, b), u), mix(bank(a, b + CELL), bank(a + CELL, b + CELL), u), v)
+}
+// Stand something with this footprint (half its length and width) on the slope, turned by yaw.
+function stand(o, x, z, yaw, long, wide) {
+  const ahead = [cos(yaw), -sin(yaw)], side = [sin(yaw), cos(yaw)]
+  const at = (d, k) => new T.Vector3(x + d[0] * k, lay(x + d[0] * k, z + d[1] * k), z + d[1] * k)
+  const [f, b, r, l] = [at(ahead, long), at(ahead, -long), at(side, wide), at(side, -wide)]
+  const X = f.clone().sub(b).normalize(), Y = r.clone().sub(l).cross(X).normalize()
+  o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X, Y, X.clone().cross(Y)))
+  // (a little into the sand, as heavy as it is)
+  o.position.set(x, (f.y + b.y + r.y + l.y) / 4 - .07, z)
+}
+
 function pit(scene, ctx) {
   const sun = setupCinema(scene, ctx, {
     sunAlt: 3, sunDir: [.75, .32, -.67], clouds: .23, shadowSpan: 57, fogDensity: .009,
     fogColor: 0xe9a45f, envGround: 0x996134, keyColor: 0xffc777, keyIntensity: 4.2, skyIntensity: 1.25, rimIntensity: 1.1,
   })
   const sand = gravelMat({ color: 0xe3aa64, rx: 30, ry: 30 })
-  const land = new T.PlaneGeometry(360, 360, 200, 200).rotateX(-PI / 2)
+  const land = new T.PlaneGeometry(200 * CELL, 200 * CELL, 200, 200).rotateX(-PI / 2)
   const p = land.attributes.position
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i)
-    p.setY(i, ease(Math.abs(x), 6, 48) * (8 + 4 * sin(x * .17 + z * .07) + 2 * cos(z * .2)) + ease(-z, 40, 100) * (10 + 3 * sin(x * .11)))
+    p.setY(i, bank(p.getX(i), p.getZ(i)))
   }
   land.computeVertexNormals()
   form(scene, land, sand).castShadow = false
   mill(node(scene, 23, 1, -30))
   works(scene)
   instances(scene, new T.DodecahedronGeometry(1), sand, 550, (o, i) => {
-    o.position.set((i % 2 ? -1 : 1) * (4 + 16 * hash(i)), 0, hash(i, 2) * 124 - 40)
+    const x = (i % 2 ? -1 : 1) * (4 + 16 * hash(i)), z = hash(i, 2) * 124 - 40
+    o.position.set(x, lay(x, z), z)
     o.scale.setScalar(.05 + hash(i, 3) ** 4 * .88)
   })
   return sun
@@ -143,8 +162,9 @@ function works(scene) {
     for (let i = 0; i < 5; i++) drum(g, steel, -1.7 + i * .85, .55, z, .34, .9, 'z')
     instances(g, new T.BoxGeometry(.16, .08, .9), steel, 22, (o, i) => o.position.set(-2.1 + (i % 11) * .42, i < 11 ? 1.13 : .03, z))
   }
-  const digger = node(scene, -13, 1.1, 20)
-  digger.rotation.y = -.5
+  const digger = node(scene)
+  stand(digger, -13, 20, -.5, 2.1, 1.5)
+  contact(digger, -.1, .12, 0, 7.4, 5.4, .8)
   for (const z of [-1.3, 1.3]) track(digger, z)
   slab(digger, yellow, -.4, 1.75, 0, 3.6, 1.2, 2.6, .2)
   slab(digger, yellow, .45, 3, -.65, 1.5, 1.5, 1.1, .1)
@@ -162,8 +182,9 @@ function works(scene) {
   const bucket = form(digger, new T.CylinderGeometry(.9, .9, 1.4, 16, 1, false, 0, PI * 1.15).rotateX(PI / 2), dark, 6, 1.5, .45)
   bucket.rotation.z = -2.2
   for (let i = 0; i < 4; i++) slab(digger, steel, 6.85, .95, -.1 + i * .37, .35, .09, .09)
-  const loader = node(scene, 14.5, 1.3, 6)
-  loader.rotation.y = 2.4
+  const loader = node(scene)
+  stand(loader, 14.5, 6, 2.4, 1.5, 1.2)
+  contact(loader, .2, .12, 0, 6.4, 4.8, .8)
   for (const x of [-1.5, 1.5]) for (const z of [-1.2, 1.2]) {
     form(loader, new T.TorusGeometry(.68, .34, 12, 24), dark, x, .95, z)
     drum(loader, yellow, x, .95, z, .36, .5, 'z')
@@ -175,33 +196,52 @@ function works(scene) {
   slab(loader, dark, 3.25, .8, 0, .9, 1.1, 2.9, .2)
   // floodlights on lattice masts
   for (const [x, z] of [[-17, 34], [17, 30], [-18, -6], [19, -8]]) {
-    for (const dx of [-.3, .3]) drum(scene, steel, x + dx, 6.5, z, .07, 13)
-    for (let i = 0; i < 12; i++) slab(scene, steel, x, 1.6 + i, z, .82, .05, .05).rotation.z = i % 2 ? .9 : -.9
-    slab(scene, dark, x, 13.2, z, 1.8, .7, .3)
-    for (let i = 0; i < 4; i++) slab(scene, lit(0xfff0cc, 5), x - .65 + i * .43, 13.2, z + .17, .32, .4, .04)
+    const y = lay(x, z) - .1
+    for (const dx of [-.3, .3]) drum(scene, steel, x + dx, y + 6.5, z, .07, 13)
+    for (let i = 0; i < 12; i++) slab(scene, steel, x, y + 1.6 + i, z, .82, .05, .05).rotation.z = i % 2 ? .9 : -.9
+    slab(scene, dark, x, y + 13.2, z, 1.8, .7, .3)
+    for (let i = 0; i < 4; i++) slab(scene, lit(0xfff0cc, 5), x - .65 + i * .43, y + 13.2, z + .17, .32, .4, .04)
   }
   // cabins with lit windows
   for (const [x, z, color] of [[-15, 40, 0x2c6a8f], [-15.5, 47, 0xb5432c], [18, 45, 0x37724f]]) {
-    slab(scene, color, x, 3.4, z, 3, 2.6, 6, .05)
-    for (let i = 0; i < 15; i++) slab(scene, color, x + (x < 0 ? 1.53 : -1.53), 3.4, z - 2.8 + i * .4, .06, 2.5, .1)
-    for (const dz of [-1.5, 1.2]) slab(scene, lit(0xffd48a, 2), x + (x < 0 ? 1.58 : -1.58), 3.7, z + dz, .02, .8, 1.1)
+    // (level, its uphill side dug in, on a footing down to the sand)
+    const y = lay(x, z) + 1.45
+    slab(scene, dark, x, y - 1.6, z, 2.7, 1.6, 5.7)
+    slab(scene, color, x, y, z, 3, 2.6, 6, .05)
+    for (let i = 0; i < 15; i++) slab(scene, color, x + (x < 0 ? 1.53 : -1.53), y, z - 2.8 + i * .4, .06, 2.5, .1)
+    for (const dz of [-1.5, 1.2]) slab(scene, lit(0xffd48a, 2), x + (x < 0 ? 1.58 : -1.58), y + .3, z + dz, .02, .8, 1.1)
   }
   // oil drums, concrete pipes, spare tyres and a wire fence along both banks
-  for (let i = 0; i < 26; i++) drum(scene, i % 3 ? 0x2b5f9e : 0xa8321f, -9 - hash(i) * 3.5, .9, 8 + hash(i, 1) * 34, .36, 1)
+  for (let i = 0; i < 26; i++) {
+    const x = -9 - hash(i) * 3.5, z = 8 + hash(i, 1) * 34
+    drum(scene, i % 3 ? 0x2b5f9e : 0xa8321f, x, lay(x, z) + .46, z, .36, 1)
+    contact(scene, x, lay(x, z) + .05, z, 1.2, 1.2, .6)
+  }
   for (let i = 0; i < 9; i++) {
-    const o = form(scene, new T.CylinderGeometry(.85, .85, 3, 28, 1, true), finish(0xb4aa9c, .9, 0, { side: T.DoubleSide }), -10.5 - (i % 3) * .2 - Math.floor(i / 5) * .9, 1.1 + Math.floor(i / 5) * 1.5, -22 + (i % 5) * 1.8)
+    const up = Math.floor(i / 5), x = -10.5 - (i % 3) * .2 - up * .9, z = -22 + (i % 5) * 1.8
+    const o = form(scene, new T.CylinderGeometry(.85, .85, 3, 28, 1, true), finish(0xb4aa9c, .9, 0, { side: T.DoubleSide }), x, lay(x, z) + .8 + up * 1.5, z)
     o.rotation.z = PI / 2
   }
-  for (let i = 0; i < 12; i++) form(scene, new T.TorusGeometry(.75, .32, 10, 22).rotateX(PI / 2), dark, 10 + (i % 3) * 1.7, .8 + Math.floor(i / 6) * .62, -5 - Math.floor(i / 3) % 2 * 1.8)
+  for (let i = 0; i < 12; i++) {
+    const x = 10 + (i % 3) * 1.7, z = -5 - Math.floor(i / 3) % 2 * 1.8
+    form(scene, new T.TorusGeometry(.75, .32, 10, 22).rotateX(PI / 2), dark, x, lay(x, z) + .28 + Math.floor(i / 6) * .62, z)
+  }
   for (const x of [-20, 21]) {
-    instances(scene, new T.BoxGeometry(.12, 2.2, .12), dark, 60, (o, i) => o.position.set(x, 4.2 + 2 * hash(0), -45 + i * 2.4))
-    for (const y of [3.9, 4.6, 5.2]) slab(scene, steel, x, y, 26, .03, .03, 142)
+    const foot = k => new T.Vector3(x, lay(x, -45 + k * 2.4), -45 + k * 2.4)
+    instances(scene, new T.BoxGeometry(.12, 2.2, .12), dark, 60, (o, i) => o.position.copy(foot(i)).setY(foot(i).y + .95))
+    // three wires from post to post
+    instances(scene, new T.BoxGeometry(.03, .03, 1), steel, 177, (o, i) => {
+      const k = Math.floor(i / 3), a = foot(k), b = foot(k + 1)
+      o.position.copy(a).lerp(b, .5); o.position.y += .6 + (i % 3) * .65
+      o.rotation.x = -Math.atan2(b.y - a.y, b.z - a.z); o.scale.z = a.distanceTo(b)
+    })
   }
   instances(scene, new T.BoxGeometry(.34, .02, .16), finish(0x6a4526, .95), 900, (o, i) => {
     o.position.set((i % 4) * .62 + (i % 4 > 1 ? 1.4 : -.6) + .25 * sin(Math.floor(i / 4) * .09), .015, -42 + Math.floor(i / 4) * .36)
   }).castShadow = false
   instances(scene, new T.DodecahedronGeometry(1), finish(0x9a6d40, .95, 0, { flatShading: true }), 2600, (o, i) => {
-    o.position.set((hash(i, 31) - .5) * 34, .01, hash(i, 32) * 120 - 45)
+    const x = (hash(i, 31) - .5) * 34, z = hash(i, 32) * 120 - 45
+    o.position.set(x, lay(x, z) + .01, z)
     o.scale.setScalar(.02 + hash(i, 33) ** 4 * .14)
     o.rotation.set(hash(i, 34) * 3, hash(i, 35) * 3, 0)
   })
