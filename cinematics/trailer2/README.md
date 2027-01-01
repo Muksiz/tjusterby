@@ -1,4 +1,30 @@
-# Trailer 2: the four places (being made)
+# Trailer 2
+
+## Slam rough cut
+
+`sh cinematics/trailer2/slam/render.sh` writes `cinematics/trailer2/out/trailer2-slam.mp4` (93.8 seconds, 720p, 30 fps).
+The edit follows the village from the first map to the present, visits the refinery and takes off on the E18.
+The bug museum comes after the title. The four-place film below has its own edit.
+
+`slam/cut.py` lists each shot's last beat (exclusive) and source interval in seconds. It draws the moving credits
+for Bensa, Familjen and Ville. `slam/mix.py` uses the same clock, lining up beat 128 with the drop at 66.244 seconds
+in the local recording. The input films contribute picture only.
+
+Run from the repository root with dependencies installed, FFmpeg with libx264, Python 3, NumPy, Pillow with
+WOFF2 support and the local recording at `~/Music/Pendulum - Hold Your Colour/02. Pendulum - Slam.flac`.
+Keep the recording and all renders out of Git. Make any missing inputs first.
+
+```sh
+for film in game-intro nightfall bensas-day under-the-refinery; do
+  bun run preview-film --film "$film" --out "public/films/$film.mp4"
+done
+for shot in vagen kartan borga pressen garaget wheelie avant parkour karnan flykten buggar; do
+  bun run preview-film "$shot" --film trailer2-scenes --out "cinematics/trailer2-scenes/out/$shot.mp4"
+done
+sh cinematics/trailer2/slam/render.sh
+```
+
+## The four places (being made)
 
 A second trailer, about the places one walks into in first person: Sköldvik's refinery, Borgå simhall, the cabin on Emsalö
 and the data center ([story-mode.md](../../docs/story-mode.md)). Fourteen scenes, put together place by place after a black

@@ -1,0 +1,135 @@
+# Temp score and effects for the local trailer review, paired with cut.py.
+import json
+import subprocess as sp
+from pathlib import Path
+
+import numpy as np
+from cut import F, cuts, ff, frame, root, time
+
+rate = 48000
+
+
+def read(f, ss=0, dur=100):
+    return np.frombuffer(
+        sp.check_output(ff("-ss", ss, "-t", dur, "-i", f, "-ar", rate, "-ac", 2, "-f", "f32le", "-")),
+        dtype="f",
+    ).reshape(-1, 2)
+
+
+def samples(t):
+    return round(t * rate)
+
+
+song = next((Path.home() / "Music" / "Pendulum - Hold Your Colour").glob("* - Slam.flac"), None)
+if not song:
+    raise SystemExit("Missing Slam.flac in ~/Music/Pendulum - Hold Your Colour/")
+total = frame(cuts[-1][0]) / F
+audio = np.zeros((samples(total), 2), dtype="f")
+track = read(song, 66.244 - time(128), time(256) + 0.56)
+
+
+def ramp(t, pairs):
+    return np.interp(t, *zip(*pairs))
+
+
+t = np.arange(len(track)) / rate
+audio[: len(t)] = (
+    track
+    * ramp(
+        t,
+        [
+            (0, 0),
+            (0.04, 0.77),
+            (time(64), 0.77),
+            (time(66), 0.91),
+            (time(113), 0.91),
+            (time(125), 0.72),
+            (time(251), 0.72),
+            (time(256), 0.45),
+            (time(256) + 0.48, 0),
+        ],
+    )[:, None]
+)
+
+
+def add(t, y, amp, fade=0.02, tail=0.1):
+    start = samples(t)
+    q = np.arange(len(y)) / rate
+    env = ramp(q, [(0, 0), (fade, 1), (q[-1] - tail, 1), (q[-1], 0)])
+    y = y / (np.max(abs(y)) + 0.00001) * amp
+    audio[start : start + len(y)] += y * env[:, None]
+
+
+rng = np.random.default_rng(42)
+
+
+def thump(t, amp):
+    q = np.arange(samples(0.55)) / rate
+    y = np.sin(2 * np.pi * (44 * q - 3 * np.exp(-42 * q))) * np.exp(-8 * q) + 0.28 * rng.normal(
+        size=len(q)
+    ) * np.exp(-100 * q)
+    add(t, np.tile(y[:, None], (1, 2)), amp, 0.002)
+
+
+for b in (6, 14, 80, 104, 204, 244, 248):
+    thump(time(b), 0.26)
+for b in (80, 104, 204):
+    q = np.linspace(-1, 1, samples(0.65))
+    y = rng.normal(size=(len(q), 2))
+    y = np.cumsum(y, axis=0)
+    y = (y - np.roll(y, 18, axis=0)) * np.exp(-(q[:, None] ** 2) * 6)
+    add(time(b) + 0.5, y, 0.13)
+thump(time(56) + 0.61, 0.37)
+thump(time(60) + 0.81, 0.37)
+thump(time(92) + 0.24, 0.23)
+
+
+# Accelerate using the actual engine loops, crossfading neighbours as RPM rises.
+def bike():
+    bank = json.loads((root / "src/audio/s1000rrbank.json").read_text())
+    sound = read(root / "public/audio/s1000rr-exterior.wav").mean(axis=1)
+    offset = 0
+    regions = [bank["idle"]] + bank["power"]
+    q = np.arange(samples(4.6)) / rate
+    rpm = ramp(q, [(0, 3800), (0.8, 8800), (1.6, 11900), (1.75, 9100), (3.8, 13000), (4.59, 8500)])
+    phase = np.cumsum(rpm)
+    y = np.zeros_like(q)
+    for j, (r, d) in enumerate(regions):
+        g = ramp(
+            rpm,
+            [
+                (regions[j - 1][0] if j else 0, 0),
+                (r, 1),
+                (regions[j + 1][0] if j < len(regions) - 1 else 17000, 0),
+            ],
+        )
+        ix = samples(offset) + (phase / r) % samples(d)
+        if g.any():
+            y += sound[ix.astype(int)] * g
+        offset += d
+    add(time(126) - 0.15, np.stack([y, y], axis=1), 0.29, 0.34, 0.8)
+
+
+bike()
+# The museum's loose wheels clatter, then a short mechanical impact on the cut to black.
+crash = read(root / "public/audio/crashes.wav")
+layout = json.loads((root / "src/audio/crashbank.json").read_text())
+at = sum(layout["fatal"])
+for i, d in enumerate(layout["bump"]):
+    y = crash[samples(at) : samples(at + d)]
+    if i == 0:
+        add(time(258), y, 0.22, 0.004, 0.28)
+    if i == 1:
+        add(time(264) - 0.09, y, 0.17, 0.004, 0.25)
+    if i == 2:
+        add(time(270) - 0.055, y[: samples(0.62)], 0.27, 0.004, 0.33)
+    at += d
+for s in [0.05, 0.4, 0.75, 1.1]:
+    thump(time(258) + s, 0.11)
+print("peak", abs(audio).max())
+audio *= 0.93 / max(0.94, abs(audio).max())
+sp.run(
+    ff("-f", "f32le", "-ar", rate, "-ac", 2, "-i", "-", "-c:a", "pcm_s24le", "-y", "mix.wav"),
+    input=audio.tobytes(),
+    check=True,
+)
