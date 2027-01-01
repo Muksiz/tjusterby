@@ -135,6 +135,7 @@ There is one route. Every gold ring counts in order, even while riding a continu
 - **Walls and rails.** Follow the striped tiles along the wall and kick off towards the next ring. Stay centred on rails. Running at a low hurdle vaults it. The runner ducks under the overhead bars automatically, and C makes the slide faster.
 - **Ropes.** Hold jump to catch a rope and swing through. Let go on the far half to launch by hand. Keep holding to let go automatically.
 - **Timing.** The clock starts on the first move. Green platforms save progress every nine steps. A miss returns to the last checkpoint with the clock still running. X leaves and the next visit resumes at the saved checkpoint. R starts again. The only chequered finish is over the racing pool in Stora hallen. E leaves after the finish.
+- **Prize money.** Completing the run pays into Tycoon: three minutes of the business's income the first time and one minute for each new record, never less than the donation (`PRIZE_TIME`, `PRIZE_AGAIN`, `prize` in `tycoon/game.js`; `payRun` in `state.js`). A slower run pays nothing. The sum stands in the panel at the finish.
 - **Replay.** The best full run sets the pace. The cyan rings trace that run, and the time difference at each green gate shows how far ahead or behind you are. Reduced motion keeps the moving floats still and disables the ghost, camera roll, speed zoom and landing dip.
 
 ## Välkommen till familjen

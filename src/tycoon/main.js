@@ -22,9 +22,9 @@ import '../placethemes.css'
 import './bladet.css'
 import './style.css'
 import {
-  BUILD, PROJECTS, POLITICIANS, fresh, restore, donate, DONATION, tick, buy, project, bribe, canBribe, party, dinner,
+  BUILD, PROJECTS, POLITICIANS, fresh, restore, donate, DONATION, collect, tick, buy, project, bribe, canBribe, party, dinner,
   buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, festCost, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, incomeFactor,
-  visibleProjects, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
+  visibleProjects, nextStep, FIRST_EARNED, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_ANG, EXPOSE_MOOD, devFill, EXPOSE_JAIL, BLOCKADE, flooded, krepBuilt, gupiOnAir,
   contractStep, acceptOffer, declineOffer, contractsOpen, busyTrains, OFFER_TIME, CONTRACT_ANG, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_ANG, LAX_MOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, villeGain, sendVille, villeStep, VILLE_TRIP, villeCrash, VILLE_CRASH_INFL, CRUISE_ANG, CRUISE_MOOD, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_TRIP, gravelTrip, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn, stromRate, toggleStrom, STROM_UPKEEP, STROM_INFL, SPEED,
@@ -38,6 +38,7 @@ import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish } from './paper.js'
 import { TYCOON_SAVE, face, paperPage } from './bladet.js'
+import { eur, nf0, nf1 } from './euro.js'
 import { darkness } from '../story/regions.js'
 import { storyTimers } from '../story/timers.js'
 import { sfx, ambient, pauseAudio, setVolume, bedLevels, engineAudio, preloadCrashAudio } from '../audio/sound.js'
@@ -153,10 +154,6 @@ const setVols = () => setVolume({ master: prefs.vol.master / 100 })
 setVols()
 
 // ---------- formatting ----------
-const nf0 = new Intl.NumberFormat('sv-FI', { maximumFractionDigits: 0 })
-const nf1 = new Intl.NumberFormat('sv-FI', { maximumFractionDigits: 1 })
-const nf2 = new Intl.NumberFormat('sv-FI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const eur = n => n >= 1e6 ? `${nf2.format(n / 1e6)} milj. €` : `${(n < 10 && n % 1 ? nf1 : nf0).format(n)} €`
 const eurFloor = n => n >= 1e6 ? eur(n) : `${nf0.format(Math.floor(n))} €`
 const mmss = t => `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`
 
@@ -260,10 +257,21 @@ function faces() {
   facesSig = sig
   $('#faces').innerHTML = moods.map((m, i) => face(m, POLITICIANS[i])).join('')
 }
+// the next step, which isn't on offer yet (game.js nextStep): the one locked row, among the buildings or the projects
+const MANY = { lastbil: ['lastbil', 'lastbilar'], grav: ['grävmaskin', 'grävmaskiner'], buss: ['buss', 'bussar'], tag: ['tåg', 'tåg'], dc: ['datacenter', 'datacenter'] }
+function nextWhen({ after, need }) {
+  if (after) return `Öppnas efter ${PROJECTS.find(p => p.id === after).n}`
+  if (!need) return `Öppnas när du har tjänat ${eur(FIRST_EARNED)}`
+  const [id, n] = need
+  return n === 1 ? `Öppnas med en ${MANY[id][0]}` : `Öppnas med ${n} ${MANY[id][1]} (${S.own[id]}/${n})`
+}
+// envelopes: on offer once something takes influence; the sausage party once the villagers are cross
+const kuvertOn = () => S.kuvert > 0 || S.route === 'googol' || visibleProjects(S).some(p => p.i)
+const festOn = () => !councilOn(S) && (S.fest > 0 || S.ang >= 5)
 let sig = '', armedFork = null, cfaces = []
 function structure() {
-  const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork)
-  const s = JSON.stringify([vis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), S.earned >= 40 || S.kuvert > 0, S.won, S.route, councilOn(S), armedFork, contractsOpen(S), !!S.offer, !!S.contract, gravelOpen(S), !!S.gravel.offer, !!S.gravel.job, !!S.done.p_haxvag, lovisaOpen(S), !!lovisaRise(S), klagOpen(S), !!S.klag.offer, sopOpen(S), !!S.sop.offer, !!S.sop.job, S.own.sopbil > 0])
+  const vis = visibleProjects(S), forks = vis.filter(p => p.fork), plain = vis.filter(p => !p.fork), next = nextStep(S)
+  const s = JSON.stringify([vis.map(p => p.id), BUILD.map(b => unlocked(S, b.id) + stopped(S, b.id)), next?.id, kuvertOn(), festOn(), S.won, S.route, councilOn(S), armedFork, contractsOpen(S), !!S.offer, !!S.contract, gravelOpen(S), !!S.gravel.offer, !!S.gravel.job, !!S.done.p_haxvag, lovisaOpen(S), !!lovisaRise(S), klagOpen(S), !!S.klag.offer, sopOpen(S), !!S.sop.offer, !!S.sop.job, S.own.sopbil > 0])
   if (s === sig) return
   sig = s
 
@@ -276,23 +284,23 @@ function structure() {
       <span class="fa">${armedFork === p.id ? 'Klicka igen för att välja. Det går inte att ångra.' : 'Välj'}</span></button>`).join('')
 
   // Neste's contracts (Östbanan)
-  $('#gosec').hidden = !contractsOpen(S)
+  $('#gosec').hidden = !contractsOpen(S) || !S.contract && !S.offer // (there only while Neste wants something)
   $('#gods').innerHTML = S.contract
     ? `<div class="gcard on"><b>${S.contract.n} tåg kör ${CARGO_TO[S.contract.cargo]}</b><span id="gtext"></span><span class="gbar"><i id="gbar"></i></span></div>`
     : S.offer
       ? `<div class="gcard"><b>Neste behöver ${S.offer.n} tåglaster ${CARGO_TO[S.offer.cargo]}</b><span id="gtext"></span><span class="gbar offer"><i id="gbar"></i></span>
           <span class="gbtns"><button class="btn" id="gyes" type="button">Ta uppdraget</button><button class="btn ghost" id="gno" type="button">Nej tack</button></span></div>`
-      : '<p class="gnote">Raffinaderiet i Sköldvik hör av sig när det behöver tåg.</p>'
+      : ''
 
   // gravel orders (Hax: high risk, high pay)
   const G = S.gravel
-  $('#haxsec').hidden = !gravelOpen(S)
+  $('#haxsec').hidden = !gravelOpen(S) || !G.job && !G.offer
   $('#haxjob').innerHTML = G.job
     ? `<div class="gcard on"><b>En dumper kör grus till ${G.job.where}</b><span id="htext"></span><span class="gbar"><i id="hbar"></i></span></div>`
     : G.offer
       ? `<div class="gcard${G.offer.place === 'hax' && haxRisky(S) ? ' risky' : ''}"><b>${G.offer.from} vill ha grus</b><span id="htext"></span><span class="gbar offer"><i id="hbar"></i></span>
           <span class="gbtns"><button class="btn" id="hyes" type="button">Kör dit</button><button class="btn ghost" id="hno" type="button">Nej tack</button></span></div>`
-    : '<p class="gnote">Byarna ringer när de behöver grus.</p>'
+    : ''
 
   // Lovisa: its own anger, crayfish parties, and complaints about the rubbish
   const K = S.klag
@@ -305,36 +313,37 @@ function structure() {
     : J.job ? `<div class="gcard"><b>Sopor från ${J.job.from}</b><span id="stext"></span><span class="gbar"><i id="sbar"></i></span></div>`
     : J.offer ? `<div class="gcard"><b>${J.offer.from} vill bli av med sina sopor</b><span id="stext"></span><span class="gbar offer"><i id="sbar"></i></span>
           <span class="gbtns"><button class="btn" id="syes" type="button">Kör dit</button><button class="btn ghost" id="sno" type="button">Nej tack</button></span></div>`
-    : '<p class="gnote">Kommunerna i Nyland ringer när de vill bli av med sina sopor.</p>'
+    : ''
   $('#klag').innerHTML = !klagOpen(S) ? ''
     : K.offer
       ? `<div class="gcard risky"><b>${K.offer.from} klagar</b><span class="kq">”${K.offer.what}.”</span><span id="ktext"></span><span class="gbar offer"><i id="kbar"></i></span>
           <span class="gbtns"><button class="btn" id="kyes" type="button">Städa upp</button><button class="btn ghost" id="kno" type="button">Strunta i det</button></span></div>`
-      : '<p class="gnote">Lovisaborna hör av sig när soporna stör dem.</p>'
+      : ''
 
   // projects
-  $('#projsec').hidden = !plain.length
+  const building = BUILD.find(b => b.id === next?.id), nextProj = next && !building
+  $('#projsec').hidden = !plain.length && !nextProj
   $('#projects').innerHTML = plain.map(p => `<button class="proj${p.win ? ' final' : ''}" data-p="${p.id}" type="button">
       <span class="pt"><b>${p.n}</b><span>${desc(p)}</span></span>
-      <span class="pc"><span class="cost">${eur(p.m)}</span>${p.i ? `<span class="cost infl" data-i="${p.id}"></span>` : ''}${digChip(p)}</span></button>`).join('')
+      <span class="pc"><span class="cost">${eur(p.m)}</span>${p.i ? `<span class="cost infl" data-i="${p.id}"></span>` : ''}${digChip(p)}</span></button>`).join('') +
+    (nextProj ? `<div class="proj locked"><span class="pt"><b>${next.id === 'fork' ? 'Vägskäl' : PROJECTS.find(p => p.id === next.id).n}</b><span id="nextwhen"></span></span></div>` : '')
 
   // shop
   // (what is sold no more isn't there)
   const shown = BUILD.filter(b => unlocked(S, b.id) && !stopped(S, b.id))
-  const next = BUILD.find(b => !b.route && !unlocked(S, b.id))
   $('#shop').innerHTML = shown.map(b => `<button class="row" data-b="${b.id}" type="button">
       <span class="ic">${ICONS[b.id]}</span>
       <span class="rt"><b>${b.n}</b><span>${b.d}</span></span>
       <span class="rc"><span class="cost${b.id === 'dc' ? ' infl' : ''}" id="c-${b.id}"></span><span class="own" id="o-${b.id}"></span></span></button>`).join('') +
-    (next ? `<div class="row locked"><span class="ic">${ICONS[next.id]}</span><span class="rt"><b>${next.n}</b><span>Låses upp av ett projekt</span></span></div>` : '')
+    (building ? `<div class="row locked"><span class="ic">${ICONS[building.id]}</span><span class="rt"><b>${building.n}</b><span id="nextwhen"></span></span></div>` : '')
 
   // politics
-  $('#polsec').hidden = !(S.earned >= 40 || S.kuvert > 0)
+  $('#polsec').hidden = !councilOn(S) && !kuvertOn() && !festOn()
   // after the election the council wants lobster, not sausage
-  $('#fest').hidden = councilOn(S)
+  $('#fest').hidden = !festOn()
   $('#dinner').hidden = !councilOn(S)
   // after the election every envelope goes to a councillor of your choice
-  $('#kuvert').hidden = councilOn(S)
+  $('#kuvert').hidden = councilOn(S) || !kuvertOn()
   $('#council').hidden = !councilOn(S)
   $('#council').innerHTML = councilOn(S) ? '<p class="cnote" id="cnote"></p>' + COUNCIL.map((c, i) => `<div class="cm" id="cm${i}">
       <span class="cface" id="cf${i}"></span>
@@ -386,7 +395,7 @@ function update() {
   text($('#rate'), `${eur(r)} per sekund`)
   const council = councilOn(S)
   hidden($('#angp'), council); hidden($('#moodp'), !council)
-  hidden($('#inflp'), !(S.kuvert > 0 || visibleProjects(S).some(p => p.i) || S.route === 'googol'))
+  hidden($('#inflp'), !kuvertOn())
   text($('#infl'), nf0.format(Math.floor(S.infl)))
   text($('#ang'), `${Math.round(S.ang)} %`)
   $('#angbar').style.width = `${S.ang}%`
@@ -468,6 +477,8 @@ function update() {
     text($(`#o-${b.id}`), `${S.own[b.id]} st · +${eur(unitRate(S, b.id))}/s`)
     disabled(c.closest('button'), !canBuy(S, b.id))
   }
+  const next = $('#nextwhen')
+  if (next) text(next, nextWhen(nextStep(S)))
   for (const el of document.querySelectorAll('[data-p]')) disabled(el, !canProject(S, PROJECTS.find(p => p.id === el.dataset.p)))
   for (const el of document.querySelectorAll('[data-d]')) {
     const p = PROJECTS.find(p => p.id === el.dataset.d)
@@ -1039,7 +1050,12 @@ function restart() {
   world?.home()
 }
 // a game begins with the cult's donation (a kept one from before there was any gets it too)
-function start() { if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik.`); save() } }
+function start() {
+  if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik.`); save() }
+  // (and what has been won in the story's levels since last time: story/state.js payRun)
+  const won = collect(S, +new URLSearchParams(location.search).get('prizes'))
+  if (won) { news(`Tjusterby Hö har fått ${eur(won)} i prispengar.`); save() }
+}
 function afterChange() { update(); drawWorld(); save() }
 
 // ---------- map tools ----------
