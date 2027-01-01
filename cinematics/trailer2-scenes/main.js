@@ -13,10 +13,21 @@ import film, { shotAt } from './film.js'
 import { vagen } from './sets/vagen.js'
 import { staden } from './sets/staden.js'
 import { kartan } from './sets/kartan.js'
+import { buggar } from './sets/buggar.js'
+import { forradet } from './sets/forradet.js'
+import { wheelie } from './sets/wheelie.js'
+import { avant } from './sets/avant.js'
+import { garaget } from './sets/garaget.js'
+import { borga } from './sets/borga.js'
+import { pressen } from './sets/pressen.js'
 
-const sets = { vagen, staden, kartan }
-// shot: () => import('./sets/<shot>.js'), whose init({ width, height }) makes the guest
-const guests = {}
+const sets = { vagen, staden, kartan, buggar, forradet, wheelie, avant, garaget, borga, pressen }
+// (loaded when their shot comes: they bring the game's renderer and worlds)
+const guests = {
+  parkour: () => import('./sets/parkour.js'),
+  karnan: () => import('./sets/karnan.js'),
+  flykten: () => import('./sets/flykten.js'),
+}
 const OVER = 1.5
 
 export async function init({ width, height }) {

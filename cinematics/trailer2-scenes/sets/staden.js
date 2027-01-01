@@ -56,14 +56,17 @@ export function staden(scene, ctx) {
 
   // today's tower is not finished: a crane stands over it
   const last = towers.at(-1), yellow = finish(0xe6a81e, .5, .3), crane = node(scene, last.x + 7.5, 0, last.z)
-  const mast = 40
+  const mast = 25
   for (const [dx, dz] of [[-.6, -.6], [.6, -.6], [-.6, .6], [.6, .6]]) slab(crane, yellow, dx, mast / 2, dz, .14, mast, .14)
   for (let y = 0; y < mast; y += 1.6) { rod(crane, yellow, .05, [-.6, y, -.6], [.6, y + 1.6, -.6]); rod(crane, yellow, .05, [.6, y, .6], [-.6, y + 1.6, .6]); rod(crane, yellow, .05, [-.6, y, .6], [-.6, y + 1.6, -.6]); rod(crane, yellow, .05, [.6, y, -.6], [.6, y + 1.6, .6]) }
   const jib = node(crane, 0, mast + .6, 0)
   for (const [y, z] of [[0, -.5], [0, .5], [1.1, 0]]) slab(jib, yellow, -9, y, z, 34, .13, .13)
   for (let x = -26; x < 8; x += 1.4) for (const s of [-1, 1]) rod(jib, yellow, .045, [x, 0, s * .5], [x + .7, 1.1, 0])
   slab(jib, concreteMat({}), 7, -.5, 0, 2.6, 1.8, 1.2); slab(jib, finish(0xf2f4f5, .4), 0, -.9, 1.1, 1.6, 1.7, 1.3)
-  const hook = node(jib, -16, 0, 0); rod(hook, finish(0x16191d, .5), .03, [0, 0, 0], [0, -14, 0]); slab(hook, lit(0xffd58c, 1.5), 0, -14.6, 0, .9, .95, .1)
+  const hook = node(jib, -16, 0, 0); rod(hook, finish(0x16191d, .5), .03, [0, 0, 0], [0, -5, 0])
+  for (const s of [-1, 1]) rod(hook, finish(0x9aa2ab, .5), .035, [0, -5, 0], [s * .8, -6.2, 0])
+  // (on the hook: the next window)
+  slab(hook, finish(0xe8e2d2, .6), 0, -7.1, 0, 2, 2, .16); slab(hook, lit(0xffd58c, 1.5), 0, -7.1, 0, 1.7, 1.7, .2); slab(hook, finish(0xe8e2d2, .6), 0, -7.1, 0, .1, 1.8, .24)
   const red = mist(jib, 0xff3322, -26, 1.4, 0, 3, 3, .9); red.material.blending = T.AdditiveBlending
 
   // lamps along the street, cars parked in the snow, forest behind
@@ -96,8 +99,8 @@ export function staden(scene, ctx) {
       windows.setColorAt(i, c.multiplyScalar(1 + .9 * Math.exp(-(((day - p.i - p.k / p.n * 1.3) * 5 - 1) ** 2))))
     }
     windows.instanceColor.needsUpdate = true
-    jib.rotation.y = .5 + .22 * t
+    jib.rotation.y = -.9 + .16 * t
     red.material.opacity = .25 + .7 * Math.max(0, Math.sin(t * 4)) ** 3
-    shot(cam, [x, mix(1.7, 21, up), mix(9.3, 9.6, up)], [x + mix(26, 30, up), mix(6.5, 13, up), mix(6.8, 9.4, up)], mix(56, 50, up), .02 * Math.sin(t * .7))
+    shot(cam, [x, mix(1.7, 21, up), mix(9.3, 9.6, up)], [x + mix(26, 30, up), mix(6.5, 16.5, up), mix(6.8, 9.4, up)], mix(56, 50, up), .02 * Math.sin(t * .7))
   }
 }

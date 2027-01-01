@@ -73,8 +73,8 @@ export async function kartan(scene, ctx) {
       .replace('vFar=far;', 'vFar=far; vTone=tone; vec3 q=position; float up=smoothstep(0.,2.6,wave-far); q.y=mix(.03,q.y*(1.+.5*sin(up*3.14159))+.012,up);').replace('vec4(position,1.)', 'vec4(q,1.)'),
     fragmentShader: `varying float vFar,vTone; uniform float front,wave;
       void main(){ float d=front-vFar; if(d<0.) discard;
-        vec3 line=mix(vec3(.1,.55,.8),vec3(1.,.66,.25),smoothstep(.3,.9,vTone))*(.55+vTone*1.1);
-        line+=vec3(1.,.95,.8)*2.6*exp(-d*1.5);
+        vec3 line=mix(vec3(.02,.3,.62),vec3(1.,.36,.05),smoothstep(.36,.58,vTone))*(.4+vTone*.75);
+        line+=vec3(1.,.8,.5)*2.4*exp(-d*3.2);
         vec3 paved=mix(vec3(.62,.55,.42),vec3(.5,.52,.55),smoothstep(.3,.5,vTone));
         float laid=smoothstep(.3,2.4,wave-vFar);
         gl_FragColor=vec4(mix(line,paved,laid),mix(1.,.9,laid));

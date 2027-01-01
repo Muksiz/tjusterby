@@ -1,5 +1,6 @@
 // What several of the scenes share: chance by number, lettering on things, pictures, and a floor that mirrors.
 import { Reflector } from 'three/addons/objects/Reflector.js'
+import { forFilm } from '../trailer/art/gameModel.js'
 import { T, bitmap, finish, form, node, slab } from '../trailer/art/workshop.js'
 export { contact } from '../game-intro/film/shadow.js'
 
@@ -66,4 +67,40 @@ export function signboard(p, map, x, z, turn, w, h, { y = 1.5, post = finish(0x6
   slab(g, post, 0, y, -.015, w + .1, h + .1, .05)
   face(g, map, 0, y, .014, w, h)
   return g
+}
+// Smoke, dust or thrown snow: n soft puffs, lit by nothing. at(i, t) gives [x, y, z, how wide (m), how dense], or null when it is not there.
+export function puffs(p, n, color, at) {
+  const geo = new T.BufferGeometry(), pos = new T.BufferAttribute(new Float32Array(n * 3), 3), look = new T.BufferAttribute(new Float32Array(n * 2), 2)
+  geo.setAttribute('position', pos); geo.setAttribute('look', look)
+  const m = new T.ShaderMaterial({
+    uniforms: { color: { value: new T.Color(color) } }, transparent: true, depthWrite: false,
+    vertexShader: `attribute vec2 look; varying float k;
+      void main(){ k=look.y; vec4 q=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*q; gl_PointSize=min(900.,look.x*projectionMatrix[1][1]*HIGH*.5/max(.1,-q.z)); }`,
+    fragmentShader: `uniform vec3 color; varying float k;
+      void main(){ float d=1.-length(gl_PointCoord-.5)*2.; if(d<=0.||k<=0.) discard; gl_FragColor=vec4(color,k*d*d*(3.-2.*d));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  })
+  const cloud = new T.Points(geo, m)
+  cloud.frustumCulled = false
+  p.add(cloud)
+  // (a point's size is in pixels: how high the picture is comes from whoever draws it)
+  cloud.onBeforeRender = r => { const high = r.getDrawingBufferSize(size).y.toFixed(1); if (m.defines?.HIGH !== high) { m.defines = { HIGH: high }; m.needsUpdate = true } }
+  m.defines = { HIGH: '1080.0' }
+  return t => {
+    for (let i = 0; i < n; i++) {
+      const q = at(i, t)
+      if (q) { pos.setXYZ(i, q[0], q[1], q[2]); look.setXY(i, q[3], q[4]) } else look.setXY(i, 0, 0)
+    }
+    pos.needsUpdate = look.needsUpdate = true
+  }
+}
+const size = new T.Vector2()
+// One of the player's vehicles (src/assets/vehicles/) as a film can draw it: without the game's own beams, glare and exhaust flames.
+export function gameCar(p, make) {
+  const car = make(), u = car.userData
+  for (const o of [...(u.flare ?? []), ...(u.beam ?? []), ...(u.glow ?? []), u.flames]) o?.removeFromParent()
+  p.add(forFilm(car, { shadows: true }))
+  return car
 }
