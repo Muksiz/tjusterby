@@ -105,6 +105,17 @@ describe('the models', async () => {
     }
     expect(Object.keys(RIDES).every(k => CAR_SPECS[k])).toBe(true)
   })
+  test('the truck has the colour it is given, and can be given another', async () => {
+    const { paintMat } = await import('../src/assets/vehicles/parts.js'), { tankerPaint } = await import('../src/assets/vehicles/tanker.js')
+    const m = RIDES.truck(6), worn = i => { let n = 0; m.traverse(o => { if (o.material === paintMat(tankerPaint(i))) n++ }); return n }
+    expect([worn(6), worn(0)]).toEqual([1, 0]); m.userData.repaint(3); expect([worn(6), worn(3), m.userData.paint]).toEqual([0, 1, 3])
+  })
+  test('parked at home it has its colour too, and the next one\'s when another has been brought', async () => {
+    const { buildParkedCar } = await import('../src/assets/home/parkedcars.js'), { tankerPaint } = await import('../src/assets/vehicles/tanker.js')
+    const g = await buildParkedCar({ plain: o => new THREE.MeshStandardNodeMaterial(o), light: m => m }, 'truck', 7), worn = () => { const s = new Set(); g.traverse(o => { if (o.isMesh) s.add(o.material.color?.getHex()) }); return s }
+    expect([worn().has(tankerPaint(7)), worn().has(tankerPaint(3))]).toEqual([true, false])
+    g.userData.repaint(3); expect([worn().has(tankerPaint(7)), worn().has(tankerPaint(3))]).toEqual([false, true])
+  })
   test('the trailer swings with the truck, whatever way that points', () => {
     const m = RIDES.truck(), c = createCar(5, 7, 0, 2, 'truck', 2.6), e = new THREE.Vector3()
     m.scale.setScalar(TRUCK_CAR.size); m.position.set(c.x, c.y, c.z); m.rotation.set(-c.roll, c.h, c.pitch); m.userData.tilt(c); m.updateMatrixWorld(true)

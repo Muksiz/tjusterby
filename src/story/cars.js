@@ -40,10 +40,12 @@ export function recall(S) { const kind = S.garage.chosen, away = !carHome(S, kin
 
 // ---------- collecting them ----------
 // Driven out through Näste's gate, to stand at `at`. One loan at a time: another that was left on the way is gone, back to Näste
-export function take(S, kind, at) {
+// (paint: a truck's colour, tanker.js tankerPaint; kept as S.garage.paint, the last one's taken)
+export function take(S, kind, at, paint) {
   if (!CARS.includes(kind)) return
   for (const k of CARS) if (k !== S.garage.chosen) S.cars[k] = null
   S.cars[kind] = spot(at)
+  if (kind === 'truck') S.garage.paint = paint ?? 0
 }
 // Come to Tjusterby with it: the player's own from now on, and the one that is driven; the one before it is in the garage's
 // catalogue, wherever it was left. Whether it is a kind the player didn't have
@@ -68,7 +70,7 @@ export const inTown = at => at.board !== 'lovisa' && Math.hypot(at.x - PLAYER_HO
 // as they were kept, from a save (a broken one: none but the first)
 export function restoreGarage(kept) {
   const owned = CARS.filter(k => OWN.includes(k) || Array.isArray(kept?.owned) && kept.owned.includes(k))
-  return { owned, chosen: owned.includes(kept?.chosen) ? kept.chosen : CAR }
+  return { owned, chosen: owned.includes(kept?.chosen) ? kept.chosen : CAR, ...Number.isInteger(kept?.paint) && { paint: kept.paint } }
 }
 // (the chosen one is home again; a loan stands where it was left, unless it lies under the water)
 export function restoreCars(kept, { chosen }) {
@@ -78,4 +80,7 @@ export function restoreCars(kept, { chosen }) {
 }
 
 // what stands out on the map as the player comes out, null for a kind that doesn't. driving: the one driven off from home, or null
-export const carsOut = (S, driving = null) => Object.fromEntries(CARS.map(k => [k, S.cars[k] ?? (k !== S.garage.chosen ? null : driving === k && k !== 'truck' ? DRIVEN_OFF : HOME_SLOTS[k])]))
+export const carsOut = (S, driving = null) => Object.fromEntries(CARS.map(k => {
+  const at = S.cars[k] ?? (k !== S.garage.chosen ? null : driving === k && k !== 'truck' ? DRIVEN_OFF : HOME_SLOTS[k])
+  return [k, at && k === 'truck' ? { ...at, paint: S.garage.paint ?? 0 } : at]
+}))

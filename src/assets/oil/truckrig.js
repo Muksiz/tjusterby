@@ -5,7 +5,7 @@
 import * as THREE from 'three/webgpu'
 import { TRACTOR } from '../../world/oil/oiltrucks.js'
 import { KINDS } from '../../world/oil/oildrive.js'
-import { KINGPIN } from '../vehicles/tanker.js'
+import { KINGPIN, tankerPaint } from '../vehicles/tanker.js'
 import { SCALE } from './tankers.js'
 import { TRUCK_CAB, buildTruckCab, buildTruckSteering } from './truck.js'
 
@@ -32,7 +32,8 @@ export function cutWheels(g, axles) {
 // M: rideMaterials; tankers: buildTankers(); keep(geometry): to be disposed of at the end; dash(): the dash's group, made when asked for;
 // rock(hull, q), seat: rides.js's, for the bodies on their springs
 export function createTruckRigs({ air, M, tankers, keep, join, dash, rock }) {
-  let cut = null, cab = null
+  const cuts = new Map(), insides = new Map()
+  let cab = null
   const inv = new THREE.Matrix4(), eye = new THREE.Vector3(), full = new THREE.Matrix4()
   const mesh = (g, m, parent, order = 0) => { const o = new THREE.Mesh(g, m); o.renderOrder = order; parent.add(o); return o }
   // a wheel, or the two on an axle, turning about its middle (metres, in the frame of what it is on). dx: how the model lies there
@@ -43,34 +44,37 @@ export function createTruckRigs({ air, M, tankers, keep, join, dash, rock }) {
   }
   // the parts of one that has been moved, made as it is
   function loosen(r) {
-    if (!cut) {
-      const [c, t] = tankers.models
-      cut = { cab: cutWheels(c, AXLES.cab), tank: cutWheels(t, AXLES.tank) }
-      for (const p of [cut.cab, cut.tank]) for (const g of [p.rest, ...p.wheels.flat()]) keep(g)
-    }
-    const { cab: c, tank: t } = cut, trailer = r.trailer = new THREE.Group(), swings = r.swings = new THREE.Group(), rolling = r.rolling = new THREE.Group(), hauled = r.hauled = new THREE.Group()
+    const [c, t] = tankers.models(r.q.paint).map((g, i) => {
+      if (!cuts.has(g)) { const p = cutWheels(g, i ? AXLES.tank : AXLES.cab); cuts.set(g, p); for (const o of [p.rest, ...p.wheels.flat()]) keep(o) }
+      return cuts.get(g)
+    })
+    const trailer = r.trailer = new THREE.Group(), swings = r.swings = new THREE.Group(), rolling = r.rolling = new THREE.Group(), hauled = r.hauled = new THREE.Group()
     trailer.rotation.order = 'YZX'; trailer.add(swings, hauled); r.g.parent.add(trailer); r.g.add(rolling)
     r.shell = mesh(c.rest, air.solid, r.near); r.shell.scale.setScalar(SCALE); r.shell.position.x = -TRACTOR
     mesh(t.rest, air.solid, swings).scale.setScalar(SCALE)
     const { front, back, track } = TRUCK_CAB
     r.wheels = [wheel([c.wheels[0][0]], rolling, front, -track, -TRACTOR), wheel([c.wheels[0][1]], rolling, front, track, -TRACTOR), wheel(c.wheels[1], rolling, back, 0, -TRACTOR), ...t.wheels.map((w, i) => wheel(w, hauled, AXLES.tank[i] * SCALE, 0, 0))]
     // (far off: the plainer ones, wheels and all)
-    r.far = tankers.driving(); r.far.a.position.x = -TRACTOR; r.g.add(r.far.a); trailer.add(r.far.b)
+    r.far = tankers.driving(r.q.paint); r.far.a.position.x = -TRACTOR; r.g.add(r.far.a); trailer.add(r.far.b)
   }
-  function inside() {
-    if (cab) return cab
-    const { body, glass } = buildTruckCab(), g = new THREE.Group()
-    g.name = 'truckCab'; mesh(keep(join(body)), M.paint, g); mesh(keep(join([glass])), M.glass, g, 4)
-    const steer = mesh(keep(join([buildTruckSteering()])), M.paint, g); steer.position.set(...TRUCK_CAB.wheel); steer.rotation.order = 'ZXY'; steer.rotation.z = -TRUCK_CAB.lean
+  // the cab as one sits in it, with what is seen of its outside in the truck's colour i
+  function inside(i) {
+    const colour = tankerPaint(i)
+    if (!insides.has(colour)) { const { body, glass } = buildTruckCab(colour); insides.set(colour, { body: keep(join(body)), steer: keep(join([buildTruckSteering(colour)])), glass }) }
+    const { body, steer: rim, glass } = insides.get(colour)
+    if (cab) { cab.body.geometry = body; cab.steer.geometry = rim; return cab }
+    const g = new THREE.Group()
+    g.name = 'truckCab'; const shell = mesh(body, M.paint, g); mesh(keep(join([glass])), M.glass, g, 4)
+    const steer = mesh(rim, M.paint, g); steer.position.set(...TRUCK_CAB.wheel); steer.rotation.order = 'ZXY'; steer.rotation.z = -TRUCK_CAB.lean
     g.add(dash())
-    return cab = { g, steer }
+    return cab = { g, steer, body: shell }
   }
   return {
     // r: { q, g, hull, near } of rides.js
-    add(r) { r.whole = tankers.parked(); r.whole.g.position.x = -TRACTOR; r.g.add(r.whole.g); this.stand(r) },
+    add(r) { r.whole = tankers.parked(r.q.paint); r.whole.g.position.x = -TRACTOR; r.g.add(r.whole.g); this.stand(r) },
     stand(r) { const q = r.q; r.g.position.set(q.x, q.y, q.z); r.g.rotation.set(-q.roll, q.h, q.pitch) },
     // into its cab, or (null) out of it
-    ride(r) { cab?.g.removeFromParent(); if (r) r.near.add(inside().g) },
+    ride(r) { cab?.g.removeFromParent(); if (r) r.near.add(inside(r.q.paint).g) },
     // d: how far off; seen: tankers.js detail
     pose(r, d, on, eyes, seen) {
       const q = r.q, loose = q.moved || on

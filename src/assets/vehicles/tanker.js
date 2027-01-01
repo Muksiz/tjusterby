@@ -59,6 +59,8 @@ const cabShadowGeo = shadowBox(cab.rest), trailerShadowGeo = shadowBox(trailerGe
 // the cab's paint (the model's magenta, cab.paint) in the hauliers' colours, one a truck (i): the model's own blue, then
 // white, green, grey and gold, as the tankers had before; one material a colour, shared
 const TANKER_PAINT = [0x3b55a3, 0xf4f4f2, 0x3a8a4a, 0x6a6e72, 0xe4b45c]
+// (the colour of truck i, any whole number)
+export const tankerPaint = (i = 0) => TANKER_PAINT[((i | 0) % TANKER_PAINT.length + TANKER_PAINT.length) % TANKER_PAINT.length]
 // the tractor unit (dragbil): the cab, painted (i), with its lamps; userData.markers(side, t) its indicators
 function cabUnit(i) {
   const g = vehicle(cab.rest, { front: cab.front, rear: cab.rear })
@@ -67,9 +69,9 @@ function cabUnit(i) {
   g.add(makeShadowProxy(cabShadowGeo))
   addBeams(g, BEAM.x, BEAM.z, BEAM.y)
   if (cab.paint) {
-    const pm = mesh(cab.paint, paintMat(TANKER_PAINT[((i | 0) % TANKER_PAINT.length + TANKER_PAINT.length) % TANKER_PAINT.length]), { shadow: false })
+    const pm = mesh(cab.paint, paintMat(tankerPaint(i)), { shadow: false })
     if (!globalThis.__ASSET_TRACE) pm.raycast = boxRay(cab.paint)
-    g.add(pm)
+    g.add(pm); g.userData.painted = pm
   }
   if (!globalThis.__ASSET_TRACE) { cabMesh.raycast = boxRay(cab.rest); cabFront.raycast = boxRay(cab.front) }
   g.userData.markers = lampsOf(g, CAB)

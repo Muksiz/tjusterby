@@ -14,9 +14,9 @@ const RED = new THREE.Color(0x8a1018), CLEAR = new THREE.Color(0xd5dde4)
 const MODELS = { supra: supraCar, avant: avantCar, s1000rr: s1000rrBike }
 
 // one of Näste's, in the home's light
-async function buildParkedRide(S, kind) {
+async function buildParkedRide(S, kind, hue) {
   const { RIDES } = await import('../vehicles/nasterides.js')
-  const { x, y, z, w, d, ahead = 0, size = 1 } = HOME_LAYOUT[kind], car = RIDES[kind](), u = car.userData, { paint, glass, stick } = u.materials
+  const { x, y, z, w, d, ahead = 0, size = 1 } = HOME_LAYOUT[kind], car = RIDES[kind](hue), u = car.userData, { paint, glass, stick } = u.materials
   const own = new Map([
     [paint, S.light(S.plain({ vertexColors: true, metalness: .05 }), true)],
     [glass, S.light(S.plain({ color: 0x0c1214, roughness: .06, transparent: true, opacity: .45, depthWrite: false }), true)],
@@ -32,13 +32,14 @@ async function buildParkedRide(S, kind) {
   u.tilt({ lean: -.09, tip: 0, up: 0, dive: 0, sway: 0 }); u.roll?.(0, .3, false)
   car.position.set(x, y, z + ahead); car.rotation.y = -Math.PI / 2; car.scale.setScalar(size)
   const group = new THREE.Group(); group.name = 'home-' + kind
+  if (u.repaint) group.userData.repaint = i => { u.repaint(i); u.painted.material = like(u.painted.material) }
   group.add(car, contactShadows([[x, y + .008, z, w * .67, d * .59, kind === 'bike' ? .35 : .75]]))
   return group
 }
 
-// kind: one of homeplan.js CARS
-export async function buildParkedCar(S, kind) {
-  if (!MODELS[kind]) return buildParkedRide(S, kind)
+// kind: one of homeplan.js CARS; hue: a truck's colour (tanker.js tankerPaint; userData.repaint(i) changes it)
+export async function buildParkedCar(S, kind, hue = 0) {
+  if (!MODELS[kind]) return buildParkedRide(S, kind, hue)
   const { x, y, z, w, d } = HOME_LAYOUT[kind], car = MODELS[kind](), { exterior, materials, rear, reflective = [] } = car.userData
   car.userData.tilt?.({ lean: -.11, tip: 0, up: 0 })
   car.userData.roll?.(0, .26, false)
@@ -63,8 +64,8 @@ export async function buildParkedCar(S, kind) {
 }
 
 // The same car somewhere else: its middle at (x, y, z), its nose towards -z when ry is 0
-export async function parkCarAt(S, kind, { x, y, z, ry = 0 }) {
-  const car = await buildParkedCar(S, kind), at = HOME_LAYOUT[kind], group = new THREE.Group()
+export async function parkCarAt(S, kind, { x, y, z, ry = 0, paint = 0 }) {
+  const car = await buildParkedCar(S, kind, paint), at = HOME_LAYOUT[kind], group = new THREE.Group()
   car.position.set(-at.x, -at.y, -at.z)
   group.name = car.name; group.position.set(x, y, z); group.rotation.y = ry + Math.PI
   return group.add(car)

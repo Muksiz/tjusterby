@@ -372,7 +372,7 @@ export function createFirstPerson(o) {
   // ---------- the car ----------
   function model(kind) {
     if (!models[kind]) {
-      const m = rides?.RIDES[kind]?.() ?? ({ supra: supraCar, avant: avantCar, s1000rr: s1000rrBike }[kind] ?? playerCar)()
+      const m = rides?.RIDES[kind]?.(own[kind]?.paint) ?? ({ supra: supraCar, avant: avantCar, s1000rr: s1000rrBike }[kind] ?? playerCar)()
       m.scale.setScalar(sizeOf(kind))
       m.userData.kind = 'mycar'
       m.visible = false
@@ -394,17 +394,25 @@ export function createFirstPerson(o) {
     car = c; carModel = model(c.kind); interior = interiors[c.kind]
   }
   // where the cars stand: at, by kind: { x, z, h, board, sunk (on the bottom) }, or null for one that isn't out
+  // (a truck's paint: its colour, tanker.js tankerPaint)
   function setCars(at) {
     for (const k of KINDS) {
       const p = at[k]
       if (mode === 'drive' && car === own[k]) continue
       own[k] = p ? createCar(p.x, p.z, 0, p.h, k, p.th) : null
-      if (own[k]) { own[k].board = p.board ?? board(); if (p.sunk) sunken(own[k], o.ground); if (models[k]) resetCarDamage(models[k]) }
+      if (own[k]) { if (p.paint !== undefined) repaint(k, own[k].paint = p.paint); own[k].board = p.board ?? board(); if (p.sunk) sunken(own[k], o.ground); if (models[k]) resetCarDamage(models[k]) }
       if (car?.kind === k) { car = own[k]; if (car) use(car) }
     }
     showCars()
   }
-  const cars = () => Object.fromEntries(KINDS.map(k => [k, own[k] && { x: own[k].x, z: own[k].z, h: own[k].h, ...own[k].haul && { th: own[k].th }, board: own[k].board, ...own[k].sunk && { sunk: true } }]))
+  // (the cab one sits in is made again in the new colour, as it is next sat in)
+  function repaint(k, paint) {
+    const u = models[k]?.userData
+    if (!u?.repaint || u.paint === paint) return
+    u.repaint(paint)
+    interiors[k]?.group.removeFromParent(); interiors[k] = null
+  }
+  const cars = () => Object.fromEntries(KINDS.map(k => [k, own[k] && { x: own[k].x, z: own[k].z, h: own[k].h, ...own[k].haul && { th: own[k].th }, ...own[k].paint !== undefined && { paint: own[k].paint }, board: own[k].board, ...own[k].sunk && { sunk: true } }]))
   // those on this board drawn where they stand (E: the ground with its roads, once there is one)
   function showCars(E = null) {
     for (const k of KINDS) {

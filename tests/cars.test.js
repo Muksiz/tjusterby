@@ -80,6 +80,15 @@ describe("Näste's vehicles", () => {
     // (a second one of the same kind is no news)
     take(S, 'van', OIL_OUT); expect(S.cars.van).toEqual(OIL_OUT); expect(arrive(S, 'van')).toBe(false)
   })
+  test('a truck keeps its colour: on the way, in Tjusterby and in the save, until another truck is taken', () => {
+    const S = freshStory(); take(S, 'truck', OIL_OUT, 6)
+    expect(carsOut(S).truck).toEqual({ ...OIL_OUT, paint: 6 }); expect(carsOut(again(S)).truck.paint).toBe(6)
+    place(S, 'truck', THERE); arrive(S, 'truck'); take(S, 'van', OIL_OUT)
+    expect(carsOut(again(S)).truck).toEqual({ ...HOME_SLOTS.truck, paint: 6 })
+    take(S, 'truck', OIL_OUT, 3); expect(carsOut(S).truck.paint).toBe(3)
+    // (one from a save before they had colours is the blue it was)
+    delete S.garage.paint; expect(carsOut(again(S)).truck.paint).toBe(0)
+  })
   test('left on the plot at home it has come all the way too', () => {
     const S = drivenOut('bike')
     place(S, 'bike', { ...HOME_SLOTS.bike, x: HOME_SLOTS.bike.x + 1 })
