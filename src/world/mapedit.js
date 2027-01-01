@@ -59,6 +59,7 @@ import { moveNode } from './junctiontune.js'
 import { TYPES, bulldoze, fromNode, splitSeg, rampMerge, motorwayAt, farFrom, nearestOn, segsAt, snapAt, buildRoad, curveThrough, LAY_STEP, RoadError, lenOf } from './roadgraph.js'
 import { KIND, KINDS } from './lanes.js'
 import { spaced } from './rail.js'
+import { finish } from './slices.js'
 
 const NODE_NEAR = 3, ROAD_NEAR = 4, HOUSE_NEAR = 2, POINT_NEAR = 2, LANE_NEAR = 2
 // (how far either side of its middle a road can be taken: anywhere on it, its sides too)
@@ -666,9 +667,11 @@ export function dropPoint(N, p) {
 }
 
 // every road edit of a board on N, in order: the ones not found
-export function editNet(N, board, table = EDITS) {
+export function editNet(...of) { return finish(editNetSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* editNetSteps(N, board, table = EDITS) {
   const missed = []
-  for (const e of editsOf(board, table).roads) if (!late(e) && !applyRoadEdit(N, e)) missed.push(e)
+  for (const e of editsOf(board, table).roads) { if (!late(e) && !applyRoadEdit(N, e)) missed.push(e); yield }
   return missed
 }
 // What is wrong with a road drawn along line (its points close together or not), w wide, where Östbanan goes: null, or that the railway is
@@ -679,7 +682,13 @@ const late = e => e.op === 'remove' || e.op === 'build' || e.late === true
 // (roadgraph.js keepWhole), so the vehicles take the new ones; and what was done to the new ones, in order: the ones not
 // found
 // (missed: those editNet found nothing for, tried again first: a lot's road, lots.js, was not there yet)
-export const lateRoads = (N, board, table = EDITS, env = {}, missed = []) => [...missed, ...editsOf(board, table).roads.filter(late)].filter(e => !applyRoadEdit(N, e, env))
+export function lateRoads(...of) { return finish(lateRoadsSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* lateRoadsSteps(N, board, table = EDITS, env = {}, missed = []) {
+  const lost = []
+  for (const e of [...missed, ...editsOf(board, table).roads.filter(late)]) { if (!applyRoadEdit(N, e, env)) lost.push(e); yield }
+  return lost
+}
 // ----- an edit taken back exactly -----
 // the network as text, piece by piece, to tell what a change did to it (netDiff) and to put it back (putBack)
 export const netSnap = N => ({ segs: textOf(N.segs), nodes: textOf(N.nodes), marks: JSON.stringify(N.marks ?? null), points: JSON.stringify(N.points ?? null) })
@@ -751,9 +760,12 @@ export function laneNear(lanes, p, r = 3) {
 }
 
 // a board's lane edits on its small roads (lanes.js laneList), in place: the edits not found
-export function editLanes(lanes, board, table = EDITS) {
+export function editLanes(...of) { return finish(editLanesSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* editLanesSteps(lanes, board, table = EDITS) {
   const missed = []
   for (const e of editsOf(board, table).lanes) {
+    yield
     if (e.add) { const kind = KIND[e.kind]; lanes.push({ kind, w: KINDS[kind].w, pts: e.pts.map(p => [p[0], p[1]]) }); continue }
     let i = -1, bd = LANE_NEAR
     lanes.forEach((l, k) => { if (farFrom(l.pts, e.at, bd)) return; const d = nearestOn(l.pts, e.at).d; if (d < bd) { bd = d; i = k } })

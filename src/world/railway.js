@@ -164,7 +164,7 @@ export function railway({ ground, wetAt = () => false }) {
   }
 }
 // the bed's half width and how far it lies under the track, its banks' slopes; the ground over a mouth, over the track, and its slope down in front (35 degrees)
-const BED = 5.8, UNDER = .55, CUT = .6, FILL = .5, TOP = COVER + .6, FRONT = .7
+const BED = 5.8, UNDER = .55, CUT = .6, FILL = .5, TOP = COVER + 1, FRONT = .7
 
 // the stations' places among the game's (places.json game), before its places are used
 export function placeStations(game) {

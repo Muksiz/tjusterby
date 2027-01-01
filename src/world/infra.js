@@ -297,7 +297,9 @@ export const AIR_DONE = 'p_air3'
 // the trucks are at it (working(id): vehicles.js atJob), as what it builds stands then and the earth is cleared away; the
 // airport's stages are one site, whose earth stays from one to the next until AIR_DONE
 export const haulsShown = (ids, done, working = () => true) => ids.filter(id => done.includes(id) && (id.startsWith('p_air') ? !done.includes(AIR_DONE) : working(id)))
-export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
+export function dirtWorks(...of) { return finish(dirtWorksSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* dirtWorksSteps(L, group, HAULS, TIPS, stopSpurs = []) {
   // their haul tracks off the road ('field' pieces): a dirt road laid on the ground from where it leaves the road to the
   // site, with two ruts (shown from when its project is bought: haulRoads)
   const dirtMat = standardMat({ color: 0x8b7553, roughness: 1, polygonOffset: true, polygonOffsetFactor: -.5, polygonOffsetUnits: -.5 })
@@ -353,16 +355,19 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
     return g
   }
   // (one dirt road for the projects that share a track: shown once any of them is bought)
-  const haulG = new Map(), hauls = Object.fromEntries(Object.entries(HAULS).map(([id, h]) => {
+  const haulG = new Map(), hauls = {}
+  for (const [id, h] of Object.entries(HAULS)) {
     const key = JSON.stringify(h)
-    if (!haulG.has(key)) haulG.set(key, dirtRoad(h[0], haulEnd(h)))
-    return [id, haulG.get(key)]
-  }))
+    if (!haulG.has(key)) { yield; haulG.set(key, dirtRoad(h[0], haulEnd(h))) }
+    hauls[id] = haulG.get(key)
+  }
   // the tip sites (TIPS): a dirt spur to a turning patch, and the pile beyond it, brown earth, or grey gravel while a
   // väglag's order is being driven (tips)
   const earthMat = standardMat({ color: 0x7a6448, roughness: 1, flatShading: true })
   const gravelMat = standardMat({ color: 0x9a9894, roughness: 1, flatShading: true })
-  const piles = Object.values(TIPS).map(({ 0: a, 1: b, paved }) => {
+  const piles = []
+  for (const { 0: a, 1: b, paved } of Object.values(TIPS)) {
+    yield
     const g = dirtRoad(a, tipEnd([a, b])), d = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]
     g.visible = true
     // the turning patch: a round of dirt where the spur ends (threePoint swings about 3 either side)
@@ -400,12 +405,13 @@ export function dirtWorks(L, group, HAULS, TIPS, stopSpurs = []) {
     if (paved) g.clear()
     pile.position.set(b[0], Math.min(...[[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].map(([x, z]) => L.height(b[0] + x, b[1] + z))) - .15, b[1]); pile.rotation.y = Math.atan2(u[0], u[1])
     g.add(pile)
-    return pile
-  })
+    piles.push(pile)
+  }
   // the spurs to the winter round's other stops (stopSpurs: [where it leaves the road, where the truck stands, its patch
   // (fleet.js pitPatch), if any]): the snow tip on the river bank, the snow piles, the gravel pits, each to a patch of
   // bare earth (sites.js stopSite draws what stands there)
-  const snowRoads = stopSpurs.map(([a, e, patch]) => { const g = dirtRoad(a, e, patch); g.visible = true; return g })
+  const snowRoads = []
+  for (const [a, e, patch] of stopSpurs) { yield; const g = dirtRoad(a, e, patch); g.visible = true; snowRoads.push(g) }
   return {
     dirtRoad, piles, snowRoads,
     tips(grey) { for (const p of piles) p.traverse(m => { if (m.isMesh) m.material = grey ? gravelMat : earthMat }) },

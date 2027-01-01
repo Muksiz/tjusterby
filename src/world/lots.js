@@ -8,6 +8,7 @@ import { buildRoad, nearestOn, TYPES, dist, unit, segsAt } from './roadgraph.js'
 import { clamp, lerp, smooth } from './geo.js'
 import { FLARE_REACH } from './ringflare.js'
 import { HOMESTEAD } from './homestead.js'
+import { finish } from './slices.js'
 
 // each lot's road: its name (Swedish: the street's name in the hover tips), the lots on it, its dead end and a point
 // further out along it in the lot's frame (as the board's road runs: r14, r23, r12), and its type (roadgraph TYPES).
@@ -85,9 +86,12 @@ export function layLots(N, env = {}, spurs = SPURS) {
 // clear of them, on land inside the board, rect, its road straight out to one; SITES and game, places.json's, moved
 // with them), then each lot on its own road, one by one, each fitted with the roads before it on the network. Returns
 // layLots's list.
-export function layAll(N, { rect, natural = () => 0, water = () => false, game = null, again = null }) {
+export function layAll(...of) { return finish(layAllSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* layAllSteps(N, { rect, natural = () => 0, water = () => false, game = null, again = null }) {
   const on = (x, z) => x > rect.x0 + 4 && x < rect.x1 - 4 && z > rect.z0 + 4 && z < rect.z1 - 4 && !water(x, z), laid = []
   for (const sp of SPURS) {
+    yield
     // (one whose road is drawn by hand: from the roundabout through via)
     // (vias: the ways to try, the first that can be laid is)
     if (sp.via) {

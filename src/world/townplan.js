@@ -17,6 +17,7 @@ import { playerHomeHouse, playerHomeClear } from './playerhome.js'
 import { CITY } from './citydraft.js'
 import { SIGHTS, sightCells } from './sights.js'
 import { overlaps } from './footprint.js'
+import { finish } from './slices.js'
 
 // places: the board's, with the game's places used and the cathedral moved to its hill;
 // hlist: the map's houses; L: the land (roadD, laneD, railD, height, roads); laidLots: lots.js layAll's;
@@ -25,7 +26,9 @@ import { overlaps } from './footprint.js'
 // Returns { houses (the map's that stay), oldPorvooHouses, garages, garagesNow() (planned again), allHouses (all three), siteList (the places no
 // house or road goes on, as houses for houseGrid), freeOf(extra) (houseGrid of all of them, the airport's plot, the car
 // parks and extra), refSignA (the refinery sign's turn) }
-export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, moved = [], stranded = [] }) {
+export function planTown(...of) { return finish(planTownSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* planTownSteps({ places, hlist, water, L, laidLots, refPlan, globeAt, moved = [], stranded = [] }) {
   // (none on the railway's way: as on the board, it is kept clear from the start; nor on the ground a game place takes,
   // game.js gameFootprints: Tolkis's pitches, Radio Gupi's hut and the rest stand where the map has houses)
   const foot = gameFootprints(places.game, places.rooms)
@@ -33,14 +36,17 @@ export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, 
   const taken = (x, z, r, plot, lot) => onPlot(x, z, plot + r) || nearLots(laidLots, x, z, lot + r) || onLots(x, z, 2 + r) || refPlan.onRefinery(x, z, (refPlan.houseClear ?? 4) + r) || onMarket(x, z, r)
   // (the farmhouse in Tjusterby moved over Storkärrsvägen first, homestead.js, and the player's A-frame home pushed back,
   // playerhome.js: both kept wherever they go)
-  const houses = offMovedRoads(houseList(hlist).map(homesteadHouse).map(playerHomeHouse), L.roadD, moved).filter(o => {
+  const stays = o => {
     const r = Math.max(o.w, o.d) / 2
     if (o.homestead || o.playerHome) return true
     if (strandedHouse(o, stranded)) return false
     // (nor where one of Borgå's sights stands)
     if (SIGHTS.some(s => overlaps(s, o, .8))) return false
     return !foot.some(f => Math.hypot(f.x - o.x, f.z - o.z) < f.r + r) && L.railD(o.x, o.z) > 8 + r && !taken(o.x, o.z, r, 6, 4)
-  })
+  }
+  const houses = []
+  let n = 0
+  for (const o of yield* offMovedRoadsSteps(houseList(hlist).map(homesteadHouse).map(playerHomeHouse), L.roadD, moved)) { if (stays(o)) houses.push(o); if (++n % 64 === 0) yield }
   // The waterfront comes first, so generated plots cannot break up the row.
   const oldPorvooHouses = []
   if (places.sites?.cathedral) {
@@ -48,10 +54,12 @@ export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, 
     const shore = shoreStores({ water, houses, quay: STRANDBODAR,
       ok: (x, z, r) => ok(x, z, r) && L.roadD(x, z) > 3 && L.laneD(x, z) > 3 && L.railD(x, z) > 8 })
     for (const i of [...shore.gone].sort((a, b) => b - a)) houses.splice(i, 1)
+    yield
     const { oldHouses, gone } = planOldPorvoo({ site: places.sites.cathedral, houses, stores: [...shore.stores, ...SIGHTS],
       townhall: places.game.townhall, laneD: L.laneD, water, roadD: L.roadD, railD: L.railD, ok })
     for (const i of [...gone].sort((a, b) => b - a)) houses.splice(i, 1)
     oldPorvooHouses.push(...shore.stores, ...oldHouses)
+    yield
   }
   const refSignA = signAngle(SITES.refSign, L.roads)
   // (no tree on a house, the refinery or a landmark)
@@ -71,6 +79,7 @@ export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, 
     ...sightCells(),
     ...homesteadClear(),
     ...playerHomeClear()]
+  yield
   const reserved = houseGrid([...oldPorvooHouses, ...plotPts, ...lotPoints(), ...siteList])
   const home = houses.find(h => h.homestead)
   // (as the houses, roads and small roads are now: again when the map editor changes them)
@@ -80,7 +89,9 @@ export function planTown({ places, hlist, water, L, laidLots, refPlan, globeAt, 
     if (home) list.push(homesteadHall(home, L.height))
     return list
   }
+  yield
   const garages = garagesNow()
+  yield
   const allHouses = [...houses, ...oldPorvooHouses, ...garages]
   // (the houses and places as a lookup, with whatever else is to be kept off)
   // (green: for what grows, without the refinery's squares, whose own ground says where: refinerygreen.js growFree)
@@ -112,10 +123,14 @@ function footClear(o, x, z, roadD) {
 // Houses (houseList's) near a road moved (moved: [x, z], movedPlaces) that now runs over them, each
 // stepped out the way the roads fall away until HOUSE_CLEAR off them (the barn by K105); one that can't be in STEP_MAX
 // is left out. The rest as they were. Returns the list.
-export function offMovedRoads(houses, roadD, moved) {
+export function offMovedRoads(...of) { return finish(offMovedRoadsSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* offMovedRoadsSteps(houses, roadD, moved) {
   if (!moved.length) return houses
   const out = []
+  let n = 0
   for (const o of houses) {
+    if (++n % 64 === 0) yield
     const near = moved.find(([x, z]) => Math.hypot(o.x - x, o.z - z) < MOVED_NEAR)
     // (one placed by hand in the map editor stays where it was put)
     if (!near || o.from || footClear(o, o.x, o.z, roadD) >= HOUSE_CLEAR) { out.push(o); continue }
