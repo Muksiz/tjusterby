@@ -1086,7 +1086,7 @@ function mapSay(who, words) {
 function talkTo(id) {
   if (!talk(S, id)) return
   const w = wants(id)
-  mapSay(villageName(id), w.length ? `Vi vill inte ha ${w[0]} här! Men tack för att du kom.` : 'Tack för att du kom.')
+  mapSay(villageName(id), w.length ? `${w[0]}? Inte i vår by!` : 'Låt vår by vara ifred!')
   afterChange()
 }
 // what Ville says when he comes back from Gupittaa with nothing

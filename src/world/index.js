@@ -498,7 +498,7 @@ export async function createWorld(container, hooks, opts = {}) {
   // (placed: that ground, and the houses moved in the map editor, below)
   const placed = new Set()
   let putNow = opts.things ?? []
-  const puts = createPlacedThings(scene, { beds, kept: placed, grown: box => growLater(box), height: (x, z) => L.height(x, z), emit: { burst: (...a) => emit.burst(...a) }, snow: () => snowifyScene(scene) })
+  const puts = createPlacedThings(scene, { beds, kept: placed, grown: box => growLater(box), height: (x, z) => L.height(x, z), emit: { burst: (...a) => emit.burst(...a), add: e => emit.add(e), remove: e => emit.remove(e) }, snow: () => snowifyScene(scene) })
   puts.lay(putNow, true)
   L.height = L.groundY = beds.height
   let lotY = null, aprons = null, apronMesh = null, drives = null, underAprons = null, meltLots = null // (those that go under with Hammars, once its flood is built: below)
@@ -2561,7 +2561,7 @@ export async function createWorld(container, hooks, opts = {}) {
     const body = guest && where === 'main' && fp.active && !travelling ? fp.body : null, at = !body ? null : fp.mode === 'walk' ? guest.placeAt(body.x, body.z) : fp.mode === 'drive' ? guest.driveAt?.(body.x, body.z, body.h) : null
     if (at?.enter) goIn(at.id, at.by); else promptDoor(at?.near ? at.id : null)
     // on foot by the villagers in the road: a word with them, once for each time they walk out
-    const id = body && fp.mode === 'walk' && !doorPrompt ? protests.near(body.x, body.z, TALK_D) : null, to = upset.find(q => q.v.id === id)?.talk ? id : null
+    const id = where === 'main' && fp.active && fp.mode === 'walk' && !travelling && !doorPrompt ? protests.near(fp.body.x, fp.body.z, TALK_D) : null, to = upset.find(q => q.v.id === id)?.talk ? id : null
     if (to !== talkTo) { talkTo = to; if (!doorPrompt) hooks.onDoor?.(to ? 'Prata' : null) }
   }
 

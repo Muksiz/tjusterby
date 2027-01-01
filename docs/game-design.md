@@ -57,7 +57,7 @@ The menu never holds more than one reads, and what is bought opens what comes ne
 - **One step at a time.** The way through the game is a list of steps, each opened by how many of a building the player has, once the step before is done: the haulage firm (90 € earned), excavators (3 tankers), the bus permit (1 excavator), dump trucks (2 buses), the fork (4 buses), and then the chosen route's own projects (`need`).
 - **Two other projects** at most (`SIDE_MAX`). The rest wait, the cheapest first. A new one comes `DESK_EVERY` seconds (45) after the last one or after a step was taken, and nothing on offer is swapped for something else. The gambles (Ville, Benkku) only fill room left over.
 - **One locked row** (`nextStep`) shows the next step and what opens it.
-- What has nothing to say isn't there: freight, gravel and rubbish orders only while there is one, envelopes from when something takes influence, the sausage party from 5 % anger.
+- What has nothing to say isn't there: freight, gravel and rubbish orders only while there is one, envelopes from when something takes influence, what calms a village (Lugna en by) from when one of them stands by the road with signs.
 
 Old saves keep what they own, and the machines the big projects need are always within reach (`past`).
 
@@ -72,8 +72,11 @@ Once four buses are running, the player chooses one of two routes (`S.route`):
 
 Split into two phases by the municipal election (`electionDue`):
 
-- **Before the election (`S.ang`, 0–100%).** Buildings and projects raise villager anger, which cuts income. Sausage parties (`korvgrillfest`) lower it. At `BLOCKADE` (30%), tractors block the E18. On Östbanan anger doesn't fade on its own; on Googol it fades.
-- **After the election (`S.cm`).** Villager anger is replaced by the moods of five councillors (`COUNCIL`), each with their own quirks (envelopes, lobster, trains/data centres, double influence, or incorruptible). Mood decays over time and is raised by envelopes (one councillor) or lobster dinners (all). Fewer than three yes votes (`MOOD_YES`) blocks influence purchases; the third happiest sets influence prices, and low average mood cuts income.
+- **The villages (`src/tycoon/villages.js`, `S.villages`).** Twenty villages each have an anger of their own (0–100), all through the game. It comes from what the player has put near them (`S.things`): a thing's `ang` counts in full within 120 units of the village's name and not at all from 450. Skogsdunge and Lekplats beside a village pull it down, and so does moving the thing away. What happens once (an exposé, a gravel run to Hax) lifts it for a while.
+  - From 20 (`WATCH`) a few villagers stand by a road near the village with signs, and the menu offers what calms (`NICE`). From 50 (`PROTEST`) they walk out and block the road for two minutes, then rest; at most three roads at once. Each takes 5 % of all income, and the trucks and buses drive round. There is no meter and no warning in the panel: the village's name turns amber and then red, *Vägen blockerad* hangs over the spot, and pointing at the crowd says what they are angry about.
+  - The player can move the thing, wait them out, go there on foot and talk (E, once each time they walk out, −15), or hold a Korvgrillfest, which takes 30 off at once but a third less each time in the same village.
+  - At 80 in Tjusterby the tractors block the E18 too, until it is under 65.
+- **After the election (`S.cm`).** Five councillors (`COUNCIL`) come on top of the villages, each with their own quirks (envelopes, lobster, trains/data centres, double influence, or incorruptible). Mood decays over time and is raised by envelopes (one councillor) or lobster dinners (all). Fewer than three yes votes (`MOOD_YES`) blocks influence purchases; the third happiest sets influence prices, and low average mood cuts income.
 
 ## Suspicion and Borgåbladet
 

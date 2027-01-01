@@ -5,6 +5,7 @@
 import { KINDS, SPOTS } from '../tycoon/placed.js'
 import { shapeD } from './stands.js'
 import { inside } from './cropplan.js'
+import { villageAt } from '../tycoon/villages.js'
 
 // between the points asked about under a building, and how far off it keeps from a road's edge, a small road's, the
 // railway's middle and everything else
@@ -15,7 +16,7 @@ export const STEEP = 2.8
 const SNAP = 60, PLOT = 70
 export const WHY = {
   edge: 'Utanför kartan', dark: 'Inte öppet än', water: 'Vatten', road: 'Väg i vägen', rail: 'Järnväg i vägen', taken: 'Upptaget',
-  steep: 'För brant', field: 'Bara på en åker', worked: 'Åkern har redan en traktor', way: 'Bara på vägen', track: 'Bara på spåret',
+  steep: 'För brant', field: 'Bara på en åker', worked: 'Åkern har redan en traktor', way: 'Bara på vägen', track: 'Bara på spåret', village: 'Ingen by i närheten',
 }
 
 // the ground a thing of kind takes at (x, z) turned a, as a shape (stands.js); null for what takes none
@@ -27,6 +28,8 @@ export const groundOf = (kind, x, z, a = 0) => KINDS[kind]?.w ? { x, z, a, w: KI
 export function createPlacing({ map, things }) {
   // not: the number of the thing that is being moved, in nobody's way
   function room(kind, x, z, a, not = null) {
+    // (a party is held for the village it is by)
+    if (KINDS[kind].village && !villageAt(x, z)) return WHY.village
     const { w, d } = KINDS[kind], c = Math.cos(a), s = Math.sin(a), R = map.rect, nu = Math.max(1, Math.ceil(w / STEP)), nv = Math.max(1, Math.ceil(d / STEP)), reach = Math.hypot(w, d) / 2
     const by = []
     for (const t of things()) { const g = t.id !== not && groundOf(t.kind, t.x, t.z, t.a); if (g && Math.hypot(t.x - x, t.z - z) < reach + Math.hypot(g.w, g.d) / 2 + GAP) by.push(g) }

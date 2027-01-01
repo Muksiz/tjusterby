@@ -32,7 +32,7 @@ The 3D map: terrain, water, sky, houses, sites, weather, frame budget and loadin
   `assets/buildings/citymodels.js` the new buildings. What stands on a lot is put
   together from `storekit.js` (plate walls, parapet roofs with their plant, glass fronts, roller doors), on `sights.js kit`: `lothouses.js` (shops, the big stores,
   workshops, offices), `school.js`, `civic.js` (the town hall, Lundi, the lukio, the chapel, the power plant, the bus depot...), `bigsheds.js` (Biltema, the fire
-  station, Kokon ishall, Hax Bil & Plåt, Snigel's pumps, grill and car wash), `kungsporten.js`, `tower.js` (Kreppelby), `skilift.js`, `festival.js` (the sausage
+  station, Kokon ishall, Hax Bil & Plåt, Snigel's pumps, grill and car wash), `kungsporten.js`, `tower.js` (Kreppelby), `skilift.js`, `villagegifts.js` (what calms a village: a playground, a patch of trees), `festival.js` (the sausage
   party's and the Laxfest's tables, tents and grills). A new building out of town starts from these, so they stay one family. `industry.js` places the industry round Nyby, Långmalm's quarry and
   Tolkis harbour with what lies south of it (the yards, their level ground and the dump trucks' tips in them; models in
   `assets/buildings/industry.js`). A lot lies on its own ground's mean height, no further from its road's than a way in of slope
