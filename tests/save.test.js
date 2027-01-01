@@ -42,7 +42,7 @@ describe('restoring a save', () => {
   test('no save, or a broken one, is a new game', () => {
     for (const bad of [null, undefined, 'x', 7, []]) {
       const S = restore(newGame(), bad)
-      expect(S.money).toBe(0)
+      expect(S.money).toBe(fresh().money)
       expect(S.own.sopbil).toBe(0)
     }
   })

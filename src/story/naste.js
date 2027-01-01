@@ -14,12 +14,12 @@ import { STORE, inStore, inTower, isAcross } from '../world/oil/oilstory.js'
 // in: over the site; lager: shut in the warehouse; tak: on its roof; bron: across the bridge; torn: up in the flare's tower
 // (there is nothing in the last for the mission: it is the way to the lift and the pipe, side.js)
 export const STEPS = ['in', 'lager', 'tak', 'bron', 'torn']
-// seen: the men by the hole have been seen; nightfall: it has fallen, as the player walked up to them (drive.js); cult, end:
+// offered: Tycoon's menu has asked for it (state.js told); seen: the men by the hole have been seen; nightfall: it has fallen, as the player walked up to them (drive.js); cult, end:
 // how far it has gone in the control building, and how that ended (cult.js); told: that it is done has been said; tried: a
 // picture of the ship did not come out this time in there; up: has been up in the flare's tower;
 // bensa: how far with the cat who took the camera (bensa.js); keys: how far with the keys to the control building (keys.js); tip: how far it has gone with the whistleblower (tipster.js); open: the night guard has opened the warehouse;
-// slept: has slept at home since, so it is no longer that night (state.js hourOf)
-export const freshNaste = () => ({ begun: false, seen: false, nightfall: false, tip: 'torn', open: false, bensa: null, keys: null, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, tried: false, up: false, slept: false, side: freshSide() })
+// slept: has slept at home since, or the clock has come round to the day, so it is no longer that night (state.js wake, daybreak)
+export const freshNaste = () => ({ offered: false, begun: false, seen: false, nightfall: false, tip: 'torn', open: false, bensa: null, keys: null, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, tried: false, up: false, slept: false, side: freshSide() })
 // the pictures there are to take, both needed: until then the cat lets nobody off the roof (bensa.js)
 export const PHOTOS = [{ id: 'skepp', title: 'Eagle S' }, { id: 'fat', title: 'Lager 5' }]
 

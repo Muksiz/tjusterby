@@ -180,7 +180,8 @@ describe('the film', () => {
       end = stop
     }
     expect(end).toBe(video.duration)
-    expect(video.fade(video.beats.at(-1)[0])).toBe(1); expect(video.fade(video.duration)).toBe(0)
+    // (it goes on into the game, so its last picture is not faded)
+    expect(video.fade(video.duration)).toBe(1)
   })
   test('the northern lights: each curtain an even line, whole and in the sky before the camera all through the film', () => {
     const out = new Float32Array(POINTS * 4)

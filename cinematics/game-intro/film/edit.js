@@ -1,6 +1,10 @@
 // Picture lock at 30 fps. mix.js follows the same winter trim and instrumental edit.
+import { FILMED } from '../../../src/world/glide.js'
+
 export const DRIVE_IN = 48 / 30
-export const END = 3130 / 30
+// The last scene is the game's own map (glide.js): how long the film has it is the game's to say.
+const GLIDE = 3130
+export const END = GLIDE / 30 + FILMED
 // In frames from the start of the film, then shot, label, optional scene and length and start within its move.
 const cut = [
   [191, 'credit', 'Gupi Games Presenterar'],
@@ -42,11 +46,14 @@ const cut = [
   [2852, 'gemini', 'Googol · Gemini'],
   [2949, 'homeDawn', 'Morning at home'],
   [3005, 'titles', 'Tjusterby Tycoon'],
+  [GLIDE, 'glide', 'Down over Tjusterby'],
 ]
 export const cuts = cut.map(([frame, name, label, scene = name, part = 1, offset = 0], i) => ({
   start: frame / 30, end: cut[i + 1] ? cut[i + 1][0] / 30 : END, name, label, scene, part, offset,
 }))
 export const MUSIC = cuts[0].start
+// Where the game's map takes over from the titles.
+export const LANDING = GLIDE / 30
 // The repeated instrumental ends on the first frame of Erik's credit.
 export const REPRISE = cuts.find(c => c.name === 'erik').start
 export const SKIP = 218 / 30
