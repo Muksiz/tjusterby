@@ -1,6 +1,13 @@
 // The triangle buffers the apartment blocks (block.js) and Old Porvoo's houses (oldporvoo.js) are built in: many
 // buildings into one non-indexed mesh. `world` ({ x, y, z, c, s }) places and turns what is pushed.
 import * as THREE from 'three/webgpu'
+import { kindsOf } from '../../world/facade.js'
+
+// What a house is made of (world/facade.js KIND), by its paints: build() pushes it and returns them, [[hex, KIND], …]
+export function madeOf(buf, build) {
+  const from = buf.pos.length / 3
+  kindsOf(buf.col, build(), buf.kind, from, buf.pos.length / 3)
+}
 
 const _c = new THREE.Color(), _c2 = new THREE.Color()
 
@@ -13,7 +20,7 @@ export function shade(hex, mul, mixHex = null, mixK = 0) {
 
 // Lightweight flat-array accumulator for non-indexed triangles (optional per-vertex colour)
 export function createBuf(colored) {
-  return { pos: [], norm: [], col: colored ? [] : null }
+  return { pos: [], norm: [], col: colored ? [] : null, kind: [] }
 }
 
 export function bufToGeo(buf) {
@@ -21,7 +28,10 @@ export function bufToGeo(buf) {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3))
   g.setAttribute('normal', new THREE.Float32BufferAttribute(buf.norm, 3))
-  if (buf.col) g.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3))
+  if (buf.col) {
+    g.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3))
+    g.setAttribute('facade', new THREE.Float32BufferAttribute(buf.kind, 1))
+  }
   return g
 }
 

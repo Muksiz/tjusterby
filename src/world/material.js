@@ -17,7 +17,7 @@ import { wetRoad } from './glints.js'
 import { skyMirror } from './skymirror.js'
 import * as THREE from 'three/webgpu'
 
-const FX_ORDER = ['plants', 'sway', 'terrain', 'cut', 'lots', 'water', 'cracks', 'snow', 'roadSnow', 'sunGlass']
+const FX_ORDER = ['plants', 'sway', 'terrain', 'cut', 'lots', 'water', 'cracks', 'facade', 'snow', 'roadSnow', 'sunGlass']
 
 // Per-NodeBuilder scratch map so fragment stages (setupDiffuseColor -> setupVariants ->
 // setupLighting -> setupOutput) can share TSL Var nodes (waterD) within a single build
@@ -85,6 +85,7 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
     this.fx.lots?.discard?.(builder)
     super.setupDiffuseColor(builder)
     this.fx.cracks?.apply?.()
+    this.fx.facade?.apply(builder, st)
     if (this.fx.sway) foliage()
     if (this.fx.terrain || this.fx.roadSnow || this.userData.snowMask) seasonalGround(!!this.fx.terrain)
     // (standing grass turns and darkens with the ground it grows on)
@@ -97,11 +98,13 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
 
   setupVariants(builder) {
     super.setupVariants(builder)
+    this.fx.facade?.variants(stateOf(builder))
     if (this.fx.terrain || this.fx.roadSnow || this.userData.snowMask) wetSurface(!!this.fx.terrain)
   }
 
   setupNormal(builder) {
     if (this.fx.water?.normal) return this.fx.water.normal(builder)
+    if (this.fx.facade) return this.fx.facade.normal(stateOf(builder))
     return super.setupNormal(builder)
   }
 

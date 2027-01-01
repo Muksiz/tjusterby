@@ -8,6 +8,14 @@ const FALU = 0x8c2a20, OCHRE = 0xd9a441, BUTTER = 0xf0d37a, CREAM = 0xf1e8d2, WH
   DARK_BRICK = 0x74443a, GREEN = 0x5d7457
 const TIN_BLACK = 0x2e3032, TIN_GREY = 0x60676b, TIN_GREEN = 0x3f5f52, TILE_RED = 0x8e3b2b, TILE_BROWN = 0x5d3a2e, TILE_DARK = 0x45312c
 
+// What the walls and roofs in those paints are made of (world/facade.js KIND, by name). The newer houses and the blocks are
+// rendered where they aren't brick, the older and the wooden ones have boards. (A roof's seams are modelled: homeKit.js)
+const BRICKS = new Set([BRICK, TAN_BRICK, DARK_BRICK]), TILED = new Set([TILE_RED, TILE_BROWN, TILE_DARK])
+const RENDERED = new Set(['bungalow', 'lhouse', 'funkis', 'lamell', 'punkt', 'terrass', 'rundhus', 'atrium', 'sax', 'kedja', 'arava'])
+const LEVEL = new Set(['jugend', 'empire', 'herrgard', 'spetsvilla', 'torp', 'nordic', 'solhus', 'pulpet'])
+export const wallMade = (name, wall) => BRICKS.has(wall) ? 'brick' : RENDERED.has(name) ? 'plaster' : LEVEL.has(name) ? 'clapboard' : 'boards'
+export const roofMade = roof => TILED.has(roof) ? 'tiles' : 'sheet'
+
 const style = (kind, w, d, h, walls, roofs) => ({ kind, w, d, h, walls, roofs })
 
 export const HOME_STYLES = {
