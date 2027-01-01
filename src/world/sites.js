@@ -356,7 +356,7 @@ function schakt(L) {
   const drive = (wx, wz) => { const dx = wx - SITES.schakt[0], dz = wz - SITES.schakt[1], c = Math.cos(SITES.schaktA), s = Math.sin(SITES.schaktA), u = Math.abs(dx * c - dz * s - Y.gate), t = Math.max(0, 3.5 - Math.max(0, L.roadD(wx, wz))); return u - 4.5 - (3.5 - Math.sqrt(3.5 * 3.5 - t * t)) }
   g.add(mesh(merge([
     // the gravel, and the drive out to r0 (both on the ground, clear of the road)
-    drape(L, Y.slab, GRAV, .5, .12, fr), drape(L, [Y.gate - 8, Y.gate + 8, z1 - .5, Y.road], GRAV, .5, .12, fr, drive),
+    drape(L, Y.slab, GRAV, .5, .12, fr), drape(L, [Y.gate - 8, Y.gate + 8, z1 - .5, Y.road], GRAV, .5, .24, fr, drive),
     // the fence round the yard, open at the gate
     fence(x0, z0, x1, z0), fence(x0, z0, x0, z1), fence(x1, z0, x1, z1), fence(x0, z1, Y.gate - 5, z1), fence(Y.gate + 5, z1, x1, z1),
     // the parking bays: a concrete strip with a white line between each two

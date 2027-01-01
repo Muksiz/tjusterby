@@ -63,7 +63,7 @@ function ebin() {
   const { add, b, pane, sign, court, way, done } = kit(), BLACK = 0x343a43, W = 8.4, H = 4.3, X = 4, Z = -2.35, D = 5.8, F = Z + D / 2
   court(0, 0, 18, 12.5, [-3.2, -1.3].map(x => [x, 4.6, .1, 2.6]).concat([3.4, 5.1, 6.8, 8.4].map(x => [x, 4.6, .1, 2.6])))
   // (and out to the end of its road, over the line along that)
-  way(-10.05, 3.7, 2.4, 4.6)
+  way(-10.05, 2, 2.4, 8.2)
   // the restaurant: a black box, its panels' joints, a coping, the vents
   b(BLACK, X, -SKIRT, Z, W, SKIRT + H, D)
   b(0x23282f, X, H, Z, W + .16, .16, D + .16)
