@@ -7,7 +7,7 @@ import { BIKES, VANS, bikesIn } from './oilstands.js'
 import { GATE_AT, LOTS, pave } from './oilground.js'
 import { UP, sideTops, topAt } from '../carride.js'
 import { SPRINGS, rock } from '../rocking.js'
-import { PARKED, TRACTOR, TRUCK } from './oiltrucks.js'
+import { PARKED, TRACTOR, TRUCK, lotPaint } from './oiltrucks.js'
 import { angleOf, behind, follow, seat, straight, wrap } from './oilhaul.js'
 import { falling, freshWheelie, settleWheelie, steady, stepWheelie } from './oilwheelie.js'
 
@@ -63,7 +63,7 @@ export function createRides({ env, movers = [], racks = [], gate = GATE_AT.x + 3
   for (const s of VANS) add('van', s)
   for (const s of [...BIKES, ...bikesIn(racks)]) add('bike', s)
   // (last, so that the others keep their numbers in what has been saved)
-  for (const i of lots) { const l = LOTS[i]; add('truck', { x: l.x, z: (l.z0 + l.z1) / 2 + TRACTOR, h: -Math.PI / 2, at: 'Lastbilsparkeringen' }) }
+  for (const i of lots) { const l = LOTS[i]; add('truck', { x: l.x, z: (l.z0 + l.z1) / 2 + TRACTOR, h: -Math.PI / 2, at: 'Lastbilsparkeringen' }); list.at(-1).paint = lotPaint(i) }
 
   // the wheels' floors at a pose, into ys; false if it can't stand there
   const ys = [0, 0, 0, 0]

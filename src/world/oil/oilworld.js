@@ -5,6 +5,7 @@ import { viewHeight } from '../viewheight.js'
 import { emptyScene } from '../unload.js'
 import * as THREE from 'three/webgpu'
 import { createAir } from '../../assets/oil/air.js'
+import { buildDrums } from '../../assets/oil/drums.js'
 import { bakeModel, bufGeometry, softGeometry } from '../../assets/oil/geometry.js'
 import { buildSky } from '../../assets/oil/sky.js'
 import { buildGround, buildVista, createLand } from '../../assets/oil/land.js'
@@ -138,6 +139,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       if (pieces.length % 12 === 0) await breathe()
     }
   }
+  // warehouse 5's drums
+  const drums = site.drums?.length ? buildDrums(air, site.drums) : null; if (drums) { scene.add(drums.group); throws.push(drums) }
   await piece(site.chunks, scene); await piece(harbour.chunks, quay); await piece(ship.chunks, eagle)
 
   progress('Målar in Sköldvik i horisonten…'); await breathe()
@@ -175,7 +178,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   }
   const occupied = mission?.parked ?? PARKED
   // (the parked ones are there to be taken: createRides below; Backprovet keeps its lot free of AI trucks)
-  const trucks = createTrucks({ road: streetIn(), parked: occupied, still: [], reserve: mission ? [BACK_LOT] : [], count: low ? 4 : 6 }), movers = trucks.list.map(() => { const r = tankers.driving(); scene.add(r.g); return r })
+  const trucks = createTrucks({ road: streetIn(), parked: occupied, still: [], reserve: mission ? [BACK_LOT] : [], count: low ? 4 : 6 }), movers = trucks.list.map(q => { const r = tankers.driving(q.id); scene.add(r.g); return r })
   const beams = buildPoints(air, trucks.list.length * 4); scene.add(beams.mesh)
   const socks = buildSocks(site.socks, air.solid); scene.add(socks.group)
   const armGeo = gateArm(), arms = BARS.map(b => { const m = new THREE.Mesh(armGeo, air.solid); m.position.set(b.x, 1, b.z + b.side * 5.2); m.rotation.order = 'YXZ'; m.rotation.y = b.side > 0 ? Math.PI : 0; scene.add(m); return m })
@@ -259,7 +262,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (rides.on) { switchLights(rides.on); return true }
     const s = nearSpot(), l = ladder(), q = rideNear(s)
     if (q) { climbIn(q); return true }
-    if (l && !(s && s.id !== 'exit')) { clearPose(); grab(me, l); say(true); return true }
+    if (l && !(s && s.id !== 'exit')) { clearPose(); grab(me, l); emit('rung'); say(true); return true }
     if (!s) return false
     const done = mission?.use(s)
     if (done?.sit) {
@@ -385,7 +388,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (q.kind === 'truck' && held && !q.brake && Math.abs(q.v) < 2.5) emit('airBrake')
     if (e.hit) emit('bump', Math.min(1, e.hit / 9))
     if (e.fell) emit('bump', .7); else if (e.land > .5) emit('bump', Math.min(.3, e.land * .12))
-    if (e.gate) mission?.gate(q.kind)
+    if (e.gate) mission?.gate(q.kind, q.paint)
     if (horn && !wasQ) { q.horn = .5; emit(q.kind === 'truck' ? 'truckHorn' : van ? 'vanHorn' : 'bell') }
     wasQ = horn
     if (!van && Math.abs(q.v) > .8 && !input.f && (ticked += Math.abs(q.v) * dt) > .24) { ticked = 0; emit('freewheel') }
@@ -459,6 +462,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       if (pose.t >= KNEEL_UP_TIME) clearPose()
     } else {
       const ev = stepClimber(me, input, dt, env)
+      if (ev === 'rung' || ev === 'top' || ev === 'foot') emit('rung')
       if (ev === 'top' && !reduce) { pose.kind = 'mantle'; pose.t = 0; pose.side = me.rung & 1 ? 1 : -1; pose.kicked = false; ladderMantle(0, pose.side, pose.now) }
       // (a truck that comes up from behind nudges one aside)
       if (!me.on && !me.move && !me.legs.up && trucks.push(me.x, me.z, me.y, BODY.r, spot2, me.aboard ? UP.aboard : UP.kerb)) { env.push(spot2.x, spot2.z, me.y, spot2); const h = env.floorAt(spot2.x, spot2.z, me.y); if (h > -5 && Math.abs(h - me.y) < .7) { me.x = spot2.x; me.z = spot2.z } }
@@ -549,6 +553,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
 
     // Offline cameras keep the complete site, including other floors, throughout their moves.
     if (!fullDetail) for (const p of pieces) { const d = p.ball.center.distanceTo(eyes) - p.ball.radius; const on = !under && (!p.near || d < p.near) && !(p.room && otherStorey(p.room)); if (p.main) p.main.visible = on; if (p.fine) p.fine.visible = on && d < fineFar; if (p.grate) p.grate.visible = on && d < 700; if (p.soft) p.soft.visible = on && d < 60 }
+    drums?.update(camera, under)
     socks.update(clock, eyes, reduce, under, fullDetail)
     plants.update(eyes, u.winter.value, fullDetail); if (day) cars?.update(dt, 0); else cars.update(dt, eyes, land.y)
     sky.follow(eyes, clock, conditions, under)

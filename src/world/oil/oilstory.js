@@ -6,7 +6,7 @@
 // refinery one walks into from the map has none of it. No DOM, no three.js (tests/story.test.js).
 import { fenceRuns, NASTE_CSS } from '../refineryplan.js'
 import { dSeg } from '../geo.js'
-import { PAINT as C, once, paint } from './oilkit.js'
+import { PAINT as C, paint } from './oilkit.js'
 import { mug } from './oilfurniture.js'
 import { catwalk, WALK } from './oilunits.js'
 import { COLUMN, CRUDE, crudeUnit } from './oilcrude.js'
@@ -51,16 +51,8 @@ export const FLARE_TOWER = { x: X(FLARES[1][0]), z: Z(FLARES[1][1]), ring: 19 }
 const RISE = { z: 20, run: 6.2, rest: 1.5 }
 export const inTower = (x, z, y) => hypot(x - FLARE_TOWER.x, z - FLARE_TOWER.z) < 5 && y > FLARE_TOWER.ring - 1
 
-const RUST = paint(0x6f4a35, .15), DRUM = [paint(0x35506b, .35), paint(0x566a4a, .3), paint(0x6d6f70, .3), RUST], PLANK = paint(0x8a7350, .1), BAND = paint(0xd8b32a, .3)
-const CLAD = paint(0x7f8c8b, .35), CLAD2 = paint(0x6c7978, .35), IN = paint(0x5d6462, .1), FLOOR = paint(0x57564f, .35), SCREEN = paint(0x8f9a96, .4), POISON = { bg: '#e2b526', fg: '#16221d', glow: .35 }, NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }
-// four drums on a pallet
-const pallet = DRUM.map((p, k) => once(s => {
-  for (const e of [-.45, 0, .45]) s.box(0, 0, e, 1.24, .1, .12, PLANK, { fine: true })
-  s.box(0, .1, 0, 1.24, .04, 1.24, PLANK)
-  for (const [i, [x, z]] of [[-.31, -.31], [.31, -.31], [-.31, .31], [.31, .31]].entries()) {
-    s.lathe(x, .14, z, [[.29, 0], [.29, .88], [0, .85]], (i + k) % 5 === 4 ? RUST : p, { seg: 9 }); s.lathe(x, .14, z, [[.293, .52], [.293, .68]], BAND, { seg: 9, fine: true })
-  }
-}))
+const RUST = paint(0x6f4a35, .15), DRUM = [paint(0x35506b, .35), paint(0x566a4a, .3), paint(0x6d6f70, .3), RUST], BAND = paint(0xd8b32a, .3)
+const CLAD = paint(0x7f8c8b, .35), CLAD2 = paint(0x6c7978, .35), IN = paint(0x5d6462, .1), IN2 = paint(0x69716e, .2), FLOOR = paint(0x50555a, .4), JOINT = paint(0x34342f, .1), SCREEN = paint(0x8f9a96, .4), NASTE = { bg: NASTE_CSS, fg: '#ffffff', glow: .7 }
 // (how high the wires over the roof's railing reach: higher than any jump)
 export const WIRES = 2.3
 const UP = 1.03 // (a pallet and its drums)
@@ -68,6 +60,8 @@ const UP = 1.03 // (a pallet and its drums)
 // the rows of pallets, along x: [z of the row's middle, x from, x to]. Aisles between them, the way in from the door and the
 // ladder's corner left open
 const ROWS = [[-5.2, 251, 283], [3.6, 246, 283], [9.6, 246, 283], [15.6, 246, 283], [21.6, 246, 283], [27.4, 241, 277], [33.6, 241, 277]]
+// the aisles between them, z of each one's middle and x from and to: lamps, pipes and cable trays hang along them (aisles())
+export const AISLES = [[-.8, 251, 283], [6.6, 246, 283], [12.6, 246, 283], [18.6, 246, 283], [24.5, 246, 277], [30.5, 241, 277]]
 // how high at x in row r
 const stacked = (r, x) => 3 + (abs(sin(x * 12.9898 + r * 78.233) * 43758.5453) % 1 > .3 ? 1 : 0) + (abs(sin(x * 3.17 + r * 9.1) * 4378.5) % 1 > .82 ? 1 : 0)
 export const DRUMS = ROWS.reduce((n, [, a, b], r) => { for (let x = a + .65; x < b; x += 1.3) n += stacked(r, x) * 8; return n }, 0)
@@ -81,7 +75,58 @@ function storeLane(s) {
     s.box(start + length / 2, .05, z, length, .008, .12, C.yellow)
     s.box(x, .05, (z + .06 + end) / 2, .12, .008, end - z - .06, C.yellow)
   }
-  s.sign('TAKSTEGE  →', STORE.x1 - .16, 2.4, aisle, 3.2, .68, -PI / 2, NASTE)
+  s.sign('TAKSTEGE  →', STORE.x1 - .22, 2.4, aisle, 3.2, .68, -PI / 2, NASTE)
+}
+
+// What hangs over the aisles, as in the film in which night falls: a row of lamps, and on hangers from the roof two green
+// pipes and a cable tray along each side. All of it over anybody's head on the floor, and solid for whoever stands on the drums
+function aisles(s) {
+  AISLES.forEach(([z, a, b], i) => {
+    s.chunk(`storeaisle${i}`, { near: 60 })
+    const l = b - a, m = (a + b) / 2, roof = STORE.h - .35
+    // (the widest has the pedestrians' lane)
+    if (i) for (const e of [-1.34, 1.34]) s.box(m, .05, z + e, l, .008, .12, C.yellow)
+    for (let x = a + 2; x < b; x += 6) {
+      s.lamp(x, 5.5, z, 'warm', .75, { body: false }); s.bar(x, 5.65, z, x, roof, z, .025, C.dark, { fine: true })
+      s.box(x, 5.61, z, 1.25, .085, .32, C.dark); s.box(x, 5.58, z, 1.19, .035, .28, C.warm); s.wall(x, z, 1.25, .32, 5.58, 5.7)
+    }
+    for (let x = a + 1; x < b; x += 4) {
+      s.bar(x, 6.18, z - 1.9, x, 6.18, z + 1.9, .12, C.steel, { cap: true }); s.wall(x, z, .12, 3.8, 6.12, 6.24)
+      for (const e of [-1.44, 1.44]) s.bar(x, 6.21, z + e, x, roof, z + e, .045, C.alu2, { fine: true })
+      for (const e of [-.8, .8]) s.flange(x + 2 < b ? x + 2 : x + .3, 6.5, z + e, .19, C.alu)
+    }
+    for (const e of [-1, 1]) {
+      s.box(m, 6.25, z + e * 1.44, l, .05, .45, C.dark); for (const k of [-.21, .21]) s.box(m, 6.3, z + e * 1.44 + k, l, .07, .03, C.dark)
+      for (const [k, p] of [[-.11, C.black], [-.04, C.orange], [.05, C.black], [.12, C.blue]]) s.box(m, 6.3, z + e * 1.44 + k, l, .035, .045, p, { fine: true })
+      s.wall(m, z + e * 1.44, l, .45, 6.25, 6.37); s.pipe([[a - .4, 6.5, z + e * .8], [b + .4, 6.5, z + e * .8]], .19, C.green, { seg: 12, solid: true })
+      for (const x of [a - .4, b + .4]) s.lathe(x, 6.5, z + e * .8, x < m ? [[0, -.03], [.19, -.03], [.19, 0]] : [[.19, 0], [.19, .03], [0, .03]], C.green, { axis: 'x', seg: 12 })
+    }
+  })
+}
+// the walls from inside: the sheets' ribs, the rails they hang on, a ventilation duct along each side, and by the door the
+// fuse box with its conduit and two fire extinguishers
+function within(s) {
+  const { x0, z0, x1, z1, h, door } = STORE, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, d0 = door.z - door.w / 2, d1 = door.z + door.w / 2
+  s.chunk('storewalls')
+  for (let x = x0 + 1.1; x < x1 - .4; x += 1.2) for (const [z, e] of [[z0, 1], [z1, -1]]) s.box(x, .05, z + e * .15, .4, h - .1, .06, IN2)
+  for (let z = z0 + 1.1; z < z1 - .4; z += 1.2) { s.box(x1 - .15, .05, z, .06, h - .1, .4, IN2); const over = z > d0 - .4 && z < d1 + .4; s.box(x0 + .15, over ? door.h + .4 : .05, z, .06, h - .1 - (over ? door.h + .4 : 0), .4, IN2) }
+  for (const y of [8.2, 12.4, 16.6]) {
+    for (const [z, e] of [[z0, 1], [z1, -1]]) s.box(cx, y, z + e * .24, x1 - x0 - .4, .16, .16, C.steel)
+    s.box(x1 - .24, y, cz, .16, .16, z1 - z0 - .4, C.steel); s.box(x0 + .24, y, cz, .16, .16, z1 - z0 - .4, C.steel)
+  }
+  for (const [z, e] of [[z0 + 1.15, 1], [z1 - 1.15, -1]]) {
+    s.lathe(x0 + 1.4, 18.6, z, [[0, 0], [.48, 0], [.48, x1 - x0 - 2.8], [0, x1 - x0 - 2.8]], C.alu2, { axis: 'x', seg: 16 })
+    for (let x = x0 + 3; x < x1 - 2; x += 4) { s.lathe(x, 18.6, z, [[.48, -.05], [.52, -.05], [.52, .05], [.48, .05]], C.alu, { axis: 'x', seg: 16, sharp: true }); s.bar(x, 19.05, z, x, h - .35, z, .04, C.steel, { fine: true }); s.box(x + 2, 18.02, z + e * .1, .9, .14, .5, C.dark) }
+  }
+  // the floor's joints (those along it under the pallets' edges, not down the middle of an aisle)
+  for (let x = x0 + 6; x < x1 - 1; x += 6) s.box(x, .05, cz, .025, .003, z1 - z0 - .4, JOINT, { fine: true })
+  for (const z of [2, 10.9, 20.2, 28.9]) s.box(cx, .05, z, x1 - x0 - .4, .003, .025, JOINT, { fine: true })
+  // (past the net and the sign against pictures, oilsafety.js)
+  s.chunk('storefuses', { near: 60 })
+  const fz = d1 + 9.2
+  s.box(x0 + .34, .85, fz, .34, 1.5, 1.3, C.cream); s.box(x0 + .515, .9, fz, .012, 1.4, .02, C.dark, { fine: true }); for (const e of [-.08, .08]) s.box(x0 + .525, 1.55, fz + e, .03, .2, .03, C.dark, { fine: true }); s.wall(x0 + .34, fz, .34, 1.3, .85, 2.35)
+  for (const e of [-.35, 0, .35]) s.pipe([[x0 + .3, 2.35, fz + e], [x0 + .3, 8.15, fz + e]], .035, C.steel)
+  for (const z of [fz + 1.5, fz + 2]) { s.lathe(x0 + .36, .75, z, [[0, 0], [.085, .01], [.085, .46], [.03, .54], [.03, .6], [0, .6]], C.red, { seg: 12 }); s.box(x0 + .24, .95, z, .1, .12, .12, C.dark); s.pipe([[x0 + .4, 1.32, z], [x0 + .5, 1.2, z + .03], [x0 + .48, .9, z + .05]], .014, C.black, { fine: true }); s.wall(x0 + .36, z, .2, .2, .7, 1.35) }
 }
 
 // empty: with the arsenic taken away
@@ -109,9 +154,9 @@ function store(s, load, empty) {
     s.bar(x, h - .5, z0 + .3, x, h - .5, z1 - .3, .22, C.steel, { h: .3 }); s.bar(x, h - 2.3, z0 + .3, x, h - 2.3, z1 - .3, .18, C.steel)
     for (let k = 0; k < 12; k++) { const a = z0 + .4 + (d - .8) * k / 12, b = z0 + .4 + (d - .8) * (k + 1) / 12; s.bar(x, h - (k % 2 ? .6 : 2.3), a, x, h - (k % 2 ? 2.3 : .6), b, .1, C.steel) }
   }
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = x0 + w * (i + .5) / 4, z = z0 + d * (j + .5) / 4, y = 13.5; s.bar(x, h - 2.3, z, x, y + .7, z, .03, C.black, { fine: true }); s.lathe(x, y, z, [[.55, 0], [.5, .18], [.16, .6], [0, .7]], C.dark, { seg: 14 }); s.lamp(x, y - .15, z, 'warm', 5.6, { body: false }); s.cyl(x, y - .02, z, .45, .03, C.warm, { seg: 12 }) }
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = x0 + w * (i + .5) / 4, z = z0 + d * (j + .5) / 4, y = 13.5; s.bar(x, h - 2.3, z, x, y + .7, z, .03, C.black, { fine: true }); s.lathe(x, y, z, [[.55, 0], [.5, .18], [.16, .6], [0, .7]], C.dark, { seg: 14 }); s.lamp(x, y - .15, z, 'warm', 1.1, { body: false }); s.cyl(x, y - .02, z, .45, .03, C.warm, { seg: 12 }) }
   s.chunk('storethings', { near: 60 })
-  storeLane(s)
+  storeLane(s); aisles(s); within(s)
   if (!empty) arsenic(s, load)
   // the ladder up to the hatch
   s.chunk('storeladder'); s.ladder(LADDER.x, LADDER.z, 1, 0, .03, h); for (const e of [-.5, .5]) s.bar(LADDER.x + .72, 0, LADDER.z + e, LADDER.x + .72, h - .3, LADDER.z + e, .16, C.steel)
@@ -137,6 +182,8 @@ function store(s, load, empty) {
 // what is kept in it until the mission is over: the arsenic, and the board that says where it is going
 function arsenic(s, load) {
   let n = 0
+  // (drawn by assets/oil/drums.js, or by the film's `load`)
+  s.drums = []
   ROWS.forEach(([z, a, b], r) => {
     for (let x = a + .65, k = 0; x < b; x += 1.3, k++) {
       if (k % 9 === 0) s.chunk(`drums${r}.${k / 9}`, { near: 60 })
@@ -145,16 +192,16 @@ function arsenic(s, load) {
       for (const e of [-.66, .66]) for (let y = 0; y < high; y++) {
         const type = n++ * 7 % 11 % 4, base = .03 + y * UP
         if (load) load(x, base, z + e, type, false)
-        else s.stamp(pallet[type](), x, base, z + e, 0, { solid: false })
+        else s.drums.push({ x, y: base + s.lift(x, z + e), z: z + e, type, side: Math.sign(e), end: !k || x + 1.3 >= b || y >= stacked(r, x - 1.3) || y >= stacked(r, x + 1.3) })
       }
-      if (k % 6 === 2) for (const e of [-1, 1]) s.sign('ARSENIK', x, .03 + UP + .77, z + e * 1.31, 1.1, .3, e > 0 ? 0 : PI, POISON)
+      if (k % 6 === 2) for (const e of [-1, 1]) { s.sign('ARSENIK', x, .03 + UP + .77, z + e * 1.34, 1.1, .3, e > 0 ? 0 : PI, { art: 'poison', glow: .35 }); s.box(x, .03 + UP + .61, z + e * 1.318, 1.12, .32, .03, C.dark) }
     }
   })
   // the ones that came back in 1975, by themselves; and what is to be loaded, on a board inside the door
   s.chunk('returned', { near: 60 })
   for (const [z, a, b] of ROWS) s.soft((a + b) / 2, .05, z, b - a + 1, 3.25, { k: .65, r: .48 })
   s.soft(241.1, .05, 14.7, 2.8, 2.8, { k: .6, r: .5 })
-  for (let k = 0; k < 9; k++) s.lathe(240.4 + (k % 3) * .7, .03, 14 + (k / 3 | 0) * .7, [[.29, 0], [.29, .88], [0, .85]], C.iron, { seg: 12, sharp: true })
+  for (let k = 0; k < 9; k++) s.lathe(240.4 + (k % 3) * .7, .03, 14 + (k / 3 | 0) * .7, [[.285, 0], [.295, .01], [.295, .03], [.284, .04], [.284, .28], [.296, .3], [.284, .32], [.284, .57], [.296, .59], [.284, .61], [.284, .84], [.295, .85], [.295, .88], [.275, .88], [.27, .85], [0, .85]], C.iron, { seg: 18 })
   s.wall(241.1, 14.7, 2, 2, -1, .91); s.sign('M/T ENSKERI 1975\nRETUR', 241.1, 1.7, 15.5, 1.9, .6, PI, { bg: '#efe6cc', fg: '#4a2a18', glow: .3, double: true }); s.bar(241.1, .9, 15.52, 241.1, 1.46, 15.52, .05, C.dark)
   // The night shift has found a use for the returned drums.
   s.sign('INGA KAFFEMUGGAR PÅ FATEN', 241.1, .76, 15.705, 1.7, .22, 0, { bg: '#b8291f', glow: .35 })

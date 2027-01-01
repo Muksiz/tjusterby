@@ -78,6 +78,8 @@ export function routes(road = far) {
 // goes through the one north of it, so the free ones lie behind each other, and nobody is sent to one while the other is taken
 export const PARKED = [0, 1, 3, 4, 6, 7, 9, 11, 12, 14, 15, 17, 18, 20]
 const ROW = LOTS.length / 2
+// the colour of the truck that stands in lot i (vehicles/tanker.js tankerPaint): another than those beside, before and behind it
+export const lotPaint = i => i * 2
 // parked: the lots that are taken; still: the ones of them whose trucks are walked round here, and not by who has them
 // to be driven (createRides)
 export function createTrucks({ road, parked = PARKED, still = parked, reserve = [], rnd = Math.random, count = 6 } = {}) {

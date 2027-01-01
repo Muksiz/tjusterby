@@ -128,7 +128,7 @@ export function dress(s) {
     }
     s.lamp(-181.19, .8, 8.7 + sign * .74, 'warm', .46, { body: false })
   }
-  // Fasteners and rub rails on the warehouse, with steady overhead aisle lighting.
+  // Fasteners and rub rails on the warehouse.
   s.chunk('warehouse')
   for (let z = 4; z < 35; z += 1.2) {
     for (const y of [2.4, 4.2, 12, 16, 22]) s.lathe(237.72, y, z, [[0, 0], [.05, 0], [.05, .2]], C.silver, { axis: 'x', seg: 6, sharp: true })
@@ -183,30 +183,6 @@ export function dress(s) {
       s.pipe([point(.91, -15), point(.91, -4), point(1.47, -3), point(1.47, -.3), point(1.16, .05)], .059, i % 3 ? C.dark : C.silver)
     }
     s.lathe(x, top, z, [[1.14, -.067], [1.14, .04], [.95, .04]], C.ember, { seg: 48 })
-  }
-  for (let i = 0; i < 7; i++) {
-    const x = 245 + i * 6
-    for (const z of [5.26, 7.94]) {
-      s.box(x, .06, z, 5.84, .025, .14, C.yellow)
-    }
-    s.lamp(x, 5.5, 6.6, i % 2 ? 'sodium' : 'warm', 1.5, { body: false })
-    s.bar(x, 5.65, 6.6, x, 22, 6.6, .025, C.dark)
-    s.box(x, 5.61, 6.6, 1.25, .085, .32, C.dark)
-    s.box(x, 5.58, 6.6, 1.19, .035, .28, C.warm)
-  }
-  // Expansion joints, conduit and drip trays under the roof along the storage aisle.
-  for (let i = 0; i < 10; i++) {
-    const x = 245 + i * 4
-    s.bar(x, 6.18, 4.7, x, 6.18, 8.5, .12, C.steel)
-    for (const z of [5.16, 8.04]) {
-      s.box(x, 6.29, z, 3.97, .056, .45, C.dark)
-      s.box(x, 6.31, z, 3.97, .025, .04, C.yellow)
-      s.bar(x, 6.21, z, x, 22.3, z, .045, C.alu2)
-    }
-  }
-  for (const z of [5.8, 7.4]) {
-    s.pipe([[243, 6.5, z], [285, 6.5, z]], .19, C.green, { seg: 18 })
-    for (let x = 245; x < 285; x += 2) s.flange(x, 6.5, z, .19, C.alu)
   }
   // The ship's deck lights and reflected work lights along the seaward rail.
   for (let i = 0; i < 17; i++) {

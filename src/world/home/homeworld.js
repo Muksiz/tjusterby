@@ -51,7 +51,7 @@ const UP = 'Res dig ur hängmattan'
 
 // Build the complete player house & fenced backyard scene (called lazily behind the loading screen). The place's
 // contract (fpplaces.js): { scene, fov, update, interact, standUp, sitting, hear, setQuality, setBudget, state, dispose }.
-// art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; car: { kind, home }: the player's vehicle, and whether it stands at home (setCar changes it); onDrive(kind): got into it; onRecall(kind): the button in the garage, true if it was away and now is home; onFleet(): the clipboard with the vehicles is to be opened;
+// art: what hangs on the walls (homeart.js; setArt changes it), onCatalog(): its catalogue is to be opened; car: { kind, home, paint }: the player's vehicle, whether it stands at home (setCar changes it), and a truck's colour; onDrive(kind): got into it; onRecall(kind): the button in the garage, true if it was away and now is home; onFleet(): the clipboard with the vehicles is to be opened;
 // computer (story/main.js): { draw(ctx, w, h): the picture on its screen, onOpen(rect): sat down at it, rect
 // where its screen is in the view, 0..1: { x, y, w, h } }; bag: { there: whether it stands by the door just now, onTake() }, or none. book: { onOpen() }: the red book lies on the desk, or none. game: { there: whether GEM-1's board game lies on the coffee table, onPlay() }, or none. bed: { may: whether one can go to sleep in it just now, onSleep(): the player has lain down }, or none. wardrobe: { robe: Näste's hangs in it }; start: 'hammock': one lies in it. onState: the HUD's { sitting, prompt, promptId }; onSound(name): a sound effect (main.js sfx)
 export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, surroundings = null, quality = 'high', reduce = false, winter = false, dogSleep = false, art: chosen = null, computer = { draw() {}, onOpen() {} }, bag = null, book = null, game = null, bed = null, wardrobe: clothes = {}, car = { kind: CARS[0], home: true }, start = null, progress = () => {}, onExit, onDrive, onRecall, onFleet, onCatalog, onState, onSound }) {
@@ -188,10 +188,10 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   const env = createHomeEnv({ cars: { [car.kind]: car.home }, land: view?.vista.y, wet: view?.vista.wet })
   // (only the one that is the player's is there; another is made when it is chosen)
   const parked = {}
-  let mine = car.kind
+  let mine = car.kind, hue = car.paint ?? 0
   async function park(kind) {
     if (parked[kind]) return
-    const model = await buildParkedCar(S, kind)
+    const model = await buildParkedCar(S, kind, hue)
     if (parked[kind]) return
     model.visible = false; scene.add(parked[kind] = model)
   }
@@ -723,7 +723,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     // the house was kept while the player was out on the map (story/keeper.js): in again, as if it were built now. car: as above
     sleep() {},
     async again(car) {
-      exiting = false; mine = car.kind
+      exiting = false; mine = car.kind; hue = car.paint ?? 0; parked.truck?.userData.repaint(hue)
       await park(mine)
       for (const c of CARS) { env.cars[c].home = c === mine && car.home; if (parked[c]) parked[c].visible = env.cars[c].home }
       sun.shadow.needsUpdate = true

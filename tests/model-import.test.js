@@ -150,7 +150,7 @@ describe('the raggare yank, from Tinkercad (yank.js)', () => {
     for (const k of ['golf', 'corolla', 'lada', 'volvo', 'yank']) {
       const car = raggCar(k, rng(1))
       const lamp = m => car.children.find(c => c.material === m).geometry
-      const b = g => (g.computeBoundingBox(), g.boundingBox), box = b(lamp(MAT.vcShiny))
+      const b = g => (g.computeBoundingBox(), g.boundingBox), box = b(lamp(MAT.vcCar))
       expect(b(lamp(MAT.red)).max.x).toBeLessThan(box.min.x + .4)
       expect(car.userData.lamps.length).toBe(1)
       expect(b(car.userData.lamps[0].geometry).min.x).toBeGreaterThan(box.max.x - .4)
