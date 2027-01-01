@@ -10,6 +10,7 @@ export const ARC = [.02, 1.6]
 export const WIPERS = {
   m5: [{ x: -.62, y: .05, r0: .1, r1: .7 }, { x: .02, y: .05, r0: .1, r1: .68 }],
   avant: [{ x: -.52, y: .04, r0: .09, r1: .64 }, { x: .04, y: .04, r0: .09, r1: .56 }],
+  passat: [{ x: -.55, y: .04, r0: .09, r1: .68 }, { x: .04, y: .04, r0: .09, r1: .6 }],
   supra: [{ x: -.56, y: .05, r0: .09, r1: .62 }, { x: .02, y: .05, r0: .09, r1: .6 }],
 }
 // how fast the glass gets wet and dries (s)

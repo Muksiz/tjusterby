@@ -160,6 +160,9 @@ button.mark:focus-visible i{outline:3px solid #fff;outline-offset:2px}
 .artcat input:checked+img{outline:3px solid var(--quality)}
 .artcat input:focus-visible+img{outline:3px solid var(--text)}
 /* the vehicles in the garage, likewise (openFleet): one that isn't the player's yet only as its shape */
+/* (all eight at once, also on a phone held upright) */
+.fleet{--cols:4;--rows:2}
+@media(max-width:560px){.fleet{--cols:2;--rows:4}}
 .fleet img{object-fit:contain;padding:6%;box-sizing:border-box}
 .fleet .none{cursor:default}
 .fleet .none img{filter:brightness(0);opacity:.45;outline:none!important}

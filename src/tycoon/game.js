@@ -6,6 +6,7 @@
 import { MAP_CAP } from './caps.js'
 import { put, settle, take, things } from './placed.js'
 import { freshVillages, villageStep, villageAt, bump, angriest, roadFactor, causes, talk, grillGain, VILLAGES, WATCH, GRILL_T } from './villages.js'
+import { freshMine } from './extras.js'
 
 export const BUILD = [
   // req: the project that opens it. need: how many of other buildings it takes besides (past: the step, or the fork, after
@@ -450,6 +451,7 @@ export const fresh = () => ({
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
   villages: freshVillages(), villageT: 0, blockade: false, // how angry each village is, the time since the last step, and the tractors on the E18 (protestStep)
   things: [], thingN: 0, // where everything bought stands, and the last one's number (placed.js)
+  mine: freshMine(), // what the player has bought for themselves (extras.js)
   roads: {}, // what the player has done to the roads: a list of actions (build, upgrade, bulldoze) by board (world/roadgraph.js), free for now
 })
 

@@ -10,11 +10,11 @@ const ROOT = join(import.meta.dir, '..'), OUT = join(ROOT, 'public/garage'), kin
 
 // (in the page, so nothing from outside it)
 async function take(W, THREE, kind) {
-  const [{ supraCar }, { avantCar }, { s1000rrBike }, { RIDES }] = await Promise.all(['supra', 'avant', 's1000rr', 'nasterides'].map(f => import(`/src/assets/vehicles/${f}.js`)))
+  const [{ passatCar }, { playerCar }, { supraCar }, { avantCar }, { s1000rrBike }, { RIDES }] = await Promise.all(['passat', 'm5', 'supra', 'avant', 's1000rr', 'nasterides'].map(f => import(`/src/assets/vehicles/${f}.js`)))
   const [w, h] = [720, 480], renderer = new THREE.WebGPURenderer({ alpha: true, antialias: true, forceWebGL: true })
   await renderer.init()
   renderer.setSize(w, h, false); renderer.setClearColor(0, 0); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace
-  const scene = new THREE.Scene(), car = ({ supra: supraCar, avant: avantCar, s1000rr: s1000rrBike }[kind] ?? RIDES[kind])(), sun = new THREE.DirectionalLight(0xfff4e4, 3.4), side = new THREE.DirectionalLight(0xcfe2ff, 1.3)
+  const scene = new THREE.Scene(), car = ({ passat: passatCar, m5: playerCar, supra: supraCar, avant: avantCar, s1000rr: s1000rrBike }[kind] ?? RIDES[kind])(), sun = new THREE.DirectionalLight(0xfff4e4, 3.4), side = new THREE.DirectionalLight(0xcfe2ff, 1.3)
   sun.position.set(5, 9, -4); side.position.set(8, 3, 6)
   scene.add(car, sun, side, new THREE.HemisphereLight(0xe8f1fa, 0x8d8a80, 2.2))
   for (const o of [...car.userData.beam ?? [], ...car.userData.flare ?? []]) o.visible = false

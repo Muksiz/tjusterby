@@ -43,7 +43,9 @@ The 3D map: terrain, water, sky, houses, sites, weather, frame budget and loadin
   without a browser. Kungsporten's car park and Snigel open straight on to the street there, with no road of their own
   (`lots.js SPURS`): `gateways.js` gives the cars' network a short undrawn road through each one's way in
   (`roadgraph.js addWays`, before anything plans on it; the trucks and buses keep off them), and `land.js kungsAtGate` and
-  `snigelAtGate` the cars' ways to the bays from there. The tankers reach Snigel by its two ways in (`snigelGateWays`).
+  `snigelAtGate` the cars' ways to the bays from there. The tankers reach Snigel by its two ways in (`snigelGateWays`). Its grill (`SNIGEL_GRILL`) stands on the
+  shop's end towards the street: the tankers' loop runs round the shop's other three sides, the trailer close by them, so
+  nothing may be built on there (`tests/snigelyard.test.js`).
 - **Borgå's sights:** `sights.js` (no DOM or three.js) lists nine real buildings, and Kullo's two restaurants after them, with models of their own (`src/assets/buildings/sights.js`, at most two meshes each): name, tip, place, turn and footprint. Each stands where there is room nearest its real address. `planTown` keeps houses, old-town rows, garages and trees off them, `index.js` levels their plots, and `buildPlaces` draws them (`landmarks.sights`, pick kind `sight`). To add one: a row in `SIGHTS` and a model by its id; `tests/sights.test.js` checks that the place is free. The restaurants (Restaurang Ebin and Kullo Gupi-tupa, `src/assets/buildings/diners.js`) stand on lots of their own: `w` × `d` is the lot, `level` its height and `plot` how far round it the ground is flat (`lotPads` for `level.js`, `lotBeds` among the roads' beds). Their asphalt is a `lotMesh`, so roads and small roads (`lanemesh.js`) stop at its edge, and each one's signs are one picture on one mesh.
 - **Woods on blank land:** OpenStreetMap leaves much land without a word, most of it really forest. `scripts/rewood.js` (rule in
   `scripts/worldmap/woods.js`) turns it to forest in `ground.png`, round the houses, roads, mapped meadows and the game's places, and grows

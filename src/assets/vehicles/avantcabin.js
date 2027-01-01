@@ -1,7 +1,8 @@
 // The inside of the player's estate (avant.js; cockpit.js puts it together): the steering wheel, all that stands still in one mesh
 // (the upright dash with its red-lit console, the gear lever, the handbrake, the seats, the doors, the back seat and the load
 // bay behind it) and the instruments, two round dials with a small red display between them. Charcoal under a pale roof lining,
-// colours and light baked into the vertices.
+// colours and light baked into the vertices. What is round the dash (the seats, the doors, the back and the roof) is the Passat's too
+// (passatcabin.js), a little bigger: estateCabin.
 import * as THREE from 'three/webgpu'
 import { merge, part } from '../../world/kit.js'
 import { KMH } from '../../world/walk.js'
@@ -88,18 +89,20 @@ function rear() {
   return P
 }
 
-function door(s) {
+// (lit: the colour its switches glow in)
+function door(s, lit) {
   const at = z => s * z, P = [box(dark, -.345, .63, at(.77), .2, .58, .09)]
   // (the pillar's foot; the front door, and the rear one after it)
   for (const [x, w] of [[.18, 1.0], [-.86, .98]]) P.push(box(dark, x, .62, at(.755), w, .5, .12), pillow(soft, x, .895, at(.735), w, .06, .13, .025, 0, 0, 0, 2), pillow(cloth, x, .74, at(.69), w * .84, .13, .018, .008, 0, 0, 0, 2), pillow(soft, x - .06, .635, at(.668), w * .62, .055, .08, .022, 0, 0, 0, 2), pillow(satin, x + .2, .765, at(.678), .09, .018, .014, .006), pillow(dark, x + .04, .7, at(.655), .16, .03, .03, .012), pillow(rubber, x, .44, at(.68), w * .8, .1, .05, .016))
-  for (let i = 0; i < 4; i++) P.push(pillow(rubber, .2 - i * .034, .668, at(.655), .024, .012, .024, .004), box(glow, .2 - i * .034, .6746, at(.655), .006, .001, .002))
+  for (let i = 0; i < 4; i++) P.push(pillow(rubber, .2 - i * .034, .668, at(.655), .024, .012, .024, .004), box(lit, .2 - i * .034, .6746, at(.655), .006, .001, .002))
   return P
 }
 
 // ---------- the roof and what stands and hangs round it ----------
 const LEAN = .4, SILL = .92
 const pillar = (s, color, outline) => sheet(color, outline, s * .75, .05, s * LEAN, SILL)
-function shell() {
+// (paint: the car's colour, on the mirrors)
+function shell(paint, lit) {
   const P = [
     box(black, -.72, .36, 0, 2.9, .1, 1.5), pillow(lining, -.72, 1.4, 0, 2.1, .05, 1.14, .02, 0, 0, 0, 2), pillow(lining, .3, 1.375, 0, .14, .03, 1.1, .012, -.1),
     // the lamps over the mirror, the mirror
@@ -119,8 +122,8 @@ function shell() {
       box(0x1f2327, -.4, .97, s * .665, .046, .62, .004, .1, s * .2),
       // the wing mirrors on their triangles, green caps and glass
       sheet(gloss, [[.62, .92], [.86, .92], [.66, 1.06]], s * .755, .02, s * .3, .92),
-      ...placed([pillow(AVANT_GREEN, .05, .004, 0, .1, .128, .19, .035, 0, 0, 0, 2), pillow(gloss, .008, 0, 0, .02, .124, .188, .012, 0, 0, 0, 2), mirrorGlass(.168, .102, s * .04).translate(-.0042, 0, 0)], { x: .7, y: 1.005, z: s * .9, ry: -s * .3 }), pillow(gloss, .74, .955, s * .8, .06, .034, .1, .012),
-      ...door(s))
+      ...placed([pillow(paint, .05, .004, 0, .1, .128, .19, .035, 0, 0, 0, 2), pillow(gloss, .008, 0, 0, .02, .124, .188, .012, 0, 0, 0, 2), mirrorGlass(.168, .102, s * .04).translate(-.0042, 0, 0)], { x: .7, y: 1.005, z: s * .9, ry: -s * .3 }), pillow(gloss, .74, .955, s * .8, .06, .034, .1, .012),
+      ...door(s, lit))
   }
   return P
 }
@@ -131,7 +134,9 @@ function pedals() {
   return P
 }
 
-export const avantTrim = () => seenFrom(AVANT_EYE, merge([shadeCabin([...dash(), ...tunnel(), ...seat(.37, 1), ...seat(-.37, -1), ...rear(), ...shell(), ...pedals()])]))
+// all of an estate's cabin but the dash and what is between the seats
+export const estateCabin = (paint, lit) => [...seat(.37, 1), ...seat(-.37, -1), ...rear(), ...shell(paint, lit), ...pedals()]
+export const avantTrim = () => seenFrom(AVANT_EYE, merge([shadeCabin([...dash(), ...tunnel(), ...estateCabin(AVANT_GREEN, glow)])]))
 
 // ---------- the instruments ----------
 // one canvas: revs to the left, speed to the right, fuel and heat small above the display that shows the gear, what is on, and

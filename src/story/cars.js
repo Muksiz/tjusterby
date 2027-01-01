@@ -11,7 +11,7 @@ import { carHeading } from '../world/walk.js'
 import { CARS, CAR_NAMES, OWN } from '../world/home/homelayout.js'
 
 export { CARS, CAR_NAMES }
-// the one the player starts with (OWN: the ones they have from the start)
+// the one the player starts with (OWN: what they have from the start)
 export const CAR = CARS[0]
 export const freshCars = () => Object.fromEntries(CARS.map(k => [k, null]))
 export const freshGarage = () => ({ owned: [...OWN], chosen: CAR })
@@ -47,12 +47,17 @@ export function take(S, kind, at, paint) {
   S.cars[kind] = spot(at)
   if (kind === 'truck') S.garage.paint = paint ?? 0
 }
+// Bought in Tycoon (tycoon/extras.js), or brought home: one more in the garage's catalogue. Whether the player didn't have it
+export function give(S, kind) {
+  if (!CARS.includes(kind) || has(S, kind)) return false
+  S.garage.owned = CARS.filter(k => k === kind || has(S, k))
+  return true
+}
 // Come to Tjusterby with it: the player's own from now on, and the one that is driven; the one before it is in the garage's
 // catalogue, wherever it was left. Whether it is a kind the player didn't have
 export function arrive(S, kind) {
   if (!CARS.includes(kind)) return false
-  const fresh = !has(S, kind)
-  if (fresh) S.garage.owned = CARS.filter(k => k === kind || has(S, k))
+  const fresh = give(S, kind)
   choose(S, kind)
   return fresh
 }
@@ -67,7 +72,7 @@ export function choose(S, kind) {
 export const TOWN = 110
 export const inTown = at => at.board !== 'lovisa' && Math.hypot(at.x - PLAYER_HOME.house.x, at.z - PLAYER_HOME.house.z) < TOWN
 
-// as they were kept, from a save (a broken one: none but the first)
+// as they were kept, from a save (a broken one: none but the first).
 export function restoreGarage(kept) {
   const owned = CARS.filter(k => OWN.includes(k) || Array.isArray(kept?.owned) && kept.owned.includes(k))
   return { owned, chosen: owned.includes(kept?.chosen) ? kept.chosen : CAR, ...Number.isInteger(kept?.paint) && { paint: kept.paint } }
