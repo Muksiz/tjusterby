@@ -83,6 +83,9 @@ occlusion is in `lib/gtao/`, three files kept from three.js 0.187 because 0.188 
 returns `pose(cam, u, s)`, is lit by a picture of itself (`bounce` in `trailer2/main.js`) and has its surfaces worked out in
 GLSL (`trailer2/art/skin.js`). Three sets seen through water are ray traced in one shader each (`trailer2/art/rays.js`).
 
+`cinematics/in-this-town/` is a vertical short (9:16) meant for the start of trailer 2, filmed in its `sets/minnet.js`. The two share how
+a set lights itself and the dark in its corners (`lib/bounce.js`). Its sound is mixed by `mix.js` from recordings kept out of git.
+
 The [summer trailer](../../cinematics/trailer/README.md) shares the intro's sky, car, driver, post-processing,
 seeded noise and WAV encoder. `trailer/film.js` snaps picture cues to 24 fps on a 0.67645-second beat grid. `trailer/main.js` draws the opening credit and closing title, builds a sky reflection per set and applies
 depth of field and grading. `trailer/reels/index.js` dispatches each cut by name

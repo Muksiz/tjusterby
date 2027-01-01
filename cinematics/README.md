@@ -109,6 +109,11 @@ bun run render-film --film trailer2
 bun run storyboard --film trailer2
 ```
 
+## I den här byn
+
+[A vertical short](in-this-town/README.md), 15.5 s, made by GEM-1 in the manner of the "In This Town" videos: a sketch for the
+start of trailer 2, not yet cut into it.
+
 ## Enskeri
 
 [The newsreel about Enskeri](enskeri-newsreel/SCRIPT.md), 59 s, plays in the main story when the doors of Lager 5 slam shut.

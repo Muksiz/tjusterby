@@ -186,8 +186,9 @@ const steelish = finish(0xc9cdcd, 0.25, 0.95)
 // ---- the computer
 export const LINES = ['GEM-1  640K  OK', '', '> HEJ.', '> JAG MINNS TJUSTERBY.', '> SÄTT DIG.', '> FRÅGA MIG.']
 export const START = 3.9, PACE = 10
-function computer(p, x, z) {
-  const y = dune(x, z), g = node(p, x, y - 0.012, z)
+// (`draw(c, s)` puts something else on its screen, 1024 x 768)
+export function computer(p, x, z, y = dune(x, z), draw = null) {
+  const g = node(p, x, y - 0.012, z)
   g.rotation.set(-0.03, 0.16, 0.035)
   const beige = skin({ color: 0xc9bd9c, rough: 0.6, own: true, fine: 0.0012, high: 'float high(vec3 p,vec2 q){return .00035*vn(p*700.);}', paint: 'c*=.84+.22*fb(p*6.);c=mix(c,vec3(.36,.24,.1),.35*smoothstep(.5,.8,fb(p*3.+4.)));' })
   const shade = finish(0x4f4a3e, 0.7), black = finish(0x101211, 0.5)
@@ -270,7 +271,10 @@ function computer(p, x, z) {
     // so many letters are up after s seconds; the cursor blinks
     const count = Math.floor(max(0, s - START) * PACE), blink = Math.floor(s * 2.4) % 2
     const state = count * 2 + blink
-    if (state !== drawn) {
+    if (draw) {
+      draw(c, s)
+      map.needsUpdate = true
+    } else if (state !== drawn) {
       drawn = state
       c.fillStyle = '#010302'
       c.fillRect(0, 0, 1024, 768)
