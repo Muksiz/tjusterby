@@ -160,6 +160,10 @@ h1,h2,p{margin:0}
 .ovl{position:absolute;inset:0;pointer-events:none;overflow:hidden;contain:strict}
 .lb3{position:absolute;left:0;top:0;white-space:nowrap;font:600 14px/1.1 Rubik,sans-serif;color:#1d2b24;text-shadow:0 0 3px rgba(253,251,243,.95),0 0 6px rgba(253,251,243,.8);will-change:transform}
 .lb3>*{display:block;font:500 12px Rubik,sans-serif;color:#4a5a52}
+/* a village whose people stand by the road, and one that blocks it (overlay.js moods) */
+.lb3.upset{color:#8a5200}
+.lb3.angry{color:#b3200f}
+.lb3.block{font:700 12px Rubik,sans-serif;color:#b3200f}
 .lb3.a-middle{translate:-50% -100%;text-align:center}
 .lb3.a-start{translate:0 -100%}
 .lb3.a-end{translate:-100% -100%;text-align:right}

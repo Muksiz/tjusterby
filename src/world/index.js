@@ -1133,7 +1133,11 @@ export async function createWorld(container, hooks, opts = {}) {
     protests.set(upset)
     roadblocks.set(upset.filter(q => q.out).map(q => q.spot))
     overlay.moods(Object.fromEntries((G.villages ?? []).map(q => [q.v.n, q.out ? 2 : 1])))
-    if (G.animate) for (const q of upset) if (q.out && !was.has(q.v.id)) sites.beacon(q.spot.x, q.spot.z, 0xff7a5c)
+    for (const q of upset) if (q.out && !was.has(q.v.id)) {
+      overlay.label('block-' + q.v.id, 'Vägen blockerad', q.spot.x, q.spot.z, 'block')
+      if (G.animate) sites.beacon(q.spot.x, q.spot.z, 0xff7a5c)
+    }
+    for (const id of was) if (!upset.some(q => q.out && q.v.id === id)) overlay.unlabel('block-' + id)
   }
   function sync(G) {
     if (G.rail && !railState.rail) {
@@ -2526,7 +2530,7 @@ export async function createWorld(container, hooks, opts = {}) {
     get budget() { return { step: budget.step, fps: Math.round(budget.fps), on: budgetOn, ...budget.settings } },
     meta, N, L,
     get info() { return { calls: renderer.info.render.drawCalls ?? renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, waiting, trees: forest.count } },
-    debug: import.meta.env.DEV ? { L, lanes, TIPS, weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan, signs, surroundings, labels: places.labels, landmarks, lotFloor, trees: localTrees, aprons: () => aprons } : null,
+    debug: import.meta.env.DEV ? { protests, roadblocks, L, lanes, TIPS, weather, renderer, scene, camera, controls, terrain, roads, forest, yards, houses, houseMesh, sites, vehicles, infra, ways, pick, THREE, lovisa: () => lv, tabletop, watcher: hindharMan, signs, surroundings, labels: places.labels, landmarks, lotFloor, trees: localTrees, aprons: () => aprons } : null,
     setView,
     // first person (firstperson.js): 'walk', 'drive' or null; into it at (x, z) on the main map (as zooming in
     // does), into the car or out of it, and back to the map

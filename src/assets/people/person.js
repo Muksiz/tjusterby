@@ -11,9 +11,9 @@ const PERSON_SCALE = HUMAN_H / 3.65
 
 // ---------- people ----------
 const SIGN_TEXTS = ['NEJ!', 'VÅR BY!', 'EI!', 'STOPP!', 'HÖ > MOLN', 'RÄDDA\nTJUSTERBY', 'BORT MED\nKUVERTEN', 'TYST!']
-// (painted when the first sign is made: the canoes' and smokers' people need no canvas)
+// (painted when the first sign is made: the canoes' and smokers' people need no canvas. The letters as large as the longest line has room for)
 let signTex = null
-const paintSigns = () => SIGN_TEXTS.map(t => signTexture(t, { w: 128, h: 96, bg: '#fbfaf4', fg: '#c8312a', font: '800 30px Rubik, sans-serif', border: '#16221d' }))
+const paintSigns = () => SIGN_TEXTS.map(t => signTexture(t, { w: 128, h: 96, bg: '#fbfaf4', fg: '#c8312a', font: `800 ${Math.min(30, Math.floor(112 / (.7 * Math.max(...t.split('\n').map(l => l.length)))))}px Rubik, sans-serif`, border: '#16221d' }))
 const skin = [0xf0c6a4, 0xe0b08a, 0xf3d2b8]
 const shirts = [0x3c5a99, 0xd6862e, 0x7b3f8f, 0x2f8a5a, 0xc8312a, 0xe4b45c, 0x2b2b2b]
 function person(i, sign = true) {

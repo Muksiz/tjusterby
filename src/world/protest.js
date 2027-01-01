@@ -34,8 +34,8 @@ export function createProtests(scene, { ground, roadY, passing = () => false }) 
     const px = Math.round(150 * w / h), text = `${c.v.n.toUpperCase()} SÄGER NEJ!`, size = Math.min(84, Math.floor(px * .92 / (text.length * .68)))
     const tex = signTexture(text, { w: px, h: 150, bg: '#fbfaf4', fg: '#c8312a', font: `800 ${size}px Rubik, sans-serif`, border: null })
     const sheet = new THREE.Mesh(twoSided(w, h), standardMat({ map: tex, roughness: .8 }))
-    sheet.position.set(w / 2, 2.1, 0); sheet.castShadow = true
-    cloth.add(sheet, mesh(merge([part(cyl(.05, .05, 2.9, 5), 0x6b4a2a, {}), part(cyl(.05, .05, 2.9, 5), 0x6b4a2a, { x: w })])))
+    sheet.position.set(w / 2, 2.9, 0); sheet.castShadow = true
+    cloth.add(sheet, mesh(merge([part(cyl(.05, .05, 3.6, 5), 0x6b4a2a, {}), part(cyl(.05, .05, 3.6, 5), 0x6b4a2a, { x: w })])))
     g.add(cloth)
     // (hung from the verge, and swung in over the road like a gate)
     const s = c.spot, off = s.half - .2
@@ -105,7 +105,7 @@ export function createProtests(scene, { ground, roadY, passing = () => false }) 
           }
           if (f.k === 1) onRoad++
           if (far > SEEN) continue
-          const i = (j * 3 + c.v.n.length) % KINDS, slot = n[i]
+          const i = (j * 3 + (j >> 1) + c.v.n.length) % KINDS, slot = n[i]
           if (slot >= 32) continue
           n[i]++; drawn = true
           const across = Math.abs((f.x - s.x) * s.nx + (f.z - s.z) * s.nz), hop = still ? 0 : f.k === .5 ? Math.abs(Math.sin(t * 9 + j)) * .06 : c.out ? Math.max(0, Math.sin(t * 5 + j * 1.7)) * .16 : 0
