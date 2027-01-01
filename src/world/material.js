@@ -14,6 +14,7 @@
 // by fx hooks (snow, sway, lots, water, cut) must therefore use .setGroup(renderGroup).
 import { foliage, seasonalGround, wetSurface } from './seasons.js'
 import { wetRoad } from './glints.js'
+import { skyMirror } from './skymirror.js'
 import * as THREE from 'three/webgpu'
 
 const FX_ORDER = ['plants', 'sway', 'terrain', 'cut', 'lots', 'water', 'cracks', 'snow', 'roadSnow', 'sunGlass']
@@ -102,6 +103,11 @@ export class WorldStandardMaterial extends THREE.MeshStandardNodeMaterial {
   setupNormal(builder) {
     if (this.fx.water?.normal) return this.fx.water.normal(builder)
     return super.setupNormal(builder)
+  }
+
+  // (the map's things mirror its sky, not a picture: skymirror.js)
+  setupEnvironment(builder) {
+    return skyMirror(this, builder) ?? super.setupEnvironment(builder)
   }
 
   setupOutput(builder, outputNode) {

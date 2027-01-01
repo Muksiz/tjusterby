@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu'
 import { MapControls } from 'three/addons/controls/MapControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { pmremTexture } from 'three/tsl'
 import { createWorldRenderer, inViewZ } from './material.js'
 import { createBudget, mapSteps, stepsFor } from './budget.js'
 import { walkMatrices, markCasters, CASTER_LAYER } from './scenewalk.js'
@@ -141,6 +142,8 @@ import { createWeather } from './weather.js'
 import { precipitation } from './precipitation.js'
 import { autumn, spring, wet as wetGround } from './seasons.js'
 import { buildSky } from './sky.js'
+import { mirrorSky } from './skymirror.js'
+import { setParallax } from './parallax.js'
 import { createCloudShade } from './cloudshade.js'
 import { createUnseen } from './unseen.js'
 import { createNightEvents } from './nightevents.js'
@@ -219,7 +222,10 @@ export async function createWorld(container, hooks, opts = {}) {
   const unseen = createUnseen(scene, hooks.dark)
   await rest()
   const pmrem = new THREE.PMREMGenerator(renderer), envScene = new RoomEnvironment()
+  // (the light from all round; what shines mirrors the sky itself: skymirror.js)
   scene.environment = pmrem.fromScene(envScene, .04).texture
+  mirrorSky(scene, pmremTexture(scene.environment))
+  setParallax(curQuality === 'high')
   envScene.dispose(); pmrem.dispose()
   scene.environmentIntensity = curQuality === 'high' ? .5 : 0
 
@@ -2318,7 +2324,7 @@ export async function createWorld(container, hooks, opts = {}) {
       const { buildLovisa } = await import('./lovisa.js')
       await freeing
       const built = await buildLovisa(container, { quality: curQuality, reduce, winter: winter.on, progress: t => lvSay(t), hooks, worker: chunkPool, sliceMs: () => travelling || tripDrive.holding ? 40 : 4 })
-      built.scene.background = bg; built.scene.fog = scene.fog; built.scene.environment = scene.environment
+      built.scene.background = bg; built.scene.fog = scene.fog; built.scene.environment = scene.environment; built.scene.environmentNode = scene.environmentNode
       built.emit.setScale(pxScale)
       built.setQuality(curQuality)
       if (lastG) built.sync(lastG, lovisaOk())
@@ -2819,6 +2825,7 @@ export async function createWorld(container, hooks, opts = {}) {
       sun.castShadow = shadowOn
       if (shadowOn) sun.shadow.needsUpdate = true
       scene.environmentIntensity = shadowOn ? .5 : 0
+      setParallax(!low)
       terrain.setQuality(low)
       forest.setQuality(low)
       plants?.setQuality(low)
