@@ -1,6 +1,6 @@
 
 // Things that appear as the game goes on: data centres, the airport, Tjusterby C, the depot,
-// the hockey rink, the swimming hall, bus stops, protesters, sausage parties, envelopes.
+// the hockey rink, the swimming hall, bus stops, the salmon party, envelopes.
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { AIR, KREPPELBY } from './data.js'
@@ -12,9 +12,9 @@ import { airport } from './airportsite.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
 import { part, merge, box, cyl, MAT, mesh, instanced, signMesh, twoSided, lotMesh, asphaltLot } from './kit.js'
-import { BAY, BILTEMA_LOT, DC_SPOTS, SITES, SNOW_BACK, oldAt, fromRunway, DEPOT_LOT, KREP, RINK_A, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_GRILL, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
+import { BAY, BILTEMA_LOT, DC_SPOTS, SITES, SNOW_BACK, fromRunway, DEPOT_LOT, KREP, RINK_A, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_GRILL, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { HALL_TURN } from './bathentry.js'
-import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
+import { BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { pitLayout } from './fleet.js'
 import { carParts, STAFF_COLORS } from '../assets/vehicles/car.js'
 
@@ -914,19 +914,9 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
   at(haxGarage(L), ...SITES.haxGarage, SITES.haxGarageA)
   // the salmon jumping in Borgå å below the fish ladder, while its upkeep is paid
   const salmon = emit.add({ x: SITES.damm[0] + 2, y: .2, z: SITES.damm[1] + 6, rate: 2.5, size: .9, grow: 0, life: .55, color: 0xe9b8a8, rise: 9, speed: 2.5, alpha: 1, on: false })
-  // Googol's dam across Borgå å (p_damm), and Saxby protesting beside it
+  // Googol's dam across Borgå å (p_damm)
   const damm = new THREE.Group()
   damm.add(dam())
-  const protest = new THREE.Group()
-  {
-    // (on dry land by it, off the road: the nearest such place to its middle)
-    const [dx, dz] = SITES.damm, y0 = L.height(dx, dz), spots = Array.from({ length: 6 }, (_, k) => [(k % 3 - 1) * 2.4, Math.floor(k / 3) * 2.6]), dry = (u, v) => spots.every(([a, b]) => [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([i, j]) => !L.isWater(dx + u + a + i, dz + v + b + j)) && L.roadD(dx + u + a, dz + v + b) > 2)
-    let at = null
-    for (let r = 10; r < 40 && !at; r += 2) for (let k = 0; k < 24 && !at; k++) { const u = Math.cos(k / 12 * Math.PI) * r, v = Math.sin(k / 12 * Math.PI) * r; if (dry(u, v)) at = [u, v] }
-    const [u, v] = at ?? [18, -6]
-    spots.forEach(([a, b], k) => { const p = person(k + 4, true), x = u + a, z = v + b; p.position.set(x, L.height(dx + x, dz + z) - y0, z); p.rotation.y = Math.atan2(-x, -z) + (k - 2.5) * .12; protest.add(p) })
-  }
-  damm.add(protest)
   at(damm, ...SITES.damm, 0, 0); damm.visible = false
   yield
   const swimObj = at(swimHall(), ...SITES.swim, SITES.swimA ?? HALL_TURN) // (always there; it steams once the waste heat warms it: S.swim)
@@ -947,81 +937,6 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
   // and Borgå busstation, where they turn round
   if (!globalThis.__busFixed) stops.push(at(busStation(L), ...SITES.busSt, SITES.busStA)) // (draft: cityscene.js has its own)
   stops.forEach(s => { s.visible = false })
-
-  yield
-  // E18 blockade: the villagers' tractors drive in from the fields and park across the E18 south-west of
-  // Tjusterby (by the fields at Blinkon). Traffic queues up behind them (vehicles.setGate).
-  const block = new THREE.Group()
-  const e18 = L.net.street('e18').line
-  const [b0, b1] = oldAt(270, 319), bi = e18.reduce((b, p, i) => Math.hypot(p[0] - b0, p[1] - b1) < Math.hypot(e18[b][0] - b0, e18[b][1] - b1) ? i : b, 0)
-  const [bx, bz] = e18[bi]
-  const ad = [e18[bi + 3][0] - e18[bi - 3][0], e18[bi + 3][1] - e18[bi - 3][1]], al = Math.hypot(...ad)
-  const ux = ad[0] / al, uz = ad[1] / al, px = -uz, pz = ux // along the road, and across it
-  const roadA = Math.atan2(uz, ux)
-  const groundY = (x, z) => L.roadD(x, z) < 7 ? Math.max(L.roadY(x, z, 'e18'), L.height(x, z)) : L.height(x, z)
-  // where each tractor parks: [along, across, twist]. Three herringbone across the road, then the verges
-  // (all between the old Helsinki road, r0, a dozen units to the north, and the fields south: none on r0)
-  const SLOTS = [[-1.6, -3.7, .65], [1.4, 0, -.65], [-1.6, 3.7, .65], [1.2, 8.2, -.3], [-9, -9.5, .9], [9, 9.5, -.8], [-17, -10.5, .4], [15, -10, -.5]]
-  const beaconMat = standardMat({ color: 0xff9a1a, emissive: 0xff8a00, emissiveIntensity: 0 })
-  beaconMat.userData.noSnow = true
-  yield
-  const blockers = SLOTS.map(([a, c, tw], i) => {
-    const t = MODELS.traktor()
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(.5, .35, .5), beaconMat)
-    lamp.position.set(-.3, 3.85, 0)
-    t.add(lamp)
-    t.visible = false
-    block.add(t)
-    const x = bx + ux * a + px * c, z = bz + uz * a + pz * c
-    // they come across the fields from either side of the road
-    const side = c < 0 ? -1 : 1, fx = x + px * side * (48 + i * 6) - ux * (10 + i * 4), fz = z + pz * side * (48 + i * 6) - uz * (10 + i * 4)
-    return { t, x, z, fx, fz, a: -(roadA + Math.PI / 2 * side) + tw, k: 0, delay: i * .7 }
-  })
-  const banner = signMesh('TJUSTERBY ÄR INTE\nTILL SALU!', 14, 4, { w: 512, h: 160, bg: '#fbfaf4', fg: '#c8312a', font: '800 52px Rubik, sans-serif', border: '#16221d', double: true, shadow: true })
-  const bpx = bx - ux * 7 - px * 1, bpz = bz - uz * 7 - pz * 1
-  banner.position.set(bpx, groundY(bpx, bpz) + 5, bpz); banner.rotation.y = -roadA + Math.PI / 2
-  const poles = mesh(merge([part(cyl(.15, .15, 7, 5), 0x6b4a2a, { x: -7 }), part(cyl(.15, .15, 7, 5), 0x6b4a2a, { x: 7 })]))
-  poles.position.set(bpx, groundY(bpx, bpz), bpz); poles.rotation.y = banner.rotation.y
-  const pul = [bx - ux * 4 - px * 14, bz - uz * 4 - pz * 14]
-  const pulla = mesh(merge([part(box(4, 1.8, 2), 0x8a5a3a), part(box(4.2, .1, 2.2), 0xf4f1ea, { y: 1.8 }), ...[-1.2, 0, 1.2].map(x => part(new THREE.SphereGeometry(.45, 8, 6), 0xc98a3c, { x, y: 2.1 }))]))
-  pulla.position.set(pul[0], groundY(...pul), pul[1])
-  // a few villagers with placards at the barricade, on the E18 (none out on the old Helsinki road north of it)
-  const crowd = [[-6, -4], [-5, 0], [-6.5, 4]].map(([a, c], i) => {
-    const p = person(i + 3), x = bx + ux * a + px * c, z = bz + uz * a + pz * c
-    p.position.set(x, groundY(x, z), z); p.rotation.y = -roadA + Math.PI + (Math.random() - .5) * .6
-    return p
-  })
-  const extras = new THREE.Group()
-  extras.add(banner, poles, pulla, ...crowd)
-  extras.visible = false
-  block.add(extras)
-  scene.add(block)
-  let blockWant = 0, blockT = 0
-  function updateBlock(t, dt, reduce) {
-    blockT += dt
-    let any = false
-    blockers.forEach((b, i) => {
-      const want = i < blockWant
-      // the first ones set off one after another
-      if (want && b.k === 0 && b.start == null) b.start = blockT + (i < 4 ? i * .8 : 0)
-      if (!want) b.start = null
-      if (reduce) b.k = +want
-      else if (want) { if (blockT >= b.start) b.k = Math.min(1, b.k + dt / 6.5) }
-      else b.k = Math.max(0, b.k - dt / 5)
-      b.t.visible = b.k > 0
-      if (!b.t.visible) return
-      any = true
-      const e = b.k * b.k * (3 - 2 * b.k)
-      const x = lerp(b.fx, b.x, e), z = lerp(b.fz, b.z, e)
-      b.t.position.set(x, groundY(x, z), z)
-      // drive to the road and turn across it; drive home again facing away
-      const drive = -Math.atan2(b.z - b.fz, b.x - b.fx)
-      b.t.rotation.set(0, !want ? drive + Math.PI : b.k < .85 ? drive : lerp(drive, b.a, smooth(.85, 1, b.k)), 0)
-    })
-    extras.visible = blockWant > 0 && blockers[0].k > .9
-    beaconMat.emissiveIntensity = any ? (Math.sin(t * 9) > 0 ? 2.2 : .1) : 0
-    vehicles.setGate(blockWant > 0 ? { x: bx, z: bz } : null)
-  }
 
   // the police come for you: two vans with blue lights at the manor (the prison ending)
   const police = new THREE.Group(), vans = [[2, 13, .2], [9.5, 11.5, 2.75]].map(([dx, dz, a]) => {
@@ -1125,11 +1040,11 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
     }
   }
 
-  // the sausage party, or the Laxfest in Saxby (assets/buildings/festival.js)
-  const party = festival(), { guests, fires, smoke: smokeUp } = party.userData
-  at(party, ...SITES.party, .05)
+  // the Laxfest in Saxby (assets/buildings/festival.js)
+  const party = festival(), { guests, smoke: smokeUp } = party.userData
+  at(party, ...SITES.laxfest, .05)
   party.visible = false
-  const smoke = emit.add({ x: SITES.party[0], y: L.height(...SITES.party) + smokeUp, z: SITES.party[1], rate: 5, size: .5, grow: 2.6, life: 3, color: 0xcfcfcf, rise: 2, drift: .6, alpha: .5, on: false })
+  const smoke = emit.add({ x: SITES.laxfest[0], y: L.height(...SITES.laxfest) + smokeUp, z: SITES.laxfest[1], rate: 5, size: .5, grow: 2.6, life: 3, color: 0xcfcfcf, rise: 2, drift: .6, alpha: .5, on: false })
   let partyT = 0
 
   // envelopes in flight
@@ -1186,7 +1101,6 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
       rinkObj.visible = !!S.rink
       swimSteam.on = !!S.swim
       stops.forEach(s => { s.visible = !!S.busStops || !!globalThis.__biltemaA })
-      blockWant = S.blockade ? blockers.length : 0
       if (S.police && !police.visible) parkVans()
       police.visible = !!S.police
       // (the concrete and the car park at Jackarbyvägen only under what stands there)
@@ -1207,11 +1121,7 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
       if (!animate || level < airLevel) { airBuild = null; airLevel = level; air.setLevel(level); return }
       airBuild = { t: 0, dur, from: airLevel, to: level }
     },
-    // where: the school (a sausage party) by default, or the Laxfest in Saxby
-    party(dur = 28, where = SITES.party, sign = 'korv') {
-      for (const [k, f] of Object.entries(fires)) f.visible = k === (fires[sign] ? sign : 'korv')
-      const [x, z] = where, y = L.height(x, z)
-      party.position.set(x, y + .05, z); smoke.x = x; smoke.y = y + smokeUp; smoke.z = z
+    laxfest(dur = 28) {
       partyT = dur; party.visible = true; smoke.on = true
     },
     envelope(from = SITES.manor, to = SITES.townhall) {

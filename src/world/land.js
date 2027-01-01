@@ -11,7 +11,7 @@ export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375,
 export const TJ = [296, 204]
 // Where a point given as numbers for this board stands on the board being built: here, where it is. The map
 // (src/world/game.js) sets f to its own projection of the old board, so the few spots the world's modules write as
-// numbers (sites.js: the E18 blockade, Neste's staff car park) land at their real place there too; the places in
+// numbers (Neste's staff car park) land at their real place there too; the places in
 // SITES and the tables below it it sets outright.
 export const OLD_AT = { f: (x, z) => [x, z] }
 export const oldAt = (x, z) => OLD_AT.f(x, z)

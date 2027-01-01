@@ -20,7 +20,6 @@ export const KINDS = {
   p_krep1: ground(16, 16), p_krep2: ground(18, 16), p_krep3: ground(18, 16), p_krep4: ground(18, 18),
   p_arskort: ground(6, 5), p_kiosk: ground(7, 6), p_klickai: ground(8, 7), p_marbella: ground(22, 16), p_styrelse: ground(12, 9),
   p_lobby: ground(10, 8), p_bastu: ground(10, 8), p_val: ground(10, 4),
-  grill: { ...ground(10, 8), village: true }, dunge: ground(14, 14), lekplats: ground(12, 9), // (what calms a village: game.js NICE)
   p_lastbil: plot, p_schakt: plot, p_buss: plot, p_biltema: plot, p_haxvag: plot, p_gupi: plot, p_krepst: plot, p_strom: plot,
   p_ostbanan: plot, p_googol: plot, p_pendel: plot, p_station: plot, p_godstag: plot, p_dubbel: plot, p_snabb: plot, p_lovisa: plot,
   p_air0: plot, p_air1: plot, p_air2: plot, p_air3: plot, p_air4: plot, p_flyg: plot, p_varme: plot, p_damm: plot, p_kylning: plot,
@@ -54,25 +53,19 @@ function spotFor(S, kind) {
   return all.find(p => !S.things.some(t => t.kind === kind ? near(t, p) : !t.auto && size(t.kind) && Math.hypot(t.x - p[0], t.z - p[1]) < (size(t.kind) + size(kind)) * .85))
 }
 // at: { x, z, a }, where the player puts it, or none for its spot. → the thing, or null where it has none
-export function put(S, kind, at = null, more = null) {
+export function put(S, kind, at = null) {
   const p = at ? [at.x, at.z, at.a] : spotFor(S, kind)
   if (!p) return null
-  const t = { id: ++S.thingN, kind, x: p[0], z: p[1], a: p[2] || 0, ...more }
+  const t = { id: ++S.thingN, kind, x: p[0], z: p[1], a: p[2] || 0 }
   if (!at) t.auto = true
   S.things.push(t)
   return t
 }
 // The kinds there is nothing to choose about: what has only one place, and the trains, which all go on the one railway
 export const noChoice = kind => KINDS[kind]?.on === 'plot' || KINDS[kind]?.on === 'rail'
-export function take(S, id) {
-  const i = S.things.findIndex(t => t.id === id)
-  if (i < 0) return false
-  S.things.splice(i, 1)
-  return true
-}
 // The list brought in line with what is owned (S.own, S.done): what has no place gets its spot, and what is owned no more
 // (a dump truck on its roof) goes, the last bought first. So does what the game no longer has
-// (the headquarters in an old save).
+// (the headquarters, or what calmed a village, in an old save).
 // Called whenever the list is read, so it only counts until something differs.
 const count = {}
 export function settle(S) {
@@ -87,5 +80,5 @@ export function settle(S) {
   }
   for (const kind in S.done) if (S.done[kind] && KINDS[kind] && !count[kind]) put(S, kind)
 }
-// every thing that stands on the main map (for the villages' anger, and the map)
+// every thing that stands on the main map
 export function things(S) { settle(S); return S.things }

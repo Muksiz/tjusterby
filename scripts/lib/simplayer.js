@@ -6,16 +6,15 @@
 import {
   fresh, donate, nasteDue, tick, buy, project, bribe, dinner, BUILD, buildCost, unitRate, unlocked,
   visibleProjects, stopped, rate, dcInfl, projInfl, blocked, councilOn,
-  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, SUSP_KUVERT, contractStep, acceptOffer, digShort, stromOn, toggleStrom, haulShort, jokeritStep, laxfest, gravelStep, acceptGravel, cruise, cruiseCost, lfest, albertStep, RIOT, klagStep, cleanUp, sopStep, acceptSop, protestStep, nice, niceCost,
+  moodAvg, yesCount, takesKuvert, advertise, exposeDue, COUNCIL, SUSP_CLOSE, MOOD_YES, SUSP_KUVERT, contractStep, acceptOffer, digShort, stromOn, toggleStrom, haulShort, jokeritStep, laxfest, gravelStep, acceptGravel, cruise, cruiseCost, lfest, albertStep, RIOT, klagStep, cleanUp, sopStep, acceptSop,
 } from '../../src/tycoon/game.js'
-import { VILLAGES, angriest, PROTEST } from '../../src/tycoon/villages.js'
 
 const OPEN_QUIET = 120
 export const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 export function play({ route = 'ostbanan', contracts = true, each } = {}) {
   const S = fresh(), log = []
   let contractsPaid = 0
-  let protests = 0, maxAng = 0, minMood = 100, boycott = 0, electedAt = 0, maxSusp = 0, lastProj = 0, openAt = 0
+  let minMood = 100, boycott = 0, electedAt = 0, maxSusp = 0, lastProj = 0, openAt = 0
   for (let step = 0; step < 36000 && !S.won && !S.jailed && !openAt; step++) {
     // like the game: the reporter publishes the moment suspicion hits 100, before it sinks again
     if (exposeDue(S)) log.push(`${fmt(S.t)} !! Borgåbladet avslöjar kuverten`)
@@ -23,12 +22,9 @@ export function play({ route = 'ostbanan', contracts = true, each } = {}) {
     // Lovisa: a crayfish party on the square before the town riots
     if (S.lang > RIOT - 25 && lfest(S)) log.push(`${fmt(S.t)}   kräftskiva i Lovisa (${S.lfests})`)
     tick(S, 0.1)
-    maxAng = Math.max(maxAng, angriest(S).a); maxSusp = Math.max(maxSusp, S.susp)
+    maxSusp = Math.max(maxSusp, S.susp)
     if (S.council && !electedAt) { electedAt = S.t; log.push(`${fmt(S.t)} == Kommunalvalet: fullmäktige tar över`) }
     if (councilOn(S)) { minMood = Math.min(minMood, moodAvg(S)); if (blocked(S)) boycott += 0.1 }
-    const ps = protestStep(S, 0.1)
-    for (const id of ps.out ?? []) { protests++; log.push(`${fmt(S.t)}   ${VILLAGES.find(v => v.id === id).n} spärrar en väg`) }
-    if (ps.blockade) log.push(`${fmt(S.t)} !! Tjusterbyborna spärrar E18`)
     // Neste's contracts: taken a few seconds after they are offered
     const jc = jokeritStep(S, 0.1).crash
     if (jc) log.push(`${fmt(S.t)} !! Pedro saboterar en Jokerit-dumper (−1 dumper, −${jc.infl} inflytande). Jokerit går i konkurs.`)
@@ -83,15 +79,8 @@ export function play({ route = 'ostbanan', contracts = true, each } = {}) {
     // data centres (they cost influence) from what is left over, not from what is put by for the next project
     if (unlocked(S, 'dc')) while ((!target || S.infl - dcInfl(S) >= projInfl(S, target)) && buy(S, 'dc')) log.push(`${fmt(S.t)}   datacenter ${S.own.dc}`)
     if (laxfest(S)) log.push(`${fmt(S.t)}   Laxfest i Saxby (${Math.floor(S.lax)} laxar)`)
-    // Kreppelby's night cruise, when it is cheap next to income and someone is cross
-    if ((S.villages.kreppelby.a > 40 || councilOn(S) && moodAvg(S) < 70) && cruiseCost(S) < rate(S) * 60 && cruise(S)) log.push(`${fmt(S.t)}   nattcruising i Kreppelby (${S.cruises})`)
-    // the angriest village: a playground or some trees beside it while it has few of them, else a grill party before it blocks a road
-    const cross = VILLAGES.find(v => v.id === angriest(S).id)
-    if (S.villages[cross.id].a > PROTEST - 8) {
-      const has = S.things.filter(t => (t.kind === 'lekplats' || t.kind === 'dunge') && Math.hypot(t.x - cross.x, t.z - cross.z) < 60).length
-      const k = has >= 3 ? 'grill' : has % 2 ? 'lekplats' : 'dunge'
-      if ((k !== 'grill' || S.villages[cross.id].grills < 3) && niceCost(S, k) < S.money) nice(S, k, { x: cross.x + 10 * has, z: cross.z, a: 0 })
-    }
+    // Kreppelby's night cruise, when it is cheap next to income and the council is cross
+    if (councilOn(S) && moodAvg(S) < 70 && cruiseCost(S) < rate(S) * 60 && cruise(S)) log.push(`${fmt(S.t)}   nattcruising i Kreppelby (${S.cruises})`)
     // save up for a project that costs under ~5 minutes of income
     // (and keeps it while the project waits on influence or the council: what is saved is not spent on buildings)
     const keep = target && target.m < rate(S) * 300 ? target.m : 0
@@ -101,5 +90,5 @@ export function play({ route = 'ostbanan', contracts = true, each } = {}) {
       if (!best || S.money - buildCost(S, best.id) < keep || !buy(S, best.id)) break
     }
   }
-  return { S, log, contractsPaid, protests, maxAng, maxSusp, openAt, minMood, boycott, electedAt }
+  return { S, log, contractsPaid, maxSusp, openAt, minMood, boycott, electedAt }
 }

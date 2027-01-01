@@ -95,8 +95,6 @@ export function createPlacedThings(scene, { beds, kept, grown, height, emit, sno
           Object.assign(o.userData, { kind: 'thing', id: t.kind })
           if (t.kind === 'p_marbella') o.userData.solids = [] // (a green is walked on)
           shown.set(t.id, o); group.add(o)
-          // (a grill smokes, and its guests hop: update)
-          if (t.kind === 'grill') o.userData.smokes = emit.add({ x: t.x, y: height(t.x, t.z) + o.userData.smoke, z: t.z, rate: 5, size: .5, grow: 2.6, life: 3, color: 0xcfcfcf, rise: 2, drift: .6, alpha: .5 })
         }
         if (fresh || !same(o.userData.at, t)) {
           o.userData.at = { x: t.x, z: t.z, a: t.a }
@@ -105,11 +103,8 @@ export function createPlacedThings(scene, { beds, kept, grown, height, emit, sno
         }
         if (fresh) snow()
       }
-      for (const [id, o] of shown) if (!on.has(id)) { group.remove(o); shown.delete(id); if (o.userData.smokes) emit.remove(o.userData.smokes); o.traverse(m => m.geometry?.dispose()) }
+      for (const [id, o] of shown) if (!on.has(id)) { group.remove(o); shown.delete(id); o.traverse(m => m.geometry?.dispose()) }
       dig(things.filter(t => t.kind === 'grav' && !t.auto))
-    },
-    update(t, still) {
-      if (!still) for (const o of shown.values()) if (o.userData.smokes) o.userData.guests.forEach((g, i) => { g.position.y = Math.max(0, Math.sin(t * 5 + i)) * .12 })
     },
     // the ground under them was drawn again: they stand on it as it is now
     get objects() { return digs?.visible ? [...shown.values(), digs] : [...shown.values()] },
