@@ -1,9 +1,8 @@
-// The surf ramps of the parkour's trial stretch (world/bath/surfcourse.js, story/surfrun.js): a tiled ridge with two steep
+// The surf ramps of the simhall's parkour (world/bath/courses.js, story/parkour.js): a tiled ridge with two steep
 // faces on posts, one mesh each, built once. In course metres over SCALE, in a group that pontoons.js puts in the frame of
 // the room the runner is in.
 import * as T from 'three/webgpu'
-import { RAMP } from '../../world/bath/surfcourse.js'
-import { SCALE } from '../../world/bath/courses.js'
+import { RAMP, SCALE } from '../../world/bath/courses.js'
 
 const BODY = [0x12a9cf, 0x1c8fc0], NEAR = 0x8beaf2, EDGE = 0x123561, ARROW = 0xfffdf1, POST = 0x2b5a86
 const ACROSS = 6 // tiles from the ridge down to the edge

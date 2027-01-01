@@ -33,12 +33,12 @@ describe('the save', () => {
   })
   test('only parkour progress survives migration from an older hall save', () => {
     const S = freshStory()
-    Object.assign(S.missions.simmaren, { begun: true, step: 'fritt', games: { kapp: {} }, cleared: ['kapp'], best: 825 })
+    Object.assign(S.missions.simmaren, { begun: true, step: 'fritt', games: { kapp: {} }, cleared: ['kapp'], best: 825, course: undefined })
     S.maps.seen.simmaren = ['kapp']
     S.follow.simmaren = 'kapp'
     const restored = restoreStory(S)
     expect(restored.maps.seen.simmaren).toBeUndefined()
     expect(restored.follow.simmaren).toBeUndefined()
-    expect(restored.missions.simmaren).toEqual({ begun: true, out: false, best: 825, run: null, done: true, paid: false })
+    expect(restored.missions.simmaren).toEqual({ course: 2, begun: true, out: false, best: null, run: null, done: true, paid: false })
   })
 })

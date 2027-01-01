@@ -11,7 +11,7 @@ The story and Tjusterby Tycoon are one game, with one house and one save. It is 
 | Order | Mission | Place | Idea |
 |---|---|---|---|
 | 1 | *Välkommen till familjen* | Sköldvik | Find out whether Näste is about to dump arsenic at sea again, with Eagle S. Snoop round the refinery at night with a camera, without stealth mechanics. |
-| 2 | *Simhallsparkour* | Simhall | Chain jumps through 33 connected rooms in one timed run. |
+| 2 | *Simhallsparkour* | Simhall | Bunnyhop and surf through 33 connected rooms in one timed run. |
 | 3 | *Den som var här före dig* | Emsalö | Get out of the cabin Familjen has lent you, as somebody before you did not. |
 | 4 | *Den försvunna kärnan* | Googol data center | A board game of the data center's rooms on the coffee table at home. The player is GEM-1, the AI, looking for its lost core. |
 
@@ -136,27 +136,19 @@ Not decided: whether the player ever comes here, and the outside.
 
 ## Simhallsparkour
 
-Take the swimming bag at home the morning after the refinery and drive to Borgå simhall. The course starts in Gröna salen and runs for about 3.2 km through all 33 rooms in a fixed order. Jump through the tiled passages between them. The light changes to evening in room 21 and the final five rooms look out into space.
+Take the swimming bag at home the morning after the refinery and drive to Borgå simhall. The course starts in Gröna salen and runs for about 2.2 km through all 33 rooms in a fixed order, through the tiled passages between them. The light changes to evening in room 21 and the final five rooms look out into space. It is bunnyhopping and surfing, as in Counter-Strike: easy to get through the first room, hard to do fast.
 
-There is one route. Every gold ring counts in order, even while riding a continuous surface. Hold Space to jump again on landing, steer with WASD and the mouse, and release movement to brake in the air. A late jump still works for 100 ms after a ledge. A tap in the last 120 ms before landing queues the next jump. Holding jump near a missed lip pulls you up at a cost in time and speed. Chain quick landings, hit the centres and use descents to build speed. A fresh jump press just before a clean landing gives a quicker takeoff and a chime. The turquoise bar shows course progress and the gold one shows momentum.
-
-- **Floats and beams.** Blue moves, red sinks and purple is narrow. Orange boards launch across a double gap. Hold C on a board and release at *Släpp!* for a higher launch. Time C just before a jump to carry a slide into the air. Ctrl while running also slides. Touch has *Glid* and *Hoppa*.
-- **Flumes and currents.** Carve up a bank for height and down it for speed. Tap jump partway along a surface to launch early. Ice carries a turn longer. Follow the buoys in the current and keep speed and jump held to skip across water.
-- **Walls and rails.** Follow the striped tiles along the wall and kick off towards the next ring. Stay centred on rails. Running at a low hurdle vaults it. The runner ducks under the overhead bars automatically, and C makes the slide faster.
-- **Ropes.** Hold jump to catch a rope and swing through. Let go on the far half to launch by hand. Keep holding to let go automatically.
-- **Timing.** The clock starts on the first move. Green platforms save progress every nine steps. A miss returns to the last checkpoint with the clock still running. X leaves and the next visit resumes at the saved checkpoint. R starts again. The only chequered finish is over the racing pool in Stora hallen. E leaves after the finish.
+- **Momentum.** A jump on landing keeps the speed (hold Space), staying on a tile brakes. W steers in the air and gains nothing. A or D with the mouse turned the same way gains speed. S brakes in the air. A late jump still works for 100 ms after a ledge, and a tap in the last 120 ms before landing queues the next one. The numbers are `MOVE` in `airmove.js` and `FEEL` in `parkour.js`.
+- **Tiles give way** under whoever stays: after 0.55 s in the first room, and about 0.35 s in the last ones (`hold` in `courses.js`). They come back after 2.5 s.
+- **Green tiles** are safe, save the place and have to be touched. There is one in every passage, and one or two in the long rooms. They send the player off at the speed the next jump asks for, so that a try after a miss starts with a fair chance. A miss goes back to the last one with the clock still running.
+- **Shortcuts.** Any other tile may be jumped over. Small golden ones lie along faster lines in some rooms, straight across where the others go round.
+- **Surf ramps** stand in seven rooms: Vinterträdgården, Solstegen, Snedseglet, Regnskogssjön, Manetbadet, Aerobadet and Stora hallen, which has three in a row. An orange tile throws the player up to the ramp. Hold A or D into it and look along it: height turns into speed.
+- **The walls of a passage** take no speed from whoever slides along them.
+- **Rewards.** Medals (gold 4 min 15 s, silver 5 min, bronze 6 min 30 s, `MEDALS`), and a word for strafes, clean surfs, shortcuts and every 10 km/h. They are set by a bot, which takes about 5 min with a dozen misses, and not yet by people.
+- **Leaving.** The clock starts on the first move. X leaves and the next visit resumes at the saved green tile. R starts again. The finish is in Stora hallen, and E leaves after it.
 - **Prize money.** Completing the run pays into Tycoon: three minutes of the business's income the first time and one minute for each new record, never less than the donation (`PRIZE_TIME`, `PRIZE_AGAIN`, `prize` in `tycoon/game.js`; `payRun` in `state.js`). A slower run pays nothing. The sum stands in the panel at the finish.
-- **Replay.** The best full run sets the pace. The cyan rings trace that run, and the time difference at each green gate shows how far ahead or behind you are. Reduced motion keeps the moving floats still and disables the ghost, camera roll, speed zoom and landing dip.
-
-### The trial with real momentum
-
-*Ny simhallsparkour (provbana)* in Utvecklarverktyg (developer mode) opens a short stretch of another parkour, beside the course above and not in place of it: three rooms, about half a minute for a good run. It is outside the story: no money, no mission, and its record has a key of its own. Whether it replaces the course is not decided.
-
-- **Momentum.** A jump on landing keeps the speed (hold Space), staying on a tile brakes. W steers in the air and gains nothing. A or D with the mouse turned the same way gains speed, as in Counter-Strike.
-- **Tiles give way** after 0.55 s in the first room, 0.42 s in the second and 0.35 s in the last. Green ones are safe, save the place and have to be touched. Any other may be skipped, and small golden ones lie along the faster lines.
-- **Rooms.** Gröna salen can be passed without strafing. In Långa kanalen the gaps grow longer than W alone can jump. In Stora hallen an orange tile throws the player up on the first of three surf ramps: hold A or D into the ramp and look along it.
-- **Left out:** ropes, wall runs, wall kicks and rails.
-- **Rewards.** Medals (gold 32 s, silver 38 s, bronze 48 s), the best run's ghost and splits, and a word for strafes, clean surfs, shortcuts and every 10 km/h.
+- **Replay.** The best full run sets the pace. The cyan rings trace that run, and the time difference at each green tile shows how far ahead or behind you are. Reduced motion disables the ghost, camera roll, speed zoom and landing dip.
+- **Times from the older course** (before January 2027, with ropes, wall runs and rails) are dropped as a save is loaded: they say nothing about this one. That the run was completed, and paid, stays.
 
 ## Välkommen till familjen
 
