@@ -1,0 +1,35 @@
+# Trailer 2: a pool of scenes
+
+Scenes to cut trailer 2 from. Each stands on its own: no song, no order, no motif. The film plays them one after another only
+so that the review commands work. The earlier cut in `../trailer2/` is separate.
+
+The road here:
+
+- `vagen` (12 s): the drive from the first 2D map to today, past pictures of the game at each stage. The land and the car
+  go from card to simple model to film. `history/` holds the old pictures, taken by running the commits of those days.
+- `staden` (8 s): a tower for each day of work, a lit window for each commit (to 1.1.2027; the numbers are `DAYS` in the set).
+- `kartan` (8 s): the game's real roads draw themselves from Tjusterby, then land, woods and houses rise.
+
+- `buggar` (7.5 s): a museum of real bugs: wheels across the car, a mirrored sign with a tree through it, the guest in the
+  sausage table, the sign that hung in the air. The dates are those of the commits that put them right.
+- `forradet` (7 s): an endless store of what has been removed, and a golden bale that still shines.
+
+The game:
+
+- `wheelie` (5 s): the S1000RR on one wheel on the E18 at sunset.
+- `avant` (5.5 s): the Avant sideways in new snow.
+- `garaget` (7.5 s): everything one can drive, lit one after another, then all of it.
+- `borga` (7 s): Old Borgå from the river, the houses where the game has them, with M/S J.L. Runeberg.
+- `pressen` (6 s): Borgåbladet goes to press with the game's own headlines.
+
+Drawn by the game's own renderer, in its own places (`guests` in `main.js`, `guest.js`):
+
+- `parkour` (7.5 s): a real run through three rooms of the simhall: the game's physics, steered by a few lines of code.
+- `karnan` (7 s): GEM-1's board game: the throw, the walk, and the core under the tile.
+- `flykten` (7.5 s): out from Emsalö by boat at night, with the Family on the jetty.
+
+A new scene: a set in `sets/`, a row in `film.js` and an import in `main.js`, which explains what a set returns. What several
+scenes use is in `art.js`. Set a shot's last number in `film.js` above 1 for motion blur, where it moves fast.
+
+    bun run preview-film vagen --film trailer2-scenes
+    bun run storyboard --film trailer2-scenes

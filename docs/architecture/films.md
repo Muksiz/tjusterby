@@ -80,8 +80,11 @@ The standalone intro also has its own assets and arm diagnostics. It remains sep
 [Trailer 2](../../cinematics/trailer2/README.md) (being made) has fourteen new scenes from the first-person places. It uses the first
 trailer's `art/workshop.js` for its shapes and shares its grade, lettering and clean-up of sets in `lib/picture.js`. Its ambient
 occlusion is in `lib/gtao/`, three files kept from three.js 0.187 because 0.188 removed them. Each set
-returns `pose(cam, u, s)`, is lit by a picture of itself (`bounce` in `trailer2/main.js`) and has its surfaces worked out in
+returns `pose(cam, u, s)`, is lit by a picture of itself (`bounce` in `lib/bounce.js`) and has its surfaces worked out in
 GLSL (`trailer2/art/skin.js`). Three sets seen through water are ray traced in one shader each (`trailer2/art/rays.js`).
+
+`cinematics/in-this-town/` is a vertical short (9:16) meant for the start of trailer 2, filmed in its `sets/minnet.js`. The two share how
+a set lights itself and the dark in its corners (`lib/bounce.js`). Its sound is mixed by `mix.js` from recordings kept out of git.
 
 The [summer trailer](../../cinematics/trailer/README.md) shares the intro's sky, car, driver, post-processing,
 seeded noise and WAV encoder. `trailer/film.js` snaps picture cues to 24 fps on a 0.67645-second beat grid. `trailer/main.js` draws the opening credit and closing title, builds a sky reflection per set and applies

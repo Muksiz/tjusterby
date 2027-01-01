@@ -29,7 +29,7 @@ function tractor(p) {
 // separated by a wide grassy median, with oncoming (-X) traffic further away at z = -19.2.
 // No roadside sign posts by the convoy, no white lamps on the left.
 const OPP_Z = -19.2
-function buildMotorway(p, random) {
+export function buildMotorway(p, random) {
   const verge = node(p)
   // Rolling textured golden harvest farmland & grassy ditches on either side of the E18
   const fieldGeo = new T.PlaneGeometry(520, 340, 96, 64)
@@ -350,7 +350,7 @@ export function crossings(p, ctx) {
 }
 
 // Procedural water normal map for flooded Hammars & archipelago reflections.
-function floodNormals() {
+export function floodNormals() {
   const side = 256, a = new Uint8Array(side * side * 4)
   for (let row = 0; row < side; row++) for (let col = 0; col < side; col++) {
     const x = (col * 2 * PI) / side, y = (row * 2 * PI) / side
