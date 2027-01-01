@@ -12,7 +12,7 @@ The story and Tjusterby Tycoon are one game, with one house and one save. It is 
 |---|---|---|---|
 | 1 | *Välkommen till familjen* | Sköldvik | Find out whether Näste is about to dump arsenic at sea again, with Eagle S. Snoop round the refinery at night with a camera, without stealth mechanics. |
 | 2 | *Simhallsparkour* | Simhall | Chain jumps through 33 connected rooms in one timed run. |
-| 3 | *Det som blir kvar* | Emsalö | Clean out the house of the journalist's dead relative. No choosing what to keep. |
+| 3 | *Den som var här före dig* | Emsalö | Get out of the cabin Familjen has lent you, as somebody before you did not. |
 | 4 | *Fråga mig vad som helst* | Googol data center | Explore the data center while GEM-1, a strange AI, talks to you. |
 
 ## What exists now
@@ -41,7 +41,7 @@ The story and Tjusterby Tycoon are one game, with one house and one save. It is 
   - They drive as in the refinery, with the same keys (E the lamps, Q the horn or bell, Space the handbrake, Shift on the bicycle its wheelie, B gets one that is stuck loose: at the refinery back a bit of the way it came, on the map to the nearest road). Driven in by the gate again they wait outside it, as the Supra does: the truck along the forecourt.
 - **The first mission**, from the editor's mail to the picture of Eagle S, the cult under the control building and the way out. See [Välkommen till familjen](#välkommen-till-familjen).
 - **The second mission** is one parkour run through Borgå simhall. See [Simhallsparkour](#simhallsparkour).
-- **The cabin on Emsalö** (mission 3), the place only: no mission, and no way there in the story yet. See [Det som blir kvar](#det-som-blir-kvar).
+- **The cabin on Emsalö** (mission 3), an escape room that one leaves by boat. See [Den som var här före dig](#den-som-var-här-före-dig).
 
 - **The data center** (mission 4), the place only: no mission, no building on the map and no way there in the story yet. See [Fråga mig vad som helst](#fråga-mig-vad-som-helst).
 
@@ -53,7 +53,7 @@ Inside a level *Dagbok* (`src/story/journal.js`) shows only that level: its miss
 
 - **Groups** fold, each with a count (*1 av 6*). The simhall shows just the current instruction.
 - **An entry** is only its name, and how far one has come if it has begun. Pressed, it unfolds: where it is, one line of what to do and *Visa på kartan*, which opens the level's map there. One is unfolded at a time. What has been completed once lies last, struck through with the green line for good: a race, a ride or a game played to its end counts however it went.
-- **Secrets** are not there before they are found, and a level with no mission yet (Emsalö, the data center) shows the same as at home.
+- **Secrets** are not there before they are found, and a level with no mission yet (the data center) shows the same as at home.
 
 ### The way there
 
@@ -76,16 +76,26 @@ In the refinery each press of T lays footsteps on the ground to what the player 
 - The hall under the control building is named only once the player has been in it.
 - The data center has no mission yet. Its mazes get a mark once the player has been in them, in the room that is called so on the map, so the marks lie as the map does. The cabin has nothing to do yet, and no marks.
 
-## Det som blir kvar
+## Den som var här före dig
 
-Only the place is built. Open it at `/?dev&place=emsalo`, or look round with `bun scripts/look.js stuga --in emsalo`.
+An escape room, about 30 to 45 minutes (a guess: nobody has timed it). Familjen lends the player their cabin. The gate is locked once one is in, and the way out is the boat by the jetty. Somebody was lent it before, and hid what the boat needs for whoever comes after them. Open it at `/?dev&place=emsalo`, or look round with `bun scripts/look.js stuga --in emsalo`. Nobody of the cult is seen here.
+
+- **The way there.** The next time the player is at home after having been out to Tycoon a mail comes from Familjen (*Låna vår stuga*). It is optional, as the simhall is. From then on one goes in at the gate by the end of Norrviksvägen on the map, on foot with E or by driving up to it (`drive.js` `CABIN_GATE`), and the car's GPS leads there.
+- **Three chains**, in any order, each with a page of a diary at its end. Every clue is something to be seen in the place:
+  1. *The motor.* The guest book in the hall has a piano key drawn beside some of the names. Played from the top on the piano they open a panel on the loft, with the key to the boathouse behind it. The motor is in there.
+  2. *The petrol.* The signs on the vegetable beds have strokes on them, one to four. The jars by the greenhouse have the same vegetables on their labels and seeds to count. The seeds in the order of the strokes are the code to the cupboard by the woodshed.
+  3. *The chart.* The sign by the beehives shows a smoker lit at a fire. The smoker is in the attic, the fire in the big room. Calm bees let go of the crank, the crank winds up the well's bucket, and the chart in it is blank until it is warmed by the kitchen stove.
+- **The lights.** Five lamps stand on the shore. The boat starts only when those the chart shows are lit, and no others. The chart can be read again at the stove and in the boat.
+- **The twist.** The last page says that they never got to the boat, and that the player's name is in the guest book already. It is, from then on.
+- **Out by boat.** The motor started, the boat puts out, it goes black, and the player is at the motor of the same boat on the real map (`drive.js` `BOAT_OUT`). The mission is done. The boat stays on the map where it is left ([game-design.md](game-design.md)), the car is at home, and the cabin can be visited again, and left by car.
+- **Dagbok** has what to do next without saying how, and the clues come across (*Ledtrådar*): what was seen, never what it means. They have marks on the level's map.
+
+The rules are `src/story/emsalo.js`, what the clues say and where things stand `src/world/cabin/cabinclues.js`; change a clue there only. Not decided by Jani: the way there by a mail, that the cult is never seen, and what the mission pays.
 
 - **The house.** A red log house by the sea, on an autumn evening with the lamps lit and fires burning. Downstairs: hall, corridor, kitchen with a pantry, the big room (open to the roof, with the fireplace), study, bedroom, bathroom and a glazed veranda. Upstairs: a loft for sewing and weaving, the children's room and the attic.
 - **The yard.** Porch and terrace, sauna, woodshed, outhouse, greenhouse and beds, well, swing, hammock (interactive pendulum to lie in and rise from), fire pit, beehives, clothes line, the car, and down by the shore a jetty, a moored wooden boat to step down into (rocking on the water), a skiff and a boathouse. One bumps into the trees.
 - **The view.** The cabin stands on Emsalö's real west shore. Behind it is a Finnish autumn wood, with moss, blueberry, bracken and windfalls under pines, spruces and yellow birches, and the road goes off through it. In front are skerries in the strait and, across it, Sköldvik: the refinery's stacks and its two flares, mirrored in the water at night. The place of the first mission is in sight from the third.
-- **The things.** Some 3,500 of them, of more than 150 small kinds, meant to be looked at close up. It is comfy, not sad: somebody lived here and has just gone out. The study's typewriter, tape recorder and pinboard leave room for the relative to have a story.
-
-Not decided: who the relative was, and what the player does with the things.
+- **The things.** Some 3,500 of them, of more than 150 small kinds, meant to be looked at close up. It is comfy, not sad: somebody lived here and has just gone out. The study's typewriter, tape recorder and pinboard are for looking at only.
 
 ## Fråga mig vad som helst
 

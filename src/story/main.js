@@ -50,11 +50,13 @@ import { REGIONS } from './regions.js'
 import { CLIMATE_ROWS, STORY_TOOLS, MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, devQuery } from './devtools.js'
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
+import { promptAt, use } from './emsalo.js'
+import { BOAT_OUT } from './drive.js'
 import { createNightfall } from './nightfall.js'
 import { createFilms } from './films.js'
 import { focus, frost } from './focus.js'
 import { keepPlace, takePlace } from './resume.js'
-import { MISSIONS, SAVE, byDay, eraseAll, hourOf, lootOf, newGamePlus, newTycoon, nightAt, openOf, restoreStory, skipNaste, tickStory, tycoonOn, wake } from './state.js'
+import { MISSIONS, SAVE, byDay, eraseAll, hourOf, lootOf, newGamePlus, newTycoon, nightAt, openOf, readBoat, restoreStory, skipNaste, tickStory, tycoonOn, wake } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -108,22 +110,25 @@ function line([who, said], secs = 7) { asides = false; text($('#who'), who); tex
 function aside(words, secs) { if (!$('#line').hidden && !asides) return; line(words, secs); asides = true }
 // (title: likewise only for one who speaks, or a stamp that is won)
 function note(c) { text($('#notet'), c.title ?? ''); $('#notet').hidden = !c.title; text($('#noteb'), c.text); $('#note').hidden = false; timers.cancel(noteFor); noteFor = timers.after(closeNote, 14e3) }
-// a paper of the refinery's (papers.js), to be read as long as one likes
-let papers = null
-async function paper(what) {
-  papers ??= await import('./papers.js')
+// a paper of the refinery's (papers.js) or the cabin's (cabinpapers.js), to be read as long as one likes; next: another under it
+let papers = null, cabinPapers = null, under = null
+async function paper(what, next = null) {
+  const at = switcher.id, cabin = at === 'emsalo'
+  if (cabin) cabinPapers ??= await import('./cabinpapers.js'); else papers ??= await import('./papers.js')
   // (written by hand)
-  if (what.kind === 'loggbok') { await import('@fontsource/caveat/latin-600.css'); await document.fonts.load('600 34px Caveat').catch(() => {}) }
-  if (switcher.id !== 'raffinaderi' || busy) return
-  papers.drawPaper($('#paperc'), what); $('#paperc').setAttribute('aria-label', [what.head, ...what.body ?? []].join('. ')); $('#paper').hidden = false
+  if (cabin ? cabinPapers.byHand(what.kind) : what.kind === 'loggbok') { await import('@fontsource/caveat/latin-600.css'); await document.fonts.load('600 34px Caveat').catch(() => {}) }
+  if (switcher.id !== at || at !== 'raffinaderi' && !cabin || busy) return
+  if (cabin) cabinPapers.drawCabinPaper($('#paperc'), what); else papers.drawPaper($('#paperc'), what)
+  under = next
+  $('#paperc').setAttribute('aria-label', cabin ? cabinPapers.sayPaper(what) : [what.head, ...what.body ?? []].join('. ')); $('#paper').hidden = false
 }
 function meter(m) { const e = $('#meter'); e.hidden = !m; e.classList.toggle('bowling', !!m?.bowling); if (!m) return; text($('#metert'), m.text); $('#meterk').style.scale = `${m.k ?? 0} 1`; e.classList.toggle('low', !!m.low) }
-function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; return true } if ($('#note').hidden) return false; timers.cancel(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
+function closeNote() { if (!$('#paper').hidden) { $('#paper').hidden = true; if (under) { sfx('page'); paper(under) } return true } if ($('#note').hidden) return false; timers.cancel(noteFor); $('#note').hidden = true; for (const l of queued.splice(0)) line(l); return true }
 const queued = []
 // (walking: in first person out there, not over the map; atWheel: the car driven, the last one after one has gone in
 // somewhere, or null)
 let film = false, walking = false, atWheel = null
-function clearHud() { hideTodo(); for (const id of ['#artdlg', '#cardlg', '#bookdlg']) if ($(id).open) $(id).close(); timers.clear(); hud(null); $('#line').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; for (const id of ['#black', '#flash']) for (const a of $(id).getAnimations()) a.cancel(); $('#black').style.opacity = 0; zoom.drop(); queued.length = 0 }
+function clearHud() { hideTodo(); for (const id of ['#artdlg', '#cardlg', '#bookdlg', '#puzzledlg']) if ($(id).open) $(id).close(); timers.clear(); hud(null); $('#line').hidden = $('#note').hidden = $('#shoot').hidden = $('#paper').hidden = $('#meter').hidden = true; for (const id of ['#black', '#flash']) for (const a of $(id).getAnimations()) a.cancel(); $('#black').style.opacity = 0; zoom.drop(); queued.length = 0; under = null }
 
 // ---------- the renderer ----------
 let renderer, camera, el, lock, budget = null, swim = null, res = 1, clock = 0, last = 0, naste = null, nasteWorld = null, shot = null, settling = null, frames = 0, busy = false
@@ -170,7 +175,7 @@ const switcher = createPlaceSwitch(PLACES, {
     const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: id === 'home' && climateOf('home', S.tod, S.clock, held).season === 'winter', progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
     if (id === 'home') return make({ ...common, skyMaps: skyMaps(), art: artNow(), onCatalog: openCatalog, computer: { draw: (g, w, h) => drawScreen(g, w, h, S), onOpen: sitDown }, bag: { get there() { return tycoonOn(S) && !S.missions.simmaren.out }, onTake: takeBag }, book: lootOf(S).book ? { onOpen: openBook } : null, bed: { get may() { return S.missions.naste.done && !S.missions.naste.slept }, onSleep: sleep }, wardrobe: { robe: lootOf(S).robe }, car: { kind: S.garage.chosen, home: carHome(S) }, onRecall: () => { const away = recall(S); save(); return away }, onFleet: openFleet, onDrive: driveOff, start: starting && !backTo ? 'hammock' : null, onExit: askLeave })
     if (id === 'ute') { film = walking = false; atWheel = null; await pc.turnOff(); save(); return made({ box: $('#view'), S, kept: backTo?.at, at: outAt, drive: driving, dev: DEV, progress: p => text($('#veilt'), `${backTo ? 'Laddar om…' : PLACES.ute.entering} ${Math.round(p * 100)} %`), tell: heardOutside }) }
-    if (id === 'emsalo') return make({ ...common, skyMaps: skyMaps(), car: atWheel ?? S.garage.chosen, onExit: goHome })
+    if (id === 'emsalo') { S.missions.emsalo.begun = true; save(); return make({ ...common, skyMaps: skyMaps(), car: atWheel ?? S.garage.chosen, escape: cabinEscape(), onExit: goHome }) }
     if (id === 'datacenter') return make({ ...common, onExit: goHome, onNote: note })
     if (id === 'simmaren') return make({ ...common, skyMaps: skyMaps(), parkour: await buildSwim(), onExit: leaveSwim })
     // (by day once that first night is over)
@@ -321,6 +326,40 @@ function leaveSwim() {
   if (!run.cleared && run.checkpoint) S.missions.simmaren.run = run
   save(); leaveFor('ute', 'simhall')
 }
+// ---------- the cabin on Emsalö (emsalo.js) ----------
+// what of its rules the place itself asks for (world/cabin/cabinworld.js)
+const cabinEscape = () => ({
+  M: S.missions.emsalo, promptAt,
+  use(id) {
+    const r = use(S.missions.emsalo, id)
+    if (!r) return null
+    save()
+    if (r.sound) sfx(r.sound)
+    if (r.said) aside(['', r.said], 4)
+    if (r.paper) paper(r.paper, r.next)
+    if (r.dialog) openPuzzle(r.dialog)
+    return r
+  },
+  // the boat puts out: it goes black (secs from now), and then it is out on the map, the player at its motor
+  async away(secs) {
+    hideTodo()
+    await wait((secs - 1.2) * 1000)
+    if (switcher.id !== 'emsalo' || busy) return
+    const black = $('#black').animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduce ? 1 : 1200, easing: 'ease-in', fill: 'forwards' })
+    await black.finished.catch(() => {})
+    if (switcher.id !== 'emsalo' || busy) return
+    // (the car is taken home: the player leaves by sea)
+    S.boat = { ...BOAT_OUT }; recall(S); save(); await leaveFor('ute', 'bat')
+  },
+})
+let puzzles = null
+async function openPuzzle(what) {
+  keys.clear(); lock.want(false)
+  const { createCabinDialogs } = await import('./cabindialogs.js')
+  puzzles ??= createCabinDialogs($('#puzzledlg'), { sound: sfx, solved(kind) { save(); sfx(kind === 'las' ? 'locker' : 'doorOpen'); switcher.place?.changed?.(); if (kind === 'piano') aside(['', 'Det knäpper till uppe på loftet.'], 5) } })
+  if (switcher.id === 'emsalo' && !busy && !still()) puzzles.open(what, S.missions.emsalo)
+}
+$('#puzzledlg').addEventListener('close', () => { if (switcher.id === 'emsalo' && !busy) lock.want(true) })
 // The film in which night falls (nightfall.js): the map is left behind it, and the refinery loaded, in through the hole
 const nightfall = createNightfall({
   reduce, volume: () => level(prefs.vol.master),
@@ -354,6 +393,7 @@ function heardOutside(m) {
   if (m.film === 'play') { for (const k in m.cars) place(S, k, m.cars[k]); nightfall.play() }
   // (one of Näste's has come all the way to Tjusterby: the player's now)
   if (m.arrived) { const fresh = arrive(S, m.arrived); save(); if (fresh) line(['', `Nu är ${CAR_NAMES[m.arrived]} din. Byt fordon i garaget.`]) }
+  if (m.boat) S.boat = readBoat(m.boat) ?? S.boat
   if (m.clock) S.clock = readClock(m.clock) ?? S.clock
   if (m.tod !== undefined) S.tod = m.tod
   if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() }
@@ -514,7 +554,7 @@ function showMap(box, at) {
 // ---------- the pause menu ----------
 const pause = $('#pause')
 // the art catalogue or the red book is open; the house goes on behind it
-const dialogUp = () => $('#artdlg').open || $('#cardlg').open || $('#bookdlg').open
+const dialogUp = () => $('#artdlg').open || $('#cardlg').open || $('#bookdlg').open || $('#puzzledlg').open
 // the pause menu, the question at the edge of the garden or the car's keys are up; the game stands still, behind one of them or because the player is away
 const menuUp = () => pause.open || leave.open || carBox.open, still = () => menuUp() || frozen || films.on
 let frozenEffects = [], resizePending = false, pausedAt = -1e9

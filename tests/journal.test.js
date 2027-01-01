@@ -38,7 +38,19 @@ describe('at home', () => {
     // (home again, the bag by the door for the next time)
     M.out = false; expect(steps()).toHaveLength(3)
   })
-  test('a level with no mission yet says what is said at home', () => { const S = told(); S.maps.seen.datacenter = ['hall', 'papper']; for (const level of ['emsalo', 'datacenter']) expect(journalOf(S, level)).toEqual(journalOf(S)) })
+  test('a level with no mission yet says what is said at home', () => { const S = told(); S.maps.seen.datacenter = ['hall', 'papper']; expect(journalOf(S, 'datacenter')).toEqual(journalOf(S)) })
+  test('the cabin is told of from its mail on: to be gone to once that is read, and left once one is in', () => {
+    const S = told(), steps = () => journalOf(S).find(s => s.id === 'emsalo')?.items.map(i => [i.text, i.done]); expect(steps()).toBeUndefined()
+    S.mails.stugan = { read: false }; expect(steps()).toEqual([['Läs e-posten', false]])
+    S.mails.stugan.read = true; expect(steps().at(-1)).toEqual(['Gå in till stugan på Emsalö', false])
+    S.missions.emsalo.begun = true; expect(steps().at(-1)).toEqual(['Ta dig ut från stugan', false])
+    S.missions.emsalo.done = true; expect(steps().every(([, done]) => done)).toBe(true)
+  })
+  test('in the cabin: what to do now, and the clues in a group that is never next', () => {
+    const S = told(), M = S.missions.emsalo; M.bok = M.grind = true
+    const [s] = journalOf(S, 'emsalo'); expect(s.items.at(-1).done).toBe(false); expect(s.groups).toHaveLength(1); expect(s.groups[0]).toMatchObject({ title: 'Ledtrådar', count: '' })
+    S.follow.emsalo = 'bok'; expect(nextOf(S, 'emsalo')).toBe(s.items.at(-1).text)
+  })
 })
 
 describe('in a level', () => {
