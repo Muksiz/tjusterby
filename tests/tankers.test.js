@@ -7,8 +7,9 @@ import { pickLevel, weld } from '../src/assets/oil/levels.js'
 import { SCALE, buildTankers, tankerLevels } from '../src/assets/oil/tankers.js'
 import { bakeModel } from '../src/assets/oil/geometry.js'
 import { cutWheels } from '../src/assets/oil/truckrig.js'
-import { KINGPIN, lastbil } from '../src/assets/vehicles/tanker.js'
-import { TRUCK } from '../src/world/oil/oiltrucks.js'
+import { KINGPIN, TANKER_PAINT, lastbil } from '../src/assets/vehicles/tanker.js'
+import { PARKED, TRUCK, lotPaint } from '../src/world/oil/oiltrucks.js'
+import { LOTS } from '../src/world/oil/oilplan.js'
 
 // what one sees of a metre a metre off, at 68 degrees on a screen 900 pixels high, times the half pixel that is allowed
 const SEEN = 2 * Math.tan(68 * Math.PI / 360) / 900 * .5
@@ -64,6 +65,24 @@ describe('Näste\'s tankers', () => {
     const T = await buildTankers({ solid: new THREE.MeshBasicMaterial() })
     for (const r of [T.driving(), T.parked()]) for (const d of [0, 20, 60, 120, 900]) { T.detail(r, d, SEEN); for (const u of r.units) expect(u.children.filter(m => m.visible).length).toBe(1) }
     T.dispose()
+  })
+  test('each colour is the model in that paint, near and far, on the same corners', async () => {
+    const T = await buildTankers({ solid: new THREE.MeshBasicMaterial() }), plain = T.parked()
+    TANKER_PAINT.forEach((_, i) => {
+      const want = weld(bakeModel(lastbil(i))).attributes.col.array, [cab, tank] = T.models(i)
+      const tally = (a, n = a.length) => { const s = new Set(); for (let k = 0; k < n; k += 4) s.add(a.slice(k, k + 4).join()); return s }
+      expect(tally(cab.attributes.col.array).union(tally(tank.attributes.col.array))).toEqual(tally(want))
+      const p = T.parked(i), d = T.driving(i)
+      expect(p.units[0].children.length).toBe(4)
+      p.units[0].children.forEach((m, k) => { expect(m.geometry.index).toBe(plain.units[0].children[k].geometry.index); expect(m.geometry.attributes.position).toBe(plain.units[0].children[k].geometry.attributes.position); expect(m.geometry.attributes.col).toBe(p.units[0].children[0].geometry.attributes.col) })
+      expect(d.a.children[0].geometry).toBe(cab)
+    })
+    T.dispose()
+  })
+  test('no two that stand beside, before or behind each other have the same colour, and all colours are there', () => {
+    const n = TANKER_PAINT.length, row = LOTS.length / 2, hue = i => lotPaint(i) % n
+    for (let i = 0; i < LOTS.length; i++) { if ((i + 1) % row) expect(hue(i)).not.toBe(hue(i + 1)); if (i < row) expect(hue(i)).not.toBe(hue(i + row)) }
+    expect(new Set(PARKED.map(hue)).size).toBe(n)
   })
   test('the wheels are cut out of the model whole, and nothing is lost of it', () => {
     for (const [g, axles, n] of [[L.cab[0].geo, [5.725, 2.147], 1616], [L.tank[0].geo, [-4.727 - KINGPIN, -5.946 - KINGPIN], 1616]]) {

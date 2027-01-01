@@ -57,6 +57,23 @@ export function bakeModel(root, { gloss = .5, skip = () => false, rust = 0 } = {
   g.setIndex(pos.length / 3 < 65536 ? new THREE.BufferAttribute(new Uint16Array(idx), 1) : new THREE.BufferAttribute(new Uint32Array(idx), 1)); g.computeBoundingSphere()
   return g
 }
+// geometries (baked, or any on one set of corners) with the colour `from` changed to `to` (hex): the corners are shared, only the
+// colours are new
+export function repainted(geos, from, to) {
+  const bytes = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b].map(v => srgb(v) | 0) }, [r, g, b] = bytes(from), into = bytes(to), done = new Map()
+  return geos.map(geo => {
+    const old = geo.attributes.col
+    if (!done.has(old)) {
+      const a = old.array.slice()
+      for (let i = 0; i < a.length; i += 4) if (a[i] === r && a[i + 1] === g && a[i + 2] === b) a.set(into, i)
+      done.set(old, new THREE.BufferAttribute(a, old.itemSize, old.normalized))
+    }
+    const out = new THREE.BufferGeometry()
+    for (const k in geo.attributes) out.setAttribute(k, k === 'col' ? done.get(old) : geo.attributes[k])
+    out.setIndex(geo.index); out.boundingSphere = geo.boundingSphere
+    return out
+  })
+}
 // a quad (or any small shape) drawn many times: attrs { name: [array, size] }
 export function many(shape, count, attrs, sphere = null) {
   const g = new THREE.InstancedBufferGeometry()

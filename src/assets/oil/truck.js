@@ -17,14 +17,16 @@ const R = { room: .3 }, M = {
   dash: paint(0x24282c, .28, R), dash2: paint(0x3a4147, .3, R), soft: paint(0x565d61, .16, R), wall: paint(0x9a978c, .08, R), roof: paint(0xbdbbb0, .05, R), floor: paint(0x1a1c1e, .1, R),
   seat: paint(0x2a3134, .08, R), seat2: paint(NASTE_BLUE, .1, R), trim: paint(0x9aa2a5, .7, R), black: paint(0x0c0e10, .5, R), wood: paint(0x7a4f2c, .6, R), curtain: paint(NASTE_DEEP, .04, R), sheet: paint(0xd9dde0, .06, R), warn: paint(0xff5a2a, 0, { glow: .7 }), dot: paint(0xf2f4ec, .1, { glow: .25, room: .3 }), lamp: paint(0xe9eee6, 0, { glow: .42, room: .3 }),
   paper: paint(0xf2efe2, .05, R), cup: paint(0xeae4d2, .4, R), steel: paint(0xaeb6ba, .8, R), hivis: paint(0xe8e337, .12, { glow: .1, room: .3 }),
-  // (outside: the truck's own blue and grey)
-  blue: paint(0x3b55a3, .5), grey: paint(0x61676a, .4), rubber: paint(0x141617, .1), mirror: paint(0x07080a, .2) /* (black: they show nothing) */, glass: paint(0x8fa6ad, 1),
+  // (outside: the truck's own grey)
+  grey: paint(0x61676a, .4), rubber: paint(0x141617, .1), mirror: paint(0x07080a, .2) /* (black: they show nothing) */, glass: paint(0x8fa6ad, 1),
 }
+// the cab's own colour, outside, unless another is asked for (tanker.js tankerPaint)
+const COAT = 0x3b55a3
 // the windscreen from its foot to its top, how far out its sides and the doors' windows are, and the doors' windows along them
 const FOOT = [3.56, 2.4], HEAD = [3.45, 3.66], SIDE = 1.56, WINDOW = { x0: 1.72, x1: 3.3, y0: 2.4, y1: 3.56 }, BACK = .45, FLOOR = 1.55, TOP = 4.3
 
-export function buildTruckCab() {
-  const s = createSite(), glass = new Buf(), W = WINDOW, both = f => { f(-1); f(1) }
+export function buildTruckCab(colour = COAT) {
+  const coat = paint(colour, .5), s = createSite(), glass = new Buf(), W = WINDOW, both = f => { f(-1); f(1) }
   s.chunk('cab'); const b = s.chunks.get('cab').main
   // ----- the glass -----
   { const n = [1, .09, 0], v = (x, y, z) => glass.v(x, y, z, ...n, M.glass); glass.q(v(...FOOT, SIDE), v(...FOOT, -SIDE), v(...HEAD, -SIDE), v(...HEAD, SIDE)) }
@@ -47,7 +49,7 @@ export function buildTruckCab() {
     // the mirrors: two arms out from the door's corner, a tall one and a wide one under it
     const x = 3.5, out = e * 1.98
     for (const y of [2.72, 3.44]) s.bar(3.42, y, e * 1.62, x, y, out - e * .08, .035, M.rubber)
-    s.rbox(x + .04, 2.86, out, .16, .62, .3, .05, M.blue); s.box(x - .043, 2.9, out, .004, .54, .245, M.mirror); s.rbox(x + .04, 2.58, out, .15, .24, .3, .05, M.blue); s.box(x - .038, 2.61, out, .004, .18, .245, M.mirror)
+    s.rbox(x + .04, 2.86, out, .16, .62, .3, .05, coat); s.box(x - .043, 2.9, out, .004, .54, .245, M.mirror); s.rbox(x + .04, 2.58, out, .15, .24, .3, .05, coat); s.box(x - .038, 2.61, out, .004, .18, .245, M.mirror)
     // the sun visor inside, folded up
     s.rbox(3.3, 3.62, e * .78, .05, .16, 1.2, .02, M.dash, { lean: .5 })
   })
@@ -105,11 +107,11 @@ export function buildTruckCab() {
 }
 
 // the steering wheel in its own plane: round the x axis, the driver at -x, as the van's
-export function buildTruckSteering() {
-  const s = createSite(), r = TRUCK_CAB.rim, n = 44; s.chunk('s')
+export function buildTruckSteering(colour = COAT) {
+  const coat = paint(colour, .5), s = createSite(), r = TRUCK_CAB.rim, n = 44; s.chunk('s')
   s.pipe(Array.from({ length: n + 1 }, (_, k) => [0, Math.cos(k / n * 6.2832) * r, Math.sin(k / n * 6.2832) * r]), .0175, C.black, { seg: 10 })
   for (const a of [1.35, -1.35, 2.5, -2.5]) { const y = Math.cos(a), z = Math.sin(a); s.pipe([[.035, y * .05, z * .05], [.025, y * .13, z * .13], [0, y * r, z * r]], .015, M.dash, { seg: 7 }) }
-  s.rbox(.035, -.085, 0, .05, .16, .2, .035, M.dash, { puff: .008 }); s.lathe(0, 0, 0, [[0, -.007], [.026, -.006], [.031, .004]], M.blue, { axis: 'x', seg: 20 })
+  s.rbox(.035, -.085, 0, .05, .16, .2, .035, M.dash, { puff: .008 }); s.lathe(0, 0, 0, [[0, -.007], [.026, -.006], [.031, .004]], coat, { axis: 'x', seg: 20 })
   for (const e of [-1, 1]) for (const y of [-.035, 0]) s.rbox(.012, y, e * .125, .012, .026, .04, .005, M.dash2, { n: 1 })
   return s.chunks.get('s').main
 }

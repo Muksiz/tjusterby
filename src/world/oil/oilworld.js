@@ -175,7 +175,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   }
   const occupied = mission?.parked ?? PARKED
   // (the parked ones are there to be taken: createRides below; Backprovet keeps its lot free of AI trucks)
-  const trucks = createTrucks({ road: streetIn(), parked: occupied, still: [], reserve: mission ? [BACK_LOT] : [], count: low ? 4 : 6 }), movers = trucks.list.map(() => { const r = tankers.driving(); scene.add(r.g); return r })
+  const trucks = createTrucks({ road: streetIn(), parked: occupied, still: [], reserve: mission ? [BACK_LOT] : [], count: low ? 4 : 6 }), movers = trucks.list.map(q => { const r = tankers.driving(q.id); scene.add(r.g); return r })
   const beams = buildPoints(air, trucks.list.length * 4); scene.add(beams.mesh)
   const socks = buildSocks(site.socks, air.solid); scene.add(socks.group)
   const armGeo = gateArm(), arms = BARS.map(b => { const m = new THREE.Mesh(armGeo, air.solid); m.position.set(b.x, 1, b.z + b.side * 5.2); m.rotation.order = 'YXZ'; m.rotation.y = b.side > 0 ? Math.PI : 0; scene.add(m); return m })
@@ -385,7 +385,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (q.kind === 'truck' && held && !q.brake && Math.abs(q.v) < 2.5) emit('airBrake')
     if (e.hit) emit('bump', Math.min(1, e.hit / 9))
     if (e.fell) emit('bump', .7); else if (e.land > .5) emit('bump', Math.min(.3, e.land * .12))
-    if (e.gate) mission?.gate(q.kind)
+    if (e.gate) mission?.gate(q.kind, q.paint)
     if (horn && !wasQ) { q.horn = .5; emit(q.kind === 'truck' ? 'truckHorn' : van ? 'vanHorn' : 'bell') }
     wasQ = horn
     if (!van && Math.abs(q.v) > .8 && !input.f && (ticked += Math.abs(q.v) * dt) > .24) { ticked = 0; emit('freewheel') }
