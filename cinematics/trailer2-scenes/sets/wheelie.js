@@ -6,7 +6,9 @@ import { buildMotorway } from '../../game-intro/film/projects.js'
 import { s1000rrBike } from '../../../src/assets/vehicles/s1000rr.js'
 import { contact, ease, gameCar, mix, puffs, hash } from '../art.js'
 
-export function wheelie(scene, ctx) {
+const at = t => -84 + 27 * t + 1.5 * t * t
+
+function motorway(scene, ctx) {
   const cinema = setupCinema(scene, ctx, {
     sunAlt: 4.2, sunDir: [.62, .2, -.76], clouds: .46, crisp: .3, fogColor: 0xd9a884, fogDensity: .0036, exposure: 1.2, envIntensity: .7, envGround: 0x625438,
     shadowSpan: 26, far: 750, keyColor: 0xffc890, keyIntensity: 4, skyIntensity: 1.5, skyGround: 0x64543a, rimColor: 0xff9f5c, rimIntensity: .7,
@@ -16,6 +18,30 @@ export function wheelie(scene, ctx) {
   u.sits(true)
   u.damageMeshes[3].material = lit(0xf2f8ff, 2.6)
   const shade = contact(scene, 0, .016, 0, 2.5, 1, .8)
+  return { cinema, rider, u, shade }
+}
+
+// The six beats before the wide shot. Follow the tyre through the shadow of the overpass.
+export function bakhjul(scene, ctx) {
+  const { cinema, rider, u, shade } = motorway(scene, ctx)
+  let last = 0
+  return (cam, progress, t) => {
+    const x = at(t - 2.15)
+    rider.position.set(x, .01, 1.3)
+    u.roll(x - last, 0)
+    last = x
+    shade.position.set(x, .016, 1.3)
+    ctx.key.target.position.set(x, 0, 0)
+    ctx.key.position.copy(ctx.key.target.position).addScaledVector(cinema.sun, 120)
+    const k = ease(progress, -.08, 1.08)
+    shot(cam, [x - 1.95 + 1.45 * k, .13 + .15 * k + .005 * Math.sin(37 * t), 2.48 + .22 * k],
+      [x - .47, .43 - .06 * k, 1.3], 40 - 6 * k, -.08 + .1 * k)
+    cinema.update(cam, t)
+  }
+}
+
+export function wheelie(scene, ctx) {
+  const { cinema, rider, u, shade } = motorway(scene, ctx)
   const cars = [['volvo', 0x2f5168, 1.85], ['golf', 0xa3382a, 1.85], ['lada', 0xc9b892, -17.35], ['yank', 0x2e5b4e, -21.05]].map(([kind, color, z], i) => {
     const c = oldCar(scene, kind, color, false)
     c.position.z = z; c.rotation.y = i > 1 ? PI : 0
@@ -28,7 +54,7 @@ export function wheelie(scene, ctx) {
     if (age < 0 || age > 1.1) return null
     return [at(born) - .8 + age * 5 * (1 - age * .3), .1 + age * (.5 + .5 * hash(i)), lane(born) + (hash(i, 1) - .5) * (.2 + age * 1.2), .35 + age * 1.5, .22 * (1 - age / 1.1)]
   })
-  const at = t => -84 + 27 * t + 1.5 * t * t, lane = t => mix(1.3, -1.85, ease(t, -.2, 1.5))
+  const lane = t => mix(1.3, -1.85, ease(t, -.2, 1.5))
   let rolled = [0, 0]
   return (cam, _u, t) => {
     cinema.update(cam, t)

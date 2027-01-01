@@ -14,10 +14,11 @@ title = breach + 8
 end = title + 12
 
 cuts = [
-    Shot(8, "borga", 1.64, 4.93),
+    Shot(4, "presents", 0, 3.5),
+    Shot(8, "borga", 2.24, 4.0),
     Shot(20, "n", 21.63, 26.23),  # Stay on the refinery from sunset to star trails.
     Shot(24, "i", 69.24, 70.7),
-    Shot(30, "varv", 0, 2.25),
+    Shot(30, "bakhjul", 0, 2.25),
     Shot(drop, "wheelie", 0.1, 0.8),
     Shot(40, "wheelie", 0.8, 4.42),
     Shot(48, "avant", 0.47, 4.8),
@@ -76,7 +77,7 @@ def soundtrack():
         a = samples(stop + time(i / 2))
         mix.audio[a : a + len(hit)] += hit * (0.57**i)
 
-    # The display reaches 14,100 rpm on beat 30. Shift to second, then lift.
+    # The upshift cuts from the rear wheel to the wide shot, two beats before lift-off.
     mix.engine(
         "s1000rr",
         time(23),

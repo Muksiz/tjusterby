@@ -15,7 +15,7 @@ import { staden } from './sets/staden.js'
 import { kartan } from './sets/kartan.js'
 import { buggar } from './sets/buggar.js'
 import { forradet } from './sets/forradet.js'
-import { wheelie } from './sets/wheelie.js'
+import { wheelie, bakhjul } from './sets/wheelie.js'
 import { avant } from './sets/avant.js'
 import { garaget } from './sets/garaget.js'
 import { borga } from './sets/borga.js'
@@ -35,7 +35,7 @@ const sets = {
   historien,
   kuppen, vittnet, festen,
   masken, smallen,
-  vagen, staden, kartan, buggar, forradet, wheelie, avant, garaget, borga, pressen,
+  vagen, staden, kartan, buggar, forradet, wheelie, bakhjul, avant, garaget, borga, pressen,
   balar, skorden, kon, ostbanan, brytning, signalen, duellen, farten, omkorning, sedlar, valet, serverhallen,
 }
 // (loaded when their shot comes: they bring the game's renderer and worlds)

@@ -46,9 +46,9 @@ The edit plays these moves at 174 bpm.
 - `sets/masken.js` stages the chase in the gravel pit (`masken`) and the collision (`smallen`). It borrows
   the mill from the game intro, the Näste van and the game's own damage model.
 
-The [short teaser](../trailer2/README.md#slam-teaser) adds two close-ups in `sets/teaser.js`.
-`varv` uses the in-game S1000RR display, trim and handlebars. In `fikat`, two tremors cross the coffee
-at Box Schakt before the worm surfaces.
+The [short teaser](../trailer2/README.md#slam-teaser) tracks the rear tyre under the E18 bridge in
+`bakhjul` (`sets/wheelie.js`). In `fikat` (`sets/teaser.js`), two tremors cross the coffee at Box Schakt
+before the worm surfaces. The dashboard close-up `varv` remains in the pool as an alternate.
 
 A new scene: a set in `sets/`, a row in `film.js` and an import in `main.js`, which explains what a set returns. What several
 scenes use is in `art.js`. Set a shot's last number in `film.js` above 1 for motion blur, where it moves fast.

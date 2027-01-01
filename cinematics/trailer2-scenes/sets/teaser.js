@@ -1,4 +1,4 @@
-// The two quiet close-ups before the drops in trailer2/slam/teaser.py.
+// Coffee before the quarry reveal in trailer2/slam/teaser.py and the alternate dashboard shot.
 import { T, PI, sin, cos, shot, form, slab, finish, hoop, lit, walnut } from '../../trailer/art/workshop.js'
 import { cup, folder, pencil } from '../../trailer/art/props.js'
 import { setupInteriorCinema } from '../../game-intro/film/setkit.js'

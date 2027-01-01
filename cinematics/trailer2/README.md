@@ -7,17 +7,19 @@
 Both use the same local recording and dependencies. For the teaser alone, prepare these inputs from the repository root.
 
 ```sh
+bun run preview-film presents --film trailer2 --q noaudio --width 1280 --fps 30 --out cinematics/trailer2/out/presents.mp4
 for film in game-intro nightfall; do
   bun run preview-film --film "$film" --out "public/films/$film.mp4"
 done
-for shot in borga varv wheelie avant valet ostbanan serverhallen flykten fikat masken; do
+for shot in borga bakhjul wheelie avant valet ostbanan serverhallen flykten fikat masken; do
   bun run preview-film "$shot" --film trailer2-scenes --width 1280 --fps 30 \
     --out "cinematics/trailer2-scenes/out/$shot.mp4"
 done
 python3 -B cinematics/trailer2/slam/teaser.py
 ```
 
-The music starts eight bars before the first drop. The engine follows the S1000RR display up to the shift light.
+The first bar shows the original *Gupi Games Presents* card on black. The second opens on the river in Borgå.
+The music starts eight bars before the first drop. Cut from the rear tyre to the wide shot on the upshift.
 The front wheel lifts on beat 32. The shot of the trophy cuts to a coffee cup on beat 96, where the song skips to
 its eight-beat break. The worm surfaces on 104. The last hit trails off over the hilltop title.
 
