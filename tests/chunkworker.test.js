@@ -161,6 +161,21 @@ describe('createTerrain with Web Worker', () => {
   const rect = { x0: 0, x1: 512, z0: 0, z1: 512 }
   const tex = { image: {}, x0: 0, z0: 0, w: 512, h: 512 }
 
+  test('many boxes refreshed at once: each square they touch is made once, with the new heights', () => {
+    let h = 2
+    const terrain = createTerrain(new THREE.Scene(), { rect: { x0: 0, x1: 1024, z0: 0, z1: 512 }, tex: { ...tex, w: 1024 }, yAt: () => h, low: true })
+    const made = [...terrain.supers.values()], before = made.map(s => s.mesh.geometry)
+    h = 9
+    // (three boxes in the one square, none in the other)
+    const steps = terrain.refreshSteps([[10, 10, 20, 20], [15, 15, 30, 30], [200, 200, 210, 210]])
+    let n = 0
+    while (!steps.next().done) n++
+    expect(n).toBe(1)
+    const changed = made.filter((s, i) => s.mesh.geometry !== before[i])
+    expect(changed.length).toBe(1)
+    expect(changed[0].mesh.geometry.attributes.position.getY(0)).toBeCloseTo(9, 4)
+  })
+
   test('splits super-chunk asynchronously with zero holes and discards stale results on refresh', () => {
     // (the clock stopped: what an update gets done within its time budget must not depend on how busy the computer is)
     const realNow = performance.now

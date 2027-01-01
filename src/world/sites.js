@@ -43,6 +43,7 @@ import { headlights } from '../assets/vehicles/lights.js'
 import { person } from '../assets/people/person.js'
 import { policeVan, blueLights } from '../assets/vehicles/police.js'
 import { envelope } from '../assets/people/envelope.js'
+import { finish } from './slices.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
 
@@ -786,7 +787,9 @@ export function turnLoop(L, lp, seed) {
 }
 
 // ---------- the whole set of sites ----------
-export function buildSites(L, scene, rail, emit, vehicles) {
+export function buildSites(...of) { return finish(buildSitesSteps(...of)) }
+// (the same a piece at a time: slices.js)
+export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
   const risers = []
   const at = (obj, x, z, a = 0, dy = 0) => { obj.position.set(x, L.height(x, z) + dy, z); obj.rotation.y = a; scene.add(obj); return obj }
   const W = { dc: 0, rail: 0, station: false, air: null }
@@ -812,6 +815,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
 
   // airport
   const air = airport(L)
+  yield
   air.setStage(0)
   scene.add(air.group)
   const airStakes = instanced(merge([part(box(.4, 2.6, .4), 0xf4f1ea), part(box(.45, .6, .45), 0xd63f2e, { y: 2.2 })]), MAT.vc, (() => {
@@ -825,18 +829,22 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   let airBuild = null, airLevel = 0
 
   // Tjusterby C is bought; Borgå station comes with the line
+  yield
   const st = station(L, rail, SITES.station, 'TJUSTERBY C', 0xe5b94e, STATIONS.station.lot)
   st.group.visible = false
   scene.add(st.group)
+  yield
   const bst = station(L, rail, SITES.borgaSt, 'BORGÅ', 0xc96f4a, STATIONS.borgaSt.lot)
   bst.group.visible = false
   scene.add(bst.group)
   // Kreppelby station: a side quest on Östbanan
+  yield
   const kst = station(L, rail, SITES.krepSt, 'KREPPELBY', 0x8fa9bf, STATIONS.krepSt.lot)
   kst.group.visible = false
   scene.add(kst.group)
 
   // one-off sites
+  yield
   const depotObj = at(depot(L), ...SITES.depot, SITES.depotA); depotObj.visible = false
   const rinkObj = at(rink(), ...SITES.rink, RINK_A, .05); rinkObj.visible = false
   // both of Tolkis's pitches in one group, so they hover and pick as one place
@@ -844,15 +852,20 @@ export function buildSites(L, scene, rail, emit, vehicles) {
     const p = pitch(); p.position.set(x, L.height(...SITES.footballMid), z); p.rotation.y = SITES.footballA; footballObj.add(p); return p
   })
   scene.add(footballObj)
+  yield
   const yard = schakt(L), schaktObj = at(yard.group, ...SITES.schakt, SITES.schaktA); schaktObj.visible = false
   // (the stops of the dump trucks' winter round: the snow tip's quay, the gravel pits, the snow piles in winter)
+  yield
   const roundStops = Object.entries(vehicles.stops ?? {}).filter(([id]) => !id.startsWith('tip:')).map(([id, st]) => { const q = stopSite(L, id, st.sp, st.end); scene.add(q.group); return q })
+  yield
   const plant = strom(), stromObj = at(plant.group, ...SITES.strom, -.15)
   const biltemaObj = at(biltema(), ...SITES.biltema, SITES.biltemaA); biltemaObj.visible = false
   // (turned so that it falls back over the open grass beside it, not onto the neighbours' house)
+  yield
   const statue = benkku(), BENKKU_A = 2.09, benkkuObj = at(statue.group, ...SITES.benkku, BENKKU_A); benkkuObj.visible = false
   const gupi = gupiMast(), gupiObj = at(gupi.group, ...SITES.tele, 2.3); gupiObj.visible = false
   const gupiLow = gupiHut(L, [SITES.tele[0], gupiObj.position.y + 6, SITES.tele[1]]); gupiLow.visible = false; scene.add(gupiLow)
+  yield
   const snigelObj = at(snigel(L), ...SITES.snigel, SITES.snigelFace)
   snigelObj.scale.setScalar(SITES.snigelK ?? 1)
   at(haxGarage(L), ...SITES.haxGarage, SITES.haxGarageA)
@@ -872,6 +885,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   }
   damm.add(protest)
   at(damm, ...SITES.damm, 0, 0); damm.visible = false
+  yield
   const swimObj = at(swimHall(), ...SITES.swim, SITES.swimA ?? HALL_TURN) // (always there; it steams once the waste heat warms it: S.swim)
   swimObj.scale.setScalar(SITES.swimK ?? 1)
   const swimSteam = emit.add({ x: SITES.swim[0], y: L.height(...SITES.swim) + 11 * (SITES.swimK ?? 1), z: SITES.swim[1], rate: 1.4, size: 4, grow: 14, life: 4, color: 0xffffff, rise: 4, drift: 1.5, alpha: .55, on: false })
@@ -882,7 +896,9 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const stA = L.stops?.busA
   if (!stA) stops.push(at(busStop(), ...SITES.busA, Math.PI / 2 + .3))
   else {
+    yield
     scene.add(busBays(L, stA))
+    yield
     for (const b of stA.bays) stops.push(at(busStop(), ...b.shelter, b.shelterA, .1))
   }
   // and Borgå busstation, where they turn round
@@ -891,6 +907,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
 
   // protesters
   // (round Tjusterby: from TJ)
+  yield
   const SPOTS = [[-34, -8], [-24, 2], [-38, 10], [20, -44], [14, -54], [28, -8], [-26, -16], [8, -32], [-44, 1], [22, 34], [-20, 28], [-48, 18], [32, 10], [-30, 18]].map(([u, v]) => [TJ[0] + u, TJ[1] + v])
   const people = SPOTS.map(([x, z], i) => {
     for (let k = 0; k < 30 && (L.roadD(x, z) < 1.5 || L.railD(x, z) < 8); k++) { x += Math.cos(k) * 2; z += Math.sin(k) * 2 }
@@ -914,6 +931,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   const SLOTS = [[-1.6, -3.7, .65], [1.4, 0, -.65], [-1.6, 3.7, .65], [1.2, 8.2, -.3], [-9, -9.5, .9], [9, 9.5, -.8], [-17, -10.5, .4], [15, -10, -.5]]
   const beaconMat = standardMat({ color: 0xff9a1a, emissive: 0xff8a00, emissiveIntensity: 0 })
   beaconMat.userData.noSnow = true
+  yield
   const blockers = SLOTS.map(([a, c, tw], i) => {
     const t = MODELS.traktor()
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(.5, .35, .5), beaconMat)
@@ -997,6 +1015,7 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   // Kreppelby: four skyscrapers, built one at a time with a crane and dust, like the airport
   const [kx, kz] = KREPPELBY, ky = L.height(kx, kz)
   const KSPOTS = [[-13, 9], [9, 12], [-10, -12], [11, -9]]
+  yield
   const towers = KSPOTS.map(([dx, dz], k) => {
     const t = towerModel(k)
     t.position.set(kx + dx, ky + .18, kz + dz); t.rotation.y = .35
@@ -1011,7 +1030,9 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   hq.position.set(kx + 1, ky + .18, kz); hq.rotation.y = .35
   hq.visible = false
   // (and the concrete under it all and its car park: krepGround)
+  yield
   const klot = krepGround(L)
+  yield
   klot.visible = false; scene.add(klot)
   hq.userData.kind = 'hq'
   scene.add(hq)

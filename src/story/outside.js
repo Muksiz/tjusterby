@@ -28,13 +28,15 @@ export function goOutside(world, params, held = () => false) {
   try { cars = kept?.cars ?? JSON.parse(params.get('cars')) ?? cars } catch { /* as they stand at home */ }
   const out = createOuting({ cars: Object.values(cars).filter(c => c && c.board !== 'lovisa'), tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1' || !!kept?.seen, job: params.get('job') !== '0', done: params.get('done') === '1', nightfall: params.get('nightfall') === '1', swim: params.get('swim') === '1', swum })
   const running = params.has('clock')
+  // (a map that was here before goes on from the clock the player has had at home)
+  if (running) { const [tod, year] = params.get('clock').split(',').map(Number); world.setClock?.({ tod, year }) }
   const levels = (params.get('levels') ?? '').split(',')
   let guest = null, gone = false, told = 0, was = null
   // (seen from above first, the player stands before the house already: that is where first person begins)
   const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: null, ...kept?.me }
   // where the GPS leads when no mission does: home for whoever comes out of a level with it done, else nowhere
   const homeward = kept ? kept.homeward ? HOME_SLOTS[mine] : null : params.get('done') === '1' && start !== START.hem && start !== START.grind ? HOME_SLOTS[mine] : null
-  let gps = null
+  let gps = null, men = null
   world.host(({ scene, emit, ground, board, map }) => {
     // (at the wheel on the main map only, not on the way to Lovisa past its edge)
     const navigate = (dt, car) => {
@@ -42,7 +44,7 @@ export function goOutside(world, params, held = () => false) {
       gps ??= createGps(document.querySelector('.mapbox'), map())
       gps.update(dt, car, out.target ?? homeward)
     }
-    const men = atHole({ scene, emit, ground, spots: out.men.length ? out.men : SMOKERS })
+    men = atHole({ scene, emit, ground, spots: out.men.length ? out.men : SMOKERS })
     men.show(out.men.length > 0)
     const happen = e => {
       // (the film is the page's: nightfall.js. It has the view black before 'night', and then leaves here for the refinery behind it)
@@ -124,6 +126,8 @@ export function goOutside(world, params, held = () => false) {
     you: () => guest.you(), back: () => guest.back(),
     // where the player is and what it is like there, for a page loaded again (JSON)
     keep: () => ({ tod: out.tod, seen: out.seen, cars: world.cars(), mine, me, homeward: !!homeward, swum, at: world.keep() }),
+    // the player has come out anew, and another one of these takes over
+    dispose() { gone = true; men.dispose(); gps?.dispose() },
     // done when the player is where they were, or where one comes out if that can't be
     ready: there(),
   }
@@ -141,6 +145,7 @@ export function atHole({ scene, emit, ground, spots = SMOKERS }) {
   group.add(torn(ground))
   let there = true
   return {
+    dispose() { scene.remove(group); for (const m of men) emit.remove(m.smoke); group.traverse(o => o.geometry?.dispose()) },
     show(on) { there = on; for (const m of men) m.g.visible = m.smoke.on = on },
     turn(dt, body) {
       if (!there || !body) return
