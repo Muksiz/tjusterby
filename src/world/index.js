@@ -2509,6 +2509,10 @@ export async function createWorld(container, hooks, opts = {}) {
     get guest() { return guest },
     // where the clock and the year have got to (climate.js)
     clock: () => ({ tod, year: yearT }),
+    // (and where they have got to while the player was elsewhere: the map was kept, story/outing.js)
+    setClock(c) { tod = c.tod; yearT = c.year; changeSeason() },
+    // the browser has taken the graphics card from it: nothing more is drawn here
+    get lost() { return !!renderer._isDeviceLost },
     // the car's speed in km/h while driving it, else null (main.js's speedometer)
     get driveSpeed() { return fp.speed },
     // Drivetrain readout for the driving HUD
@@ -2549,7 +2553,8 @@ export async function createWorld(container, hooks, opts = {}) {
     toggleView: () => fp.toggleView(),
     leaveWalk: () => fp.leave(),
     walkState: () => fp.state(),
-    home: () => where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
+    // (now: at once, without the flight)
+    home: now => now === true ? (fly = null, setView(where === 'lovisa' ? view(lv.home[0], lv.home[1], 330, .92, 0) : home())) : where === 'lovisa' ? flyTo(view(lv.home[0], lv.home[1], 330, .92, 0)) : flyTo(home()),
     // a place on the main map: from Lovisa the player is taken home first
     flyTo: async (x, z, dist, phi, theta) => { await travel('main'); flyTo(view(x, z, dist, phi, theta)) },
     // a place by latitude and longitude

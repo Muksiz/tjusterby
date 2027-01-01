@@ -1,6 +1,7 @@
 // The switch between the first-person places: scenes of their own at 1:1 metres (the player's house, issue #416, and the
-// levels), and the real map outside. story/places.js lists them, story/main.js gives the switch its steps. Only one world
-// is loaded at a time: a place's module is imported, built and disposed of again on the way out. No DOM, no three.js
+// levels), and the real map outside. story/places.js lists them, story/main.js gives the switch its steps. A place's module is
+// imported, built and disposed of again on the way out, so that only one world is loaded at a time; but for those that the
+// steps keep (the house and the map: story/keeper.js). No DOM, no three.js
 // (tests/fpplaces.test.js).
 
 // The switch between the map and the places. One switch at a time: a request made while one is under way waits for it
@@ -15,7 +16,8 @@
 //   build(id)          the place's module imported and built: resolves to the place
 //   prepare(place)     its shaders compiled under its own lights, the camera's lens and the frame budget set for it
 //   show(place, id)    it is the one drawn from now on
-//   hide(place)        it is no longer drawn (it is disposed of by the switch right after)
+//   hide(place)        it is no longer drawn (it is disposed of by the switch right after, unless it is kept)
+//   keep(place, id, to) whether it was put to sleep, to be used again, on the way from id to to (none: nothing is kept)
 //   mapOn(from)        the map made ready, compiled and on show again; from: the place walked out of (the walker is
 //                      put at its door), or null (back to the map's view)
 //   settle(kind)       frames drawn behind the veil until the world on show ('place' or 'map') is built and sent
@@ -28,11 +30,13 @@ export function createPlaceSwitch(places, steps) {
     queue = p.catch(() => {})
     return p
   }
-  const drop = () => {
-    const old = place
+  // (to: the place gone to, or null)
+  const drop = (to = null) => {
+    const old = place, was = id
     place = null; id = null
     if (!old) return
     steps.hide(old)
+    if (to && steps.keep?.(old, was, to)) return
     try { old.dispose() } catch (err) { console.error(err) }
   }
   // back on the map after a failure: whatever was built let go of, and the map shown as it was left
@@ -62,7 +66,7 @@ export function createPlaceSwitch(places, steps) {
         phase = 'entering'
         await steps.cover(places[to].entering, to)
         try {
-          if (from === 'place') drop(); else await steps.mapOff()
+          if (from === 'place') drop(to); else await steps.mapOff()
           const built = await steps.build(to)
           place = built; id = to
           await steps.prepare(built)

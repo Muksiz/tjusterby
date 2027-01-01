@@ -21,6 +21,11 @@ in [optimisations_tricks.md](optimisations_tricks.md).
   copy, when another part adds to it (`windowMats`).
 - **State left over from last time.** `start()` sets every field again, also those only an odd ending leaves behind (the
   bowling's `stopped`, the feet and the lift in `standAt()`). Try: start, leave in the middle, start again.
+- **A world that is kept has been somewhere before.** The map and the house are left and come back to without being built
+  again (`src/story/keeper.js`). What is read once from `location.search` or taken as an option at the start is old by the
+  second time: pass it along in `again`, or make it part of the key that has the world built anew.
+- **A hidden frame hardly runs.** Firefox calls `requestAnimationFrame` about once a second in an iframe that isn't seen. Work
+  to be done there counts the frames of the page around it (`pageFrame` in `src/tycoon/main.js`).
 - **After an `await` the world has moved on.** The player may have left, closed the page or begun something else. Check
   again before opening, playing or moving anything, and let a failure release what was locked.
 - **A partly rendered picture.** If the view resets during a six-face reflection update, reset the pending room and
