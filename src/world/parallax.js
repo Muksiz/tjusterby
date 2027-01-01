@@ -12,8 +12,9 @@ const STEPS = 14
 
 // Where the eye's ray meets the surface, in the pictures' coordinates. at: where the flat surface is; gx, gy: how `at`
 // changes from pixel to pixel (worked out before any branch); height(at): 0 at the bottom .. 1 at the top; depth: from
-// the top to the bottom, in the world's units; near, far: it fades out between them; on: 0..1, where it is wanted
-export const parallax = (at, { gx, gy, height, depth, near = 12, far = 22, on = float(1) }) => Fn(() => {
+// the top to the bottom, in the world's units; near, far: it fades out between them; on: 0..1, where it is wanted; steps:
+// how many looks at the heights (a shallow surface needs fewer)
+export const parallax = (at, { gx, gy, height, depth, near = 12, far = 22, on = float(1), steps = STEPS }) => Fn(() => {
   const out = vec2(at).toVar()
   const P1 = dFdx(positionWorld).toVar(), P2 = dFdy(positionWorld).toVar()
   const V = cameraPosition.sub(positionWorld).toVar(), away = V.length().toVar()
@@ -27,15 +28,15 @@ export const parallax = (at, { gx, gy, height, depth, near = 12, far = 22, on = 
     const down = v.negate().div(v.dot(N).max(.2)).toVar()
     const way = vec2(a.mul(gx.x).add(b.mul(gy.x)).dot(down), a.mul(gx.y).add(b.mul(gy.y)).dot(down)).mul(size).mul(k.mul(depth)).toVar()
     const t = float(0).toVar(), was = float(1).toVar()
-    Loop(STEPS, () => {
+    Loop(steps, () => {
       const gap = height(vec2(at).add(way.mul(t))).oneMinus().sub(t).toVar()
       If(gap.lessThanEqual(0), () => {
         // (between the last two looks: where the line between them crosses the surface)
-        t.subAssign(gap.negate().div(was.sub(gap).max(1e-4)).div(STEPS))
+        t.subAssign(gap.negate().div(was.sub(gap).max(1e-4)).div(steps))
         Break()
       })
       was.assign(gap)
-      t.addAssign(1 / STEPS)
+      t.addAssign(1 / steps)
     })
     out.assign(vec2(at).add(way.mul(t.clamp(0, 1))))
   })
