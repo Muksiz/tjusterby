@@ -67,6 +67,7 @@ import { buildSigns } from '../src/assets/oil/panels.js'
 import { lightSteps } from '../src/world/oil/oillight.js'
 import { createSurfaces } from '../src/assets/home/surfaces.js'
 import { piece } from '../src/assets/home/pieces.js'
+import { buildHomeBackyard } from '../src/assets/home/backyard.js'
 import { createBathSurfaces } from '../src/assets/bath/surfaces.js'
 
 function stubRenderer(isWebGPU) {
@@ -772,14 +773,23 @@ describe('no shader asks Firefox for a mix() or smoothstep() of numbers only', (
       if (isWebGPU) for (const fs of [car, stones, grass]) expect(only(fs)).toEqual([])
     }
   })
+  test("the drive at home is the map's gravel, deep too, and on Låg the plain surface it was", () => {
+    const S = createSurfaces({ size: 16 }), driveOf = low => buildHomeBackyard(S, 0, false, low).group.getObjectByName('yard-drive')
+    expect(driveOf(true)).toBeUndefined()
+    const made = driveOf(false).children[0]
+    for (const isWebGPU of [true, false]) {
+      const { fs } = compileShaders(new THREE.Mesh(made.geometry, made.material), isWebGPU)
+      expect(fs).toMatch(/for\s*\(/); if (isWebGPU) expect(only(fs)).toEqual([])
+    }
+  })
   test('the cobbles, deep as the eye nears them, and what mirrors the sky', () => {
     const geo = new THREE.PlaneGeometry(1, 1), n = geo.attributes.position.count, scene = new THREE.Scene(), around = vec3(.2)
-    for (const [k, size] of [['snowCell', 2], ['wide', 1], ['tip', 1], ['feather', 1], ['color', 3]]) geo.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * size), size))
+    for (const [k, size] of [['snowCell', 2], ['wide', 1], ['tip', 1], ['feather', 1], ['soft', 1], ['gravelShare', 1], ['color', 3]]) geo.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * size), size))
     mirrorSky(scene, around)
     for (const isWebGPU of [true, false]) {
       const of = m => compileShaders(new THREE.Mesh(geo, m), isWebGPU, null, scene.environmentNode).fs
       // (the march into them, and every read of a picture in it at a given sharpness: a branch has no derivatives)
-      for (const m of [laneMaterial(), mats().cobble, mats().cobbleNode]) {
+      for (const m of [laneMaterial(), mats().cobble, mats().cobbleNode, mats().gravel, mats().approach]) {
         const fs = of(m); expect(fs).toMatch(/for\s*\(/); expect(fs).toContain(isWebGPU ? 'textureSampleGrad(' : 'textureGrad(')
         if (isWebGPU) expect(only(fs)).toEqual([])
       }

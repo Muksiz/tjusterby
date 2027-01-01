@@ -1,5 +1,6 @@
-import { expect, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import { gravelTile } from '../src/world/gravel.js'
+import { gravelBed } from '../src/world/gravelmat.js'
 
 const { width, height, color, normal } = gravelTile()
 
@@ -27,4 +28,26 @@ test('the same tone and snow all the way across: no wheel tracks, which would no
     const bands = Array.from({ length: 16 }, (_, b) => { let s = 0; for (let k = 0; k < 8; k++) s += column((b + k / 8) / 16, c); return s / 8 })
     expect(Math.max(...bands) - Math.min(...bands)).toBeLessThan(16)
   }
+})
+
+describe('the stones close by (gravelmat.js)', () => {
+  const n = 256, { tone, relief, mean } = gravelBed(n), high = (x, y) => tone[(y * n + x) * 4 + 3]
+  test('repeat without a seam, both ways', () => {
+    for (const at of [(i, j) => high(i, j), (i, j) => high(j, i)]) {
+      const step = (a, b) => { let s = 0; for (let j = 0; j < n; j++) s += Math.abs(at(a, j) - at(b, j)); return s / n }
+      let inside = 0
+      for (let i = 1; i < n; i++) inside = Math.max(inside, step(i - 1, i))
+      expect(step(n - 1, 0)).toBeLessThanOrEqual(inside)
+    }
+  })
+  test('stand out of sand that shows between them, and lean no way in all', () => {
+    let low = 0, tall = 0, u = 0, v = 0
+    for (let i = 0; i < n * n; i++) { if (tone[i * 4 + 3] < 100) low++; if (tone[i * 4 + 3] > 130) tall++; u += relief[i * 4] - 127.5; v += relief[i * 4 + 1] - 127.5 }
+    expect(low / n / n).toBeGreaterThan(.2); expect(tall / n / n).toBeGreaterThan(.1)
+    expect(Math.abs(u / n / n)).toBeLessThan(2); expect(Math.abs(v / n / n)).toBeLessThan(2)
+  })
+  test('mean is their middle colour, which the road they lie on keeps', () => {
+    const linear = c => (c /= 255) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4
+    for (const c of [0, 1, 2]) { let s = 0; for (let i = c; i < tone.length; i += 4) s += linear(tone[i]); expect(mean[c]).toBeCloseTo(s / n / n, 5) }
+  })
 })
