@@ -14,6 +14,7 @@ export const KINDS = [
   { name: 'uppfart', w: 1.5, tex: 0 }, // a paved driveway
   { name: 'grand', w: 2.15, tex: 2 }, // narrow cobbled alley
   { name: 'smalgrand', w: 1.4, tex: 2 }, // the narrowest, between the houses in Old Borgå
+  { name: 'bredgrus', w: 6, tex: 1 }, // a wide dirt drive for trucks
 ]
 export const KIND = Object.fromEntries(KINDS.map((k, i) => [k.name, i]))
 export const STRIPS = 3
@@ -133,7 +134,8 @@ export function ribbons(list, height, on = null) {
 }
 // how much wider each side a lane is at each of its cross-sections, for the roads it runs onto
 function flares(S, on) {
-  const at = S.map(c => !!on(c.x, c.z)), out = new Float32Array(S.length)
+  // (not for a bridge's deck: it is no wider than the lane)
+  const at = S.map(c => !!on(c.x, c.z) && !on.deck?.(c.x, c.z)), out = new Float32Array(S.length)
   for (let i = 1; i < S.length; i++) {
     if (at[i] === at[i - 1]) continue
     // (where between the two the road's edge is)

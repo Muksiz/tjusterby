@@ -473,8 +473,9 @@ export function toMouth(S, over, k, step, open) {
 export function bridges(L, S, half, group, own = null, parapet = 1.1, mouth = () => false) {
   const M = mats(), walls = [], fast = r => r?.kind === 'ramp' || r?.kind === 'e18', road = own != null && L.roads.find(r => r.id === own), mine = fast(road), isE18 = road?.kind === 'e18'
   // (does another road's asphalt go on past the edge at (x, z)? A ramp's and the motorway's are told by their very edges,
-  // so the parapets of both run on to where the two part, and a road's over the motorway to the nose of a ramp's corner)
-  const onward = (x, z, y) => nearRoads(L, x, z, own, 1).some(([r, d, ry, off]) => Math.abs(ry - y) < 1.5 && (mine && fast(r) ? !off && d < r.w / 2 + .1 : d < r.w / 2 + (fast(r) ? .25 : 1)))
+  // so the parapets of both run on to where the two part, and a road's over the motorway to the nose of a ramp's corner.
+  // Not one that ends short of that edge, in the middle of this road: the far side of a T keeps its parapet)
+  const onward = (x, z, y) => nearRoads(L, x, z, own, 1).some(([r, d, ry, off]) => Math.abs(ry - y) < 1.5 && !off && d < r.w / 2 + (fast(r) ? mine ? .1 : .25 : 1))
   const over = S.map(p => p.y - L.height(p.x, p.z)), up = over.map(d => d > 1.4)
   // (one bridge, not two, where it only just comes down between them)
   for (const [a, b] of runsOf(0, S.length, k => !up[k])) if (a > 0 && b < S.length && S[b].s - S[a].s < 24 && over.slice(a, b).every(d => d > .5)) up.fill(true, a, b)
@@ -880,7 +881,9 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       bumpy.receiveShadow = true; bumpy.castShadow = false
       g.add(bumpy)
       const at = bumpy.geometry.attributes.position, n = prof.length
-      addBank(g, dirtBank(F.map((_, i) => prof.map((_, j) => [at.getX(i * n + j), at.getY(i * n + j), at.getZ(i * n + j)])), gnd, undefined, i => mixAt(F[i].s) < 1 || isOpen(-1, F[i].s) || isOpen(1, F[i].s)))
+      // (where a small road runs onto it the bank lies well under, or its grass came up through that one's side)
+      const byLane = p => [-1, 1].some(sd => L.laneD?.(p.x + p.rx * sd * (h + 1), p.z + p.rz * sd * (h + 1)) < 1.5)
+      addBank(g, dirtBank(F.map((_, i) => prof.map((_, j) => [at.getX(i * n + j), at.getY(i * n + j), at.getZ(i * n + j)])), gnd, undefined, i => mixAt(F[i].s) < 1 || isOpen(-1, F[i].s) || isOpen(1, F[i].s) || byLane(F[i])))
       const rs = rng(45 + sid.length * 7 + sid.charCodeAt(sid.length - 1)), stones = []
       for (const p of F) if (rs() < .25 && mixAt(p.s) > .65 && !(narrow(p.s) > .2)) {
         const o = rs.pick([-h - .2, -h + .3, 0, h - .3, h + .2]) + rs.range(-.3, .3), sz = rs.range(.18, .42)
@@ -1049,7 +1052,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     if (nd.kind === 'ring') drawRing(nd, g)
     else if (nd.kind === 'turn') drawTurn(nd, g)
     else if (sh.fills?.length) {
-      const segs = segsAt(N(), nid), gravel = segs.every(s => s.type === 'grus'), cobble = segs.every(s => s.type === 'sten')
+      const segs = segsAt(N(), nid).filter(s => !s.off), gravel = segs.every(s => s.type === 'grus'), cobble = segs.every(s => s.type === 'sten')
       // the asphalt (roadgeom.js nodeTriangles), every triangle facing up
       const pos = [], uv = [], idx = [], at = new Map()
       const vert = p => { let i = at.get(p); if (i == null) { at.set(p, i = pos.length / 3); pos.push(p[0], p[2] - .02, p[1]); uv.push(p[0] / 5, p[1] / 24) } return i }
@@ -1281,8 +1284,10 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     if (!N().nodes[nid]) { nodeMeshes.delete(nid); cells.dropNode(nid); floor.remove('n' + nid); return }
     const g = drawNode(nid)
     yield* snowTag(g)
+    // (drawn again while all its streets are away: not back with it)
+    g.visible = !segsAt(N(), nid).length || !segsAt(N(), nid).every(s => hidden.has(streetOf(s.id)))
     group.add(g); nodeMeshes.set(nid, g)
-    lay('n' + nid, g, true)
+    lay('n' + nid, g, g.visible)
   }
   for (const nid of only?.nodes ?? Object.keys(N().nodes)) { yield* nodeSteps(nid); yield }
   for (const sid of only?.segs ?? Object.keys(N().segs)) { yield* segSteps(sid); yield }
@@ -1300,7 +1305,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
       for (const nid of nodeMeshes.keys()) if (!net.nodes[nid]) putNode(nid)
       for (const nid of touched) if (net.nodes[nid]) L.net.shapes[nid] = nodeShape(net, nid)
       const redo = new Set([...segs, ...changed])
-      for (const nid of touched) for (const s of segsAt(net, nid)) redo.add(s.id)
+      for (const nid of touched) for (const s of segsAt(net, nid)) if (!s.off) redo.add(s.id)
       for (const nid of touched) putNode(nid)
       for (const sid of redo) putSeg(sid)
     },
@@ -1315,7 +1320,7 @@ export function* roadLayerSteps(L, parent, cells = CELLS, only = null) {
     setVisible(street, on) {
       if (on) hidden.delete(street); else hidden.add(street)
       for (const g of this.meshesOf(street)) { g.visible = !!on; lay('s' + g.userData.seg, g, !!on) }
-      for (const n of this.nodesOf(new Set([...hidden, street]))) { const g = nodeMeshes.get(n), show = !!on || !segsAt(N(), n).every(s => hidden.has(streetOf(s.id))); if (g.visible !== show) { g.visible = show; lay('n' + n, g, show) } }
+      for (const n of this.nodesOf(new Set([...hidden, street]))) { const g = nodeMeshes.get(n), show = !segsAt(N(), n).every(s => hidden.has(streetOf(s.id))); if (g.visible !== show) { g.visible = show; lay('n' + n, g, show) } }
       for (const m of ringFills.get(street) ?? []) m.visible = !on
     },
     segGroup: sid => segMeshes.get(sid),

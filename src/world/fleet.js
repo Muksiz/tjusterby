@@ -178,7 +178,7 @@ function spurAround(P, [x, z], ...sizes) {
 // with open ground all the way to its site (haulTrack): not over a house, the water, the railway or another street.
 // (TIP_AT: where a tip is looked for on this map instead, so that it stays there whatever ground the houses leave open)
 // (Tjusterby's south of the bus stop, as near the next junction as its queue allows)
-const TIP_AT = { hindhar: [260.9, 314.8], tjusterby: [978, 700], ...(CITY === 'b' && { borga: [1430, 520] }) }
+export const TIP_AT = { hindhar: [260.9, 314.8], tjusterby: [978, 700], ...(CITY === 'b' && { borga: [1430, 520] }) }
 // Each patch of earth (a tip's round its spur's end, TIP_R; a pile's or pit's, pitPatch) keeps DIRT_GAP from every
 // road's edge where it can (clear.roadD, dirtClear's): the spur made longer for it; the old length if nothing else fits.
 export const DIRT_GAP = 8

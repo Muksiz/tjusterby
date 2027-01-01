@@ -117,16 +117,20 @@ export function* bakeSteps(group, only = null) {
 }
 
 // N: the network; ground: { at(x, z) natural ground }, water(x, z). Returns { L, group, layer, refresh(change),
-// setQuality(low), setVisible(street, on), copyOf(streets) }: refresh redraws what a change to the network touched (roadgraph.js's change: the road layer's own
+// setQuality(low), setVisible(street, on), setBuilt(street, on), copyOf(streets) }: refresh redraws what a change to the network touched (roadgraph.js's change: the road layer's own
 // update) and bakes the squares it lies in again; setQuality(low) hides pebbles and guardrail posts on low quality
 export function buildRoads(scene, N, opts) { return finish(buildRoadsSteps(scene, N, opts)) }
 // (the same a piece at a time: slices.js)
-export function* buildRoadsSteps(scene, N, { natural, water, wet, low = false, cells }) {
+export function* buildRoadsSteps(scene, N, { natural, water, wet, low = false, cells, graded = null, laneD = null }) {
   // (every junction and roundabout levelled first, junctiongrade.js: the streets are read with its heights)
   levelJunctions(N)
+  // (then what is done to the graded roads: the map editor's heights, mapedit.js lastRoads)
+  graded?.()
   const list = streets(N)
   yield
   const L = yield* roadLandSteps(N, list, { natural, water, wet })
+  // (how far (x, z) is from the small roads: the dirt roads' banks keep down where one meets them, roadmesh.js)
+  if (laneD) L.laneD = laneD
   yield
   // (the road layer itself is kept, out of the scene, for the road tool to change)
   const tmp = new THREE.Group()
@@ -169,6 +173,13 @@ export function* buildRoadsSteps(scene, N, { natural, water, wet, low = false, c
     layer.setVisible(street, on)
     rebake(sqs)
   }
+  // a street not built yet, or built: hidden or shown as by setVisible, and the streets it leaves drawn without its junctions or with them
+  function setBuilt(street, on) {
+    const segs = L.roads.find(r => r.id === street)?.segs ?? [], nodes = new Set()
+    for (const sid of segs) { const s = N.segs[sid]; if (on) delete s.off; else s.off = true; nodes.add(s.a).add(s.b) }
+    refresh({ nodes: [...nodes] })
+    setVisible(street, on)
+  }
   // a copy of some streets' meshes as they are drawn (and the junctions of only those), for something else to move
   // (Hammars' flood sinks it)
   function copyOf(names) {
@@ -181,5 +192,5 @@ export function* buildRoadsSteps(scene, N, { natural, water, wet, low = false, c
     isLow = q === 'low' || (q !== 'high' && !!q)
     for (const m of group.children) applyQuality(m)
   }
-  return { L, group, layer, refresh, setQuality, setVisible, copyOf }
+  return { L, group, layer, refresh, setQuality, setVisible, setBuilt, copyOf }
 }

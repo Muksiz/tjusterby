@@ -1,16 +1,18 @@
 // Neste's contracts on the map: as many trains run as freight as the contract lends (game.js busyTrains), each its own
 // Lok pulling the freight car with a pantograph and freight wagons (train.js freightKind)
 import '../scripts/lib/canvas-stub.js'
+import * as THREE from 'three/webgpu'
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test'
 import { mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { fresh, busyTrains } from '../src/tycoon/game.js'
 import { freightShown, MAP_CAP } from '../src/tycoon/caps.js'
-import { Path } from '../src/world/geo.js'
+import { OpenPath } from '../src/world/geo.js'
+import { poseOnPath } from '../src/world/vehicles.js'
 
 describe("Neste's freight trains on the map", () => {
   let B
   // (a straight railway, long enough for the trains: all they need of it)
-  const rail = { path: new Path(Array.from({ length: 101 }, (_, i) => [i * 10, 0]), () => 0), portalS: 20 }
+  const rail = { path: new OpenPath(Array.from({ length: 101 }, (_, i) => [i * 10, 0]), () => 0), portalS: 20 }
   beforeAll(() => { B = mainBoard({ rail }); B.vehicles.trains.set(5) })
   afterAll(() => restoreMap?.())
   test('exactly as many trains run as freight as the contract lends, no more, no fewer; all back after', () => {
@@ -56,4 +58,19 @@ describe("Neste's freight trains on the map", () => {
     expect(freightShown(4, 10)).toBe(MAP_CAP.tag - 1); expect(freightShown(6, 10)).toBe(MAP_CAP.tag - 1)
     expect(freightShown(0, 5)).toBe(0)
   })
+})
+
+test('a car leaving the map keeps its heading and goes on past the end of the track', () => {
+  const P = new OpenPath(Array.from({ length: 41 }, (_, i) => [i * 2, Math.sin(i / 12) * 9]), () => 1), o = new THREE.Object3D()
+  for (const dir of [1, -1]) for (const end of [0, P.len]) {
+    let was = null
+    for (let k = -12; k <= 12; k += .5) {
+      poseOnPath(o, P, end + k, 2 * dir, 9, dir)
+      if (was) {
+        expect(Math.abs(Math.atan2(Math.sin(o.rotation.y - was.a), Math.cos(o.rotation.y - was.a)))).toBeLessThan(.12)
+        expect(Math.hypot(o.position.x - was.x, o.position.z - was.z)).toBeGreaterThan(.3)
+      }
+      was = { a: o.rotation.y, x: o.position.x, z: o.position.z }
+    }
+  }
 })

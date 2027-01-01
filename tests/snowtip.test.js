@@ -5,6 +5,7 @@ import '../scripts/lib/canvas-stub.js'
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { mainMap, mainRoutes, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIPS, TIP_SPEC, WINTER_SPEC, oldAt, snowEnd } from '../src/world/land.js'
+import { TIP_AT } from '../src/world/fleet.js'
 
 afterAll(() => restoreMap())
 
@@ -42,7 +43,7 @@ describe('the winter round', () => {
     const M = mainMap(), R = mainRoutes(M)
     // (placed by the game's rules: each spur from the edge of a street near its point; an unplaced tip would be left
     // where the old board had it, off any street)
-    const near = { ...Object.fromEntries(Object.entries(TIP_SPEC).map(([k, s]) => ['tip ' + k, [TIPS[k], oldAt(...s[1])]])),
+    const near = { ...Object.fromEntries(Object.entries(TIP_SPEC).map(([k, s]) => ['tip ' + k, [TIPS[k], TIP_AT[k] ?? oldAt(...s[1])]])),
       ...Object.fromEntries(Object.entries(WINTER_SPEC.piles).map(([k, at]) => ['pile ' + k, [SNOW_PILES[k], at]])),
       ...Object.fromEntries(Object.entries(WINTER_SPEC.pits).map(([k, at]) => ['pit ' + k, [GRAVEL_PITS[k], at]])) }
     for (const [name, [sp, at]] of Object.entries(near)) {

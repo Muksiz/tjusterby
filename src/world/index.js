@@ -14,7 +14,7 @@ import { held, freeSteps } from './unload.js'
 import { spread, finish, createBreather } from './slices.js'
 import { ROAD_OUT, ROAD_IN } from './tripends.js'
 import { tuneNet, keyOf, moveNode, movedPlaces, nodeAt, junctionList, evenNodes } from './junctiontune.js'
-import { acrossRail, ANGLE_OUT, endHeading, turnEnd, turnsWith, editNetSteps, editHouses, editLanesSteps, lateRoadsSteps, joinEdits, applyRoadEdit, nodeNear, roadNear, laneNear, bendLane, halfOf, freeOf as openPart, reachIn, pointsOn, dropPoint, netSnap, netDiff, putBack, curveThrough, besideRoad } from './mapedit.js'
+import { acrossRail, ANGLE_OUT, endHeading, turnEnd, turnsWith, editNetSteps, editHouses, editLanesSteps, lateRoadsSteps, lastRoads, joinEdits, applyRoadEdit, nodeNear, roadNear, laneNear, bendLane, halfOf, freeOf as openPart, reachIn, pointsOn, dropPoint, netSnap, netDiff, putBack, curveThrough, besideRoad } from './mapedit.js'
 import { mapChunks, CHUNK } from './mapchunks.js'
 import { createMapMarks } from './mapmarks.js'
 import EDITS from './mapedits.json'
@@ -75,6 +75,7 @@ import { debugMode } from './debugmode.js'
 import { KIND } from './paint.js'
 import { levelPlot, visitPlot, onPlot, plotPoly, flatPlot, cutPlot, FLAT, PLOT } from './airport.js'
 import { cutEnds, cutHammars, inHammars, HAMMARS_AT, HAMMARS_R } from './cuts.js'
+import { layStationRoads } from './stationroads.js'
 import { railway, placeStations, isStation, visitDrained } from './railway.js'
 import { ALPHA } from '../map/style.js'
 import { placeHamari, hamariAt, SCREEN_X, PIER_X } from './hamari.js'
@@ -94,7 +95,7 @@ import { faceStreets, gateTracks, placeDirtSteps, dirtLevel, stopLevel, pitPatch
 import { createRoadblocks } from './protestplan.js'
 import { createProtests } from './protest.js'
 import { placeStop, busRoutesSteps } from './buses.js'
-import { BAY } from './land.js'
+import { BAY, BILTEMA_LOT } from './land.js'
 import { TIPS, HAULS, SNOW_TIPS, SNOW_PILES, GRAVEL_PITS, TIP_R, snowEnd, tipEnd, haulEnd } from './land.js'
 import { clipToBoard } from './geo.js'
 import { SITES, DC_SPOTS, TJ, oldAt, runwayLocal, fromRunway, sitePads, siteGround, snigelLevel, krepPads, rinkPads } from './land.js'
@@ -121,6 +122,7 @@ import { CITY, southOfOld, draftRoads, draftLanes, draftHouses, draftGround, dra
 import { cityScene } from './cityscene.js'
 import { setYardGround } from '../assets/buildings/industry.js'
 import { planAprons, drawApronsSteps } from './cityaprons.js'
+import { createRoadFloor } from './roadfloor.js'
 import { NEW_HOUSES, applyBuildings, houseOf, isLate, newHouse, resize as sizeBy, sizeOf, SMALLEST, BIGGEST } from './buildingedit.js'
 import { homesteadPads, paintHomestead } from './homestead.js'
 import { withPlayerHomeDrive, playerHomePads, paintPlayerHome, playerHomeSolids } from './playerhome.js'
@@ -405,6 +407,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
   N.pads = [...sitePads(natural, snigelY), ...lotBeds(ROAD_UP)]
   const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(ROAD_BOARD)
+  // (the roads to Östbanan's stations, hidden until each stands: showRoad)
+  const stationRoads = layStationRoads(N, line.stations, roadEnv)
   // (the map editor's roads taken away and built: the map's own from here on, so the vehicles drive those)
   missedEdits.push(...await run(lateRoadsSteps(N, board, mapEdits, roadEnv, missedRoads)))
   // (and the kinks those left)
@@ -425,7 +429,7 @@ export async function createWorld(container, hooks, opts = {}) {
   thinEnds(N, lanes)
   progress('Lägger vägarna…', .48)
   await paint()
-  const roads = await run(buildRoadsSteps(scene, N, { natural, water, wet }))
+  const roads = await run(buildRoadsSteps(scene, N, { natural, water, wet, laneD: laneIndex(lanes).dist, graded: () => missedEdits.push(...lastRoads(N, board, mapEdits)) }))
   roads.setQuality(curQuality === 'low')
   const L = roads.L
   // (how far (x, z) is from the nearest small road's edge: nothing grows or is built on one)
@@ -447,7 +451,9 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the frame's time for what is built round the camera as it moves, shared: stream.js)
   const stream = createStream()
   // (the terrain's points kept under the roads round them, as far as its triangles reach: roadfloor.js)
-  const floorY = (x, z, q) => { const y = drawnY(x, z), f = roads.layer.floor.at(x, z, q); return f < y ? f : y }
+  // (and under Borgå's lots and their ways in, lotsUnder: cityaprons.js)
+  const lotsUnder = createRoadFloor()
+  const floorY = (x, z, q) => Math.min(drawnY(x, z), roads.layer.floor.at(x, z, q), lotsUnder.at(x, z, q))
   const terrain = await run(terrainSteps(scene, { rect: S, tex: { image: cv, ...G }, yAt: floorY, low: curQuality === 'low', worker: chunkPool, stream, unseen: unseen.all }))
   groundLike(roads.layer.bank, terrain.texture, G)
   await rest()
@@ -508,16 +514,17 @@ export async function createWorld(container, hooks, opts = {}) {
   const cityGround = (h0, N) => {
     if (CITY !== 'b') return h0
     lotY = lotSurface(Object.values(N.segs).flatMap(s => s.pts))
-    // (and Kungsporten's car park kept clear of the bank of the street beside it)
-    const [kx, kz, ka] = places.sites.kungsporten, kc = Math.cos(ka), kn = Math.sin(ka), ky = h0(kx, kz)
-    const kungs = (x, z) => { const dx = x - kx, dz = z - kz, u = dx * kc - dz * kn, v = dx * kn + dz * kc; return u > -23 && u < 19.5 && v > -14 && v < 15.5 }
-    underAprons = (x, z) => { const y = lotY(x, z); return y != null ? y - .25 : kungs(x, z) ? Math.min(ky, h0(x, z)) : h0(x, z) }
+    // (and Kungsporten's car park, and Biltema's, kept clear of the banks of the streets and the slopes round the shops beside them)
+    const lotOf = ([x0, z0], a, [u0, u1, v0, v1]) => { const c = Math.cos(a), n = Math.sin(a), y = h0(x0, z0); return { y, off: (x, z) => { const dx = x - x0, dz = z - z0, u = dx * c - dz * n, v = dx * n + dz * c; return Math.hypot(Math.max(0, u0 - u, u - u1), Math.max(0, v0 - v, v - v1)) } } }
+    const [kx, kz, ka] = places.sites.kungsporten, kungs = lotOf([kx, kz], ka, [-23, 19.5, -14, 15.5]), flat = [kungs, lotOf(SITES.biltema, SITES.biltemaA, BILTEMA_LOT)]
+    underAprons = (x, z) => { const y = lotY(x, z); return y != null ? y - .25 : kungs.off(x, z) === 0 ? Math.min(kungs.y, h0(x, z)) : h0(x, z) }
     layLots(N)
-    return (x, z) => aprons.height(x, z)
+    return (x, z) => { let y = aprons.height(x, z); for (const l of flat) if (y > l.y) { const d = l.off(x, z) - 1; if (d < 4) y = Math.min(y, l.y + Math.max(0, d) * .5) } return y }
   }
   const drawLots = shown => finish(drawLotsSteps(shown))
   function* drawLotsSteps(shown) {
     apronMesh = yield* drawApronsSteps(scene, aprons)
+    lotsUnder.set('lots', apronMesh.userData.floor)
     drives = {}
     for (const k of ['depot', 'krep']) { const g = yield* drawApronsSteps(scene, aprons, k); g.visible = shown.includes(k); drives[k] = g }
   }
@@ -535,14 +542,12 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   await rest()
   L.height = L.groundY = cityGround(L.height, N)
-  // (the ground already drawn, made again where the lots level it)
-  if (aprons) await run(terrain.refreshSteps([...aprons.list, ...aprons.yards].map(({ s }) => { const r = Math.hypot(s.w, s.d) / 2 + 22; return [s.x - r, s.z - r, s.x + r, s.z + r] })))
   // (the small roads, not drawn over the roads and roundabouts they run into)
   await rest()
   const laneBridges = createLaneBridges(lanes, { height: drawnY, fast: fastAt })
   scene.add(laneBridges.group)
-  // (the lots' asphalt and their ways in as well as the roads')
-  const withLots = road => { const on = (x, z) => road(x, z) || !!aprons?.tar(x, z); on.paved = (x, z) => !!aprons?.tar(x, z, 4) || road.paved(x, z); return on }
+  // (the lots' asphalt and their ways in as well as the roads', and the slim bridges' decks)
+  const withLots = road => { const on = (x, z) => road(x, z) || !!aprons?.tar(x, z) || laneBridges.onDeck(x, z); on.paved = (x, z) => laneBridges.onDeck(x, z) || !!aprons?.tar(x, z, 4) || road.paved(x, z); on.deck = laneBridges.onDeck; return on }
   const laneMesh = await run(buildLanesSteps(scene, lanes, { height: (x, z) => laneBridges.deckY(x, z) ?? drawnY(x, z), asphalt: () => withLots(asphaltOn(L, rings)), drawn: list => drawnLanes(L.net.N, list) }))
   let oldMesh = null
   function drawOldHouses() {
@@ -566,6 +571,8 @@ export async function createWorld(container, hooks, opts = {}) {
   if (CITY) cityScene(scene, L.height, lotY, L.roadD, N, L.laneD)
   // (Kullo åkeri's way in apart: shown once the depot is there)
   if (aprons) await run(drawLotsSteps([]))
+  // (the ground already drawn, made again where the lots level it)
+  if (aprons) await run(terrain.refreshSteps([...aprons.list, ...aprons.yards].map(({ s }) => { const r = Math.hypot(s.w, s.d) / 2 + 22; return [s.x - r, s.z - r, s.x + r, s.z + r] })))
   await rest()
   let kungsLot = null
   // Kungsporten's car park before its stores (towns.js draws it on the board), its slab deep enough for the ground here
@@ -735,11 +742,12 @@ export async function createWorld(container, hooks, opts = {}) {
       for (const id of c.streets) { roads.setVisible(id, !on); close(id, !!on) }
       c.cones.visible = !!on
     },
-    // a street shown and open, or hidden and closed (Biltema's road, before Biltema is built)
+    // a street built and open, or not there yet and closed (Biltema's road before Biltema, the stations' before those)
     showRoad(id, on) {
       if (shownNow[id] === !!on || !L.roads.some(r => r.id === id)) return
       shownNow[id] = !!on
-      roads.setVisible(id, on); close(id, !on)
+      roads.setBuilt(id, on)
+      close(id, !on)
     },
     // the gravel roads the game paves: each of PAVES' streets a paved road while on[key], else as the map has it (once drawn, only the
     // ones that change are drawn again). Returns the segments changed
@@ -1227,6 +1235,7 @@ export async function createWorld(container, hooks, opts = {}) {
     airCones.visible = lev >= 1 && lev < 3 && G.air !== 'done'
     flattenPlot(lev >= 1 || G.air === 'done')
     infra.showRoad('Biltemas infart', !!G.biltema || CITY === 'b')
+    for (const { key, name } of stationRoads) infra.showRoad(name, railState.p >= 1 && (key === 'borgaSt' || !!G[key]))
     vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
     // newly spawned fleet vehicles get the snow shader patch without per-frame scene polling
     if (vehicles.all.length > had.size) { snowifyScene(scene) }
@@ -2200,6 +2209,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function roadEdit(e, env = undefined) {
     // (done last when the map loads, on the network as it stands now: mapedit.js lateRoads)
     if (e.op !== 'remove' && e.op !== 'build') e.late = true
+    if (e.op === 'lift') e.last = true
     const N = L.net.N, was = netSnap(N), join = (a, b = []) => [...new Set([...a, ...b])]
     let own = null
     applyRoad(() => {

@@ -21,7 +21,7 @@ export function stationHouse(wall, drop = 0) {
   const B = F + .85
   // the bay in the middle, both ways, under a gable of its own; the tower on it with a clock on every side
   for (const s of [-1, 1]) {
-    b(wall, 0, 1.1, s * (B - .5), 4.4, T + .1, 1); for (const x of [-2.2, 2.2]) b(WHITE, x, 1.1, s * (B + .02), .3, T + .1, .5)
+    b(STONE, 0, -drop - .6, s * (B - .7), 4.9, drop + 1.7, 1.95); b(wall, 0, 1.1, s * (B - .5), 4.4, T + .1, 1); for (const x of [-2.2, 2.2]) b(WHITE, x, 1.1, s * (B + .02), .3, T + .1, .5)
     add(gable(2.6, 5.2, 1.9), ROOF, { y: T + 1.2, z: s * (B - 1.2), ry: half / 2 }); add(gable(.12, 4.4, 1.55), wall, { y: T + 1.2, z: s * (B + .08), ry: half / 2 })
     const r = s > 0 ? 0 : half; for (const u of [-1.1, 1.1]) win(u, 4.6, B, .9, 1.5, r)
     // (the doors, their fanlight, and the little roof over them)
@@ -34,7 +34,7 @@ export function stationHouse(wall, drop = 0) {
   for (const x of [-5.2, 5.2]) { b(0x8a5f38, x, 1.55, -F - .55, 1.8, .08, .5); b(0x8a5f38, x, 1.75, -F - .3, 1.8, .5, .07); for (const d of [-.7, .7]) b(IRON, x + d, 1.1, -F - .55, .07, .45, .45) }
   const n = Math.max(4, Math.ceil((1.05 + drop) / .26)); for (let i = 0; i < n; i++) b(STONE, 0, -drop - .6, B + .45 + i * .34, 3, drop + 1.65 - i * .26, .36);
   if (n > 5) for (const x of [-1.42, 1.42]) { const e = B + .45 + (n - 1) * .34, foot = 1.05 - (n - 1) * .26; for (const h of [.5, .95]) put(rod([x, 1.05 + h, B + .5], [x, foot + h, e], .035, IRON)); for (let k = 0; k <= 4; k++) { const t = k / 4, y = 1.05 + (foot - 1.05) * t, z = B + .5 + (e - B - .5) * t; put(rod([x, y - .2, z], [x, y + .95, z], .035, IRON)) } }
-  b(ROOF, 0, 3.95, B + .6, 3, .12, 1.4, { rx: .12 }); for (const x of [-1.35, 1.35]) put(rod([x, 1, B + 1.1], [x, 3.95, B + 1.1], .06, WHITE))
+  b(ROOF, 0, 3.95, B + .6, 3, .12, 1.4, { rx: .12 }); for (const x of [-1.35, 1.35]) put(rod([x, -drop - .6, B + 1.1], [x, 3.95, B + 1.1], .06, WHITE))
   const Y = T + H - .5
   b(wall, 0, Y, 0, 2.6, 3.1, 2.6); for (const x of [-1, 1]) for (const z of [-1, 1]) b(WHITE, x * 1.3, Y, z * 1.3, .26, 3.1, .26); b(WHITE, 0, Y + 3, 0, 3.1, .22, 3.1)
   add(cone(2.35, 2.9, 4).rotateY(half / 4), ROOF, { y: Y + 3.2 }); add(cyl(.05, .05, 1.1, 6), IRON, { y: Y + 6 }); b(0xe0b548, .2, Y + 6.8, 0, .7, .3, .04)

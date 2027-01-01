@@ -23,7 +23,8 @@ const FLAT = /^(depa|kp)/
 // ground is level round it, and how gently it falls from there: over RUN times the height it stands over the land, EASE at least
 const STEEP = .13, SHOULDER = 1.2, RUN = 3.2, EASE0 = 5
 // how far under its surface the ground is kept under a way in, and how far to the sides it slopes out again
-const BELOW = .2, SIDE = 4.5
+// (level that far under it past its edge, OUT: the ground is drawn straight between points a few apart, and rose over the kerb)
+const BELOW = .2, SIDE = 4.5, OUT = 1.5
 
 // How a way in goes over into a small road that ends by the lot: a drive bent from the lot's front (its middle p, facing f)
 // into the road's end, as wide as the lot's gate where it begins and as the road where it ends. Points { x, z, dx, dz, half,
@@ -134,7 +135,7 @@ export function planAprons(L, N, lotY, places, lanes = []) {
     for (const g of gates) {
       if (g.bend) continue
       g.R = Math.max(.5, Math.min(inPoly(s.x, s.z, OUTLINE) || inSouth(s.x, s.z) ? 1.4 : 3, g.t - .2)); g.n = 14
-      g.cols = Array.from({ length: g.n + 1 }, (_, i) => { const k = i / g.n * 2 - 1, v = g.u + k * (g.half + g.R), q = reach(at(v, 0), f, s.far); return { k, v, t: q && Math.abs(q.t - g.t) < 6 ? q.t : g.t } })
+      g.cols = Array.from({ length: g.n + 1 }, (_, i) => { const k = i / g.n * 2 - 1, v = g.u + k * (g.half + g.R), q = reach(at(v, 0), f, s.far); const t = q && Math.abs(q.t - g.t) < 6 ? q.t : g.t; return { k, v, t, y: g.lane ? g.y : roadY(...at(v, t)) + .05 } })
       g.side = (k, t, T) => { const w = t > T - g.R ? g.R - Math.sqrt(Math.max(0, g.R * g.R - (t - T + g.R) ** 2)) : 0; return g.u + k * (g.half + w) }
     }
     out.push(lot)
@@ -155,12 +156,15 @@ export function planAprons(L, N, lotY, places, lanes = []) {
   const ways = (x, z, y, c, yard) => {
     for (const o of c) if (!!o.s.yard === yard) for (const g of o.gates) {
       const dx = x - o.F[0], dz = z - o.F[1], u = dx * o.r[0] + dz * o.r[1]
-      let t = dx * o.f[0] + dz * o.f[1], off = 0
-      if (t < -.5 || (!g.bend && t > g.t + .6)) continue
-      if (g.bend) { const q = offBend(g.bend, x, z); off = q.off - .5; t = q.t * g.t } else off = Math.abs(u - g.u) - Math.abs(g.side(1, Math.min(t, g.t), g.t) - g.u) - .5
+      let t = dx * o.f[0] + dz * o.f[1], off = 0, T = g.t, end = g.y
+      if (t < -.5 || (!g.bend && t > g.t + 6.6)) continue
+      if (g.bend) { const q = offBend(g.bend, x, z); off = q.off - .5; t = q.t * g.t } else off = Math.abs(u - g.u) - Math.abs(g.side(1, Math.min(t, g.t), g.t) - g.u) - (g.lane ? .5 : OUT)
       if (off > SIDE) continue
       const k = off <= 0 ? 1 : smooth(1 - off / SIDE) * Math.min(1, Math.max(0, L.roadD(x, z)) / 1.5)
-      y += (o.top + (g.y - o.top) * smooth(t / g.t) - (g.lane ? BELOW - (BELOW - .12) * smooth(t / g.t) : BELOW) - y) * k
+      // (as drawn: each strip along it at its own slope, where the road runs past at a slant)
+      if (g.bend?.road) end = roadY(x, z) + .05
+      else if (!g.bend) { const q = Math.max(0, Math.min(g.n, ((u - g.u) / (g.half + g.R) + 1) / 2 * g.n)), i = Math.min(g.n - 1, Math.floor(q)), a = g.cols[i], b = g.cols[i + 1]; T = a.t + (b.t - a.t) * (q - i); end = a.y + (b.y - a.y) * (q - i) }
+      y += (o.top + (end - o.top) * smooth(t / T) - (g.lane ? BELOW - (BELOW - .12) * smooth(t / g.t) : BELOW) - y) * k
     }
     return y
   }
@@ -222,7 +226,8 @@ export function* drawApronsSteps(scene, plan, later = null) {
     const topAt = o.topAt ?? (() => o.top)
     for (const g of o.gates) {
       if (g.bend) {
-        const edge = g.bend.map((q, i) => { const y = topAt(q.x, q.z) + (g.y - topAt(q.x, q.z)) * smooth(q.t) + (i ? 0 : .004); return [-1, 1].map(s => [q.x - q.dz * q.half * s, y, q.z + q.dx * q.half * s]) })
+        // (each side of it up to the road's own height where it comes out: the road may slope past it)
+        const edge = g.bend.map((q, i) => [-1, 1].map(s => { const x = q.x - q.dz * q.half * s, z = q.z + q.dx * q.half * s, top = topAt(q.x, q.z), end = g.bend.road ? plan.roadY(x, z) + .05 : g.y; return [x, top + (end - top) * smooth(q.t) + (i ? 0 : .004), z] }))
         const to = g.bend.gravel ? loose : pos
         for (let i = 1; i < edge.length; i++) { const [a, b] = edge[i - 1], [d, c] = edge[i]; to.push(...a, ...d, ...c, ...a, ...c, ...b); if (i < edge.length - 1) for (const s of [0, 1]) kerb(edge[i - 1][s].map((v, k) => k === 1 && g.bend.gravel ? v - .12 : v), edge[i][s].map((v, k) => k === 1 && g.bend.gravel ? v - .12 : v), .18, 1.5, g.bend.gravel ? 0x9b968a : KERB) }
         // (the road's edge line, broken across the mouth, as below)
@@ -259,6 +264,13 @@ export function* drawApronsSteps(scene, plan, later = null) {
   g.add(mesh(merge([part(m, ASPHALT)]), top, { shadow: false }), mesh(merge(P)))
   if (loose.length) { const l = new THREE.BufferGeometry(); l.setAttribute('position', new THREE.Float32BufferAttribute(loose, 3)); l.computeVertexNormals(); g.add(mesh(merge([part(l, 0x9b968a)]), top, { shadow: false })) }
   g.add(mesh(merge(D), standardMat({ vertexColors: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -14, polygonOffsetUnits: -14 }), { shadow: false }))
+  // (what the ground is kept under, as under the roads (roadfloor.js): the ways in as drawn, and each lot's slab)
+  const slabs = []
+  for (const o of plan.list) if (o.base != null && !o.s.open && (o.s.later ?? null) === later) {
+    const [a, b, c, e] = [[-1, 0], [1, 0], [1, -1], [-1, -1]].map(([u, t]) => { const [x, z] = o.at(u * o.s.w / 2, t * o.s.d); return [x, o.top, z] })
+    slabs.push(...a, ...b, ...c, ...a, ...c, ...e)
+  }
+  g.userData.floor = [pos, loose, slabs].filter(l => l.length).map(pos => ({ pos, idx: null, e: null }))
   scene.add(g)
   return g
 }

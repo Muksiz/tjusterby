@@ -25,7 +25,7 @@ import { layAll, parksOn, tuckRingArms } from '../../src/world/lots.js'
 import { roadLand } from '../../src/world/roadland.js'
 import { levelJunctions } from '../../src/world/junctiongrade.js'
 import { tuneNet, movedPlaces } from '../../src/world/junctiontune.js'
-import { editNet, editHouses, editLanes, lateRoads } from '../../src/world/mapedit.js'
+import { editNet, editHouses, editLanes, lateRoads, lastRoads } from '../../src/world/mapedit.js'
 import { clearOfMotorway, reroute, strandedLanes } from '../../src/world/roadclear.js'
 import { easeKinks, followRoads } from '../../src/world/roadkinks.js'
 import { levelPads, padsOf } from '../../src/world/level.js'
@@ -41,6 +41,7 @@ import { FISH_SPOT } from '../../src/world/fishspot.js'
 import { AIR, KREPPELBY } from '../../src/world/data.js'
 import { setBoard, BOARD, clipToBoard } from '../../src/world/geo.js'
 import { railway, placeStations, isStation } from '../../src/world/railway.js'
+import { layStationRoads } from '../../src/world/stationroads.js'
 import { roadSurface, waterOf } from '../../src/world/board.js'
 import { createRoadblocks } from '../../src/world/protestplan.js'
 import { finish } from '../../src/world/slices.js'
@@ -123,6 +124,7 @@ export function buildMain({ actions = [] } = {}) {
   // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
   N.pads = [...sitePads(natural, snigelY), ...lotBeds(ROAD_UP)]
   const env = { ground: natural, water, waterY: () => 0 }
+  layStationRoads(N, line.stations, env)
   // (as index.js: the map editor's roads taken away and built)
   lateRoads(N, 'main', undefined, env, missedRoads)
   eased.push(...easeKinks(N))
@@ -133,6 +135,7 @@ export function buildMain({ actions = [] } = {}) {
   replay(N, actions, env)
   // (as roads.js buildRoads: every junction levelled before the streets are read)
   levelJunctions(N)
+  lastRoads(N, 'main')
   const L = roadLand(N, streets(N), { natural, water })
   // Östbanan's line where the game lays it (index.js), what a road can't be built across but over its tunnels
   L.railLine = clipToBoard(line.line, 0)

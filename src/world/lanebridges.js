@@ -31,7 +31,7 @@ export function createLaneBridges(lanes, { height, fast = () => null }) {
   function slim(b) {
     const half = b.w / 2, out = new THREE.Group(), R = b.pts.map(([x, z], i) => {
       const p = b.pts[Math.max(0, i - 1)], q = b.pts[Math.min(b.pts.length - 1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
-      return { x, z, y: b.ys[i] + LIFT, s: b.S[i], rx: -(q[1] - p[1]) / l, rz: (q[0] - p[0]) / l }
+      return { x, z, y: b.tops[i] + LIFT, s: b.S[i], rx: -(q[1] - p[1]) / l, rz: (q[0] - p[0]) / l }
     })
     const air = R.map(p => Math.min(...[-half, 0, half].map(o => p.y - THICK - height(p.x + p.rx * o, p.z + p.rz * o))))
     // (its kerbs and railings only where it stands clear of the ground)
@@ -165,7 +165,10 @@ export function createLaneBridges(lanes, { height, fast = () => null }) {
       // (Gamla bron's ends no lower than the bank they lie on)
       const P = sp.pts, over = (p, q, y) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, u = [(p[0] - q[0]) / d, (p[1] - q[1]) / d]; let top = y; for (const o of [-.6, .4, 1.4]) for (const v of [-1.5, 0, 1.5]) top = Math.max(top, height(p[0] + u[0] * o - u[1] * v, p[1] + u[1] * o + u[0] * v) + .12); return top }
       const ends = l.old && !sp.ys ? { y0: over(P[0], P[1], sp.y0), y1: over(P.at(-1), P.at(-2), sp.y1) } : {}
-      return { ...sp, ...ends, S, len: S[S.length - 1], w: l.w, old: l.old }
+      const half = l.w / 2
+      // (a slim one's deck, never under the ground as drawn, where it comes down to it)
+      const tops = sp.ys?.map((y, i) => { const p = P[Math.max(0, i - 1)], q = P[Math.min(P.length - 1, i + 1)], d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, n = [-(q[1] - p[1]) / d * half, (q[0] - p[0]) / d * half]; return Math.max(y, ...[-1, 0, 1].map(o => height(P[i][0] + n[0] * o, P[i][1] + n[1] * o) - .03)) })
+      return { ...sp, ...ends, tops, S, len: S[S.length - 1], w: l.w, old: l.old }
     }))
     for (const b of all) group.add(build(b))
   }
@@ -179,12 +182,25 @@ export function createLaneBridges(lanes, { height, fast = () => null }) {
         if ((t < 0 && i === 1) || (t > 1 && i === b.pts.length - 1) || Math.hypot(x - ax - dx * t0, z - az - dz * t0) > b.w / 2 + (b.ys ? 1.6 : .3)) continue
         // (the road's own strip dips in under the planks)
         const s = lerp(b.S[i - 1], b.S[i], t0)
-        if (b.ys) return lerp(b.ys[i - 1], b.ys[i], t0) - .3 * clamp(Math.min(s, b.len - s) / 2, 0, 1)
+        if (b.ys) return lerp(b.tops[i - 1], b.tops[i], t0)
         return topOf(b, s) - .1 - .3 * clamp(Math.min(s, b.len - s) / 2, 0, 1)
       }
     }
     return null
   }
+  // whether (x, z) is on the deck of a slim one: its own asphalt, which the lane ends at (a little in on it)
+  function onDeck(x, z) {
+    for (const b of all) {
+      if (!b.ys || Math.abs(x - b.pts[0][0]) > b.len + 4 || Math.abs(z - b.pts[0][1]) > b.len + 4) continue
+      let d = Infinity, s = 0
+      for (let i = 1; i < b.pts.length; i++) {
+        const [ax, az] = b.pts[i - 1], dx = b.pts[i][0] - ax, dz = b.pts[i][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), e = Math.hypot(x - ax - dx * t, z - az - dz * t)
+        if (e < d) { d = e; s = lerp(b.S[i - 1], b.S[i], t) }
+      }
+      if (d < b.w / 2 + 1.6 && s > .35 && s < b.len - .35) return true
+    }
+    return false
+  }
   sync()
-  return { group, deckY, sync }
+  return { group, deckY, onDeck, sync }
 }

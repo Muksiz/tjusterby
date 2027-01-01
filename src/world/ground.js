@@ -477,7 +477,7 @@ export function* roadBedSteps(streets, reach = REACH, natural = null) {
     heightAt(nat, x, z) {
       const list = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
       if (!list) return nat
-      let up = 0, down = 0, cap = Infinity, hit = false, discY = 0, discE = Infinity
+      let up = 0, down = 0, cap = Infinity, hit = false, discY = 0, discE = Infinity, nextY = 0, nextE = Infinity
       const natFill = nat + FILL
       for (let i = 0, len = list.length; i < len; i++) {
         const p = list[i]
@@ -494,7 +494,12 @@ export function* roadBedSteps(streets, reach = REACH, natural = null) {
         const by = p.ay + (p.by - p.ay) * u
         // (a roundabout's disc or a lot's pad: level with it on it and just round it, whatever the roads tucked under its
         // ring do; further out eased back to the ground the other roads give, below)
-        if (p.disc) { if (edge < discE) { discE = edge; discY = by - ROAD_UP } continue }
+        // (and the nearest one at another height: between two, from one's over to the other's)
+        if (p.disc) {
+          const y = by - ROAD_UP, same = Math.abs(y - discY) < .05
+          if (edge < discE) { if (!same) { nextE = discE; nextY = discY } discE = edge; discY = y } else if (!same && edge < nextE) { nextE = edge; nextY = y }
+          continue
+        }
         const top = by - ROAD_UP < natFill ? by - ROAD_UP : natFill
         const delta = top > nat ? (top - nat) * (p.fa + (p.fb - p.fa) * u) : top - nat
         const out = edge - SHELF
@@ -520,9 +525,10 @@ export function* roadBedSteps(streets, reach = REACH, natural = null) {
       if (discE === Infinity) return hit ? res : nat
       const out = discE - SHELF
       if (out <= 0) return discY
-      const dy = res - discY, ease = easeOf(dy)
-      if (out >= ease) return res
-      const k = out / ease, y = discY + dy * k * k * (3 - 2 * k)
+      // (how much of each is left here, 1 by it and 0 where it has eased out; each counts for more the nearer it is)
+      const a = leftOf(res - discY, out); if (a <= 0) return res
+      const far = Math.max(1e-6, nextE - SHELF), b = nextE === Infinity ? 0 : leftOf(res - nextY, far), wa = a / out, wb = b / far
+      const y = res + ((discY - res) * a * wa + (nextY - res) * b * wb) / (wa + wb)
       // (never over another road's bed: the cap the other roads give)
       return y < cap ? y : cap
     },
@@ -556,6 +562,8 @@ export const ROAD_UP = .12 // a road's surface over the ground under it
 export const REACH = 16, BANK = 3
 const SHELF = 1.2, EASE = 5
 const easeOf = d => Math.min(REACH - SHELF, (d < 0 ? -d : d) * BANK + EASE)
+// how much of a level bed's difference dy is left at out from it: 1 by it, 0 where it has eased out
+const leftOf = (dy, out) => { const k = out / easeOf(dy); return k >= 1 ? 0 : 1 - k * k * (3 - 2 * k) }
 export const FILL = 3.5 // the most the ground is raised under a road
 // How much of a bank a road rise over the natural ground stands on: whole up to BANKED[0], none from BANKED[1] on, where
 // it stands on a bridge instead (roadmesh.js draws one where it is 1.4 over the ground)

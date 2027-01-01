@@ -19,18 +19,20 @@ function kit() {
   // (the signs of one building are one picture on one mesh, not a texture and a draw call each)
   const signs = [], sign = (text, x, y, z, w, h, opts, ry = 0) => signs.push({ text, x, y, z, w, h, opts, ry })
   // the forecourt: asphalt over w × d round (x, z), its top just over the ground, and parking bays' lines on it
-    const court = (x, z, w, d, lines) => {
+  const court = (x, z, w, d, lines) => {
     const p = [part(box(w, SKIRT, d), LOT, { x, y: .1 - SKIRT, z })]
     for (const [lx, lz, lw, ld] of lines) p.push(part(box(lw, .02, ld), LINE, { x: lx, y: .1, z: lz }))
     g.add(lotMesh(merge(p), MAT.lot, { shadow: false }))
   }
+  // a way in over the edge of the road beside it
+  const way = (x, z, w, d) => g.add(lotMesh(part(box(w, SKIRT, d), LOT, { x, y: .2 - SKIRT, z }), MAT.lot, { shadow: false }))
   const done = cars => {
     g.add(mesh(merge(solid)), mesh(merge(glass), MAT.glass, { shadow: false }))
     g.add(board(signs))
     g.add(carParts(cars.map(([x, z, ry], i) => ({ x, y: .1, z, ry, s: .8, color: PAINT[i % PAINT.length] }))))
     return g
   }
-  return { add, b, pane, sign, court, done }
+  return { add, b, pane, sign, court, way, done }
 }
 
 // signs ([{ text, x, y, z, w, h, opts (signTexture's), ry }]) as one mesh: each different one painted under the other in one
@@ -58,8 +60,10 @@ function board(signs) {
 }
 
 function ebin() {
-  const { add, b, pane, sign, court, done } = kit(), BLACK = 0x343a43, W = 8.4, H = 4.3, X = 4, Z = -2.35, D = 5.8, F = Z + D / 2
+  const { add, b, pane, sign, court, way, done } = kit(), BLACK = 0x343a43, W = 8.4, H = 4.3, X = 4, Z = -2.35, D = 5.8, F = Z + D / 2
   court(0, 0, 18, 12.5, [-3.2, -1.3].map(x => [x, 4.6, .1, 2.6]).concat([3.4, 5.1, 6.8, 8.4].map(x => [x, 4.6, .1, 2.6])))
+  // (and out to the end of its road, over the line along that)
+  way(-10.05, 2, 2.4, 8.2)
   // the restaurant: a black box, its panels' joints, a coping, the vents
   b(BLACK, X, -SKIRT, Z, W, SKIRT + H, D)
   b(0x23282f, X, H, Z, W + .16, .16, D + .16)

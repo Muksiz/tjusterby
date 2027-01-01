@@ -131,7 +131,7 @@ function skola() {
   schoolHouse(K, { w: 12.6, d: 6.4, look: 0, col: 0x2f63a6 })
   return K.done()
 }
-Object.assign(MODELS, { kraftverk, gbcentrum: () => lot({ w: 22, d: 17, sign: 'GAMMELBACKA CENTRUM', col: 0x2f7a5c, seed: 4 }), vbcentrum: () => lot({ w: 21, d: 16.5, sign: 'VÅRBERGA CENTRUM', col: 0xb5522d, seed: 6 }), vbskola: skola, bollplan1: bollplan, bollplan2: bollplan, bollplan3: bollplan, stadshuset, lundi, lukio, sportplan, bollplan, gluckauf, msruneberg, rosteribaten, station, lattahattu, kapell, ishall: iceHall })
+Object.assign(MODELS, { kraftverk, gbcentrum: () => lot({ w: 22, d: 17, sign: 'GAMMELBACKA CENTRUM', col: 0x2f7a5c, seed: 4 }), vbcentrum: () => lot({ w: 21, d: 16.5, sign: 'VÅRBERGA CENTRUM', col: 0xb5522d, seed: 6 }), vbskola: skola, kulloskola: skola, bollplan1: bollplan, bollplan2: bollplan, bollplan3: bollplan, stadshuset, lundi, lukio, sportplan, bollplan, gluckauf, msruneberg, rosteribaten, station, lattahattu, kapell, ishall: iceHall })
 // Haikko: the manor, white in two floors with its columned porch, its low wings; and the spa hotel beside it
 function haikkogard() {
   const { add, b, win, done } = kit(), W2 = 0xf3efe2, ROOF = 0x4d5a5c

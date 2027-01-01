@@ -10,6 +10,7 @@ import { MODELS } from './sights.js'
 import { BAY } from './citymodels.js'
 import { crane as harbourCrane } from '../lovisa/harbourCrane.js'
 import { ROCKS, stenkrossTo } from '../machines/stenkross.js'
+import { moored } from '../nature/motorboat.js'
 import { ship } from '../lovisa/ship.js'
 import { frameParts, columnParts, pipeParts, rackParts, railing, flareStack } from './refinery.js'
 import { heapGeo } from '../nature/heap.js'
@@ -17,7 +18,7 @@ import { digPose, excavatorStatic } from '../vehicles/excavator.js'
 
 const ASPHALT = 0x6d6e70, CONCRETE = 0xaeaca4, GRAVEL = 0x9b968a, DARKGRAVEL = 0x77746e, GRASS = 0x7a9f55, LINE = 0xe8e6de, DARK = 0x2f3336, STEEL = 0x7d8488
 const TEAL = 0x1f7f86, PLATE = 0xc6cdd0, PLATE2 = 0xdfe3e2, BLUE = 0x8fa6b2
-const DIGGER = .8
+const DIGGER = .8, TRACKS = 2.6 // (how far out its tracks reach)
 
 // ---------- parts ----------
 // a yard's own list of parts: solid (smooth), rough (flat-shaded stone), glass, lamp, and what stands apart (signs, machines)
@@ -48,7 +49,8 @@ function yardKit(id) {
   // a car parked in the yard (citymodels.js: userData.cars) and first-person solid boxes (firstperson.js: userData.solids)
   const cars = [], car = (x, z, ry, color) => cars.push({ x, y: PAVED + .03, z, ry, color })
   const solids = [], solidBox = (x, z, w, d, a = 0) => solids.push({ x, z, w, d, a })
-  return { y, cx, cz, solid, rough, glass, lamp, lot, own, add, b, patch, rect, car, solidBox, done }
+  const stones = [] // the loose ones (lumps): { x, z, r, stone: its part in rough }
+  return { y, cx, cz, stones, solid, rough, glass, lamp, lot, own, add, b, patch, rect, car, solidBox, done }
 }
 // a hall w (x) by d (z), h high, round (x, z): plate walls in panels, a flat roof with its edge and vents, roller doors on
 // the sides named in doors (n s w e), a strip of windows on the ones in windows, a coloured band under the roof
@@ -73,7 +75,8 @@ function lumps(K, x, z, r, h, colors, { y = 0, n = 26, size = .7, slab = false, 
   for (let i = 0; i < n; i++) {
     const a = R.range(0, Math.PI * 2), t = Math.sqrt(R.range(.03, out * out)), q = r * t, k = size * R.range(.55, 1.35), u = Math.cos(a) * q * long, v = Math.sin(a) * q
     const g = slab ? box(k * 1.7, k * .42, k * 1.2) : new THREE.DodecahedronGeometry(k * .62, 0)
-    K.rough.push(part(g, R.pick(colors), { x: x + u * c + v * s, y: y + Math.max(0, h * Math.max(0, 1 - t) ** 1.12) + (slab ? -.05 : .1), z: z - u * s + v * c, rx: R.range(-.6, .6), ry: R.range(0, 6), rz: R.range(-.6, .6), sy: slab ? 1 : R.range(.7, 1) }))
+    const at = { x: x + u * c + v * s, z: z - u * s + v * c, r: k * .85 }, color = R.pick(colors), stone = part(g, color, { x: at.x, y: y + Math.max(0, h * Math.max(0, 1 - t) ** 1.12) + (slab ? -.05 : .1), z: at.z, rx: R.range(-.6, .6), ry: R.range(0, 6), rz: R.range(-.6, .6), sy: slab ? 1 : R.range(.7, 1) })
+    K.rough.push(stone); K.stones.push({ ...at, stone })
   }
 }
 // a crusher at (x, z), turned a, its belt out over a heap `reach` from its front
@@ -89,6 +92,8 @@ function crusher(K, x, z, a, { y = 0, color, stones, reach = 7.5 } = {}) {
 function digger(K, [hx, hz, r, h], a, y = PAVED, off = 3.2) {
   const D = r + off, x = hx + Math.cos(a) * D, z = hz - Math.sin(a) * D, e = excavatorStatic(...digPose({ D: D + .17 * DIGGER, r, h }, DIGGER).pose)
   a += Math.PI; e.position.set(x, y, z); e.rotation.y = a; e.scale.setScalar(DIGGER); K.own.add(e)
+  // (no stone under its tracks or in them)
+  for (const q of K.stones) if (Math.hypot(q.x - x, q.z - z) < TRACKS + q.r) { const k = K.rough.indexOf(q.stone); if (k >= 0) K.rough.splice(k, 1) }
 }
 // a site hut with a window and a door
 function hut(K, x, z, a, color, y = PAVED) {
@@ -229,7 +234,19 @@ function langmalm() {
   const big = (x, z, r, h, seed) => lumps(K, x, z, r, h, ROCKS, { y: H(x, z, r, h, ROCK, { seed }), n: 70, size: 1.6, seed, out: 1.08 })
   big(21, -3, 9, 7, 21); big(-6, 16, 7.4, 5.6, 22)
   H(3, 6, 8, 6.4, SAND, { seed: 23, long: 1.2 }); H(-13, -14, 7, 5.4, SANDY, { seed: 24 }); H(-1, -14, 6.2, 5, STONE, { seed: 25 }); H(9, 21, 6.6, 5.2, SAND, { seed: 26 }); H(24, 15, 5.6, 4.4, FINE, { seed: 27 })
-  crusher(K, -11, -2, -.3, { y: yAt(-11, -2, 3), reach: 6.6 }); digger(K, [21, -3, 9, 7], Math.PI - .6, yAt(11.6, -9.4, 2))
+  // (the side of a heap where the ground under a digger is most level, clear of the other heaps and the crusher)
+  const B = yardBox(q), levelSide = ([hx, hz, r]) => {
+    let best = Math.PI - .6, least = Infinity
+    for (let k = 0; k < 36; k++) {
+      const a = k / 18 * Math.PI, x = hx + Math.cos(a) * (r + 3.2), z = hz - Math.sin(a) * (r + 3.2)
+      if (x < B.x0 + 2 || x > B.x1 - 2 || z < B.z0 + 2 || z > B.z1 - 2 || [[-6, 16, 7.4], [3, 6, 9.6], [-13, -14, 7], [-1, -14, 6.2], [9, 21, 6.6], [24, 15, 5.6], [-11, -2, 6], [-4, 0, 3]].some(([u, v, R]) => Math.hypot(x - u, z - v) < R + 3)) continue
+      const hs = [0, 1, 2, 3, 4, 5, 6, 7].flatMap(i => [1.2, 2.4].map(e => yAt(x + Math.cos(i * Math.PI / 4) * e, z + Math.sin(i * Math.PI / 4) * e))), d = Math.max(...hs) - Math.min(...hs)
+      if (d < least) { least = d; best = a }
+    }
+    return best
+  }
+  crusher(K, -11, -2, -.3, { y: yAt(-11, -2, 3), reach: 6.6 }); const A = levelSide([21, -3, 9]), D = 9 + 3.2
+  digger(K, [21, -3, 9, 7], A, yAt(21 + Math.cos(A) * D, -3 - Math.sin(A) * D, 2))
   hut(K, -17, 8, 1.2, 0xd8cfb8, yAt(-17, 8, 3))
   return K.done()
 }
@@ -464,28 +481,11 @@ export function dansholmen() {
     add(cyl(.13, .13, 4.6, 6), 0x4b4238, { x: u, y: sea - 3.8, z: v })
     b(TRIM, u, sea + .82, v, .24, .1, .24)
   }
-  // 4 moored summer launches berthed in deep water along the pier
-  const boat = (bx, bz, dir, accent, cabin) => {
-    const hullPart = (y, h, color, sc) => {
-      const sh = box(2.1, h, 5.4), p = sh.attributes.position
-      for (let j = 0; j < p.count; j++) {
-        const bow = p.getZ(j) * dir < 0
-        p.setX(j, p.getX(j) * sc * (bow ? .36 : 1) * (p.getY(j) ? 1 : .86))
-      }
-      sh.computeVertexNormals()
-      add(sh, color, { x: bx, y: sea + y, z: bz })
-    }
-    hullPart(-.38, .98, TRIM, 1); hullPart(.46, .14, accent, 1.04)
-    b(accent, bx, sea + .62, bz + dir * .45, 1.32, .12, 3.4)
-    b(0x73a5bd, bx, sea + .74, bz - dir * .35, 1.24, .6, .2)
-    b(DARK, bx, sea - .18, bz + dir * 2.85, .52, 1.15, .52)
-    if (cabin) { b(accent, bx, sea + .74, bz + dir * .45, 1.25, .64, 1.7); b(TRIM, bx, sea + 1.38, bz + dir * .45, 1.5, .14, 2.1) }
-  }
-  boat(25.2, py - 4.1, -1, NAVY, true)
-  boat(29.6, py - 4.1, -1, RED, false)
-  boat(26.0, py + 4.1, 1, TEAL, false)
-  boat(30.4, py + 4.1, 1, 0x3b6b4c, true)
-  return K.done()
+  // 4 motor boats berthed in deep water along the pier, their bows to it (out of the water in winter: userData.boats)
+  const boats = moored([[25.2, -1], [29.6, -1], [26, 1], [30.4, 1]].map(([x, side], i) => ({ x, y: sea, z: py + side * 5.8, ry: side * Math.PI / 2 + [.03, -.03, -.02, .04][i] })))
+  K.own.add(boats)
+  const g = K.done(); g.userData.boats = boats
+  return g
 }
 // the hamburger place: a low house under a green mansard, the window where cars are served round its side, tables under
 // parasols, and up on its pole the burger with a crown on
