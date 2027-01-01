@@ -228,6 +228,20 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
 .follow .farr:hover{color:var(--fps);background:color-mix(in srgb,var(--wash) 10%,transparent)}
 .follow .farr:focus-visible{outline:2px solid var(--fps)}
 #followt[hidden],#fstop[hidden]{display:none}
+/* what is in hand, or pressed on the map, and what can be done with it (placemode.js): below the follow bar when that is there */
+.follow:not([hidden])+.putbar{top:62px}
+.putbar small{color:var(--warn)}
+.putb{display:flex;justify-content:center;gap:6px;margin-top:4px}
+.putb button{pointer-events:auto;display:flex;align-items:center;gap:6px;background:none;border:0;color:var(--text);font:inherit;font-size:13px;padding:5px 8px;border-radius:4px;cursor:pointer}
+.putb button:hover{background:color-mix(in srgb,var(--wash) 10%,transparent)}
+.putb button:focus-visible{outline:2px solid var(--fps)}
+.putb button:disabled{opacity:.45;cursor:not-allowed}
+.putb button[hidden]{display:none}
+.putb kbd{border-radius:10px;padding:0 5px}
+/* (a mouse puts it down with a click: the button is for a finger and the keyboard, the keys for those who have them) */
+@media(hover:hover) and (pointer:fine){.putbar:not(.keys) #putok{display:none}}
+@media(hover:none){.putb kbd{display:none}.putb button{min-height:40px;padding:5px 14px;background:color-mix(in srgb,var(--wash) 12%,transparent)}}
+.row.inhand,.proj.inhand,.fcard.inhand{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 26%,var(--panel))}
 /* first person (world/firstperson.js): the car button on the right, and what E does; words alone, as in the story
    (placethemes.css) */
 .fpbar{position:absolute;right:22px;bottom:calc(48px + env(safe-area-inset-bottom));z-index:2}

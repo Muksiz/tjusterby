@@ -31,7 +31,7 @@ import { RAIL_K, TRACK } from './rail.js'
 import { kmh, VEHICLE_MAX, villeSpeed, winterCap, dumperGear, dumperLoad, dumperCap } from './speeds.js'
 import { rowPlan } from './game.js'
 import { KERB, keepOff } from './roundabouts.js'
-import { tendedFields, ROW_GAP } from './cropplan.js'
+import { tendedFields, inside as inField, ROW_GAP } from './cropplan.js'
 import { header } from '../assets/vehicles/header.js'
 import { SIZES } from './walk.js'
 
@@ -1084,6 +1084,10 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // well clear: else it reads as a jolt to whoever follows it), and pulls away gently (v.fs), so it doesn't lurch when
   // something comes into view or goes
   const easeF = (v, f, dt) => { const p = v.fs ?? f; return v.fs = f < p ? Math.max(f, p - dt * (f < .3 ? 5 : 1.5)) : Math.min(f, p + dt * .8) }
+  // where on way P (x, z) is nearest: { s, d }, and the vehicle of a fleet farthest from there
+  const PUT_REACH = 24, _np = [0, 0, 0]
+  const nearestOn = (P, x, z) => { let s = 0, d = Infinity; for (let u = 0; u <= P.len; u += 3) { P.at(u, _np); const e = Math.hypot(_np[0] - x, _np[2] - z); if (e < d) { d = e; s = u } } return { s, d } }
+  const farthest = (list, x, z) => list.reduce((a, v) => { const d = Math.hypot(v.obj.position.x - x, v.obj.position.z - z); return !v.stuck && d > a.d ? { v, d } : a }, { v: null, d: -1 }).v
   function shuttle(kind, path, make, { speed, dwell, wb, max, park = dwell, half = 5, pace = false }, back = null) {
     // (the models' lengths, at the size they are drawn at: all of them BIG_SIZE)
     wb *= BIG_SIZE; half = (BOX[kind]?.[0] ?? half) * BIG_SIZE
@@ -1128,6 +1132,28 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         v.off = ((-v.tc % w) + w) % w
         Object.assign(v, { ghost: 2, slow: 0, ov: 0, ovOn: false, outOf: null, leg: -1, atStop: undefined, heldBy: null })
         return true
+      },
+      // one of them put down on the road at (x, z), to drive on from there: the newest when it has only just come, else the one
+      // farthest from there (they are all out already). Returns its model, or null off their ways
+      place(x, z, fresh) {
+        const v = fresh ? list.at(-1) : farthest(list, x, z)
+        if (!v) return null
+        // (any of its kind's ways, out or back: a bus may change its line)
+        let best = null
+        paths.forEach((P, i) => { for (const [leg, Q] of [[0, P], [1, backs?.[i % backs.length]]]) { const q = Q && nearestOn(Q, x, z); if (q && (!best || q.d < best.d)) best = { ...q, leg, i } } })
+        if (!best || best.d > PUT_REACH) return null
+        const P = bendCost(paths[best.i]), B = backs && bendCost(backs[best.i % backs.length])
+        v.line = best.i; v.tp = B?.unload ? turnRound(P, B, wb) : null; v.d1 = B?.unload ? B.unload + (v.tp?.T ?? 0) : dwell
+        Object.assign(v, { P, B, T: legT(P) + park, T1: B ? legT(B) + v.d1 : legT(P) + dwell })
+        // (the clock at which it is s along that leg, by halves: s grows with it)
+        const Q = best.leg && B ? B : P, d = best.leg ? v.d1 : park, TL = best.leg ? v.T1 : v.T
+        let a = 0, b = 1
+        for (let k = 0; k < 30; k++) { const u = (a + b) / 2; if (sOf(Q, ease(u)) < best.s) a = u; else b = u }
+        const w = (v.T + v.T1) || 1, tau = (best.leg ? v.T : 0) + d + (TL - d) * a
+        v.tc = lastT ?? 0
+        v.off = ((tau - v.tc) % w + w) % w
+        Object.assign(v, { ghost: 2, slow: 0, ov: 0, ovOn: false, outOf: null, leg: -1, atStop: undefined, heldBy: null, stuck: false })
+        return v.obj
       },
       update(t, still) {
         if (rawT == null) ownT = t
@@ -1637,6 +1663,22 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         })
         return true
       },
+      // one put down on the road at (x, z), as the shuttles' place: out along the way there that fewest have, its tip from now on
+      place(x, z, fresh) {
+        const v = fresh ? list.at(-1) : farthest(list.filter(u => !kit || kit.v !== u), x, z)
+        if (!v) return null
+        const near = all_.map((P, k) => ({ k, ...nearestOn(P, x, z) })), d = Math.min(...near.map(q => q.d))
+        if (d > PUT_REACH) return null
+        const on = near.filter(q => q.d < d + 2), has = q => list.filter(u => u !== v && u.home === q.k).length
+        const q = on.reduce((a, b) => has(b) < has(a) ? b : a), P = all_[q.k]
+        useRig(v, false)
+        v.obj.userData.tipTo(0); fill(v, false)
+        Object.assign(v, {
+          P, home: q.k, dir: 1, s: clamp(q.s, .5, P.len - 1), turn: null, wait: 0, tip: false, tipQ: false, qAt: undefined,
+          site: false, fillKind: null, empty: false, parked: false, pending: null, viaHome: false, dockStage: 0, leave: 0, ghost: 3, slow: 0, ov: 0, ovOn: false, heldBy: null, fresh: false, stuck: false,
+        })
+        return v.obj
+      },
       // (the map loaded in winter: the gear on at once, wherever they are, not at their next time home; a load on
       // board then the season's. A season that turns in play waits for the yard: refit in backHome)
       regear() {
@@ -1888,7 +1930,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   }
   const _d0 = [0, 0], _d1 = [0, 0], _kv = new THREE.Vector3(), _kw = new THREE.Vector3()
   // a fleet with no route on this map (Lovisa has no depot, Box Schakt or bus line): never drives
-  const idle = kind => ({ kind, list: [], set() {}, update() {}, job() {}, atJob: () => false, mode() {}, loading: () => null, kitAway: () => false, trailer: () => null })
+  const idle = kind => ({ kind, list: [], set() {}, place: () => null, update() {}, job() {}, atJob: () => false, mode() {}, loading: () => null, kitAway: () => false, trailer: () => null })
   const trucks = infra.routes.lastbil ? shuttle('lastbil', infra.routes.lastbil, i => MODELS.lastbil(i), { speed: kmh(VEHICLE_MAX.lastbil), dwell: 3, park: 14, wb: 7, max: MAP_CAP.lastbil, pace: true }, infra.routes.lastbilHem) : idle('lastbil')
   // Näste's own tankers (the same model as the player's): one a bay of the refinery's truck terminal (fleet.js routes.naste), always out, loading at
   // their bay (park) and off the board with gasoline and diesel through the refinery's gate
@@ -1949,29 +1991,45 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // each up and down its own field in rows, turning on the headland at each end (game.js fieldRows), at TRACTOR_V,
   // cutting its crop with the header on its front (cropplan.js, crops.js)
   const TRACTOR_V = kmh(15)
-  const fields = (L.tended ?? tendedFields(L.fields, L.map.home)).map(q => ({ f: q.f, P: new Path([...q.P, q.P[0]], null) }))
+  // (L.tended grows as the player puts tractors on other fields, index.js tend: the first `base` are tilled from the start)
+  const tilled = L.tended ?? tendedFields(L.fields, L.map.home), base = L.tendedBase ?? tilled.length, rounds = []
+  const roundOn = k => rounds[k] ??= { f: tilled[k].f, P: new Path([...tilled[k].P, tilled[k].P[0]], null) }
+  const nearestS = (P, x, z) => { let s = 0, best = Infinity; for (let u = 0; u < P.len; u += 2) { P.at(u, _tp); const d = (_tp[0] - x) ** 2 + (_tp[2] - z) ** 2; if (d < best) { best = d; s = u } } return s }
   const tractors = []
   let turbo = false
   const _tp = [0, 0, 0], _td = [0, 0]
   const tractorFleet = {
     // for the crops: how far each has driven since the game began, and where each started ({ s0: where on its round, from:
     // how far they had driven then })
+    // (starts: by field, null where no tractor works)
     round: 0, starts: [],
-    set(n) {
-      n = Math.min(n, MAP_CAP.traktor * stress, fields.length)
-      while (tractors.length < n) {
-        const i = tractors.length, { f, P } = fields[i], obj = MODELS.traktor()
+    // spots: where the player has put them down ({ x, z, id }, any number of them), each on a field of L.tended; the rest of the n
+    // work the first fields that are free
+    set(n, spots = []) {
+      const want = new Map()
+      for (const p of spots.slice(0, n)) { const k = tilled.findIndex((q, i) => !want.has(i) && inField(q.f, p.x, p.z)); if (k >= 0) want.set(k, p) }
+      for (let k = 0, left = Math.min(n - want.size, MAP_CAP.traktor * stress); k < base && left > 0; k++) if (!want.has(k)) { want.set(k, null); left-- }
+      for (let i = tractors.length - 1; i >= 0; i--) {
+        const v = tractors[i], p = want.get(v.k)
+        if (p !== undefined && (p?.id ?? null) === v.id) continue
+        tractors.splice(i, 1); this.starts[v.k] = null; root.remove(v.obj); all.splice(all.indexOf(v.obj), 1)
+      }
+      while (this.starts.length && !this.starts.at(-1)) this.starts.pop()
+      for (const [k, p] of want) {
+        if (tractors.some(v => v.k === k)) continue
+        const { f, P } = roundOn(k), obj = MODELS.traktor()
         Object.assign(obj.userData, { kind: 'traktor', born: worldT })
         const tool = header(), reel = tool.userData.reel
         tool.scale.z = rowPlan(f).g / ROW_GAP
         obj.add(tool)
         root.add(bareOf(obj)); all.push(obj)
-        const s0 = ((i * GOLD) % 1) * P.len
-        tractors.push({ obj, P, tool, reel, s0, puff: 0 })
-        // (those there from the start have been round their fields already)
-        this.starts.push({ s0, from: worldT < 1 ? -P.len : worldT * TRACTOR_V })
+        // (one put down starts where it was put; those there from the start have been round their fields already)
+        const s0 = p && worldT >= 1 ? ((nearestS(P, p.x, p.z) - worldT * TRACTOR_V) % P.len + P.len) % P.len : ((k * GOLD) % 1) * P.len
+        obj.userData.thing = p?.id ?? null
+        tractors.push({ obj, P, tool, reel, s0, k, id: p?.id ?? null, puff: 0 })
+        while (this.starts.length < k) this.starts.push(null)
+        this.starts[k] = { s0, from: worldT < 1 ? -P.len : worldT * TRACTOR_V }
       }
-      while (tractors.length > n) { const v = tractors.pop(); this.starts.pop(); root.remove(v.obj); all.splice(all.indexOf(v.obj), 1) }
     },
     update(t, still, dt) {
       this.round = still ? 0 : t * TRACTOR_V
@@ -2752,6 +2810,7 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
   // the trains' destinations on their displays: west Helsingfors, east the line's far end (Lovisa, Kotka once the fast
   // train runs: setEast); a freight train's EJ I TRAFIK (not in service)
   let eastName = 'LOVISA'
+  let lastTrainT = 0
   const trainFleet = {
     setEast(name) { if (name === eastName) return; eastName = name; for (const tr of trains) tr.dest = null },
     // n trains, each trainLength(i) cars long (or all nCars)
@@ -2784,8 +2843,20 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         tr.at = trainOffsets(tr.cars.map(o => o.userData.look))
       })
     },
+    // one put down on the track at (x, z), as the shuttles' place: its Lok there, on its way
+    place(x, z, fresh) {
+      const far = tr => Math.hypot(tr.cars[0].position.x - x, tr.cars[0].position.z - z), tr = fresh ? trains.at(-1) : trains.reduce((a, b) => !a || far(b) > far(a) ? b : a, null)
+      if (!tr) return null
+      const q = nearestOn(rail.path, x, z), S = sched(tr.cars.length)
+      if (q.d > PUT_REACH) return null
+      let tau = 0, best = Infinity
+      for (let u = 0; u < S.T; u += .5) { const st = trainState(S, u), d = Math.abs(st.s - q.s) + (st.east ? 0 : .01); if (d < best) { best = d; tau = u } }
+      tr.off = tau - lastTrainT; tr.leg = -1
+      return tr.cars[0]
+    },
     setStops(s) { if (s.join() === stops.join()) return; stops = s; schedules.clear() },
     update(t, still) {
+      lastTrainT = t
       if (!trains.length) return
       const P = rail.path, Lr = P.len, ps = rail.portalS
       for (const tr of trains) {

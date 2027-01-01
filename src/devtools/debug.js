@@ -4,6 +4,7 @@
 // what it is doing, in a readout in the corner (debugLines) that can be folded away.
 // No DOM or three.js here, so it can be tested; main.js draws the readout and world/index.js, debugview.js the map's part.
 import { STRESS_MAX } from '../tycoon/caps.js'
+import { things } from '../tycoon/placed.js' // (its settle, for a copy)
 import { PROJECTS } from '../tycoon/game.js'
 import { DC_SPOTS } from '../world/land.js'
 import { KMH } from '../world/speeds.js'
@@ -25,8 +26,10 @@ export const stressOf = prefs => Math.min(STRESS_MAX, Math.max(1, Math.round(+pr
 // flood or the blockade: they close roads and the debug mode is for watching the traffic on them. animate: false,
 // so switching it on does not fly the camera round each of them)
 export function debugFleet(G) {
+  // (what the player has put down stands where it does, and the rest at the game's own spots: placed.js)
+  const T = { things: [...G.things ?? []], thingN: 1e6, own: { dc: Math.max(G.dc || 0, DC_MAX) }, done: { p_hockey: 1, p_benkku: 1, p_hk: 1, p_krep1: 1, p_krep2: 1, p_krep3: 1, p_krep4: 1 } }
   return {
-    ...G,
+    ...G, things: things(T), schakt: true,
     traktor: MANY, lastbil: MANY, dumper: MANY, buss: MANY, tag: MANY, grav: Math.max(G.grav || 0, 1),
     depot: true, busStops: true, rail: true, freight: 2, dumpMode: 'work',
     biltema: true, kross: true, strom: true, damm: true, haxPaved: true, station: true, rink: true, swim: true,
