@@ -47,7 +47,7 @@ export const CAR = {
 export const SUPRA_CAR = {
   id: 'supra', awd: false,
   r: .88, axle: 1.11, wheelbase: 2.223, top: SUPRA.top / KMH, back: 7, rev: 4.5, brake: 15.8 * 3.6 / KMH, brakeFade: .00009,
-  coast: 1.05, drag: .0022, steer: .65, steerV: 12, grip: 19.5, press: .3, steerQuick: 1.4, rideScale: 1.16, squatScale: .72, rollScale: .68,
+  coast: 1.05, drag: .0022, steer: .65, steerV: 12, grip: 18.5, press: .37, steerQuick: 1.4, rideScale: 1.16, squatScale: .72, rollScale: .68,
   grade: .7, step: .4, drop: 1.6, bounce: .2, side: .74, wheels: [1.152, -1.071, .72], belly: .12,
 }
 // The Avant (B5 A4 quattro): narrower tyres and a little softer springs than the Supra's, its steering nearly as quick. quattro: the same pull at both ends, always; on the road they hold, and on
