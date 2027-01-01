@@ -513,8 +513,8 @@ export function* railSteps(L, scene) {
     group.add(new THREE.Mesh(g, standardMat({ color: 0x8d857a, roughness: 1, side: THREE.DoubleSide })))
   }
   // the tunnels (L.tunnel): at each mouth a concrete headwall with two black holes,
-  // at the end of a cutting between two concrete retaining walls. The terrain isn't dug: once Östbanan is built its
-  // shader leaves a hole over each cutting (attachTerrain), and the walls and a floor close it
+  // between two short concrete walls that hold the slope over it (the ground is cut down to the line with sloping banks: railway.js). Once
+  // Östbanan is built the terrain's shader leaves a hole between the walls (attachTerrain), and a floor closes it
   const tun = L.tunnel ? S.map(p => { const t = L.tunnelAt(p.x, p.z); return t && t.d < 2 ? t : null }) : []
   const cutting = k => !!tun[k] && !L.inTunnel(tun[k].s) && L.tunnelDrop(tun[k].s) > .02
   const CW = 4.4 // the walls' inner faces, out from the middle
@@ -522,16 +522,18 @@ export function* railSteps(L, scene) {
   const groundAt = (p, o) => L.height(p.x + p.rx * o, p.z + p.rz * o)
   for (const [a, b] of runsK) {
     const R = S.slice(a, b)
-    // each wall: inner face from below the floor up to a little over the ground, a coping, and an outer face back down
+    // each wall: inner face from below the floor up to a little over the ground, and an outer face back down, closed at both ends
     for (const side of [-1, 1]) {
       const pos = [], idx = []
       R.forEach((p, i) => {
         const top = Math.max(...[CW, CW + .4, CW + .9].map(o => groundAt(p, side * o))) + .2, bot = p.y - .9
-        for (const [o, y] of [[CW, bot], [CW, top], [CW + .5, top], [CW + .5, Math.min(bot, top - 2)]]) pos.push(p.x + p.rx * side * o, y, p.z + p.rz * side * o)
+        for (const [o, y] of [[CW, bot], [CW, top], [CW + .5, top], [CW + .5, bot]]) pos.push(p.x + p.rx * side * o, y, p.z + p.rz * side * o)
         if (i) for (let k = 0; k < 3; k++) { const q = (i - 1) * 4 + k, r = i * 4 + k; idx.push(q, r, q + 1, q + 1, r, r + 1) }
       })
+      for (const q of [0, (R.length - 1) * 4]) idx.push(q, q + 1, q + 2, q, q + 2, q + 3)
+      // (every corner its own, so that its edges stay sharp)
       const g = new THREE.BufferGeometry()
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(idx.flatMap(k => pos.slice(k * 3, k * 3 + 3)), 3)); g.computeVertexNormals()
       const m = new THREE.Mesh(g, standardMat({ color: 0xaaa69d, roughness: .85, side: THREE.DoubleSide }))
       m.castShadow = m.receiveShadow = true
       group.add(m)
@@ -577,19 +579,23 @@ export function* railSteps(L, scene) {
       },
     }
     m.needsUpdate = true
-    // the cuttings go down below the sea's level: a mask over them, drawn after everything solid and before the water
-    // (and the ice in winter), keeps the sea sheet out of them (it writes depth only)
-    const mask = new THREE.Group()
-    for (const [a, b] of runsK) {
-      const R = S.slice(a, b).filter(p => p.y - 1 < 2)
+    // where the line's ground goes down below the sea's level: a mask over it as wide as its banks are, drawn after everything solid
+    // and before the water (and the ice in winter), keeps the sea sheet out of it (it writes depth only)
+    const mask = new THREE.Group(), lowest = p => Math.min(...[0, CW, 5.6].map(o => groundAt(p, o)))
+    for (const [a, b] of runsOf(0, S.length, k => !(tun[k] && L.inTunnel(tun[k].s)) && lowest(S[k]) < .2)) {
+      const R = S.slice(Math.max(0, a - 1), Math.min(S.length, b + 1)), wet = (p, o) => !!L.isWater?.(p.x + p.rx * o, p.z + p.rz * o)
+      // (as far out as it lies low, but not out over a brook or the sea)
+      const wide = (p, sd) => { let o = 5; while (o < 30 && groundAt(p, sd * (o + 1)) < .2 && !wet(p, sd * (o + 1))) o++; return sd * (o + 1) }
       if (R.length < 2) continue
-      const mm = new THREE.Mesh(extrude(R.map(p => ({ ...p, y: .12 })), [[-CW - .8, 0], [CW + .8, 0]]), new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }))
+      const g = new THREE.BufferGeometry(), at = (p, o) => [p.x + p.rx * o, .12, p.z + p.rz * o]
+      g.setAttribute('position', new THREE.Float32BufferAttribute(R.flatMap(p => [...at(p, wide(p, -1)), ...at(p, wide(p, 1))]), 3))
+      g.setIndex(R.slice(1).flatMap((_, k) => [2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 1, 2 * k + 3, 2 * k + 2]))
+      const mm = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }))
       mm.renderOrder = .9
       mask.add(mm)
     }
-    mask.visible = false
     terrain.parent.add(mask)
-    dig = on => { if (on === dug) return; dug = on; mask.visible = on; uCut.value = on ? 1 : 0 }
+    dig = on => { if (on === dug) return; dug = on; uCut.value = on ? 1 : 0 }
     dig(progress >= 1)
   }
   // survey stakes before it is built

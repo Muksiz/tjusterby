@@ -41,6 +41,7 @@ import { FISH_SPOT } from '../../src/world/fishspot.js'
 import { AIR, KREPPELBY } from '../../src/world/data.js'
 import { setBoard, BOARD, clipToBoard } from '../../src/world/geo.js'
 import { railway, placeStations, isStation } from '../../src/world/railway.js'
+import { layStationRoads } from '../../src/world/stationroads.js'
 import { roadSurface, waterOf } from '../../src/world/board.js'
 import { routeKit } from '../../src/world/infra.js'
 import { faceStreets, placeDirt, fleetRoutes, junctionRoutes } from '../../src/world/fleet.js'
@@ -121,6 +122,7 @@ export function buildMain({ actions = [] } = {}) {
   // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
   N.pads = [...sitePads(natural, snigelY), ...lotBeds(ROAD_UP)]
   const env = { ground: natural, water, waterY: () => 0 }
+  layStationRoads(N, line.stations, env)
   // (as index.js: the map editor's roads taken away and built)
   lateRoads(N, 'main', undefined, env, missedRoads)
   eased.push(...easeKinks(N))

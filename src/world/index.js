@@ -70,6 +70,7 @@ import { debugMode } from './debugmode.js'
 import { KIND } from './paint.js'
 import { levelPlot, visitPlot, onPlot, plotPoly, flatPlot, cutPlot, FLAT, PLOT } from './airport.js'
 import { cutEnds, cutHammars, inHammars, HAMMARS_AT, HAMMARS_R } from './cuts.js'
+import { layStationRoads } from './stationroads.js'
 import { railway, placeStations, isStation, visitDrained } from './railway.js'
 import { ALPHA } from '../map/style.js'
 import { placeHamari, hamariAt, SCREEN_X, PIER_X } from './hamari.js'
@@ -376,6 +377,8 @@ export async function createWorld(container, hooks, opts = {}) {
   // (the ground levelled under Snigel's lot, where the lots put it: land.js sitePads)
   N.pads = [...sitePads(natural, snigelY), ...lotBeds(ROAD_UP)]
   const roadEnv = { ground: natural, water, waterY }, roadActs = actionsOf(ROAD_BOARD)
+  // (the roads to Östbanan's stations, hidden until each stands: showRoad)
+  const stationRoads = layStationRoads(N, line.stations, roadEnv)
   // (the map editor's roads taken away and built: the map's own from here on, so the vehicles drive those)
   missedEdits.push(...lateRoads(N, board, mapEdits, roadEnv, missedRoads))
   // (and the kinks those left)
@@ -1090,6 +1093,7 @@ export async function createWorld(container, hooks, opts = {}) {
     airCones.visible = lev >= 1 && lev < 3 && G.air !== 'done'
     flattenPlot(lev >= 1 || G.air === 'done')
     infra.showRoad('Biltemas infart', !!G.biltema || CITY === 'b')
+    for (const { key, name } of stationRoads) infra.showRoad(name, railState.p >= 1 && (key === 'borgaSt' || !!G[key]))
     vehicles.dumpers.set(G.dumper || 0); vehicles.dumpers.sponsors(G.jok || [], G.jokBust); vehicles.dumpers.mode(G.dumpMode || 'work')
     // newly spawned fleet vehicles get the snow shader patch without per-frame scene polling
     if (vehicles.all.length > had.size) { snowifyScene(scene) }

@@ -35,7 +35,7 @@ import { crane } from '../assets/machines/crane.js'
 import { stenkrossTo } from '../assets/machines/stenkross.js'
 import { dam, dieselPump, fenceParts, garage, gupiStudio, pipeStack, siteOffice, toolStore } from '../assets/buildings/works.js'
 import { RAIL_K as K } from './rail.js'
-import { STATIONS, STATION_LOT } from './railway.js'
+import { STATIONS, STATION_LOT, stationGate } from './railway.js'
 import { stationHouse } from '../assets/buildings/railstation.js'
 import { heapGeo } from '../assets/nature/heap.js'
 import { digPose, excavatorStatic, excavatorLoader } from '../assets/vehicles/excavator.js'
@@ -64,8 +64,9 @@ function updateRisers(list, dt) {
 
 // ---------- stations on Östbanan (Tjusterby C, Borgå) ----------
 const HOUSE_K = .8, HOUSE_Z = 9.6 // (the house beside the smaller trains, and how far from the line its middle is)
-// lot: with a car park beside the house (railway.js STATION_LOT), this far along the platforms
-export function station(L, rail, site, name, wall, lot = null) {
+// opts: its railway.js STATIONS, lot: with a car park beside the house (STATION_LOT), this far along the platforms
+export function station(L, rail, site, name, wall, opts = {}) {
+  const { lot = null } = opts
   // nearest point on the rail line
   let best = 0, bd = 1e9
   rail.S.forEach((p, i) => { const d = Math.hypot(p.x - site[0], p.z - site[1]); if (d < bd) { bd = d; best = i } })
@@ -112,8 +113,9 @@ export function station(L, rail, site, name, wall, lot = null) {
   g.add(s1, s2, s3)
   if (lot != null) {
     const { slab: [x0, x1, z0, z1], rows, x, w } = STATION_LOT, M = [], P = [], Y = L.height(p.x + c * lot + sn * 17, p.z - sn * lot + c * 17) - g.position.y, zm = (rows[0][1] + rows[1][0]) / 2
-    // (its way in at the end away from the house)
-    const out = Math.sign(lot), cars = carPark(M, P, { slab: [x0 + lot, x1 + lot, z0, z1], rows, x: x.map(v => v + lot), w, gate: [zm, 3.1], gateAt: out, seed: Math.round(p.x) })
+    // (its way in where its road comes, railway.js stationGate)
+    const out = Math.sign(lot), way = stationGate(opts), front = way.out[1] ? [way.at[0], STATION_LOT.gate] : null
+    const cars = carPark(M, P, { slab: [x0 + lot, x1 + lot, z0, z1], rows, x: x.map(v => v + lot), w, gate: [zm, STATION_LOT.gate - .4], gateAt: front ? 0 : out, front, way: (x, k) => !!front && k === 1 && Math.abs(x - front[0]) < front[1] + .6, seed: Math.round(p.x) })
     // the path from the house's steps to its near end
     const walk = (a, b, d, e) => M.push(part(box(Math.abs(b - a), 1.2, e - d), 0xb7b2a6, { x: (a + b) / 2, y: .16 - 1.2, z: (d + e) / 2 }))
     walk(-1.3, 1.3, 14, zm + 1.2); walk(1.3 * out, lot + (out > 0 ? x0 : x1), zm - 1.2, zm + 1.2)
@@ -367,8 +369,8 @@ function schakt(L) {
 
 // A car park of rows of bays (Kreppelby's and the stations'): its asphalt and lines into M (a mesh whose top is walked and driven on, lotfloor.js: only
 // its grey takes the asphalt's picture), its kerb and lamps into P; returns the cars on it. slab: [x0, x1, z0, z1]; rows: each [z0, z1]; x: where
-// the bays run from and to, w wide; gate: [z, half] the way in, on its x1 side (or x0's: gateAt -1); way(x, row): kept clear
-function carPark(M, P, { slab, rows, x: [b0, b1], w, gate, gateAt = 1, way = () => false, seed = 47 }) {
+// the bays run from and to, w wide; gate: [z, half] the way in, on its x1 side (or x0's: gateAt -1, or none: 0); front: [x, half], a way in on its z1 side; way(x, row): kept clear
+function carPark(M, P, { slab, rows, x: [b0, b1], w, gate, gateAt = 1, front = null, way = () => false, seed = 47 }) {
   const LINE = 0xeeeeee, KERB = 0xaaa79d, [x0, x1, z0, z1] = slab, cx = (x0 + x1) / 2
   M.push(part(box(x1 - x0, 1.2, z1 - z0), 0x55595c, { x: cx, y: .18 - 1.2, z: (z0 + z1) / 2 }))
   const n = Math.round((b1 - b0) / w), r = rng(seed), cars = []
@@ -378,7 +380,8 @@ function carPark(M, P, { slab, rows, x: [b0, b1], w, gate, gateAt = 1, way = () 
   }
   // the kerb round it, but across its drive
   const kerb = (a, b, c, d) => P.push(part(box(b - a, .32, d - c), KERB, { x: (a + b) / 2, y: 0, z: (c + d) / 2 }))
-  kerb(x0, x1, z0, z0 + .25); kerb(x0, x1, z1 - .25, z1)
+  kerb(x0, x1, z0, z0 + .25)
+  if (front) { kerb(x0, front[0] - front[1], z1 - .25, z1); kerb(front[0] + front[1], x1, z1 - .25, z1) } else kerb(x0, x1, z1 - .25, z1)
   for (const [e, a, b] of [[-1, x0, x0 + .25], [1, x1 - .25, x1]]) if (e === gateAt) { kerb(a, b, z0, gate[0] - gate[1]); kerb(a, b, gate[0] + gate[1], z1) } else kerb(a, b, z0, z1)
   for (const [x, z] of [[x0 + .6, z0 + .6], [x1 - .6, z0 + .6], [x0 + .6, z1 - .6], [x1 - .6, z1 - .6]]) P.push(part(cyl(.1, .14, 6, 6), 0x777777, { x, z }), part(box(1.3, .14, .4), 0x777777, { x: x - Math.sign(x - cx) * .5, y: 6, z }))
   return cars
@@ -825,14 +828,14 @@ export function buildSites(L, scene, rail, emit, vehicles) {
   let airBuild = null, airLevel = 0
 
   // Tjusterby C is bought; Borgå station comes with the line
-  const st = station(L, rail, SITES.station, 'TJUSTERBY C', 0xe5b94e, STATIONS.station.lot)
+  const st = station(L, rail, SITES.station, 'TJUSTERBY C', 0xe5b94e, STATIONS.station)
   st.group.visible = false
   scene.add(st.group)
-  const bst = station(L, rail, SITES.borgaSt, 'BORGÅ', 0xc96f4a, STATIONS.borgaSt.lot)
+  const bst = station(L, rail, SITES.borgaSt, 'BORGÅ', 0xc96f4a, STATIONS.borgaSt)
   bst.group.visible = false
   scene.add(bst.group)
   // Kreppelby station: a side quest on Östbanan
-  const kst = station(L, rail, SITES.krepSt, 'KREPPELBY', 0x8fa9bf, STATIONS.krepSt.lot)
+  const kst = station(L, rail, SITES.krepSt, 'KREPPELBY', 0x8fa9bf, STATIONS.krepSt)
   kst.group.visible = false
   scene.add(kst.group)
 

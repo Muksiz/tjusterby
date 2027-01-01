@@ -13,12 +13,18 @@ export const LINE = [
 ]
 // the stations: at (the middle of the platforms), y the height their ground is levelled to, and on which side of the line the house stands
 // (1: to the right going east), with a car park beside it (STATION_LOT; lot: how far along the platforms its middle is, going
-// away from the house's left; on: how much further than the platforms the line stays level past it, where it would climb)
+// away from the house's left; on: how much further than the platforms the line stays level past it, where it would climb).
+// gate: its way in, this far along, on its side away from the line (none: at its end away from the house)
 export const STATIONS = {
-  station: { at: [855, 687], y: 3, side: -1, lot: 26, on: 16 }, borgaSt: { at: [1432, 216], y: 2.4, side: 1, lot: -26 }, krepSt: { at: [2880, 90], y: 1.2, side: -1, lot: 26 },
+  station: { at: [855, 687], y: 3, side: -1, lot: 26, on: 16, gate: 26 }, borgaSt: { at: [1432, 216], y: 2.4, side: 1, lot: -26 }, krepSt: { at: [2880, 90], y: 1.2, side: -1, lot: 26 },
 }
-// the car park in the station's frame (x along the platforms, z out from the line): its asphalt, two rows of bays, the bays' x and width
-export const STATION_LOT = { slab: [-14.9, 14.9, 9, 25.4], rows: [[9.4, 14], [20.4, 25]], x: [-13.2, 13.2], w: 2.4 }
+// the car park in the station's frame (x along the platforms, z out from the line): its asphalt, two rows of bays, the bays' x and width, half its way in
+export const STATION_LOT = { slab: [-14.9, 14.9, 9, 25.4], rows: [[9.4, 14], [20.4, 25]], x: [-13.2, 13.2], w: 2.4, gate: 3.6 }
+// where a station's road comes in to its car park, in the station's frame: [x, z], and the way out of it there
+export function stationGate({ lot, gate = null }) {
+  const { slab: [x0, x1, , z1], rows } = STATION_LOT, out = Math.sign(lot)
+  return gate == null ? { at: [lot + (out > 0 ? x1 : x0), (rows[0][1] + rows[1][0]) / 2], out: [out, 0] } : { at: [gate, z1], out: [0, 1] }
+}
 // the tunnels: roughly where each goes in and comes out
 export const TUNNELS = [
   [[100, 706], [440, 651]], [[928, 661], [1118, 374]], [[1262, 276], [1369, 249]], [[1489, 177], [1820, -60]],
@@ -48,7 +54,7 @@ export function railway({ ground, wetAt = () => false }) {
   const ease = (A, r) => { const o = new Float64Array(n); let sum = 0, a = 0, b = 0; for (let i = 0; i < n; i++) { while (b < n && s[b] <= s[i] + r) sum += A[b++]; while (s[a] < s[i] - r) sum -= A[a++]; o[i] = sum / (b - a) } return o }
   const want = ease(ease(g, 28), 28), stations = Object.entries(STATIONS).map(([id, o]) => { const i = nearest(...o.at, 60); return { id, ...o, i, y: o.y ?? want[i] } })
   const flat = i => stations.find(q => { const d = (s[i] - s[q.i]) * q.side * Math.sign(q.lot); return d > -PLATFORM && d < PLATFORM + (q.on ?? 0) })
-  // its height: near the ground where it is open, under it in the tunnels (a mouth may stand a little out of the ground: MOUTH), level at the
+  // its height: near the ground where it is open, under it in the tunnels (a mouth may stand a little out of the ground: MOUTH, a mound over it), level at the
   // stations, no steeper than GRADE and bending gently. Least squares, what is broken weighed more each time round
   const MOUTH = 3.6
   const top = Float64Array.from({ length: n }, (_, i) => {
@@ -82,26 +88,24 @@ export function railway({ ground, wetAt = () => false }) {
     for (let i = 0; i < n; i++) u[i] = R[i] - (i > 0 ? l1[i] * u[i - 1] : 0) - (i > 1 ? l2[i] * u[i - 2] : 0)
     for (let i = n - 1; i >= 0; i--) y[i] = u[i] / d[i] - (i < n - 1 ? l1[i + 1] * y[i + 1] : 0) - (i < n - 2 ? l2[i + 2] * y[i + 2] : 0)
   }
-  // the cuttings down to the mouths, between walls: from the mouth out to where the ground is WALL over the track (and the track's
-  // bed dry: over the sea's level). fade: 1 where
-  // one begins, 0 a little further in (the ground there still cut down as beside the open line)
-  const wall = new Uint8Array(n), fade = new Float64Array(n).fill(1)
-  for (const { i1, i2 } of tunnels) for (const [m, dir] of [[i1, -1], [i2, 1]]) {
-    let e = m; while (e + dir >= 0 && e + dir < n && !flat(e + dir) && (g[e + dir] - y[e + dir] > WALL || y[e + dir] - UNDER < DRY) && Math.abs(s[e] - s[m]) < 80) e += dir
-    for (let i = m; i !== e + dir; i += dir) { wall[i] = 1; fade[i] = Math.max(0, 1 - Math.abs(s[i] - s[e]) / 22) }
+  // the nearest mouth of each point near one: where it is (s), which way is out of it (1: on along the line) and the track's height there; and
+  // the short walls that hold the ground at its sides, as far out as the slope down from over it (FRONT) reaches,
+  // and a little more: the ground as drawn is straight between its points, and stood up through the track at the slope's foot
+  const wall = new Uint8Array(n), mouth = Array.from({ length: n }, () => null)
+  for (const { i1, i2 } of tunnels) for (const [m, out] of [[i1, -1], [i2, 1]]) {
+    const q = { s: s[m], out, y: y[m] }
+    for (let i = 0; i < n; i++) {
+      const f = (s[i] - q.s) * out
+      if (f > -60 && f < 30 && (!mouth[i] || Math.abs(f) < Math.abs(s[i] - mouth[i].s))) mouth[i] = q
+      if (f >= 0 && q.y + TOP - f * FRONT > y[i] - UNDER - 2.2) wall[i] = 1
+    }
   }
-  for (let i = 0; i < n; i++) if (inTunnel(i)) fade[i] = 0
   // how far its level ground reaches to its right and left: BED, and out past the platforms and the house at a station
   const half = [1, -1].map(sg => Float64Array.from({ length: n }, (_, i) => {
     let w = BED
     for (const q of stations) { const off = Math.abs(s[i] - s[q.i]) - PLATFORM; if (off < 18) w = Math.max(w, BED + ((sg === q.side ? 21 : 10) - BED) * (1 - Math.max(0, off) / 18)) }
     return w
   }))
-  // the mounds over the mouths: how high over the track the ground must be at i (0: none), from a little before a mouth
-  const mound = new Float64Array(n)
-  for (const { i1, i2 } of tunnels) for (let i = 0; i < n; i++) {
-    const in_ = Math.min(s[i] - s[i1], s[i2] - s[i]); if (in_ > -10 && in_ < 60) mound[i] = in_ > 0 ? 1 : (in_ + 10) / 10
-  }
   // (which squares of the map lie near it at all)
   const C = 32, some = new Set(), key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C)
   for (const [x, z] of P) for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) some.add(key(x + u * C, z + v * C))
@@ -113,6 +117,8 @@ export function railway({ ground, wetAt = () => false }) {
   }
   // the ground with the line's bed in it, over the ground h0 before it
   const lots = stations.map(q => { const [rx, rz] = side(q.i), [x, z] = P[q.i]; return { x, z, rx: rx * q.side, rz: rz * q.side, u: q.lot, b: q.y - UNDER } })
+  // (a point of a station's frame on the map, and how high its road's end is at the car park)
+  for (const [k, q] of lots.entries()) { stations[k].frame = (x, z) => [q.x + q.rx * z + q.rz * x, q.z + q.rz * z - q.rx * x]; stations[k].ground = q.b }
   for (const [k, q] of lots.entries()) { const [, , z0, z1] = STATION_LOT.slab, m = (z0 + z1) / 2; stations[k].lotAt = [q.x + q.rx * m + q.rz * q.u, q.z + q.rz * m - q.rx * q.u] }
   // (a car park's ground: level a little past its edges, h beside it cut or filled down to it)
   const lotGround = (x, z, h) => {
@@ -134,14 +140,16 @@ export function railway({ ground, wetAt = () => false }) {
     h = g.h
     const f = frame(x, z, 44)
     if (!f) return h
-    const { i, o } = f, d = Math.abs(o)
+    const { i, o } = f, d = Math.abs(o), q = mouth[i], w = Math.max(0, d - half[o > 0 ? 0 : 1][i])
+    // (how far out of the mouth: less than 0 inside)
+    const e = q ? (s[i] - q.s + f.a) * q.out : inTunnel(i) ? -99 : 99
     let out = h
-    if (fade[i] > 0) {
-      const b = y[i] - UNDER, w = Math.max(0, d - half[o > 0 ? 0 : 1][i])
-      const cut = clamp(h, b - w * FILL, b + w * CUT)
-      out = h + (Math.max(cut, Math.min(h, DRY)) - h) * smooth01(fade[i])
-    }
-    if (mound[i] > 0) out = Math.max(out, h + (Math.max(h, y[i] + COVER + .6 - Math.max(0, d - 5.6) * .55) - h) * smooth01(mound[i]))
+    // cut down to its bed with sloping banks, or to the slope over a mouth, which goes on up behind it
+    const front = q ? q.y + TOP - e * FRONT : -Infinity, bed = (e < 0 && q ? q.y : y[i]) - UNDER
+    if (e > -30) out = Math.min(h, Math.max(bed + w * CUT, front))
+    if (e >= 0) out = Math.max(out, bed - w * FILL)
+    // and filled up over a mouth where the ground is too low to cover it
+    if (q) out = Math.max(out, Math.min(front, y[i] + TOP) - Math.max(0, d - 5.6) * .55)
     return out
   }
   const at = (x, z) => { const i = nearest(x, z, 20); return i < 0 ? null : { s: s[i], d: Math.hypot(P[i][0] - x, P[i][1] - z), i } }
@@ -155,8 +163,8 @@ export function railway({ ground, wetAt = () => false }) {
     tunnel: { at, inside: v => inTunnel(iOf(v)), drop: v => { const i = iOf(v); return inTunnel(i) || wall[i] ? Math.max(.03, g[i] - y[i]) : 0 } },
   }
 }
-const BED = 5.8, UNDER = .55, CUT = .6, FILL = .5, WALL = 1.8, DRY = .3 // the bed's half width and how far it lies under the track, its slopes
-const smooth01 = t => t * t * (3 - 2 * t)
+// the bed's half width and how far it lies under the track, its banks' slopes; the ground over a mouth, over the track, and its slope down in front (35 degrees)
+const BED = 5.8, UNDER = .55, CUT = .6, FILL = .5, TOP = COVER + .6, FRONT = .7
 
 // the stations' places among the game's (places.json game), before its places are used
 export function placeStations(game) {
