@@ -5,15 +5,16 @@ import { NASTE_BLUE } from '../refineryplan.js'
 
 // ---------- paint ----------
 // keep: stays as it is where the rest has rusted. c: its colour; gloss: how sharp its shine; rust 0..1; glow 0..1 (it shines by itself); room: lit as the inside of a house;
-// tex: what it is made of, indoors (assets/oil/air.js draws it)
-export const TEX = { plank: 1, plankz: 2, carpet: 3, ceiling: 4, wood: 5, terrazzo: 6, plaster: 7, tile: 8, fabric: 9, concrete: 10, raised: 11, slats: 12, brushed: 13, leather: 14 }
+// tex: what it is made of, indoors, or the bare metal it is anywhere (sheet: aluminium; zinc: galvanised steel), which mirrors
+// what is round it (assets/oil/air.js draws it)
+export const TEX = { plank: 1, plankz: 2, carpet: 3, ceiling: 4, wood: 5, terrazzo: 6, plaster: 7, tile: 8, fabric: 9, concrete: 10, raised: 11, slats: 12, brushed: 13, leather: 14, sheet: 15, zinc: 16 }
 export const paint = (c, gloss = .35, { rust = 0, glow = 0, room = 0, keep = false, tex = null } = {}) => ({ keep, tex: tex ? TEX[tex] * 10 : 255, r: c >> 16 & 255, g: c >> 8 & 255, b: c & 255, gloss: gloss * 255 | 0, rust: rust * 255 | 0, glow: glow * 255 | 0, room: room * 255 | 0 })
 export const PAINT = {
-  steel: paint(0x8b9296, .45), dark: paint(0x4c5255, .4), red: paint(0x9c3527, .35), alu: paint(0xc6cbcb, .75), alu2: paint(0xaab1b1, .7),
+  steel: paint(0x8b9296, .45, { tex: 'zinc' }), dark: paint(0x4c5255, .4), red: paint(0x9c3527, .35), alu: paint(0xc6cbcb, .75, { tex: 'sheet' }), alu2: paint(0xaab1b1, .7, { tex: 'sheet' }),
   white: paint(0xe4e2d8, .5), cream: paint(0xd6cfb8, .45), green: paint(0xa3b79a, .5), green2: paint(0x7f9a80, .5), yellow: paint(0xe2b526, .45), rail: paint(0xd9a91f, .4),
   blue: paint(0x2f69a3, .5), conc: paint(0x99968c, .1), conc2: paint(0x7d7a72, .1), soot: paint(0x2a2826, .1), brick: paint(0x8d6f5c, .1),
   naste: paint(NASTE_BLUE, .5), black: paint(0x17191b, .4), grate: paint(0x80878a, .4), sulfur: paint(0xe6cf2a, .1),
-  worn: paint(0xc9b894, .3, { rust: .5 }), worn2: paint(0x9a9f9e, .4, { rust: .46 }), iron: paint(0x7a4a30, .15, { rust: .85 }), beam: paint(0x2f5f9f, .4), silver: paint(0xb9bfc0, .8), orange: paint(0xd9702a, .3),
+  worn: paint(0xc9b894, .3, { rust: .5 }), worn2: paint(0x9a9f9e, .4, { rust: .46 }), iron: paint(0x7a4a30, .15, { rust: .85 }), beam: paint(0x2f5f9f, .4), silver: paint(0xb9bfc0, .8, { tex: 'sheet' }), orange: paint(0xd9702a, .3),
   hot: paint(0xff7a1c, 0, { glow: 1 }), ember: paint(0xff4a0c, 0, { glow: .6 }), warm: paint(0xffd9a0, 0, { glow: .8 }), cool: paint(0xe4f4ff, 0, { glow: .8 }), window: paint(0xffc97a, 0, { glow: .32 }), beacon: paint(0xff2410, 0, { glow: 1 }),
 }
 const rusty = new WeakMap()
