@@ -6,6 +6,9 @@ in [optimisations_tricks.md](optimisations_tricks.md).
 
 ## State that goes stale
 
+- **Rooms that move.** A hole cut in terrain for a fixed floor plan shows sky when the room moves. In the simhall
+  the course's rooms and their ground cutouts share one placement step. A box around all the rooms also cuts away
+  the garden outside the narrower ones. Check the view through both sides of Långa kanalen.
 - **A list taken from something that is rebuilt.** The road graph, the junctions and the town change while the player builds.
   A `const` worked out from them at the start (which nodes are roundabouts, which lots have platforms) is wrong after the
   first building. Work it out in the function that runs on every change (`retraffic()` in the traffic, `infra.refresh()`
@@ -51,6 +54,8 @@ in [optimisations_tricks.md](optimisations_tricks.md).
   steps no longer than the body (`walkStep`).
 - **A search smaller than the body.** A grid lookup in one cell misses what stands just across the cell's edge. Look in every
   cell the radius reaches.
+- **Bound the tops of arch corners.** A wedge that fills a doorway ends at its lintel. An infinite top
+  in `bathsolids.js` made a downstairs doorway block a runner in the steam room upstairs.
 - **Height counts.** Something low does not stop a camera or a ball above it: pass `y` to `solidGrid.hit`.
 - **Signs and directions.** Write in the comment which way a normal, a side or a heading points, and test both sides. Traffic
   was once knocked towards the car that hit it.

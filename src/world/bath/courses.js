@@ -1,5 +1,6 @@
 // One eastbound run. Points are surveyed in bathplan.js coordinates. Each row gives the two
 // door centres, the obstacle rhythm and the bends [x,z,height above deck] between the doors.
+import { obstacles } from './obstacles.js'
 import { ROOMS } from './bathplan.js'
 
 export const INTERVAL = 9, SCALE = 2, PASSAGE = 6, HALF_WIDTH = .95, HEAD = 2.65
@@ -48,7 +49,7 @@ let east = 0, centre = 0, checkpoint = 0
 for (const [room, entry, exit, pattern, bends] of lines) {
   const { box: [west, end], y } = ROOMS[room], index = sections.length
   const dx = east - west, dz = centre - (entry ?? bends[0][1])
-  const section = { room, index, entry, exit, dx, dz, y, first: track.length }
+  const section = { room, index, entry, exit, dx, dz, y, height: ROOMS[room].h * SCALE, first: track.length }
   sections.push(section)
   const points = [...bends]
   if (entry !== null) points.unshift([west, entry, room === 'dBastu' ? 1.04 : .75])
@@ -81,6 +82,7 @@ for (const [room, entry, exit, pattern, bends] of lines) {
   section.end = track.length
 }
 track.at(-1).kind = 'finish'
+for (const section of sections) obstacles(track, section)
 for (const [i, p] of track.entries()) {
   const q = track[i + 1] ?? p, prev = track[i - 1] ?? p
   p.yaw = q === p ? prev.yaw : Math.atan2(p.x - q.x, p.z - q.z)
@@ -89,11 +91,17 @@ for (const [i, p] of track.entries()) {
   const big = ['start', 'finish', '+'].includes(p.kind)
   p.w = size * (p.kind === '|' ? .54 : big ? 1.2 : 1)
   p.d = size * (p.kind === '|' ? 1.32 : big ? 1.2 : 1)
-  p.stride = distance / (p.kind === '^' ? 1.65 : 1)
+  p.distance = distance
 }
-// On straight stretches the runner can hold forward through successive landings.
-for (let i = 0; i < track.length - 1; i++) {
-  const p = track[i], next = track[i + 1]
-  p.straight = p.kind !== '^' && p.kind !== '~' && next.kind !== '~' &&
-    p.yaw === next.yaw && (i === 0 || track[i - 1].yaw === p.yaw)
+
+// A shared cross section keeps the flume watertight through a bend. Interpolate the
+// side vectors, so opposite edges meet in the same place in the model and on foot.
+for (const [i, p] of track.entries()) {
+  if (p.move !== 'surf' && track[i-1]?.move !== 'surf') continue
+  const prev = track[i-1]
+  const a = prev.move === 'surf' ? prev.yaw : p.yaw, b = p.move === 'surf' ? p.yaw : a
+  const k = 1 / Math.max(1, 1 + Math.cos(a - b))
+  p.bankX = (Math.cos(a) + Math.cos(b)) * k
+  p.bankZ = -(Math.sin(a) + Math.sin(b)) * k
+  p.banked = prev.move === 'surf' && p.move === 'surf' && p.kind !== '+'
 }

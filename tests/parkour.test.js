@@ -112,3 +112,210 @@ test('holding jump and forward clears the opening straight and saves progress be
   next.restart()
   expect(setup(record).race.at).toBe(0)
 })
+
+// Begin at the last green gate, then approach an obstacle with normal movement.
+function approach(index, reduce = false) {
+  const g = setup({}, reduce)
+  let checkpoint = index
+  while (checkpoint && track[checkpoint].kind !== '+') checkpoint--
+  if (checkpoint) g.race.back({ version: 1, elapsed: 10, checkpoint })
+  run(g, 120, index)
+  g.me.yaw = track[index].yaw
+  return g
+}
+const first = move => track.findIndex(p => p.move === move)
+function steps(g, ticks, input = forward) {
+  let sound
+  for (let i = 0; i < ticks; i++) sound = g.race.tick(1/120, input, env) || sound
+  return sound
+}
+
+test('every obstacle stays on the single numbered course and every green gate is dry', () => {
+  const seen = new Set()
+  for (const [i, p] of track.entries()) {
+    if (p.kind === '+') expect(p.y).toBeGreaterThan(.1)
+    if (!p.move) continue
+    seen.add(p.move)
+    expect(track[i+1].section).toBe(p.section)
+    expect(p.kind === '+' || p.kind === '.').toBe(true)
+  }
+  expect([...seen].sort()).toEqual(['current','ice','kick','rail','rope','skim','slide','surf','vault','wall'])
+})
+
+test('coasting off an edge gives a short second chance and a tapped jump survives a frame', () => {
+  const g = setup(), walk = { ...forward, jump: false }
+  while (g.me.x <= track[0].x + track[0].d/2 + .12) steps(g, 1, walk)
+  steps(g, 5, walk)
+  g.race.tap()
+  steps(g, 1, walk)
+  expect(g.me.legs.up).toBe(true)
+  run(g, 120, 1)
+  const late = setup()
+  expect(steps(late, 50, walk)).toBe('splash')
+})
+
+test('a jump tapped just before touchdown launches again, an old tap expires', () => {
+  for (const early of [false, true]) {
+    const g = setup(), walk = { ...forward, jump: false }
+    steps(g, 1)
+    if (early) g.race.tap()
+    steps(g, 68, walk)
+    if (!early) g.race.tap()
+    steps(g, 11, walk)
+    expect(g.race.at).toBe(1)
+    expect(g.me.legs.up).toBe(!early)
+  }
+})
+
+test('flumes convert a drop into speed, with a higher and slower line up the bank', () => {
+  const a = approach(first('surf')), b = approach(first('surf'))
+  steps(a, 27)
+  steps(b, 27, { ...forward, s: .6 })
+  expect(a.race.ride).toBe('surf')
+  expect(a.me.y).toBeLessThan(track[a.race.at].y)
+  expect(b.me.y).toBeGreaterThan(a.me.y)
+  expect(a.race.speed).toBeGreaterThan(b.race.speed)
+  expect(b.race.roll).not.toBe(0)
+})
+
+test('a runner can lose a rail, swing on a rope and release early, or vault without jumping', () => {
+  const rail = approach(first('rail'))
+  expect(steps(rail, 39, { ...forward, s: 1 })).toBe('splash')
+  const rope = approach(first('rope'))
+  steps(rope, 2)
+  expect(rope.race.ride).toBe('rope')
+  expect(steps(rope, 1, { ...forward, jump: false })).toBe('splash')
+  const vault = approach(first('vault'))
+  steps(vault, 2, { ...forward, jump: false })
+  expect(vault.me.legs.up).toBe(true)
+})
+
+test('sliding under a bar is faster and reduced motion removes roll, lens and bob', () => {
+  for (const type of ['wall','slide','current','ice']) {
+    const g = approach(first(type), true)
+    steps(g, 20)
+    expect(g.race.ride).toBe(type)
+    expect([g.race.roll, g.race.lower, g.race.lens]).toEqual([0,0,0])
+  }
+  const a = approach(first('slide')), b = approach(first('slide'))
+  steps(a, 24)
+  steps(b, 24, { ...forward, slide: true })
+  expect(b.race.lower).toBeGreaterThan(.5)
+  expect(b.race.speed).toBeGreaterThan(a.race.speed)
+})
+
+test('loading a diving board changes the launch arc', () => {
+  const i = track.findIndex(p => p.kind === '^')
+  const a = approach(i), b = approach(i)
+  steps(b, 21, { ...forward, slide: true })
+  expect(b.me.y).toBeLessThan(track[i].y)
+  steps(a, 44); steps(b, 44)
+  expect(b.me.y).toBeGreaterThan(a.me.y + .2)
+})
+
+test('a personal best replays across visits, compares gates and survives a slower finish', () => {
+  const s = freshStory(), g = setup(s.missions.simmaren)
+  run(g, 60)
+  const restored = restoreStory(JSON.parse(JSON.stringify(s))).missions.simmaren
+  expect(restored.pace.splits.length).toBeGreaterThan(90)
+  expect(restored.pace.path.length).toBeGreaterThan(8000)
+  const best = restored.pace, copy = setup(restored)
+  steps(copy, 60, brake)
+  expect(copy.race.ghost).toBeTruthy()
+  run(copy, 60, 9)
+  expect(copy.race.split).toBeGreaterThan(0)
+  const resumed = setup(restoreStory(JSON.parse(JSON.stringify({ ...s, missions: { simmaren: restored } }))).missions.simmaren)
+  expect(resumed.race.keep()).toEqual(copy.race.keep())
+  run(copy, 60)
+  expect(restored.pace).toBe(best)
+  copy.race.restart()
+  expect(copy.race.ghost).toBeNull()
+  restored.pace.path[0] = NaN
+  expect(restoreStory({ ...s, missions: { simmaren: restored } }).missions.simmaren.pace).toBeUndefined()
+})
+
+test('a late clean tap carries more speed than holding jump, with the same landing order', () => {
+  const auto = setup(), timed = setup()
+  steps(auto, 85)
+  steps(timed, 1)
+  steps(timed, 70, { ...forward, jump: false })
+  steps(timed, 14)
+  expect(auto.race.at).toBe(1)
+  expect(timed.race.at).toBe(1)
+  expect(timed.race.speed).toBeGreaterThan(auto.race.speed)
+  expect(timed.race.reward).toBe('Perfekt tajming!')
+  run(timed, 120, 9)
+  expect(timed.race.chain).toBe(9)
+})
+
+test('wall kicks push away from the tiles, a missed skip splashes and a slip catches the rim', () => {
+  const kick = approach(first('kick'))
+  const p = track[kick.race.at]
+  kick.me.x = p.x; kick.me.z = p.z
+  steps(kick, 14)
+  const offset = (kick.me.x - p.x)*Math.cos(p.yaw) - (kick.me.z - p.z)*Math.sin(p.yaw)
+  expect(offset*p.side).toBeLessThan(-.06)
+  const skim = approach(first('skim')+1)
+  expect(steps(skim, 17, idle)).toBe('splash')
+  const near = setup()
+  steps(near, 74)
+  near.me.z = track[1].z + track[1].w/2 + .26
+  steps(near, 5)
+  expect(near.race.at).toBe(0)
+  expect(near.race.hint).toBe('Grepp!')
+  expect(near.race.chain).toBe(0)
+  expect(near.me.y).toBeLessThan(track[1].y)
+  steps(near, 32, idle)
+  expect(near.race.at).toBe(1)
+  expect(near.me.y).toBeCloseTo(track[1].y)
+})
+
+test('the turn from the steam room into the doorway tolerates late steering', () => {
+  const g = approach(526)
+  for (let i=0; i<360 && g.race.at<532; i++) {
+    const t = g.race.pads[g.race.at+1]
+    if (i%5 === 0) g.me.yaw = Math.atan2(g.me.x-t.cx, g.me.z-t.cz)
+    expect(steps(g, 2)).not.toBe('splash')
+  }
+  expect(g.race.at).toBe(532)
+})
+
+test('the arch below the steam room never reaches a runner above the ceiling', () => {
+  const feet = ROOMS.hAnga.y + 1
+  expect(env.grid.push(-29.95, 2.1, .095, {}, feet, feet+.81)).toBe(0)
+})
+
+test('timing a slide jump helps once, without a permanent bonus for holding slide', () => {
+  const g = setup(), regular = setup()
+  run(g, 120, 3); run(regular, 120, 3)
+  steps(g, 16, { ...forward, slide: true })
+  steps(regular, 16)
+  expect(g.race.speed).toBeGreaterThan(regular.race.speed)
+  expect(g.race.reward).toBe('Glidhopp')
+  steps(g, 110, { ...forward, slide: true })
+  expect(g.race.reward).not.toBe('Glidhopp')
+})
+
+test('a timed run beats held jump through exactly the same gates and sets a new ghost', () => {
+  const g = setup(), { me, race, record } = g
+  run(g, 60)
+  const prior = record.best, path = record.pace.path
+  const gates = g.saves.slice()
+  race.restart()
+  g.saves.length = 0
+  let y = me.y
+  for (let i=0; i<40000 && !race.cleared; i++) {
+    const p = race.pads[race.at], q = race.pads[race.at+1]
+    const d = Math.hypot(me.x-q.cx, me.z-q.cz)
+    if (d > .15) me.yaw = Math.atan2(me.x-q.cx, me.z-q.cz)
+    const descending = me.y < y && me.y > q.y && me.y-q.y < .46
+    const jump = !!p.move || !me.legs.up || descending
+    y = me.y
+    if (race.tick(1/60, { f: d > .18 ? 1 : 0, s: 0, jump }, env) === 'splash') throw Error('Missed gate after '+race.at)
+  }
+  expect(race.cleared).toBe(true)
+  expect(g.saves).toEqual(gates)
+  expect(record.best).toBeLessThan(prior)
+  expect(record.pace.path).not.toBe(path)
+  expect(race.comparison.startsWith('−')).toBe(true)
+})

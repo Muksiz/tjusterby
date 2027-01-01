@@ -222,6 +222,12 @@ describe('the simhall as a place (bathworld.js)', () => {
     expect(w.state().seen).toContain(sections[1].room)
     for (let i = 1; i < 360 && w.state().room === sections[0].room; i++) frame(i)
     expect(w.state().room).toBe(sections[1].room)
+    // The large pool used to leave a hole where the canal looks out over the gardens.
+    const ground = w.town.group.getObjectByName('town-ground')
+    const down = new THREE.Raycaster(new THREE.Vector3(10, 5, -50), new THREE.Vector3(0, -1, 0))
+    expect(down.intersectObject(ground).length).toBeGreaterThan(0)
+    expect(ground.material.maskNode).toBeTruthy()
+    expect(ground.parent.isClippingGroup).toBeFalsy()
     const k = JSON.parse(JSON.stringify(w.keep()))
     expect(k.parkour.checkpoint).toBeGreaterThan(0)
     w.back(k)

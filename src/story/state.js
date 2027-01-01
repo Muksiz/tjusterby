@@ -1,5 +1,6 @@
 // The story's rules (docs/story-mode.md): the mail that comes to the player's computer, the missions and what of the map is
 // explored. A plain JSON object, kept by main.js. No DOM, no three.js (tests/story.test.js).
+import { readPace } from './parkourpace.js'
 import { STEPS, freshNaste } from './naste.js'
 import { ENDS, STAGES } from './cult.js'
 import { freshCars, freshGarage, restoreCars, restoreGarage } from './cars.js'
@@ -156,7 +157,15 @@ function restoreParkour(k) {
   const r = k.run
   const run = r?.version === 1 && Number.isSafeInteger(r.checkpoint) && r.checkpoint > 0 && Number.isFinite(r.elapsed) && r.elapsed > 0
     ? { version: 1, checkpoint: r.checkpoint, elapsed: r.elapsed, misses: Number.isSafeInteger(r.misses) && r.misses > 0 ? r.misses : 0, cleared: false } : null
-  return { begun: !!k.begun, out: !!k.out, best, run, done: !!best }
+  if (run) {
+    const saved = readPace(r.pace)
+    if (saved) run.pace = saved
+    if (Number.isSafeInteger(r.longest) && r.longest > 0) run.longest = r.longest
+  }
+  const record = { begun: !!k.begun, out: !!k.out, best, run, done: !!best }
+  const pace = best && readPace(k.pace)
+  if (pace) record.pace = pace
+  return record
 }
 
 // dt seconds at home (abed: in bed): the mails that came meanwhile

@@ -119,11 +119,12 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   scene.add(outside.group)
   // (Borgå itself, a piece a turn)
   progress('Bygger upp Borgå utanför fönstren…')
-  const building = townSteps(S, surroundings, { low: low(), autumn: surroundings?.season === 'autumn' })
+  const course = parkour && pontoons(scene, parkour, rooms)
+  const building = townSteps(S, surroundings, { course, low: low(), autumn: surroundings?.season === 'autumn' })
   let town = building.next()
   for (let t = performance.now(); !town.done; town = building.next()) if (performance.now() - t > 30) { await breathe(); t = performance.now() }
   town = town.value
-  if (!parkour) scene.add(town.group)
+  scene.add(town.group)
   const spray = buildSpray(S, rooms)
   scene.add(spray.group)
   const effects = buildEffects(S, rooms)
@@ -134,10 +135,8 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   scene.fogNode = fog(haze.xyz, float(1).sub(exp(distance.mul(haze.w).negate())))
 
   const env = parkour && createBathEnv(), me = createBather()
-  const input = { f: 0, s: 0, jump: false }
+  const input = { f: 0, s: 0, jump: false, slide: false }
   parkour?.attach(me)
-  const course = parkour && pontoons(scene, parkour, rooms)
-  if (course) scene.add(course.town.add(town.group))
   let space = false
   const exposure0 = renderer?.toneMappingExposure ?? 1
   let exiting = false, hintKey = '', drag = null, settled = false
@@ -285,18 +284,20 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       input.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0)
       input.s = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0)
       input.jump = !!keys.jump
+      input.slide = !!(keys.crouch || keys.control)
       const sound = parkour.tick(dt, input, env)
       if (sound) onSound?.(sound)
-      const r = parkour.section
-      eyes.set(me.x / SCALE - r.dx, (me.y + BATHER.eye) / SCALE + r.y, me.z / SCALE - r.dz)
+      const r = course.frame
+      eyes.set(me.x / SCALE - r.dx, (me.y + BATHER.eye - parkour.lower) / SCALE + r.y, me.z / SCALE - r.dz)
       if (sound === 'splash') ripples.drop(eyes.x, eyes.z, .9, .3)
+      if (!reduce && (sound === 'skip' || parkour.ride === 'current')) ripples.drop(eyes.x, eyes.z, .34, .085)
       space = course.update()
     } else {
       eyes.fromArray(filmCamera.at)
       me.pitch = filmCamera.pitch; me.yaw = filmCamera.yaw
     }
     camera.position.copy(eyes)
-    euler.set(me.pitch, me.yaw, 0, 'YXZ'); camera.quaternion.setFromEuler(euler)
+    euler.set(me.pitch, me.yaw, parkour?.roll ?? 0, 'YXZ'); camera.quaternion.setFromEuler(euler)
     camera.near = .07; camera.far = FAR; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     camera.layers.enable(FLOORS); camera.layers.enable(WATERS)
 
@@ -314,7 +315,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     else if (!settled || roomAt(eyes.x, eyes.z, eyes.y - 1)) roomsSeen(camera.position, all.elements, seen, rects)
     showRooms(camera.position)
     const local = roomAt(eyes.x, eyes.z, eyes.y - 1)?.id
-    const here = parkour?.section.room ?? local ?? shot.room ?? 'aula'
+    const here = course?.frame.room ?? local ?? shot.room ?? 'aula'
     sky.moon.position.sub(sky.moon.target.position).applyMatrix4(toHall).add(sky.moon.target.position)
     corner.set(c.x, c.y, c.z)
     sun.intensity = 4.6 * c.direct * (1 - c.winter * .22) * clamp(c.y * 5, 0, 1) + c.flash * 1.5
@@ -394,7 +395,8 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     scape.pool = r.id === 'hall' ? 1 : wet ? .55 : /Bastu|Omk|gang/.test(r.id) ? .12 : .3
     // (the falls: louder the nearer)
     let fall = 0; for (const f of falls) if (f[0] === r.id) fall = Math.max(fall, 1 / (1 + Math.hypot(f[1] - eye.x, f[2] - eye.z) * .16))
-    scape.fall = fall
+    scape.rush = parkour ? clamp((parkour.speed - 5) / 8, 0, 1) : 0
+    scape.fall = fall + (parkour?.ride === 'surf' || parkour?.ride === 'current' ? .55 : 0)
     scape.night = night; scape.winter = w
     scape.rain = (weather?.rain ?? 0) * (r.custom === 'glasshouse' ? .8 : .3); scape.thunder = (weather?.thunder ?? 0) * .5; scape.birds = r.id === 'vinter' ? .4 : r.id === 'djungel' ? 1 : 0
     return scape
@@ -402,7 +404,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   // (a camera handed back to the map sees what it saw)
   say(true)
   return {
-    scene, town, quitGame: parkour ? leaveRace : null, fov: BATH_FOV, update, hear, interact,
+    scene, town, quitGame: parkour ? leaveRace : null, get fov() { return BATH_FOV + (parkour?.lens ?? 0) }, update, hear, interact,
     leave(camera) { camera.layers.disable(FLOORS); camera.layers.disable(WATERS) },
     setQuality(q) { quality = q; lastSun = null; if (renderer) renderer.shadowMap.enabled = true; sky.setQuality(q); shadowBase = q === 'low' ? 2048 : 4096; mirrorShare = q === 'low' ? .3 : .5; sizeShadow() },
     setBudget(b) { shadowScale = b.shadowSize < 4096 ? .5 : 1; mirrorShare = (low() ? .3 : .5) * (b.shadowSize < 4096 ? .7 : 1); sizeShadow() },
