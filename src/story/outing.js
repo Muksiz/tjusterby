@@ -8,11 +8,11 @@ import { carsOut } from './cars.js'
 import { levelsDone, openOf, tycoonOn } from './state.js'
 
 // how long the map may be silent before it is given up, ms: as it is built, and as a kept one is woken
-const QUIET = 180e3, WAKE = 20e3
+const QUIET = 180e3, WAKE = 60e3
 
 // what the frame is told of how the player comes out: at, drive, kept: as openOuting's
 export function outingQuery({ S, at, drive = null, kept = null, dev }) {
-  const q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, nightfall: +S.missions.naste.nightfall, job: +(S.missions.naste.done || !!S.mails.naste && !S.missions.simmaren.out), swim: +S.missions.simmaren.out, levels: levelsDone(S).join(','), ...(tycoonOn(S) && { tycoon: 1 }), ...(S.clock && { clock: `${S.clock.tod},${S.clock.year}` }), mine: S.garage.chosen, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
+  const q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, nightfall: +S.missions.naste.nightfall, job: +(S.missions.naste.done || !!S.mails.naste && !S.missions.simmaren.out), swim: +S.missions.simmaren.out, levels: levelsDone(S).join(','), prizes: S.prizes, ...(tycoonOn(S) && { tycoon: 1 }), ...(S.clock && { clock: `${S.clock.tod},${S.clock.year}` }), mine: S.garage.chosen, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
   if (dev) q.set('dev', '')
   if (kept) q.set('kept', JSON.stringify(kept))
   return q

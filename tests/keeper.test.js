@@ -97,12 +97,12 @@ describe("the map's frame (outing.js)", () => {
     expect(told).toEqual([{ walking: 'walk' }])
     expect(frame.style.visibility).toBe('hidden')
     expect(frame.sent).toEqual([{ story: 'pause', esc: 0 }])
-    S.tod = .5; S.missions.simmaren.out = true
+    S.tod = .5; S.missions.simmaren.out = true; S.prizes = 500
     const back = place.again({ at: 'grind', drive: 'supra' })
     await Promise.resolve()
     const { story, q } = frame.sent.at(-1), params = new URLSearchParams(q)
     expect(story).toBe('again')
-    expect([params.get('at'), params.get('drive'), params.get('swim')]).toEqual(['grind', 'supra', '1'])
+    expect([params.get('at'), params.get('drive'), params.get('swim'), params.get('prizes')]).toEqual(['grind', 'supra', '1', '500'])
     say({ tod: .5 }); say({ woken: true })
     expect(await back).toBe(true)
     expect(frame.style.visibility).toBe('')

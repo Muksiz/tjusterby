@@ -11,7 +11,7 @@ import { KEYS } from './keys.js'
 import { TIP } from './tipster.js'
 import { REGIONS } from './regions.js'
 import { climateOf, freshClock, morningAfter, readClock } from '../climate.js'
-import { DONATION } from '../tycoon/game.js'
+import { DONATION, fresh, prize, restore } from '../tycoon/game.js'
 
 export const SAVE = 'tjusterby-story'
 export const TIP_AT = 14 // seconds at home before the first mission's mail comes
@@ -116,8 +116,9 @@ export const byDay = ({ missions: { naste } }) => naste.done && naste.slept
 // tod: the hour a level has set out on the map, or null for the game's own (climate.js). It goes when the player comes
 // home, so it is never taken up from a save: the game starts there. clock: what the hour and the season are once they go
 // round by themselves (climate.js), or null before that. started: the player has gone out to Tycoon from the cult's mail. carTold: the car's keys have been shown (carbox.js); wayTold: and T, the way to what is next (main.js drawTodo)
+// prizes: euros the levels have paid in this game (payRun)
 // plus: a game after the first (newGamePlus); loot: what is kept at home from the ones before (lootOf)
-export const freshStory = () => ({ v: 1, plus: false, loot: null, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), garage: freshGarage(), carTold: false, wayTold: false, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: freshParkour() } })
+export const freshStory = () => ({ v: 1, plus: false, loot: null, t: 0, tod: null, clock: null, started: false, mails: {}, cars: freshCars(), garage: freshGarage(), carTold: false, wayTold: false, prizes: 0, maps: freshMaps(), follow: {}, missions: { naste: freshNaste(), simmaren: freshParkour() } })
 
 // what older saves called how far one had come with the whistleblower and the keys, as it is told now
 const OLD_TIP = { sedd: 'klader', vag: 'sagt', inne: 'sagt', rum: 'sagt' }, OLD_KEYS = { folj: 'har' }
@@ -129,7 +130,7 @@ export function restoreStory(kept) {
   if (!kept || typeof kept !== 'object' || kept.v !== S.v) return S
   const n = kept.missions?.naste, o = n && typeof n === 'object' ? n : {}, fresh = S.missions.naste
   const garage = restoreGarage(kept.garage), story = {
-    ...S, plus: kept.plus === true, loot: kept.loot && typeof kept.loot === 'object' ? { book: !!kept.loot.book, robe: !!kept.loot.robe } : null, garage, cars: restoreCars(kept.cars, garage), t: +kept.t || 0, started: kept.started === true,
+    ...S, plus: kept.plus === true, loot: kept.loot && typeof kept.loot === 'object' ? { book: !!kept.loot.book, robe: !!kept.loot.robe } : null, garage, cars: restoreCars(kept.cars, garage), t: +kept.t || 0, prizes: kept.prizes > 0 && Number.isFinite(kept.prizes) ? kept.prizes : 0, started: kept.started === true,
     maps: restoreMaps(kept.maps), carTold: kept.carTold === true, wayTold: kept.wayTold === true, follow: restoreFollow(kept.follow),
     mails: Object.fromEntries(MAILS.filter(m => kept.mails?.[m.id]).map(m => [m.id, { read: !!kept.mails[m.id].read }])),
     // (a story from before the mission was made anew keeps none of its steps; one from before the cult had to be joined, and could
@@ -148,8 +149,17 @@ export const openOf = S => tycoonOn(S) ? REGIONS.map(r => r.id) : ['vast', 'skol
 
 // what the player follows in each level (wayfind.js): { level: an activity's id }
 const restoreFollow = k => k && typeof k === 'object' ? Object.fromEntries(Object.entries(k).filter(([level, id]) => level !== 'simmaren' && typeof id === 'string')) : {}
+// The parkour run completed: what it pays in Tycoon (tycoon/game.js prize, by Tycoon's save as it is), nothing if it neither is the first
+// to be paid nor a record. Only S.prizes grows here: the money is taken from there as Tycoon is loaded (game.js collect)
+export function payRun(S, tycoon, record) {
+  const M = S.missions.simmaren
+  if (M.paid && !record) return 0
+  const sum = prize(restore(fresh(), tycoon), M.paid)
+  M.paid = true; S.prizes += sum
+  return sum
+}
 function freshParkour() {
-  return { begun: false, out: false, best: null, run: null, done: false }
+  return { begun: false, out: false, best: null, run: null, done: false, paid: false }
 }
 function restoreParkour(k) {
   if (!k || typeof k !== 'object') return freshParkour()
@@ -162,7 +172,7 @@ function restoreParkour(k) {
     if (saved) run.pace = saved
     if (Number.isSafeInteger(r.longest) && r.longest > 0) run.longest = r.longest
   }
-  const record = { begun: !!k.begun, out: !!k.out, best, run, done: !!best }
+  const record = { begun: !!k.begun, out: !!k.out, best, run, done: !!best, paid: k.paid === true }
   const pace = best && readPace(k.pace)
   if (pace) record.pace = pace
   return record

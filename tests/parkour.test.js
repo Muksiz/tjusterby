@@ -1,10 +1,12 @@
 // Play the continuous course with the real collision grid using only yaw, forward and jump.
-import { expect, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import { createParkour } from '../src/story/parkour.js'
 import { sections, track, PASSAGE, SCALE } from '../src/world/bath/courses.js'
 import { createBather, ROOM_IDS, ROOMS } from '../src/world/bath/bathplan.js'
 import { createBathEnv } from '../src/world/bath/bathsolids.js'
-import { freshStory, restoreStory } from '../src/story/state.js'
+import { freshStory, newGamePlus, payRun, restoreStory } from '../src/story/state.js'
+import { DONATION, collect, fresh, prize, restore } from '../src/tycoon/game.js'
+import { eur } from '../src/tycoon/euro.js'
 
 const env = createBathEnv()
 const forward = { jump: true, f: 1, s: 0 }, brake = { ...forward, f: 0 }, idle = { ...brake, jump: false }
@@ -318,4 +320,47 @@ test('a timed run beats held jump through exactly the same gates and sets a new 
   expect(record.best).toBeLessThan(prior)
   expect(record.pace.path).not.toBe(path)
   expect(race.comparison.startsWith('−')).toBe(true)
+})
+
+describe('the money a completed run pays in Tycoon', () => {
+  const rich = () => Object.assign(fresh(), { gift: true, own: { ...fresh().own, lastbil: 50 } })
+  const kept = S => restoreStory(JSON.parse(JSON.stringify(S)))
+
+  test('the whole sum the first time, less for a record, nothing for a slower run', () => {
+    const S = freshStory(), T = rich(), first = payRun(S, T, true)
+    expect(first).toBe(prize(T)); expect(first).toBeGreaterThan(DONATION)
+    expect(payRun(S, T, false)).toBe(0)
+    const again = payRun(S, T, true)
+    expect(again).toBeGreaterThan(0); expect(again).toBeLessThan(first)
+    expect(S.prizes).toBe(first + again)
+  })
+  test('something with no income, or no save of Tycoon at all', () => {
+    expect(payRun(freshStory(), null, true)).toBeGreaterThanOrEqual(DONATION)
+  })
+  test('a run completed before there was any money in it pays the first time all the same, record or not', () => {
+    const S = kept({ ...freshStory(), missions: { simmaren: { begun: true, out: true, best: 400, done: true } } })
+    expect(payRun(S, rich(), false)).toBe(prize(rich()))
+  })
+  test('Tycoon takes it once, over saves and reloads, and it opens no projects by itself', () => {
+    const S = freshStory(), T = rich(), sum = payRun(S, T, true), total = kept(S).prizes
+    expect(collect(T, total)).toBe(sum); expect(T.money).toBe(sum); expect(T.earned).toBe(0)
+    const again = restore(fresh(), JSON.parse(JSON.stringify(T)))
+    expect(collect(again, total)).toBe(0); expect(again.money).toBe(sum)
+    expect(collect(again, NaN)).toBe(0)
+    const more = payRun(S, T, true); expect(collect(again, S.prizes)).toBe(more)
+  })
+  test('a new game starts without it, and can win it again', () => {
+    const S = freshStory(); payRun(S, rich(), true)
+    const next = newGamePlus(S); expect(next.prizes).toBe(0); expect(payRun(next, null, false)).toBeGreaterThan(0)
+  })
+  test('it is paid at the finish, is in the save made there, and is said', () => {
+    const S = freshStory(), me = createBather(), at = track.findLastIndex(p => p.kind === '+'), paid = []
+    let saved
+    const race = createParkour(S.missions.simmaren, () => { saved = kept(S) }, false, record => { paid.push(record); return payRun(S, null, record) })
+    race.attach(me); race.back({ version: 1, checkpoint: at, elapsed: 400 })
+    run({ me, race }, 60)
+    expect(paid).toEqual([true]); expect(saved.prizes).toBe(S.prizes); expect(saved.missions.simmaren.paid).toBe(true)
+    expect(race.hint).toContain(eur(S.prizes))
+    race.restart(); expect(race.hint).not.toContain('€')
+  })
 })
