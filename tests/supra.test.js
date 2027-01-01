@@ -146,6 +146,17 @@ describe('Toyota GR Supra 3.0 drivetrain & RWD dynamics', () => {
     }
   })
 
+  test('answers the wheel much quicker than the M5, in town and on the motorway', () => {
+    // (how far it has turned 0.4 s after the key goes down)
+    function turnIn(kind, kmh) {
+      const car = createCar(0, 0, 0, 0, kind)
+      car.v = kmh / KMH
+      for (let i = 0; i < 24; i++) driveStep(car, { f: .36, s: 1 }, DT, env)
+      return Math.abs(car.h)
+    }
+    for (const kmh of [50, 70, 100, 160, 220]) expect(turnIn('supra', kmh) / turnIn('m5', kmh)).toBeGreaterThan(1.5)
+  })
+
   test('its tail stays in line in those bends: on the gas, off it and on the brakes, with VSC off on dry asphalt too', () => {
     for (const kmh of [120, 160, 200, 260]) for (const f of [1, 0, -1]) {
       expect(bend('supra', kmh, { f }).slip).toBeLessThan(f < 0 ? .16 : .12)
