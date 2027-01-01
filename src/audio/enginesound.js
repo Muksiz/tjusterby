@@ -2,6 +2,7 @@
 // listener independent of the gearbox so the camera can move into the cabin,
 // and support distinct recorded banks and acoustics per drivable vehicle (M5, Supra, S1000RR).
 // The Avant's V6 fires as often a turn as the Supra's six in line: it runs on that one's bank, a little lower and softer, with no turbo.
+// The Passat's four cylinders fire two thirds as often as six: lower still, and quieter.
 import m5Layout from './m5bank.json'
 import supraLayout from './suprabank.json'
 import s1000rrLayout from './s1000rrbank.json'
@@ -22,6 +23,7 @@ const VOICES = {
   m5: { bank: 'm5' },
   supra: { bank: 'supra' },
   avant: { bank: 'supra', pitch: .88, soft: .55, turbo: 0 },
+  passat: { bank: 'supra', pitch: .72, soft: .3, turbo: .5 },
   s1000rr: { bank: 's1000rr', turbo: 0 },
 }
 const voiceOf = kind => VOICES[kind] ?? VOICES.m5

@@ -20,7 +20,7 @@ describe('the car\'s keys', () => {
     expect(told.has('C') && told.has('F')).toBe(true)
   })
   test('the stability control has the name it has in that car', () => {
-    expect(JSON.stringify(carKeys('supra'))).toContain('VSC'); expect(JSON.stringify(carKeys('m5'))).toContain('DSC')
+    expect(JSON.stringify(carKeys('supra'))).toContain('VSC'); expect(JSON.stringify(carKeys('m5'))).toContain('DSC'); expect(JSON.stringify(carKeys('passat'))).toContain('ESC')
   })
   test('shown once: the save remembers it, a new or older one does not have it', () => {
     expect(freshStory().carTold).toBe(false)
