@@ -45,7 +45,6 @@ const PROJ = {
   p_karn: ['Hökungen köper kärnkraftverket', 'Tjusterby Hö har köpt kraftverket på Hästholmen och bygger ett datacenter bredvid. ”Vi behöver mycket ström till höet”, säger företaget.'],
   p_sopsort: ['Valkom sorterar soporna', 'Sophamnen i Valkom sorterar nu plast, papper och metall på var sitt fartyg. Lukten på torget har mildrats en aning.'],
   p_sophamn: ['Nylands sopor till Valkom', 'Hamnen i Valkom tar nu emot sopor från hela Nyland och skeppar ut dem. Det luktar ända till torget, säger Lovisaborna.'],
-  p_hk: ['Hökungen bygger huvudkontor', 'Tjusterby Hö har fått ett nytt huvudkontor.'],
   p_krepst: ['Kreppelby får tåg', 'Östbanan stannar nu i Kreppelby.'],
   p_krep1: ['En skyskrapa i Tjusterby', 'Kreppelby Tower, 22 våningar, står klart.'],
   p_krep2: ['Jackarby Trade Center invigt', 'Två skyskrapor till står klara.'],

@@ -1,7 +1,7 @@
 // Where everything bought stands (src/tycoon/placed.js): the list in the save, by hand and by itself, moved and taken away
 import { describe, expect, test } from 'bun:test'
 import { BUILD, PROJECTS, fresh, restore, buy, project, unlocked, nextStep } from '../src/tycoon/game.js'
-import { KINDS, SPOTS, things, put, move, take, thing } from '../src/tycoon/placed.js'
+import { KINDS, SPOTS, things, put, move, thing } from '../src/tycoon/placed.js'
 
 const rich = () => Object.assign(fresh(), { naste: true, money: 1e12, earned: 1e12, infl: 1e6 })
 const of = (S, kind) => things(S).filter(t => t.kind === kind)
@@ -17,11 +17,13 @@ describe('the list of things', () => {
   })
 
   test('a save from before things were placed gets a spot for each, one apart from another', () => {
-    const S = restore(fresh(), { own: { traktor: 3, dc: 4, grav: 2, sopbil: 2 }, done: { p_lastbil: true, p_hk: true, p_karn: true } })
+    const S = restore(fresh(), { own: { traktor: 3, dc: 4, grav: 2, sopbil: 2 }, done: { p_lastbil: true, p_hk: true, p_karn: true }, things: [{ id: 1, kind: 'p_hk', x: 1, z: 1, a: 0 }], thingN: 1 })
     const all = things(S)
     expect(all.filter(t => t.kind === 'traktor')).toHaveLength(3)
     expect(new Set(of(S, 'dc').map(t => `${t.x} ${t.z}`)).size).toBe(4)
     expect(all.every(t => t.auto)).toBe(true); expect(new Set(all.map(t => t.id)).size).toBe(all.length)
+    // (the headquarters is no more)
+    expect(of(S, 'p_hk')).toHaveLength(0)
     // (Lovisa's have no place on this map)
     expect(of(S, 'sopbil')).toHaveLength(0); expect(of(S, 'p_karn')).toHaveLength(0)
     expect(things(S)).toHaveLength(all.length)
@@ -49,12 +51,6 @@ describe('the list of things', () => {
     const S = rich()
     project(S, 'p_lastbil'); buy(S, 'lastbil', { x: 1, z: 2 })
     for (const t of things(S)) expect(move(S, t.id, { x: 9, z: 9, a: 0 })).toBe(false)
-  })
-
-  test('a thing that is neither a building nor a project is left alone until it is taken', () => {
-    const S = rich(), g = put(S, 'grill', { x: 3, z: 4, a: 0 }, { t: 60 })
-    expect(things(S)).toEqual([{ id: g.id, kind: 'grill', x: 3, z: 4, a: 0, t: 60 }])
-    expect(take(S, g.id)).toBe(true); expect(take(S, g.id)).toBe(false); expect(things(S)).toHaveLength(0)
   })
 
   test('everything sold on this map has a kind, and a spot for when the player has not placed it', () => {

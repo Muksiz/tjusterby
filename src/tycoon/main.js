@@ -216,7 +216,6 @@ const MSG = {
   p_varme: 'Simhallen i Borgå håller 31 grader.',
   p_styrelse: 'Hela fullmäktige sitter nu i Googols styrelse.',
   p_lobby: 'Googols lobbyist flyttar in.',
-  p_hk: 'Tjusterby Hö har ett nytt huvudkontor.',
   p_krep1: 'Kreppelby Tower reser sig över åkrarna.',
   p_krep2: 'Jackarby Trade Center invigs.',
   p_krep3: 'Kreppelby Heights står klart.',
@@ -568,7 +567,7 @@ const worldState = () => withDebug({
   rail: !!S.done.p_ostbanan, station: !!S.done.p_station, air: airState, done: Object.keys(S.done).filter(k => S.done[k]),
   railPlan: !S.route && visibleProjects(S).some(p => p.id === 'p_ostbanan'), airPlan: S.route === 'ostbanan' && !!S.done.p_ostbanan && !S.won,
   depot: !!S.done.p_lastbil, rink: !!S.done.p_hockey, swim: !!S.done.p_varme, busStops: !!S.done.p_buss, turbo: !!S.done.p_turbo,
-  villages: upset(), animate: booted, krep: krepBuilt(S), hq: !!S.done.p_hk, krepSt: !!S.done.p_krepst,
+  villages: upset(), animate: booted, krep: krepBuilt(S), krepSt: !!S.done.p_krepst,
   freight: freightShown(busyTrains(S), S.own.tag), snabb: !!S.done.p_snabb, airLevel: PROJECTS.filter(p => p.air && S.done[p.id]).length, airCut: !!(S.done.p_air0 || S.done.p_air1 || S.won), blockade: S.blockade && !S.jailed, flood: flooded(S), police: !!S.jailed && !S.albert,
   lovisa: { open: lovisaOpen(S), karn: !!S.done.p_karn, sophamn: !!S.done.p_sophamn, sopbil: S.own.sopbil, lang: S.lang, riot: rioting(S), albert: !!S.albert },
   ville: S.villeT > 0 ? S.villeT : null, villeTrip: VILLE_TRIP,
@@ -643,7 +642,6 @@ function tip(kind, h) {
     case 'market': return `<b>Borgå torg</b>${MARKET_TIPS[world?.season] ?? MARKET_TIPS.summer}`
     case 'kungsporten': return '<b>Kungsporten</b>Kuninkaanportti, köpcentret vid E18.'
     case 'gods': return S.contract ? `<b>Nestes godståg</b>${S.contract.n} av dina tåg kör ${CARGO_TO[S.contract.cargo]} · leverans om ${Math.ceil(S.contract.left)} s<i>Klicka för att följa</i>` : '<b>Godståg</b>På väg hem till depån'
-    case 'hq': return '<b>Tjusterby Hö</b>Huvudkontoret.'
     case 'krep': return `<b>Metropolen Kreppelby</b>${krepBuilt(S)} av 4 skyskrapor${krepBuilt(S) >= 4 ? ' · metropol' : ''} · all inkomst +${Math.round((allMul(S) - 1) * 100)} %`
     case 'krepSt': return '<b>Kreppelby station</b>Östbanan stannar vid skyskraporna'
     case 'borgaSt': return `<b>Borgå station</b>Östbanan mot Helsingfors, Lovisa och Kotka${lovisaOpen(S) ? '' : S.route === 'ostbanan' ? '<br>Lovisa: tågen går dit när Östbanan förlängs, efter godstågen från Sköldvik' : ''}`

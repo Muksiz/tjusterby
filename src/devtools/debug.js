@@ -22,18 +22,18 @@ export const MANY = 99
 // the stress test's factor (prefs.debugStress): 1 (normal play's caps, caps.js MAP_CAP) to STRESS_MAX
 export const stressOf = prefs => Math.min(STRESS_MAX, Math.max(1, Math.round(+prefs?.debugStress || 1)))
 // (and every building the board has a place for, bought: the depot, Box Schakt, Biltema, the crusher, the power line,
-// the dam, the rink, the baths, the station, Kreppelby's towers and HQ, every data centre... Not the airport, the
+// the dam, the rink, the baths, the station, Kreppelby's towers, every data centre... Not the airport, the
 // flood or the blockade: they close roads and the debug mode is for watching the traffic on them. animate: false,
 // so switching it on does not fly the camera round each of them)
 export function debugFleet(G) {
   // (what the player has put down stands where it does, and the rest at the game's own spots: placed.js)
-  const T = { things: [...G.things ?? []], thingN: 1e6, own: { dc: Math.max(G.dc || 0, DC_MAX) }, done: { p_hockey: 1, p_benkku: 1, p_hk: 1, p_krep1: 1, p_krep2: 1, p_krep3: 1, p_krep4: 1 } }
+  const T = { things: [...G.things ?? []], thingN: 1e6, own: { dc: Math.max(G.dc || 0, DC_MAX) }, done: { p_hockey: 1, p_benkku: 1, p_krep1: 1, p_krep2: 1, p_krep3: 1, p_krep4: 1 } }
   return {
     ...G, things: things(T), schakt: true,
     traktor: MANY, lastbil: MANY, dumper: MANY, buss: MANY, tag: MANY, grav: Math.max(G.grav || 0, 1),
     depot: true, busStops: true, rail: true, freight: 2, dumpMode: 'work',
     biltema: true, kross: true, strom: true, damm: true, haxPaved: true, station: true, rink: true, swim: true,
-    krepSt: true, hq: true, krep: Math.max(G.krep || 0, KREP_MAX), dc: Math.max(G.dc || 0, DC_MAX),
+    krepSt: true, krep: Math.max(G.krep || 0, KREP_MAX), dc: Math.max(G.dc || 0, DC_MAX),
     benkku: G.benkku ?? 'up', gupi: G.gupi ?? 'mast', animate: false,
     lovisa: { ...G.lovisa, sopbil: MANY, karn: true, sophamn: true },
   }

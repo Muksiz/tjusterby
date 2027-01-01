@@ -256,7 +256,7 @@ export const SCHAKT_HEAPS = [
   { x: -12, z: -1, r: 4, h: 3.6, n: 9, color: 0x9a9a92, kross: true },
 ]
 // Kreppelby's ground, in a frame turned with its towers round KREPPELBY (krepAt: from there out on the map): plaza, the concrete the
-// towers and the headquarters stand on, [x0, x1, z0, z1] each; lot, the car park's slab beside it, with two rows of bays along x ([z0, z1]
+// towers stand on, [x0, x1, z0, z1] each; lot, the car park's slab beside it, with two rows of bays along x ([z0, z1]
 // each), w wide a bay, from x[0] to x[1]; gate: where its drive leaves its +x side [z, half as wide], to: where by the road that ends
 // (cityaprons.js), and path, over the grass to the plaza
 export const KREP = { a: .35, plaza: [[-22, 21, -22, 9.4], [-4, 14.5, 9.4, 19]],

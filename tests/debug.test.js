@@ -25,7 +25,7 @@ describe('debug mode', () => {
     expect(D.villages).toBe(G.villages)
     // every building bought (Biltema, the åkeri's depot, Box Schakt, ...), every data centre and Kreppelby tower, and the
     // camera not sent round them all
-    for (const k of ['biltema', 'kross', 'strom', 'damm', 'haxPaved', 'station', 'rink', 'swim', 'krepSt', 'hq']) expect(D[k]).toBe(true)
+    for (const k of ['biltema', 'kross', 'strom', 'damm', 'haxPaved', 'station', 'rink', 'swim', 'krepSt']) expect(D[k]).toBe(true)
     expect(D.dc).toBe(DC_SPOTS.length)
     expect(D.krep).toBe(PROJECTS.filter(p => p.krep).length)
     expect([D.benkku, D.gupi]).toEqual(['up', 'mast'])

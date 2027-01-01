@@ -16,7 +16,7 @@ export const KINDS = {
   grav: ground(13, 13), dc: ground(40, 28),
   p_press: ground(9, 7), p_turbo: ground(14, 10), p_kuvert: ground(14, 10), p_diesel: ground(12, 8), p_ensilage: ground(16, 10),
   p_kross: ground(14, 9), p_plog: ground(11, 8), p_kaffe: ground(6, 5), p_nattbuss: ground(9, 5), p_ville: ground(10, 7),
-  p_hockey: ground(38, 24), p_benkku: ground(7, 7), p_hk: ground(22, 18),
+  p_hockey: ground(38, 24), p_benkku: ground(7, 7),
   p_krep1: ground(16, 16), p_krep2: ground(18, 16), p_krep3: ground(18, 16), p_krep4: ground(18, 18),
   p_arskort: ground(6, 5), p_kiosk: ground(7, 6), p_klickai: ground(8, 7), p_marbella: ground(22, 16), p_styrelse: ground(12, 9),
   p_lobby: ground(10, 8), p_bastu: ground(10, 8), p_val: ground(10, 4),
@@ -34,7 +34,7 @@ const SHARED = new Set(['traktor', 'lastbil', 'dumper', 'buss', 'tag', 'grav'])
 export const SPOTS = {
   traktor: [[840.9, 579.6]], lastbil: [[570.4, 1313.3]], dumper: [[-132.1, 1328.2]], grav: [[-132.1, 1328.2]], buss: [[916.3, 522.9]], tag: [STATION],
   dc: [[1054.06, 283.62, .3], [986.32, 155.9, -.2], [1057.78, 13.62, .5], [301.72, 1080.97, .1], [398.07, 1690.72, -.4], [83.13, 1437.66, .2], [2180.25, 342.94, -.1], [2616.05, 710.23, .4], [2203.44, 1203.21, -.3]],
-  p_hockey: [[488.6, 284.1]], p_benkku: [[2024.1, 352, 2.09]], p_hk: [[KREP[0] + 1, KREP[1], .35]],
+  p_hockey: [[488.6, 284.1]], p_benkku: [[2024.1, 352, 2.09]],
   p_krep1: [[KREP[0] - 13, KREP[1] + 9, .35]], p_krep2: [[KREP[0] + 9, KREP[1] + 12, .35]], p_krep3: [[KREP[0] - 10, KREP[1] - 12, .35]], p_krep4: [[KREP[0] + 11, KREP[1] - 9, .35]],
   p_press: [[845, 614, 2.36]], p_turbo: [[810, 560, 1.57]], p_ensilage: [[864, 579, -.78]], p_kuvert: [[1600, 151, 3.14]], p_diesel: [[537, 1306, -1.31]], p_kross: [[-88, 1326, .79]],
   p_plog: [[532, 1284, -1.57]], p_kaffe: [[917, 540, 3.14]], p_nattbuss: [[950, 520, -1.31]], p_ville: [[968, 531, -1.04]], p_arskort: [[712, 703, -1.83]], p_kiosk: [[690, 690, .52]], p_klickai: [[827, 579, 1.83]],
@@ -78,10 +78,12 @@ export function take(S, id) {
   return true
 }
 // The list brought in line with what is owned (S.own, S.done): what has no place gets its spot, and what is owned no more
-// (a dump truck on its roof) goes, the last bought first. Kinds that are neither (a grill party) are left alone.
+// (a dump truck on its roof) goes, the last bought first. So does what the game no longer has
+// (the headquarters in an old save).
 // Called whenever the list is read, so it only counts until something differs.
 const count = {}
 export function settle(S) {
+  if (S.things.some(t => !KINDS[t.kind])) S.things = S.things.filter(t => KINDS[t.kind])
   for (const k in count) count[k] = 0
   for (const t of S.things) count[t.kind] = (count[t.kind] || 0) + 1
   for (const kind in S.own) {

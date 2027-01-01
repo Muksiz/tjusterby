@@ -10,7 +10,7 @@ import { excavatorStatic } from '../assets/vehicles/excavator.js'
 import { dataCentre } from '../assets/buildings/dataCentre.js'
 import { rink } from '../assets/buildings/rink.js'
 import { benkku } from '../assets/buildings/benkku.js'
-import { hayHq, towerModel } from '../assets/buildings/tower.js'
+import { towerModel } from '../assets/buildings/tower.js'
 import { MODELS } from './vehicles.js'
 
 const DRAWN = new Set(UPGRADES)
@@ -26,7 +26,6 @@ export function modelOf(kind) {
   if (kind === 'dc') return dataCentre('googol')
   if (kind === 'p_hockey') return rink()
   if (kind === 'p_benkku') return benkku().group
-  if (kind === 'p_hk') return hayHq()
   if (kind.startsWith('p_krep') && KINDS[kind].w) return scaled(towerModel(+kind.slice(-1) - 1), .6)
   if (kind === 'tag') return MODELS.tagCar('lok', true)
   if (MODELS[kind]) return MODELS[kind](0)

@@ -1,4 +1,4 @@
-// Kreppelby's office towers (four kinds) and the hay company's headquarters, with glass that lights at night, and their slabs.
+// Kreppelby's office towers (four kinds), with glass that lights at night, and their slabs.
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
 import { part, merge, box, cyl, cone, MAT, mesh, signMesh, NIGHT_MATS } from '../../world/kit.js'
@@ -73,21 +73,4 @@ function towerModel(k) {
   return g
 }
 
-// Tjusterby Hö's headquarters, which starts it all: three floors of glass behind larch slats, meadow on the roof with the name over it, and the first
-// bale on its plinth by the doors
-function hayHq() {
-  const g = new THREE.Group(), WOOD = 0xb98a5a, W2 = 0xa0744a, GREEN = 0x2f6b3a, F = 4, H = 9.6, P = [...slab(12, 8, H), part(box(13, 3.4, 9), GRANITE, { y: -3.2 }), part(box(12.7, .5, 8.7), 0x7fae55, { y: 10.2 })]
-  for (let i = 0; i < 26; i++) { const x = -5.9 + i * .47; if (Math.abs(x + .2) > 1.8) P.push(part(box(.14, H - .4, .3), i % 2 ? WOOD : W2, { x, y: .5, z: F + .3 })); P.push(part(box(.14, H - .4, .3), i % 2 ? WOOD : W2, { x, y: .5, z: -F - .3 })) } for (const s of [-1, 1]) for (let i = 0; i < 9; i++) P.push(part(box(.3, H - .4, .14), i % 2 ? WOOD : W2, { x: s * 6.3, y: .5, z: -3.6 + i * .9 }))
-  // the doors, set in a green frame two floors high, steps and a roof over them
-  P.push(...[-1, 1].map(s => part(box(.4, 6.2, .9), GREEN, { x: -.2 + s * 1.9, y: .2, z: F + .3 })), part(box(4.2, .5, .9), GREEN, { x: -.2, y: 6.2, z: F + .3 }), part(box(4.6, .2, 1.9), GREEN, { x: -.2, y: 3.1, z: F + .9 }), ...[-1, 1].flatMap(s => [part(box(1, 2.5, .12), DARK, { x: -.2 + s * .55, y: .3, z: F + .2 }), part(box(.06, .7, .1), PALE, { x: -.2 + s * .12, y: 1.2, z: F + .32 })]), part(box(5, .3, 2.4), 0xa19d94, { x: -.2, y: -.05, z: F + 1.2 }))
-  for (const s of [-1, 1]) P.push(part(box(12.9, .5, .24), WOOD, { y: 10.3, z: s * 4.4 }), part(box(.24, .5, 8.9), WOOD, { x: s * 6.4, y: 10.3 })); for (const x of [-4.2, -1.4, 1.4, 4.2]) P.push(part(box(.14, 1.7, .14), DARK, { x, y: 10.4, z: .4 }), part(box(.1, 1.5, .1), DARK, { x, y: 10.6, z: -.1, rx: .5 }))
-  P.push(part(box(2.4, 1.3, 1.8), GREY, { x: 4, y: 10.6, z: -2.4 }), part(cyl(.5, .5, .16, 10), DARK, { x: 4, y: 11.9, z: -2.4 }))
-  // the bale, planters, three flagpoles
-  P.push(part(box(3.4, .5, 2.6), GRANITE, { x: -4.3, y: 0, z: 6.6 }), part(new THREE.CylinderGeometry(1.3, 1.3, 2, 18).rotateX(Math.PI / 2), 0xd8bf6a, { x: -4.3, y: 1.8, z: 6.6 }), ...[-.6, 0, .6].map(z => part(new THREE.CylinderGeometry(1.33, 1.33, .07, 18).rotateX(Math.PI / 2), 0xb99c48, { x: -4.3, y: 1.8, z: 6.6 + z })), ...[.4, .8].map(r => part(new THREE.TorusGeometry(r, .05, 4, 16), 0xb99c48, { x: -4.3, y: 1.8, z: 7.62 })))
-  for (const x of [3, 5]) P.push(part(box(1.3, .6, .8), GRANITE, { x, z: 5.6 }), part(new THREE.IcosahedronGeometry(.62, 1), LEAF, { x, y: .95, z: 5.6, sy: .8 })); for (const [i, c] of [0x2f6b3a, STONE, 0xd8bf6a].entries()) P.push(part(cyl(.05, .08, 8, 8), STONE, { x: 3 + i * 1.3, z: 7.2 }), part(box(.9, 1.5, .04), c, { x: 3.5 + i * 1.3, y: 6.3, z: 7.2 }))
-  g.add(glass(12, 8, H), mesh(merge(P)))
-  for (const s of [-1, 1]) { const m = signMesh('TJUSTERBY HÖ', 10, 1.6, { w: 512, h: 80, bg: '#2f6b3a', fg: '#f4f1ea', font: '800 46px Rubik, sans-serif' }); m.position.set(0, 12, .5 * s); m.rotation.y = s < 0 ? Math.PI : 0; g.add(m) }
-  return g
-}
-
-export { slab, glass, towerModel, hayHq }
+export { slab, glass, towerModel }

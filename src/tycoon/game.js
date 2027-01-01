@@ -63,10 +63,9 @@ export const PROJECTS = [
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt', m: 7000, when: S => S.own.buss >= 6, fx: { mul: ['buss', 2], ang: -10 } },
 
-  // the side quest, on either route: a new headquarters in Kreppelby, and then the metropolis, one skyscraper at a time
+  // the side quest, on either route: Kreppelby grows into a metropolis, one skyscraper at a time
   // every building has room for more staff, so each one brings in more than the last
-  { id: 'p_hk', n: 'Nytt huvudkontor', d: 'All inkomst +4 %. Låser upp skyskraporna', m: 3000, when: S => !!S.done.p_buss && S.earned >= 30000, fx: { all: 1.04 } },
-  { id: 'p_krep1', krep: 1, n: 'Kreppelby Tower', d: '22 våningar. All inkomst +10 %', m: 15000, when: S => !!S.done.p_hk, fx: { all: 1.1, ang: 3 } },
+  { id: 'p_krep1', krep: 1, n: 'Kreppelby Tower', d: '22 våningar. All inkomst +10 %', m: 15000, when: S => !!S.done.p_buss && S.earned >= 30000, fx: { all: 1.1, ang: 3 } },
   { id: 'p_krep2', krep: 2, n: 'Jackarby Trade Center', d: 'Två torn. All inkomst +16 %', m: 90000, when: S => !!S.done.p_krep1, fx: { all: 1.16, ang: 3 } },
   { id: 'p_krep3', krep: 3, n: 'Kreppelby Heights', d: 'Lyxlägenheter åt 1 500 nya anställda. All inkomst +24 %', m: 600000, when: S => !!S.done.p_krep2, fx: { all: 1.24, ang: 3 } },
   { id: 'p_krep4', krep: 4, n: 'Burj Kreppelby', d: 'Nordens högsta hus. All inkomst +30 %', m: 4e6, when: S => !!S.done.p_krep3, fx: { all: 1.3, ang: 5 } },

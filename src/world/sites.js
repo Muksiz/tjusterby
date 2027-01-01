@@ -19,7 +19,7 @@ import { pitLayout } from './fleet.js'
 import { carParts, STAFF_COLORS } from '../assets/vehicles/car.js'
 
 import { ledMat2, dataCentre } from '../assets/buildings/dataCentre.js'
-import { hayHq, towerModel } from '../assets/buildings/tower.js'
+import { towerModel } from '../assets/buildings/tower.js'
 import { biltemaShed, haxShop, snigelStation } from '../assets/buildings/bigsheds.js'
 import { festival } from '../assets/buildings/festival.js'
 import { snigelLogo } from '../assets/buildings/snigelLogo.js'
@@ -431,8 +431,7 @@ function krepGround(L) {
   const cars = carPark(M, P, { ...KREP.lot, way: (x, k) => k && x > b1 - w * 1.1 })
   g.add(mesh(merge(M), MAT.lot, { shadow: false }))
   g.add(mesh(merge(P)))
-  const some = cars.filter((_, i) => i % 3 === 0), more = carParts(cars.filter((_, i) => i % 3)); more.visible = false
-  g.add(carParts(some), more); g.userData.more = more
+  g.add(carParts(cars))
   return g
 }
 
@@ -848,7 +847,7 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
     }
   }
   // what has one of its kind, where the player has put it (things: S.things), or where the game has its spot: [object, kind, its own spot, how
-  // far over the ground]. A new headquarters is at home with its concrete and car park only there
+  // far over the ground]. The towers' concrete and car park are at their own spot only
   const hand = {}
   function stand(things = []) {
     for (const [obj, kind, home, dy] of MOVABLE()) {
@@ -1060,20 +1059,13 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
     scene.add(t)
     return t
   })
-  // the headquarters that starts it all
-  const hq = hayHq()
-  hq.position.set(kx + 1, ky + .18, kz); hq.rotation.y = .35
-  hq.visible = false
-  // (and the concrete under it all and its car park: krepGround)
+  // (the concrete under them and their car park: krepGround)
   yield
   const klot = krepGround(L)
   yield
   klot.visible = false; scene.add(klot)
-  hq.userData.kind = 'hq'
-  scene.add(hq)
-  let hqShown = false
   const krepHome = KSPOTS.map(([dx, dz]) => [kx + dx, kz + dz, .35]), MOVABLE = () => [
-    [rinkObj, 'p_hockey', [...SITES.rink, RINK_A], .05], [benkkuObj, 'p_benkku', [...SITES.benkku, BENKKU_A], 0], [hq, 'p_hk', [kx + 1, kz, .35], .18],
+    [rinkObj, 'p_hockey', [...SITES.rink, RINK_A], .05], [benkkuObj, 'p_benkku', [...SITES.benkku, BENKKU_A], 0],
     ...towers.map((t, i) => [t, 'p_krep' + (i + 1), krepHome[i], .18])]
 
   const kcrane = crane()
@@ -1164,7 +1156,7 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
 
   return {
     bar,
-    towers, hq, kreppelby: KREPPELBY, krepStGroup: kst.group,
+    towers, kreppelby: KREPPELBY, krepStGroup: kst.group,
     risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, gupiObj, gupiLow, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
@@ -1198,15 +1190,10 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
       blockWant = S.blockade ? blockers.length : 0
       if (S.police && !police.visible) parkVans()
       police.visible = !!S.police
-      if (!!S.hq !== hqShown) {
-        hqShown = !!S.hq; hq.visible = hqShown
-        if (hqShown && S.animate) { riser(hq, 2.4); risers.push(hq); emit.burst(hq.position.x, hq.position.y + 2, hq.position.z, 40, { color: 0xa88a62, size: 6, grow: 14, life: 2.4, rise: 2, speed: 14 }) }
-        else hq.scale.set(1, 1, 1)
-      }
       // (the concrete and the car park at Jackarbyvägen only under what stands there)
       const home = towers.some((_, i) => i < (S.krep || 0) && !hand['p_krep' + (i + 1)])
-      klot.visible = !!S.hq && !hand.p_hk || home
-      krepWant = S.krep || 0; klot.userData.more.visible = home
+      klot.visible = home
+      krepWant = S.krep || 0
       if (!S.animate || krepWant < krepShown) setKrep(krepWant, false)
       W.ready = true
     },
