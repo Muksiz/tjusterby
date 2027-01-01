@@ -153,7 +153,7 @@ export function* createTripSteps({ mainEdge, low = false, worker = null, rnd = M
   const fleet = new THREE.Group(), colour = new THREE.Color()
   const moving = m => { m.frustumCulled = false; m.userData.dynamic = true; m.raycast = noPick; fleet.add(m); return m }
   const MODS = ROAD_MODELS.map(({ M, old }) => {
-    const paint = moving(new THREE.InstancedMesh(M.paint, bareMat(MAT.vcShiny), n)), more = [[M.rest, bareMat(MAT.vcShiny)], [M.lamps.rear, MAT.red], [M.lamps.front, lampMat(old, false)]]
+    const paint = moving(new THREE.InstancedMesh(M.paint, bareMat(MAT.vcShiny), n)), more = [[M.rest, bareMat(MAT.vcCar)], [M.lamps.rear, MAT.red], [M.lamps.front, lampMat(old, false)]]
     for (let i = 0; i < n; i++) { paint.setMatrixAt(i, ZERO); paint.setColorAt(i, colour.set(PALETTE[Math.floor(cars[i].tint * PALETTE.length)])) }
     paint.castShadow = true
     for (const [geo, mat] of more) moving(new THREE.InstancedMesh(geo, mat, n)).instanceMatrix = paint.instanceMatrix

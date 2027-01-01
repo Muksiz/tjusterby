@@ -21,7 +21,7 @@ import { UP, topAt, glideStep } from './carride.js'
 import { rock } from './rocking.js'
 import { angleOf, behind, follow, seat, straight, wrap } from './oil/oilhaul.js'
 import { freshWheelie } from './oil/oilwheelie.js'
-import { AVANT, BIKE, M5, S1000RR, SUPRA, TRUCK, VAN, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
+import { AVANT, BIKE, M5, PASSAT, S1000RR, SUPRA, TRUCK, VAN, drivetrain, pull, createBox, boxStep, cancelCruise, cruisePedal } from './m5drive.js'
 import { castor, tyreStep } from './tyres.js'
 
 // The walker: eye height, body radius, speeds (units a second; a unit is about 1.35 m of the models), the steepest
@@ -43,10 +43,11 @@ export const CAR = {
   grade: .7, step: .4, drop: 1.6, bounce: .2, side: .8, wheels: [1.44, -1.265, .75], belly: .13,
 }
 // Toyota GR Supra 3.0 (A90): shorter wheelbase, lighter RWD coupe, sharper brakes and cornering grip.
+// press: how much harder the air presses it on to the road at speed, as a share of its grip in bends (gripAt)
 export const SUPRA_CAR = {
   id: 'supra', awd: false,
   r: .88, axle: 1.11, wheelbase: 2.223, top: SUPRA.top / KMH, back: 7, rev: 4.5, brake: 15.8 * 3.6 / KMH, brakeFade: .00009,
-  coast: 1.05, drag: .0022, steer: .65, steerV: 10.5, grip: 17.5, steerQuick: 1.22, rideScale: 1.16, squatScale: .72, rollScale: .68,
+  coast: 1.05, drag: .0022, steer: .65, steerV: 12, grip: 18.5, press: .37, steerQuick: 1.4, rideScale: 1.16, squatScale: .72, rollScale: .68,
   grade: .7, step: .4, drop: 1.6, bounce: .2, side: .74, wheels: [1.152, -1.071, .72], belly: .12,
 }
 // The Avant (B5 A4 quattro): narrower tyres and a little softer springs than the Supra's, its steering nearly as quick. quattro: the same pull at both ends, always; on the road they hold, and on
@@ -57,6 +58,13 @@ export const AVANT_CAR = {
   r: .86, axle: 1.2, wheelbase: 2.349, top: AVANT.top / KMH, back: 7, rev: 4, brake: 13.4 * 3.6 / KMH, brakeFade: .00012,
   coast: 1.1, drag: .0025, steer: .65, steerV: 10.3, grip: 15.2, steerQuick: 1.2, rideScale: 1.02, squatScale: .92, rollScale: .95,
   grade: .75, step: .4, drop: 1.6, bounce: .2, side: .72, wheels: [1.161, -1.188, .67], belly: .15,
+}
+// The Passat (B8 Variant 4Motion): a family car, comfortable, heavier on its feet than the others and safe in a bend
+export const PASSAT_CAR = {
+  id: 'passat', awd: true,
+  r: .9, axle: 1.26, wheelbase: 2.511, top: PASSAT.top / KMH, back: 7, rev: 4, brake: 13.6 * 3.6 / KMH, brakeFade: .00012,
+  coast: 1.1, drag: .0025, steer: .64, steerV: 9.4, grip: 14.6, steerQuick: 1.05, rideScale: .96, squatScale: 1, rollScale: 1.05,
+  grade: .75, step: .4, drop: 1.6, bounce: .2, side: .78, wheels: [1.341, -1.17, .71], belly: .15,
 }
 // Näste's van: tall, soft and slow to turn (rocks: its body on the springs of rocking.js)
 export const VAN_CAR = {
@@ -92,8 +100,8 @@ export const TRUCK_CAR = {
   H: { pin: -1.73 * SIZE, axle: 10.97 * SIZE, nose: 1.2 * SIZE, tail: 13.1 * SIZE, most: 1.35, track: 1.42 * SIZE, r: 1.6 * SIZE, body: [1.4, 3.7, 6, 8.3, 10.4, 11.5].map(d => d * SIZE) },
 }
 // how big each is round its middle, for what meets it (trailer: what the truck pulls)
-export const SIZES = { m5: { half: 2.3, hw: .95, mass: 1.5 }, supra: { half: 2.3, hw: .95, mass: 1.5 }, avant: { half: 2.15, hw: .88, mass: 1.5 }, s1000rr: { half: .98, hw: .36, mass: .28 }, van: { half: 2.4, hw: .92, mass: 2.3 }, bike: { half: .82, hw: .25, mass: .1 }, truck: { half: 3.8 * SIZE, hw: 1.7 * SIZE, mass: 7 }, trailer: { half: 7.15 * SIZE, hw: 1.7 * SIZE, mass: 7 } }
-export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR, avant: AVANT_CAR, s1000rr: S1000RR_CAR, van: VAN_CAR, bike: BIKE_CAR, truck: TRUCK_CAR }
+export const SIZES = { m5: { half: 2.3, hw: .95, mass: 1.5 }, supra: { half: 2.3, hw: .95, mass: 1.5 }, avant: { half: 2.15, hw: .88, mass: 1.5 }, passat: { half: 2.2, hw: .9, mass: 1.5 }, s1000rr: { half: .98, hw: .36, mass: .28 }, van: { half: 2.4, hw: .92, mass: 2.3 }, bike: { half: .82, hw: .25, mass: .1 }, truck: { half: 3.8 * SIZE, hw: 1.7 * SIZE, mass: 7 }, trailer: { half: 7.15 * SIZE, hw: 1.7 * SIZE, mass: 7 } }
+export const CAR_SPECS = { m5: CAR, supra: SUPRA_CAR, avant: AVANT_CAR, passat: PASSAT_CAR, s1000rr: S1000RR_CAR, van: VAN_CAR, bike: BIKE_CAR, truck: TRUCK_CAR }
 export const carSpec = car => CAR_SPECS[typeof car === 'string' ? car : car?.kind] ?? CAR
 // The follow camera: how far behind and above the car (back a little further at speed: far), the point it looks
 // at (up from the car's middle and ahead of it), how fast it swings round behind the car as it turns (1/s), how fast
@@ -598,11 +606,15 @@ export const createCar = (x, z, y, h = 0, kind = 'm5', th = null) => hitchUp({
 export const carHeading = yaw => yaw + Math.PI / 2
 export const walkerYaw = h => h - Math.PI / 2
 
+// the grip in bends at speed v: a car with press gets more of it from PRESS[0] km/h, all of it at PRESS[1]
+const PRESS = [70, 160]
+export const gripAt = (v, C) => C.press ? C.grip * (1 + C.press * clamp((Math.abs(v) * KMH - PRESS[0]) / (PRESS[1] - PRESS[0]), 0, 1)) : C.grip
+
 // the most the front wheels turn at speed v: less the faster it goes, and at speed no more than the grip allows (a turn
 // of radius wheelbase / tan(steer) at v asks for v² / radius sideways)
 export const steerMax = (v, spec = CAR) => {
   const C = typeof spec === 'string' ? carSpec(spec) : spec
-  return Math.min(C.steer / (1 + Math.abs(v) / C.steerV), Math.atan(C.wheelbase * C.grip / (v * v)))
+  return Math.min(C.steer / (1 + Math.abs(v) / C.steerV), Math.atan(C.wheelbase * gripAt(v, C) / (v * v)))
 }
 
 // how far the front wheels turn at most when they follow a slide (more than the keys alone turn them)
@@ -814,7 +826,7 @@ function moveStep(car, input, dt, env) {
     if (b.cruise > 0) cancelCruise(b)
   }
   const pedal = fIn !== 0 ? fIn : cruisePedal(b, v * KMH, dt)
-  const corner = Math.min(1, Math.max(Math.abs(car.latG) / (C.grip * car.grip), b.dsc ? (car.workR - .8) * .9 : 0))
+  const corner = Math.min(1, Math.max(Math.abs(car.latG) / (gripAt(v, C) * car.grip), b.dsc ? (car.workR - .8) * .9 : 0))
   // Gas and brake together (input.brake): the brakes hold the front wheels and the engine spins the rear ones, a burnout standing
   // still and a slide kept alive while it slows; with stability control on the brakes win. wild: the rear wheels spin or slide on the
   // gas; spun: they do while the car goes backwards, after half a turn
@@ -870,7 +882,7 @@ function moveStep(car, input, dt, env) {
   v = clamp(v, Math.min(-C.back, was), C.top)
   const dmgPullSteer = !crashed && car.damage.total > .35 ? (car.damage.right - car.damage.left) * .08 : 0
   steerStep(car, sIn + dmgPullSteer, v, dt, hand)
-  const speed = Math.abs(v), grip = C.grip * car.grip
+  const speed = Math.abs(v), grip = gripAt(v, C) * car.grip
   // Trail braking transfers load forward onto the front axle for sharper turn-in bite;
   // lifting off the throttle after accelerating mid-corner gently tucks the nose in too.
   const brakeDive = braking && speed > 3 ? clamp(-car.gSmooth / C.brake, 0, 1) : 0

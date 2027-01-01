@@ -142,7 +142,7 @@ export function createNasteWorld(M, hooks) {
       return tip.use(s) || bensa.use(s) || keys.use(s) || side.use(s)
     },
     // at the gate: out through it, on foot or at the wheel, once one may
-    gate: ride => M.free ? hooks.out('port', ride) : stopped(LINES.uppgift),
+    gate: (ride, paint) => M.free ? hooks.out('port', ride, paint) : stopped(LINES.uppgift),
     // where the barred flight is (tests: start needs a scene)
     gateAt(s) { stairs = s },
     // the same for whoever looks for a way (world/oil/oilway.js): nothing is said, and it changes nothing

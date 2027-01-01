@@ -1,6 +1,7 @@
 // The bus, with its indicators and side markers: drawn in Tinkercad (bus10.js) in its own livery, always the same.
 import * as THREE from 'three/webgpu'
 import { MAT } from '../../world/kit.js'
+import { glazed } from '../../world/carcoat.js'
 import { vehicle } from './parts.js'
 import { addBeams, BLINK_OFF, BLINK_ON, blinkSprite, markerSides, noPick } from './lights.js'
 import { splitTris } from './shape.js'
@@ -11,6 +12,8 @@ import { rest, front, rear, drl, indicators, markers, sign, AXLES } from './bus1
 // (-z) and right (+z)
 const sideOf = (x, y, z) => z < 0 ? 'L' : 'R'
 const IND = indicators ? splitTris(indicators, sideOf) : {}, MARK = markers ? splitTris(markers, sideOf) : {}
+// (its windows, over the wheels and under what stands on the roof)
+glazed(rest, 1.35, 3.05)
 rest.computeBoundingBox()
 const END = rest.boundingBox.max.x * .85
 // the indicators' glows: at the middle of each side's turn signal, front and back (the outer 15 % of its length; the
@@ -55,7 +58,7 @@ const fb = front.boundingBox
 // userData.blink(side, t): -1 left, 1 right, 0 off; userData.markers(side, t): the side markers (lit, blinking with them);
 // userData.route(text): the number on its displays
 export const buss = () => {
-  const g = vehicle(rest, { front, rear })
+  const g = vehicle(rest, { front, rear }, false, MAT.vcCar)
   addBeams(g, fb.max.x - .1, fb.max.z - .3, (fb.min.y + fb.max.y) / 2)
   const shown = DISPLAYS.map(d => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h).rotateY(d.out * Math.PI / 2),

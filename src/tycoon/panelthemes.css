@@ -1,0 +1,31 @@
+/* The section Privat in the panel (extraspanel.js), and the colour themes bought there (extras.js THEMES): each sets the panel's
+   colours (style.css :root), on the panel and on its own little picture in the list. Snö is the one light one.
+   Every one must be readable: tests/extras.test.js */
+:is(.panel,.swatch)[data-skin=ho]{--panel:#171104;--hi:236 200 120;--acc:#e6b84a;--acc-hi:#f2cb6c;--acc-ink:#1b1303;--acc-soft:rgb(230 184 74 / .28);--text:#fbf3dd;--mut:#c8b68c;--gtext:#dccfae;--gold:#f0cf7a;--goldsoft:#b39a5c;--scroll:#5d4d24;--edge:rgb(236 200 120 / .24)}
+:is(.panel,.swatch)[data-skin=blatt]{--panel:#06121f;--hi:140 195 245;--acc:#62b3f5;--acc-hi:#86c6fa;--acc-ink:#04111d;--acc-soft:rgb(98 179 245 / .28);--text:#eaf4fd;--mut:#9db6cc;--gtext:#c3d6e7;--gold:#7fe0d4;--goldsoft:#5c9f98;--scroll:#274560;--edge:rgb(140 195 245 / .24)}
+:is(.panel,.swatch)[data-skin=rott]{--panel:#1a0807;--hi:245 170 150;--acc:#f08a6c;--acc-hi:#f7a68d;--acc-ink:#1d0805;--acc-soft:rgb(240 138 108 / .28);--text:#fdeee8;--mut:#cfa99d;--gtext:#e3cbc2;--gold:#f6d08a;--goldsoft:#b6945a;--scroll:#5e2f26;--edge:rgb(245 170 150 / .24)}
+:is(.panel,.swatch)[data-skin=norrsken]{--panel:#0c0820;--hi:170 160 250;--acc:#5fe3ad;--acc-hi:#8aeec5;--acc-ink:#051a12;--acc-soft:rgb(95 227 173 / .28);--text:#f0edff;--mut:#aca5d2;--gtext:#cfcaea;--gold:#c8a6ff;--goldsoft:#8e78b8;--scroll:#3c3270;--edge:rgb(170 160 250 / .26)}
+:is(.panel,.swatch)[data-skin=sno]{color-scheme:light;--panel:#f2f6f9;--hi:40 75 105;--acc:#1f6f9f;--acc-hi:#2c82b6;--acc-ink:#fff;--acc-soft:rgb(31 111 159 / .3);--text:#16242f;--strong:#0a141c;--mut:#4a5d6c;--gtext:#35495a;--gold:#85560a;--goldsoft:#6f6045;--dis:#45535f;--scroll:#a9b9c6;--edge:rgb(40 75 105 / .24);--ctl:rgb(40 75 105 / .07);--ctl-hi:rgb(40 75 105 / .14);--focus:#0a141c;--red:#c2321c;--ok:#4b8a2c;--warnt:#8c1f0e;--not:#a8260f;--envt:#85560a;--card:rgb(40 75 105 / .07);--cardt:#35495a}
+:is(.panel,.swatch)[data-skin=guld]{--panel:#0f0a02;--hi:255 214 110;--acc:#ffcf4a;--acc-hi:#ffe08a;--acc-ink:#1c1300;--acc-soft:rgb(255 207 74 / .34);--text:#fff7df;--mut:#d3bd86;--gtext:#eadcb4;--gold:#ffd966;--goldsoft:#bb9a45;--scroll:#77601f;--edge:rgb(255 207 74 / .45)}
+/* (what :root made out of --hi has to be made again where --hi is another) */
+:is(.panel,.swatch)[data-skin]:not([data-skin=sno],[data-skin=""]){--ctl:rgb(var(--hi) / .08);--ctl-hi:rgb(var(--hi) / .15)}
+.panel[data-skin]{color:var(--text)}
+.panel[data-skin=guld] .money{color:var(--gold)}
+
+.carpic{width:58px;height:40px;display:grid;place-items:center}
+.carpic img{width:100%;height:auto;display:block}
+#minecars .row{grid-template-columns:58px minmax(0,1fr) auto}
+.themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.theme{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px;text-align:left;border:1px solid var(--edge);border-radius:var(--r);background:var(--ctl);color:var(--text)}
+.theme:hover:not(:disabled){background:var(--ctl-hi)}
+.theme:disabled{opacity:.55;cursor:not-allowed}
+.theme b{font-size:13px;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.theme .cost{font-size:13px;color:var(--gold)}
+.theme[aria-pressed] .cost{font-weight:500;color:var(--mut)}
+.theme[aria-pressed=true]{border-color:var(--acc)}
+.swatch{display:flex;align-items:center;gap:4px;width:100%;height:30px;padding:0 7px;margin-bottom:3px;border-radius:3px;border:1px solid var(--edge);background:var(--panel)}
+/* (the panel's own look, also inside a panel that has another) */
+.swatch[data-skin=""]{--panel:#080a09;--acc:#a7c080;--gold:#dbbc7f;--text:#f9f5e6;--edge:rgb(211 198 170 / .2)}
+.swatch i{height:8px;border-radius:2px;flex:1;background:var(--acc)}
+.swatch i:nth-child(2){background:var(--gold)}
+.swatch i:nth-child(3){background:var(--text)}

@@ -22,6 +22,7 @@ import { playerCar } from '../assets/vehicles/m5.js'
 import { poseCar, rideWheels, damageCar, resetCarDamage } from '../assets/vehicles/playercar.js'
 import { avantCar } from '../assets/vehicles/avant.js'
 import { s1000rrBike } from '../assets/vehicles/s1000rr.js'
+import { passatCar } from '../assets/vehicles/passat.js'
 import { supraCar } from '../assets/vehicles/supra.js'
 import { createDebris } from './debris.js'
 import { createSkidMarks } from './skidmarks.js'
@@ -66,7 +67,7 @@ const NEAR_CAR = 4, ALONG = 400
 // how big a kind's model is drawn
 const sizeOf = kind => carSpec(kind).size ?? CAR_SIZE
 // where the smoke comes up out of a battered one: ahead of its middle, and how high
-const HOOD = { m5: [1.55, .85], supra: [1.25, .72], avant: [1.4, .82], s1000rr: [.45, .55], van: [1.95, 1.05], truck: [1.7, 1.1] }
+const HOOD = { m5: [1.55, .85], supra: [1.25, .72], avant: [1.4, .82], passat: [1.5, .84], s1000rr: [.45, .55], van: [1.95, 1.05], truck: [1.7, 1.1] }
 // whether a vehicle is Näste's non-motorized bicycle (saddle-only view, no crashes/skids)
 const isBicycle = c => { const s = carSpec(c); return !!s.leans && !!s.noCrash }
 // the lens (vertical, degrees): the map's is narrow, a person's and a driver's wider, crash camera slightly tighter
@@ -372,7 +373,7 @@ export function createFirstPerson(o) {
   // ---------- the car ----------
   function model(kind) {
     if (!models[kind]) {
-      const m = rides?.RIDES[kind]?.() ?? ({ supra: supraCar, avant: avantCar, s1000rr: s1000rrBike }[kind] ?? playerCar)()
+      const m = rides?.RIDES[kind]?.(own[kind]?.paint) ?? ({ passat: passatCar, supra: supraCar, avant: avantCar, s1000rr: s1000rrBike }[kind] ?? playerCar)()
       m.scale.setScalar(sizeOf(kind))
       m.userData.kind = 'mycar'
       m.visible = false
@@ -394,17 +395,25 @@ export function createFirstPerson(o) {
     car = c; carModel = model(c.kind); interior = interiors[c.kind]
   }
   // where the cars stand: at, by kind: { x, z, h, board, sunk (on the bottom) }, or null for one that isn't out
+  // (a truck's paint: its colour, tanker.js tankerPaint)
   function setCars(at) {
     for (const k of KINDS) {
       const p = at[k]
       if (mode === 'drive' && car === own[k]) continue
       own[k] = p ? createCar(p.x, p.z, 0, p.h, k, p.th) : null
-      if (own[k]) { own[k].board = p.board ?? board(); if (p.sunk) sunken(own[k], o.ground); if (models[k]) resetCarDamage(models[k]) }
+      if (own[k]) { if (p.paint !== undefined) repaint(k, own[k].paint = p.paint); own[k].board = p.board ?? board(); if (p.sunk) sunken(own[k], o.ground); if (models[k]) resetCarDamage(models[k]) }
       if (car?.kind === k) { car = own[k]; if (car) use(car) }
     }
     showCars()
   }
-  const cars = () => Object.fromEntries(KINDS.map(k => [k, own[k] && { x: own[k].x, z: own[k].z, h: own[k].h, ...own[k].haul && { th: own[k].th }, board: own[k].board, ...own[k].sunk && { sunk: true } }]))
+  // (the cab one sits in is made again in the new colour, as it is next sat in)
+  function repaint(k, paint) {
+    const u = models[k]?.userData
+    if (!u?.repaint || u.paint === paint) return
+    u.repaint(paint)
+    interiors[k]?.group.removeFromParent(); interiors[k] = null
+  }
+  const cars = () => Object.fromEntries(KINDS.map(k => [k, own[k] && { x: own[k].x, z: own[k].z, h: own[k].h, ...own[k].haul && { th: own[k].th }, ...own[k].paint !== undefined && { paint: own[k].paint }, board: own[k].board, ...own[k].sunk && { sunk: true } }]))
   // those on this board drawn where they stand (E: the ground with its roads, once there is one)
   function showCars(E = null) {
     for (const k of KINDS) {

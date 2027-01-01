@@ -64,7 +64,8 @@ h1,h2,p{margin:0}
 .game.locked .panel>:not(.bank),.game.locked .bank>:not(.head),.game.locked :is(.money,.rate){display:none!important}
 .game.locked .lockedt{display:block}
 .link{background:none;border:0;padding:6px 0;font-size:13px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
-.bank{position:sticky;top:0;z-index:2;background:var(--ctl);border:1px solid var(--edge);border-radius:var(--r);padding:14px 16px;transition:padding .18s ease,background .18s ease,box-shadow .18s ease}
+/* (the sections scroll under it, so it is solid: --ctl's wash mixed into the panel's black, never see-through) */
+.bank{position:sticky;top:0;z-index:2;background:color-mix(in srgb,rgb(var(--hi)) 8%,var(--panel));border:1px solid var(--edge);border-radius:var(--r);padding:14px 16px;transition:padding .18s ease,background .18s ease,box-shadow .18s ease}
 .panel.scrolled .bank{background:color-mix(in srgb,rgb(var(--hi)) 10%,var(--panel));box-shadow:0 10px 24px rgb(0 0 0 / .28);padding:10px 14px}
 .panel.scrolled .money{font-size:clamp(22px,2.2vw,26px)}
 .panel.scrolled .pills{margin-top:6px;gap:5px}
@@ -138,7 +139,7 @@ h1,h2,p{margin:0}
 .pt span{font-size:13px;color:var(--gtext)}
 .pc{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
 .cost{font-weight:700;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.cost.infl{font-size:13px;color:var(--env)}
+.cost.infl{font-size:13px;color:var(--envt,var(--env))}
 .cost.dig{font-size:13px;color:var(--mut)}
 .cost.dig.short{color:var(--red)}
 .row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;text-align:left;background:var(--ctl);border:1px solid var(--edge);border-radius:var(--r);padding:8px 12px 8px 8px;margin-bottom:6px;min-height:56px}
@@ -160,6 +161,10 @@ h1,h2,p{margin:0}
 .ovl{position:absolute;inset:0;pointer-events:none;overflow:hidden;contain:strict}
 .lb3{position:absolute;left:0;top:0;white-space:nowrap;font:600 14px/1.1 Rubik,sans-serif;color:#1d2b24;text-shadow:0 0 3px rgba(253,251,243,.95),0 0 6px rgba(253,251,243,.8);will-change:transform}
 .lb3>*{display:block;font:500 12px Rubik,sans-serif;color:#4a5a52}
+/* a village whose people stand by the road, and one that blocks it (overlay.js moods) */
+.lb3.upset{color:#8a5200}
+.lb3.angry{color:#b3200f}
+.lb3.block{font:700 12px Rubik,sans-serif;color:#b3200f}
 .lb3.a-middle{translate:-50% -100%;text-align:center}
 .lb3.a-start{translate:0 -100%}
 .lb3.a-end{translate:-100% -100%;text-align:right}
@@ -191,7 +196,7 @@ h1,h2,p{margin:0}
 .dbg.fold .dbgh svg{rotate:180deg}
 .dbg pre{flex:1 1 auto;min-height:0;overflow:auto;margin:0;padding:0 12px 10px;font:600 12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
 .dbg.fold pre{display:none}
-body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
+body.dbgmode #shopsec,body.dbgmode #projsec,body.dbgmode #minesec{display:none}
 /* debug mode's save dialog (main.js): what the person saw goes into the log's details */
 .dbgdet{display:grid;gap:8px;font-size:14px;line-height:1.4}
 .dbgdet textarea{width:100%;resize:vertical;padding:10px 12px;border:1px solid var(--edge);border-radius:var(--r);background:var(--ctl);color:var(--text);font:400 14px/1.4 Rubik,sans-serif}
@@ -228,6 +233,20 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
 .follow .farr:hover{color:var(--fps);background:color-mix(in srgb,var(--wash) 10%,transparent)}
 .follow .farr:focus-visible{outline:2px solid var(--fps)}
 #followt[hidden],#fstop[hidden]{display:none}
+/* what is in hand, or pressed on the map, and what can be done with it (placemode.js): below the follow bar when that is there */
+.follow:not([hidden])+.putbar{top:62px}
+.putbar small{color:var(--warn)}
+.putb{display:flex;justify-content:center;gap:6px;margin-top:4px}
+.putb button{pointer-events:auto;white-space:nowrap;display:flex;align-items:center;gap:6px;background:none;border:0;color:var(--text);font:inherit;font-size:13px;padding:5px 8px;border-radius:4px;cursor:pointer}
+.putb button:hover{background:color-mix(in srgb,var(--wash) 10%,transparent)}
+.putb button:focus-visible{outline:2px solid var(--fps)}
+.putb button:disabled{opacity:.45;cursor:not-allowed}
+.putb button[hidden]{display:none}
+.putb kbd{border-radius:10px;padding:0 5px}
+/* (a mouse puts it down with a click: the button is for a finger and the keyboard, the keys for those who have them) */
+@media(hover:hover) and (pointer:fine){.putbar:not(.keys) #putok{display:none}}
+@media(hover:none){.putb kbd{display:none}.putb button{min-height:40px;padding:5px 14px;background:color-mix(in srgb,var(--wash) 12%,transparent)}}
+.row.inhand,.proj.inhand,.fcard.inhand{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 26%,var(--panel))}
 /* first person (world/firstperson.js): the car button on the right, and what E does; words alone, as in the story
    (placethemes.css) */
 .fpbar{position:absolute;right:22px;bottom:calc(48px + env(safe-area-inset-bottom));z-index:2}
@@ -239,6 +258,10 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
 .fpcar svg{width:17px;height:17px;filter:drop-shadow(0 0 3px rgb(0 0 0 / .8))}
 .placeprompt[hidden]{display:none}
 .placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;font-size:14px;white-space:nowrap}
+/* what somebody on the map says to the player */
+.mapsay{position:absolute;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;margin:0;max-width:min(92%,520px);text-align:center;font-size:14px;color:var(--say);text-shadow:var(--shade);pointer-events:none}
+.mapsay[hidden]{display:none}
+.mapsay b{display:block;font-size:12px;color:var(--tint)}
 /* where the player is, on the map seen from above (world/youmark.js) */
 .youmark{position:absolute;left:0;top:0;z-index:2;padding:0;border:0;background:none;font:inherit;cursor:pointer}
 .youmark[hidden]{display:none}

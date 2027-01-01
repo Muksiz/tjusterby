@@ -56,7 +56,7 @@ const SMALL = { high: 11, low: 5 }
 
 // escape: the mission (story/main.js): { M (emsalo.js), promptAt(M, id), use(id) → what came of E there (emsalo.js use), which has been
 // told the player already, away(): the boat is out from the jetty }, or null
-export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, surroundings = null, skerries, car = CARS[0], escape = null, onExit, onState, onSound }) {
+export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, renderer = null, skyMaps = null, quality = 'high', reduce = false, progress = () => {}, surroundings = null, skerries, car = CARS[0], paint = 0, escape = null, onExit, onState, onSound }) {
   const low = quality === 'low', breath = () => new Promise(r => setTimeout(r))
   // (a generator run in slices, so the page lives on behind the veil)
   const spread = async g => { let s, t = performance.now(); do { s = g.next(); if (performance.now() - t > 40) { await breath(); t = performance.now() } } while (!s.done); return s.value }
@@ -128,7 +128,7 @@ export async function buildCabinWorld({ el, keys, lock = null, zoom = NO_ZOOM, r
   flames.renderOrder = 4; smoke.renderOrder = 5; scene.add(flames, smoke, dust); dust.visible = !reduce
   for (const g of [out, ...[...rooms.values()].map(r => r.group)]) g.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false })
   // the car the player came in
-  { const { x, z, ry } = YARD.bil, parked = await parkCarAt(S, car, { x, y: groundAt(x, z), z, ry }); scene.add(parked); parked.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }) }
+  { const { x, z, ry } = YARD.bil, parked = await parkCarAt(S, car, { x, y: groundAt(x, z), z, ry, paint }); scene.add(parked); parked.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }) }
   // Movable yard assemblies kept outside the frozen static groups so they swing and bob smoothly
   const yardHammock = buildYardHammock(M, { low }), mooredBoat = buildMooredBoat(M, { low })
   scene.add(yardHammock.root, mooredBoat.root)

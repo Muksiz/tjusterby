@@ -4,10 +4,12 @@
 // y = 0.
 import * as THREE from 'three/webgpu'
 import {
-  uniform, renderGroup, Fn, If, float, vec2, vec4, sin, dot, mod, floor, fract,
-  mix, smoothstep, distance, uv, texture, positionWorld,
+  uniform, renderGroup, Fn, If, float, vec2, vec3, vec4, sin, dot, mod, floor, fract,
+  mix, smoothstep, distance, uv, texture, positionWorld, normalWorldGeometry, cameraPosition, cameraViewMatrix, dFdx, dFdy,
 } from 'three/tsl'
 import { standardMat } from './material.js'
+import { parallaxOn } from './parallax.js'
+import { snowUniforms } from './winter.js'
 import { chunkLod, CHUNK, TERRAIN_SUPER } from './lod.js'
 import { rng } from './geo.js'
 import { createCost } from './stream.js'
@@ -183,10 +185,22 @@ const terrainNoise = Fn(([p]) => {
 })
 
 // (at: the point the grit and the patches are fixed to: the world, or a moved group's own frame, trip.js, with uCam in it too)
+const GRIT = .25
 export function detailed(mat, mapTex, tex, uDetail, uCam, at = positionWorld) {
   const grain = groundGrain()
   const mapPx = uniform(new THREE.Vector2(1 / tex.w, -1 / tex.h)).setGroup(renderGroup)
   mat.fx.terrain = { key: at === positionWorld ? 'terrain-detail' : 'terrain-detail-own' }
+  // the grit casts light and shade near the eye (the slope of its picture, taken a texel to either side), not on Låg nor
+  // under the snow. (A moved group's own frame is turned from the world: none there)
+  if (at === positionWorld) mat.fx.terrain.normal = () => {
+    const p = positionWorld.xz.mul(1 / 16).toVar(), gx = dFdx(p).toVar(), gy = dFdy(p).toVar(), n = normalWorldGeometry.toVar()
+    const near = smoothstep(7, 32, distance(positionWorld, cameraPosition)).oneMinus().mul(parallaxOn).mul(snowUniforms.uSnow.oneMinus()).toVar()
+    If(near.greaterThan(.01), () => {
+      const look = d => texture(grain, p.add(d)).grad(gx, gy).r, g = look(vec2(0)).toVar(), e = 1 / 256
+      n.addAssign(vec3(g.sub(look(vec2(e, 0))), 0, g.sub(look(vec2(0, e)))).mul(near.mul(GRIT)))
+    })
+    return n.normalize().transformDirection(cameraViewMatrix)
+  }
   mat.colorNode = Fn(() => {
     const uvOff = vec2(0.0).toVar()
     const shade = float(1.0).toVar()

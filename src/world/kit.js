@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { uniformArray, renderGroup, If, Loop, Discard, vec2, dot, abs, distance, positionWorld } from 'three/tsl'
 import { standardMat } from './material.js'
+import { coated } from './carcoat.js'
 import { PARK } from './beam.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -81,6 +82,8 @@ export const MAT = {
   // (rust and weathered steel)
   vcDull: standardMat({ vertexColors: true, roughness: .95, side: THREE.DoubleSide }),
   vcShiny: standardMat({ vertexColors: true, roughness: .32, metalness: .25 }),
+  // (the cars and the bus: glass, rubber and rims each with their own gloss)
+  vcCar: coated(standardMat({ vertexColors: true, roughness: .32, metalness: .25 })),
   glass: standardMat({ color: 0x9fd3ea, roughness: .08, metalness: .6, emissive: 0xffd99a, emissiveIntensity: 0 }),
   lamp: standardMat({ color: 0xfff2c8, emissive: 0xffd27a, emissiveIntensity: 0, roughness: .4 }),
   // a modern vehicle's white headlamps (MAT.lamp, warm, is also an old car's: see beam.js TONE)
@@ -106,7 +109,7 @@ asphaltLot(MAT.lot)
 // what drives about carries no snow on it, whatever lies on the ground and on what is parked: bareMat(m) is one of the painted
 // materials without it (made with them, before the snow is put on: winter.js snowify), and bareOf(o) gives all of a model that.
 // (the lamps' are left: they follow the night)
-const BARE = new Map([MAT.vc, MAT.vcShiny, MAT.vcFlat].map(m => { const c = m.clone(); c.userData.noSnow = true; return [m, c] })), SHARED = new Set(Object.values(MAT))
+const BARE = new Map([MAT.vc, MAT.vcShiny, MAT.vcCar, MAT.vcFlat].map(m => { const c = m.clone(); c.userData.noSnow = true; return [m, c] })), SHARED = new Set(Object.values(MAT))
 export const bareMat = m => BARE.get(m) ?? m
 export function bareOf(o) {
   o.traverse(q => {

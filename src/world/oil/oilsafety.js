@@ -1,7 +1,7 @@
 // Sköldvik refinery from the inside, only for the story's first mission: the tower the whistleblower stands in, the changing room
 // between it and the lab, open, where the workwear hangs (story/tipster.js, story/tipworld.js) and the safety film has its
-// camcorder (oilcams.js), and what of that film is found again in warehouse 5: a safety net nobody may use, a row
-// of helmets by a tank that is shut, and that no pictures may be taken. Built by oilplan.js buildSteps({ story: true })
+// camcorder (oilcams.js), and what of that film is found again in warehouse 5: a safety net nobody may use, and that
+// no pictures may be taken. Built by oilplan.js buildSteps({ story: true })
 // only. No DOM, no three.js (tests/tipster.test.js).
 import { NASTE_CSS } from '../refineryplan.js'
 import { I, lockers, mug, panelLamp, pot, rug, sofa } from './oilfurniture.js'
@@ -79,10 +79,8 @@ function post(s) {
 }
 
 // ---------- what of the film is in the warehouse ----------
-// (inside its door: the tank to the left, the net and the sign against pictures to the right)
-export const SHUT_TANK = { x: 246, z: -5.9, r: 1.25, h: 2.7 }, HELMETS = 6
-const HATS = [paint(0xf4f4f0, .4), paint(0xf2c61f, .4), paint(0xf4f4f0, .4), paint(0x2f6fd1, .4)], NET = paint(0xd9702a, .1), ROPE = paint(0xe9e4d4, .1), TANK = paint(0x7d8a86, .4)
-const helmet = (s, x, y, z, k) => { s.lathe(x, y, z, [[.13, 0], [.125, .05], [.09, .11], [.04, .14], [0, .145]], HATS[k % 4], { seg: 14 }); s.lathe(x, y, z, [[0, .005], [.165, 0], [.165, .012], [.13, .02]], HATS[k % 4], { seg: 14 }) }
+// (inside its door, to the right: the net and the sign against pictures)
+const NET = paint(0xd9702a, .1), ROPE = paint(0xe9e4d4, .1)
 // a camera in black with the forbidding ring in red over it, on a white plate against the wall at x, looking towards -x or +x (e)
 function noPictures(s, x, y, z, e, k = 1) {
   const at = d => x + e * d
@@ -95,14 +93,6 @@ function noPictures(s, x, y, z, e, k = 1) {
 }
 function echoes(s, { x0 }) {
   s.chunk('ekon', { near: 60 })
-  // the tank, its manhole bolted shut, and the helmets in a neat row before it
-  const { x, z, r, h } = SHUT_TANK
-  s.lathe(x, .05, z, [[r, 0], [r, h - .35], [r * .8, h - .1], [r * .35, h], [0, h]], TANK, { seg: 26 }); s.post(x, z, r, 0, h)
-  for (const v of [.35, 1.95]) s.lathe(x, v, z, [[r + .015, 0], [r + .03, .04], [r + .015, .08]], C.steel, { seg: 26 })
-  s.lathe(x, 1.1, z + r - .06, [[.42, 0], [.42, .14], [0, .16]], C.steel, { axis: 'z', seg: 20 })
-  for (let k = 0; k < 10; k++) { const a = k / 10 * 2 * PI; s.lathe(x + cos(a) * .35, 1.1 + sin(a) * .35, z + r + .08, [[.03, 0], [.03, .04], [0, .04]], C.dark, { axis: 'z', seg: 6, fine: true }) }
-  s.soft(x, .05, z, r * 2.5, r * 2.5, { k: .6, r: .4 })
-  for (let k = 0; k < HELMETS; k++) { const hx = x - 1.1 + k * .44; helmet(s, hx, .05, z + r + .42, k); s.soft(hx, .05, z + r + .42, .5, .5, { k: .5, r: .2 }) }
   // the net, rolled up on its brackets as it came
   const nz = 9.2, nx = x0 + .55
   for (const e of [-1, 1]) { s.box(nx - .1, .62, nz + e * 1.1, .5, .07, .1, C.dark); s.box(x0 + .2, .3, nz + e * 1.1, .08, .7, .1, C.dark) }

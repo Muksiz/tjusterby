@@ -162,7 +162,9 @@ matter: on a fast GPU most frames are limited by the main thread, and the traffi
   derivatives outside the `If`.
 - **Parallax occlusion mapping costs by the pixel** (`parallax.js`: up to 14 texture reads in each). Use it only on surfaces that
   are laid flat, seen close by and mostly small on the screen; it fades out with the distance, is skipped in an `If` beyond it and is off
-  on Låg. In the march read textures with `.grad()`, whose derivatives are taken before the branch.
+  on Låg. In the march read textures with `.grad()`, whose derivatives are taken before the branch. Where stones are
+  small and shallow (`gravelmat.js`), ask for fewer `steps` and read the heights with `.level()` rather than `.grad()`: together with
+  a branch round the other reads that cut the gravel's added frame time by two thirds.
 - **Nothing moving, nothing to do.** Animation of what is asleep, hidden or far off is skipped before the work, not after, and
   a buffer that did not change is not uploaded again.
 - **Triangles:** most of the frame's 2–4 million are terrain, forest and houses, already in LOD chunks. New models: a

@@ -101,6 +101,9 @@ bun run inspect drift --film trailer --every 0.33
 
 ## Trailer 2
 
+[A pool of scenes for trailer 2](trailer2-scenes/README.md), with no song or order yet: five of the road the game's development
+has taken and eight of the game (`--film trailer2-scenes`).
+
 [Trailer 2](trailer2/README.md) is being made: just over two minutes, fourteen new scenes from the refinery, the simhall, the
 cabin on Emsalö and the data center. Its README has the storyboard and what is undecided. It needs no song.
 
@@ -108,6 +111,11 @@ cabin on Emsalö and the data center. Its README has the storyboard and what is 
 bun run render-film --film trailer2
 bun run storyboard --film trailer2
 ```
+
+## I den här byn
+
+[A vertical short](in-this-town/README.md), 15.5 s, made by GEM-1 in the manner of the "In This Town" videos: a sketch for the
+start of trailer 2, not yet cut into it.
 
 ## Enskeri
 

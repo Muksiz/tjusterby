@@ -10,6 +10,7 @@ import { asphaltMaps } from './roadmesh.js'
 import { asphaltTone, UV } from './roadsurface.js'
 import { createRoadFloor } from './roadfloor.js'
 import { cobbleNodes } from './cobblemat.js'
+import { gravelNodes } from './gravelmat.js'
 import { finish } from './slices.js'
 
 // (drawn this share of the way to the camera: the same place on screen, but the ground, coarser far off, doesn't come
@@ -34,10 +35,13 @@ export function laneMaterial() {
   // the cobbles, the last strip, are laid by their own measure, however wide the lane is (wide: lanes.js ribbons), and deep
   const across = uv().x.mul(STRIPS), sett = step(STRIPS - 1, across)
   const C = cobbleNodes(vec2(fract(across).sub(.5).mul(attribute('wide', 'float')), uv().y.mul(TILE)), { on: sett })
-  const own = mix(materialColor.rgb, C.color, sett), share = smoothstep(.08, .92, attribute('feather', 'float').add(materialColor.r.sub(.35).mul(.22)))
+  // the dirt, the strip before them, has its stones close by
+  const G = gravelNodes({ on: step(1, across).sub(sett) })
+  const dirt = mix(materialColor.rgb, texture(map).level(5).rgb.mul(G.tint), G.near)
+  const own = mix(dirt, C.color, sett), share = smoothstep(.08, .92, attribute('feather', 'float').add(materialColor.r.sub(.35).mul(.22)))
   m.colorNode = mix(texture(asphaltMaps().map, positionWorld.xz.mul(UV)).rgb.mul(vec3(...asphaltTone())), own, share)
   const deep = sett.mul(share)
-  m.normalNode = normalMap(mix(vec3(.5, .5, 1), C.normal, deep))
+  m.normalNode = mix(normalMap(mix(vec3(.5, .5, 1), C.normal, deep)), G.normal, G.near.mul(share)).normalize()
   m.roughnessNode = mix(float(1), C.rough, deep)
   // its sides fade into the ground, whatever its colour (the cobbles, the last strip, keep their kerb), and its own ends
   const out = abs(fract(across).sub(.5)).mul(2)

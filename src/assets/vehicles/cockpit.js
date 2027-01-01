@@ -1,10 +1,11 @@
 // Driver's view in M5 model space. +X is forward, +Z is the passenger side.
-// Built on the first camera switch. Fixed trim, moving wheel and one screen. The Supra's trim and wheel: supracabin.js; the Avant's, and its dials: avantcabin.js.
+// Built on the first camera switch. Fixed trim, moving wheel and one screen. The Supra's trim and wheel: supracabin.js; the Avant's and the Passat's, and their dials: avantcabin.js, passatcabin.js.
 import * as THREE from 'three/webgpu'
 import { roundel } from './roundel.js'
 import { alloy, black, blue, box, button, edge, ice, leather, mirrorGlass, nearEye, pad, placed, red, ring, shadeTrim, sheet } from './cabinparts.js'
 import { SUPRA_EYE, supraSteeringWheel, supraTrim } from './supracabin.js'
 import { AVANT_COLUMN, AVANT_EYE, avantDisplay, avantSteeringWheel, avantTrim } from './avantcabin.js'
+import { PASSAT_COLUMN, PASSAT_EYE, passatDisplay, passatSteeringWheel, passatTrim } from './passatcabin.js'
 import { S1000RR_COLUMN, S1000RR_EYE, s1000rrDisplay, s1000rrHandlebars, s1000rrTrim } from './s1000rrcabin.js'
 import { part } from '../../world/kit.js'
 import { KMH, steerMax } from '../../world/walk.js'
@@ -270,6 +271,7 @@ const CABINS = {
   m5: { wheel: steeringWheel, trim, display, eye: M5_EYE, column: { at: [.17, .9, -.36], tilt: -.26, size: .955 } },
   supra: { wheel: supraSteeringWheel, trim: supraTrim, display: supraDisplay, eye: SUPRA_EYE, column: { at: [.045, .75, -.34], tilt: -.24, size: .94 } },
   avant: { wheel: avantSteeringWheel, trim: avantTrim, display: avantDisplay, eye: AVANT_EYE, column: AVANT_COLUMN },
+  passat: { wheel: passatSteeringWheel, trim: passatTrim, display: passatDisplay, eye: PASSAT_EYE, column: PASSAT_COLUMN },
   s1000rr: { wheel: s1000rrHandlebars, trim: s1000rrTrim, display: s1000rrDisplay, eye: S1000RR_EYE, column: S1000RR_COLUMN, noWipers: true },
 }
 export function createCockpit(kind = 'm5') {

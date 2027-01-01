@@ -53,7 +53,8 @@ export function createCrops(scene, tended, { free, yAt, low = false }) {
     tint() { diffuseColor.rgb.assign(mix(diffuseColor.rgb, vec3(.12, .3, .045), young.mul(.85))) },
   }
   const geos = {}
-  const fields = tended.map(q => ({ ...q, len: roundOf(q.P), mesh: null, s: null, stale: true, start: null, n: 0 }))
+  const planted = q => ({ ...q, len: roundOf(q.P), mesh: null, s: null, stale: true, start: null, n: 0 })
+  const fields = tended.map(planted)
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0)
 
   function build(q) {
@@ -98,7 +99,9 @@ export function createCrops(scene, tended, { free, yAt, low = false }) {
 
   return {
     group, fields,
-    // every frame: how far the tractors have driven, and where each started (vehicles.js tractors.round, starts)
+    // one more field tilled (a tractor put down on it)
+    add(q) { fields.push(planted(q)) },
+    // every frame: how far the tractors have driven, and where the one on each field started (vehicles.js tractors.round, starts)
     drive(round, starts) {
       uRound.value = round
       for (let i = 0; i < fields.length; i++) {

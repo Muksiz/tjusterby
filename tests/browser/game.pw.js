@@ -92,7 +92,28 @@ test('buy and follow a tractor, and move the camera', async ({ page }) => {
   await start(page, { money: 20, earned: 20, gift: true })
   await ready(page)
   await page.locator('[data-b=traktor]').click()
-  await expect(page.locator('#follow')).toBeVisible()
+  // (it comes in hand, and is bought as it is put down on a field: the one nearest the middle of the view)
+  await expect(page.locator('#putbar')).toBeVisible()
+  expect((await saved(page)).own.traktor).toBe(0)
+  const field = await page.evaluate(() => {
+    const { camera, L, THREE, placing } = window.__world.debug, r = document.querySelector('#mapbox canvas').getBoundingClientRect()
+    const at = ({ f }) => { const v = new THREE.Vector3(f.x, L.height(f.x, f.z), f.z).project(camera); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } }
+    const far = p => Math.hypot(p.x - r.left - r.width * .7, p.y - r.top - r.height / 2)
+    return placing().openFields('traktor').map(at).sort((a, b) => far(a) - far(b))[0]
+  })
+  await page.mouse.click(field.x, field.y)
+  await expect(page.locator('#putbar')).toBeHidden()
+  expect((await saved(page)).own.traktor).toBe(1)
+  // (pressed again where it drives now, it is followed)
+  await expect(async () => {
+    const at = await page.evaluate(() => {
+      const { camera, THREE, vehicles } = window.__world.debug, r = document.querySelector('#mapbox canvas').getBoundingClientRect(), o = vehicles.all.find(v => v.userData.kind === 'traktor')
+      const v = new THREE.Vector3(0, 1, 0).applyMatrix4(o.matrixWorld).project(camera)
+      return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }
+    })
+    await page.mouse.click(at.x, at.y)
+    await expect(page.locator('#follow')).toBeVisible({ timeout: 1000 })
+  }).toPass()
   // the right button turns the view round what is followed, the left one lets go of it
   const drag = async button => {
     const { x, y } = await page.evaluate(() => { const r = document.querySelector('#mapbox canvas').getBoundingClientRect(); return { x: r.left + r.width * .6, y: r.top + r.height * .5 } })

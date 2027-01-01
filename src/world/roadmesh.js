@@ -5,8 +5,9 @@
 // The layer can rebuild what an edit touched (update), show and hide a street's meshes, and light up segments (the
 // road tool's highlight). Also the drawing helpers the railway shares (samplesOf, extrude, bridges, trimToBoard).
 import * as THREE from 'three/webgpu'
-import { attribute, diffuseColor, dot, floor, fract, materialColor, max, min, mix, positionWorld, sin, smoothstep, step, texture, uv, vec2, vec3, vertexColor } from 'three/tsl'
+import { attribute, diffuseColor, dot, floor, fract, materialColor, max, min, mix, normalMap, positionWorld, sin, smoothstep, step, texture, uv, vec2, vec3, vertexColor } from 'three/tsl'
 import { gravelTile } from './gravel.js'
+import { gravelNodes } from './gravelmat.js'
 import { asphalt as drawAsphalt, normalOf, CRACK_CELLS, CRACK_SHARE } from './asphalt.js'
 import { asphaltSet, addFills, addRoad, cutAway, asphaltSide, normalAt } from './onasphalt.js'
 import { roadSurface, dirtEdge, dirtBank, CLEAR, DIRT_FADE, SURFACED, asphaltLook, asphaltTone, UV } from './roadsurface.js'
@@ -225,7 +226,7 @@ function edged(geo, mat) {
 }
 export function gravelMaterial() {
   const { width, height, color, normal } = gravelTile()
-  const texture = data => {
+  const made = data => {
     const t = new THREE.DataTexture(data, width, height)
     t.wrapS = t.wrapT = THREE.RepeatWrapping
     t.generateMipmaps = true
@@ -235,14 +236,18 @@ export function gravelMaterial() {
     t.needsUpdate = true
     return t
   }
-  const map = texture(color)
+  const map = made(color)
   map.colorSpace = THREE.SRGBColorSpace
-  const m = standardMat({ map, normalMap: texture(normal), color: 0xf2f2f2, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  const m = standardMat({ map, normalMap: made(normal), color: 0xf2f2f2, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
   m.userData.snowMask = true
   // (opaque but for its loose edge, the attribute soft: the picture's alpha is the snow's)
-  m.colorNode = materialColor.rgb
+  const G = gravelNodes()
+  m.colorNode = stony(m, G)
+  m.normalNode = mix(normalMap(texture(m.normalMap)), G.normal, G.near).normalize()
   return fading(m)
 }
+// a dirt road's own colour, its stones from gravelmat.js (G) close by, in the picture's lighter and darker stretches
+const stony = (m, G) => mix(materialColor.rgb, texture(m.map).level(5).rgb.mul(vec3(m.color.r, m.color.g, m.color.b)).mul(G.tint), G.near)
 // the kerb stones down each edge of a cobbled street (kullersten); cobblemat.js lays the setts between them
 function kerbTexture() {
   const W = 128, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H
@@ -310,7 +315,9 @@ export function mats() {
   const approach = MATS.gravel.clone()
   const t = attribute('gravelShare', 'float')
   const share = smoothstep(.08, .92, t.add(materialColor.r.sub(.35).mul(.22)))
-  approach.colorNode = mix(texture(MATS.junction.map, positionWorld.xz.mul(UV)).rgb.mul(vec3(...asphaltTone())), materialColor.rgb, share)
+  const G = gravelNodes({ on: share })
+  approach.colorNode = mix(texture(MATS.junction.map, positionWorld.xz.mul(UV)).rgb.mul(vec3(...asphaltTone())), stony(approach, G), share)
+  approach.normalNode = mix(normalMap(texture(approach.normalMap)), G.normal, G.near).normalize()
   fading(approach)
   MATS.approach = approach
   // (the car parks: their asphalt-grey parts in the carriageway's own picture and tone, laid by the world's x and z as a

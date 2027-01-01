@@ -4,7 +4,8 @@ import { finish } from './slices.js'
 import * as THREE from 'three/webgpu'
 import { uniform, uniformArray, renderGroup, If, Loop, Discard, vec2, dot, abs, positionWorld } from 'three/tsl'
 import { standardMat } from './material.js'
-import { rng, sampleCurve, clipToBoard, slicePolyline, Path, lerp, smooth, clamp } from './geo.js'
+import { ballastMaterial } from './ballast.js'
+import { sampleCurve, clipToBoard, slicePolyline, Path, lerp, smooth, clamp } from './geo.js'
 import { part, merge, box, MAT, mesh, instanced } from './kit.js'
 import { samplesOf, extrude, runsOf, clear, bridges } from './roadmesh.js'
 import { BAY, haulEnd, tipEnd, TIP_R } from './land.js'
@@ -14,16 +15,6 @@ import { WIRE, WIRE_ARM, RAIL_K as K, TRACK } from './rail.js'
 import { PITCH } from '../assets/vehicles/train.js'
 import { FOOTBRIDGE, STATIONS } from './railway.js'
 import { laneBy, nearIsle } from './islands.js'
-
-function ballastTexture() {
-  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128
-  const g = cv.getContext('2d'), r = rng(12)
-  g.fillStyle = '#8a8378'; g.fillRect(0, 0, 128, 128)
-  for (let i = 0; i < 1600; i++) { g.fillStyle = r.pick(['#6f695f', '#a19a8e', '#7d766b', '#5f5a52', '#b0a99c']); g.fillRect(r() * 128, r() * 128, r.range(1, 3), r.range(1, 3)) }
-  const t = new THREE.CanvasTexture(cv)
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
 
 // The route builder (buildRoads, and the map: src/world/fleet.js): a vehicle route as a Path through pieces of
 // the map's streets (out: each street's line, by id), roundabouts, car parks and tracks off the road, with the lanes the
@@ -438,7 +429,7 @@ export function* railSteps(L, scene) {
   group.visible = false
   const parts = []
   yield
-  const ballast = new THREE.Mesh(extrude(S, BALLAST, 8), clear(standardMat({ map: ballastTexture(), roughness: 1 })))
+  const ballast = new THREE.Mesh(extrude(S, BALLAST, 8), clear(ballastMaterial()))
   ballast.receiveShadow = true
   parts.push(ballast)
   const steel = clear(standardMat({ color: 0x8a8f93, metalness: .8, roughness: .3 }))
@@ -657,7 +648,7 @@ export function* railSteps(L, scene) {
 export function buildTrack(L, scene, line) {
   const S = samplesOf(line, L.railY)
   const group = new THREE.Group()
-  const ballast = new THREE.Mesh(extrude(S, [[-3.2, -.6], [-2.2, 0], [2.2, 0], [3.2, -.6]].map(q => q.map(v => v * K)), 8), clear(standardMat({ map: ballastTexture(), roughness: 1, color: 0xb8ac98 })))
+  const ballast = new THREE.Mesh(extrude(S, [[-3.2, -.6], [-2.2, 0], [2.2, 0], [3.2, -.6]].map(q => q.map(v => v * K)), 8), clear(ballastMaterial(0xb8ac98)))
   ballast.receiveShadow = true
   group.add(ballast)
   const steel = clear(standardMat({ color: 0x7a6f66, metalness: .6, roughness: .5 }))

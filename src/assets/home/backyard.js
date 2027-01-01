@@ -17,6 +17,7 @@ import { vimpel } from '../buildings/vimpel.js'
 import { BARREL, HOME_LAYOUT } from '../../world/home/homeplan.js'
 import { box, cone, cyl, gable } from '../../world/kit.js'
 import { rng } from '../../world/geo.js'
+import { gravelNodes } from '../../world/gravelmat.js'
 
 const HALF = Math.PI / 2, TAU = Math.PI * 2
 const WOOD_DARK = 0x6a4c36, WOOD_WARM = 0xa97a50, WOOD_LIGHT = 0xc79f6c, GREY_WOOD = 0xa08c76
@@ -409,6 +410,14 @@ function buildVimpelFlagpole(S, x, z, h = 9.5) {
   return { root, wave: ribbon.wave, dispose: ribbon.dispose }
 }
 
+// The drive's gravel: the map's own stones (world/gravelmat.js), tinted by the pieces' colour
+function gravelDrive(S) {
+  const m = S.mat({ outside: true }), G = gravelNodes({ unit: 1.35 })
+  m.colorNode = vec4(mix(vec3(1), G.tint, G.near), 1)
+  m.normalNode = G.normal
+  return m
+}
+
 // Build the garden, the garage and the dog. low: fewer tufts of grass
 export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0, reduce = false, low = false) {
   startPieces(9000)
@@ -419,8 +428,8 @@ export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0,
   const lawn = buildLawn(S, low, reduce)
 
   // the drive, of gravel, and slate stones across the lawn
-  add(slab(8.4, .035, 5.4), 0xcbbb9c, { x: 9.4, y: -.012, z: 9.4 }, 'soil', { relief: 1.3, scale: .55 })
-  add(slab(6, .03, 1.7), 0xcbbb9c, { x: 2.3, y: -.012, z: 10.9 }, 'soil', { relief: 1.3, scale: .55 })
+  const drive = [[slab(8.4, .035, 5.4), 9.4, 9.4], [slab(6, .03, 1.7), 2.3, 10.9]].map(([g, x, z]) => piece(g, low ? 0xcbbb9c : 0xb5a382, { x, y: -.012, z }, 'soil', { relief: 1.3, scale: .55 }))
+  if (low) parts.push(...drive)
   for (const [i, [x, z]] of STONES.entries()) {
     const s = new THREE.Shape(Array.from({ length: 9 }, (_, k) => { const a = k * TAU / 9, q = .43 + .06 * Math.sin(k * 5 + i * 3); return new THREE.Vector2(Math.cos(a) * q * 1.13, Math.sin(a) * q) }))
     add(new THREE.ExtrudeGeometry(s, { depth: .035, bevelSize: .015, bevelThickness: .012, bevelSegments: 1 }).rotateX(-HALF), [0x8f9292, 0x9a968d, 0x83898c][i % 3], { x, y: -.005, z }, 'stone')
@@ -437,6 +446,7 @@ export function buildHomeBackyard(S = createSurfaces({ size: 16 }), winterK = 0,
   const put = (geo, mat, name, opts) => { const g = spread(geo, mat, name, opts); group.add(g); return g }
   const mainMat = S.mat({ outside: true, side: THREE.DoubleSide, shadowSide: THREE.FrontSide })
   put(join(parts), mainMat, 'yard-built', { cell: 7 })
+  if (!low) put(join(drive), gravelDrive(S), 'yard-drive', { cast: false })
   group.add(lawn.ground, lawn.blade, contactShadows([
     ...beds.map(b => [b.x, .012, b.z, b.w * .72, b.d * .95, .5]), ...trees.map(t => [t.x, .012, t.z, 1.1, 1.1, .5]),
     [0, .012, -7.7, 6, 1.6, .5], [6.4, .012, -12.8, 2.2, 1.4, .3], [-3.1, backDeck.y + .006, -7.05, 1.3, .75, .35],

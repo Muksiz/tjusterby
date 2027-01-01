@@ -117,6 +117,12 @@ describe('the meshes', () => {
     C.drive(600, [])
     expect(born(0)).toBeGreaterThan(1e8)
   })
+  test('a field tilled later, for a tractor put down there, is planted like the rest', () => {
+    const C = make(), q = C.fields[0]
+    C.add({ f: { ...q.f, x: q.f.x, z: q.f.z + 60 }, P: fieldRows({ ...q.f, z: q.f.z + 60 }), crop: q.crop })
+    C.update(at, 100); C.update(at, 100); C.update(at, 100)
+    expect(C.fields[2].mesh.count).toBeGreaterThan(0)
+  })
   test('ground changed near a field plants it again, through the plants that carry it', () => {
     let taken = false
     const C = make(x => !taken || x < 100), P = createPlants(new THREE.Scene(), { grows: () => -1, free: () => true, yAt: () => 2, crops: C })

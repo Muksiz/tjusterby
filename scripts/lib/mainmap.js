@@ -43,9 +43,11 @@ import { setBoard, BOARD, clipToBoard } from '../../src/world/geo.js'
 import { railway, placeStations, isStation } from '../../src/world/railway.js'
 import { layStationRoads } from '../../src/world/stationroads.js'
 import { roadSurface, waterOf } from '../../src/world/board.js'
+import { createRoadblocks } from '../../src/world/protestplan.js'
+import { finish } from '../../src/world/slices.js'
 import { routeKit } from '../../src/world/infra.js'
-import { faceStreets, placeDirt, fleetRoutes, junctionRoutes } from '../../src/world/fleet.js'
-import { placeStop, busRoutes } from '../../src/world/buses.js'
+import { faceStreets, placeDirt, fleetRoutes, fleetRoutesSteps, junctionRoutes } from '../../src/world/fleet.js'
+import { placeStop, busRoutes, busRoutesSteps } from '../../src/world/buses.js'
 import { planner, smallStreets, byLimit } from '../../src/world/ways.js'
 import { levelPlot, onPlot, cutPlot } from '../../src/world/airport.js'
 import { buildVehicles } from '../../src/world/vehicles.js'
@@ -210,7 +212,7 @@ export function mainRoutes(M = mainMap()) {
   L.speedLimit = mapLimits(L.roads, N, wholeNet?.roads, townAt(houses))
   // (by time at the trucks' top speed, as index.js: ways.js byLimit)
   const fleetTime = byLimit(fleetNet.roads, L.speedLimit, HEAVY, fleetNet === wholeNet ? wholeWeight : L.roadWeight)
-  const ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18' && !M.cutIds.has(r.id), motorway: motorwayOf(fleetNet.roads) })
+  const bars = [], ways = planner(fleetNet.graph, { weight: fleetTime.weight, rates: fleetTime.rates, ok: r => r.kind !== 'e18' && !M.cutIds.has(r.id), motorway: motorwayOf(fleetNet.roads), bars })
   faceStreets(ways)
   // (the tips and haul tracks moved onto the map, on open ground off the streets and clear of the houses)
   const water = pictureWater(M.meta)
@@ -221,7 +223,7 @@ export function mainRoutes(M = mainMap()) {
   const kit = routeKit(L, Object.fromEntries(fleetNet.roads.map(r => [r.id, clipToBoard(r.line, .2)])))
   const routes = { ...fleetRoutes(L, kit, ways), ...busRoutes(L, kit, ways, L.stops.busA) }
   if (M === shared) sharedRoutes = routes
-  kits.set(routes, { kit, ways })
+  kits.set(routes, { kit, ways, bars })
   return routes
 }
 
@@ -239,6 +241,16 @@ export function mainBoard(opts) {
   const vehicles = buildVehicles(L, scene, infra, opts?.rail ?? {}, emit, new Proxy({}, { get: () => () => {} }))
   vehicles.trucks?.set(4); vehicles.buses?.set(2); vehicles.dumpers?.set(3)
   return { ...M, scene, infra, vehicles }
+}
+
+// the villagers' road blocks on a board of mainBoard's, as index.js sets them up (protestplan.js); the detours are worked out at once
+export function mainBlocks({ L, infra, vehicles }, { run = async steps => finish(steps) } = {}) {
+  const { routes } = infra, { kit, ways, bars } = kits.get(routes)
+  return createRoadblocks({
+    roads: L.net.graph.roads, routes, planner: ways, bars, vehicles, y: s => L.roadY(s.x, s.z, s.id), run,
+    remake: function* () { return { ...yield* fleetRoutesSteps(L, kit, ways), ...yield* busRoutesSteps(L, kit, ways, L.stops.busA) } },
+    ok: (x, z) => !L.isWater(x, z),
+  })
 }
 
 export function mainSea(M = mainMap()) {

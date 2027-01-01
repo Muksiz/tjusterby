@@ -1,4 +1,4 @@
-// The faceted bodies of the player's cars (m5.js, supra.js, avant.js): flat panels between a few sections, the way the traffic's
+// The faceted bodies of the player's cars (m5.js, supra.js, avant.js, passat.js): flat panels between a few sections, the way the traffic's
 // cars (car.js) are drawn. hull() and glasshouse() give a body's right half as faces, wrap() cuts a flat outline (a lamp, a
 // window, a grille) out of the faces it lies over, so it follows their edges, and panels() draws faces on either side.
 // +X forward, +Y up, +Z right, in metres.

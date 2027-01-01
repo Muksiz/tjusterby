@@ -1,0 +1,48 @@
+// The panel's section Privat (map.html #minesec): the cars and colour themes the player can buy for themselves. Its rules: extras.js;
+// its themes' colours: panelthemes.css. main.js calls update() as often as it does the rest of the panel.
+import './panelthemes.css'
+import { buyCar, buyTheme, canBuyCar, canBuyTheme, carsShown, extrasOpen, hasTheme, themeOf, themesShown, wearTheme } from './extras.js'
+import { eur } from './euro.js'
+
+// game(): Tycoon's save as it is now; have: the kinds of car the player has, a Set; changed(what, id): something was bought ('car',
+// 'theme') or put on ('wear')
+export function createExtras(panel, { game, have, changed }) {
+  const sec = panel.querySelector('#minesec'), cars = panel.querySelector('#minecars'), themes = panel.querySelector('#minethemes')
+  let sig = ''
+  function draw(S) {
+    cars.innerHTML = carsShown(S, have).map(c => `<button class="row" data-car="${c.kind}" type="button">
+      <span class="carpic"><img src="${import.meta.env.BASE_URL}garage/${c.kind}.webp" alt=""></span>
+      <span class="rt"><b>${c.n}</b><span>${c.d}</span></span><span class="rc"><span class="cost">${eur(c.cost)}</span></span></button>`).join('')
+    const shown = themesShown(S), on = themeOf(S), own = shown.some(t => hasTheme(S, t.id))
+    // (the panel's own look is there to go back to once there is another)
+    themes.innerHTML = [...own ? [{ id: '', n: 'Original' }] : [], ...shown].map(t => {
+      const mine = !t.id || hasTheme(S, t.id)
+      return `<button class="theme" data-theme-id="${t.id}" type="button"${mine ? ` aria-pressed="${(t.id || null) === on}"` : ''}>
+        <span class="swatch" data-skin="${t.id}" aria-hidden="true"><i></i><i></i><i></i></span><b>${t.n}</b><span class="cost">${mine ? (t.id || null) === on ? 'På' : 'Använd' : eur(t.cost)}</span></button>`
+    }).join('')
+    themes.hidden = !shown.length
+  }
+  function update() {
+    const S = game(), s = JSON.stringify([extrasOpen(S, have), carsShown(S, have).map(c => c.kind), themesShown(S).map(t => t.id), S.mine.themes, themeOf(S)])
+    if (s !== sig) {
+      sig = s
+      const on = themeOf(S), open = extrasOpen(S, have)
+      if (on) panel.dataset.skin = on; else delete panel.dataset.skin
+      sec.hidden = !open
+      // (whoever bought it with the keyboard is still there)
+      const at = document.activeElement?.dataset?.themeId
+      if (open) draw(S)
+      if (at !== undefined) themes.querySelector(`[data-theme-id="${at}"]`)?.focus()
+    }
+    if (sec.hidden) return
+    for (const b of cars.children) { const off = !canBuyCar(S, have, b.dataset.car); if (b.disabled !== off) b.disabled = off }
+    for (const b of themes.children) { const id = b.dataset.themeId, off = !!id && !hasTheme(S, id) && !canBuyTheme(S, id); if (b.disabled !== off) b.disabled = off }
+  }
+  sec.addEventListener('click', e => {
+    const car = e.target.closest('[data-car]')?.dataset.car, id = e.target.closest('[data-theme-id]')?.dataset.themeId, S = game()
+    if (car) { if (buyCar(S, have, car)) changed('car', car) } else if (id !== undefined) {
+      if (id && !hasTheme(S, id)) { if (buyTheme(S, id)) changed('theme', id) } else if (wearTheme(S, id || null)) changed('wear', id)
+    }
+  })
+  return { update }
+}

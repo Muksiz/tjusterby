@@ -19,9 +19,9 @@ import { TRACTOR } from '../../world/oil/oiltrucks.js'
 import { SCALE } from '../oil/tankers.js'
 import { nearEye } from './cabinparts.js'
 import { addBeams } from './lights.js'
-import { reversing } from './parts.js'
+import { paintMat, reversing } from './parts.js'
 import { carMaterials } from './playercar.js'
-import { lastbil } from './tanker.js'
+import { lastbil, tankerPaint } from './tanker.js'
 
 // how far off (units) one is drawn as a single plain mesh, by its kind
 const FAR = { van: 42, bike: 24 }
@@ -135,10 +135,11 @@ export function nasteBike() {
 }
 
 // The truck: its origin is the tractor's middle, and the trailer (userData.haul) turns about the kingpin, on the road that is under it
-// (walk.js levelHaul). Both are the map's tanker, their wheels cut loose to roll
+// (walk.js levelHaul). Both are the map's tanker, their wheels cut loose to roll. paint: its cab's colour (tankerPaint), which
+// userData.repaint(i) changes
 const { pin } = KINDS.truck.H
-export function nasteTruck() {
-  const car = new THREE.Group(), hull = new THREE.Group(), exterior = new THREE.Group(), haul = new THREE.Group(), swings = new THREE.Group(), cab = lastbil(0), tank = cab.userData.trailer
+export function nasteTruck(paint = 0) {
+  const car = new THREE.Group(), hull = new THREE.Group(), exterior = new THREE.Group(), haul = new THREE.Group(), swings = new THREE.Group(), cab = lastbil(paint), painted = cab.userData.painted, tank = cab.userData.trailer
   tank.removeFromParent()
   for (const o of [...cab.userData.beam, ...cab.userData.flare, cab.userData.hose]) o.removeFromParent()
   const wheels = [], hauled = []
@@ -165,7 +166,8 @@ export function nasteTruck() {
     return {
       ride: 'truck', exterior, hull, wheels, wheelRadius: TRUCK_CAB.r, halfLen: 2.8, roofY: 3.4,
       damageMeshes: [cab.children[0]], damageCenterX: TRACTOR / SCALE, damageScale: SCALE / 1.35, damageHalfW: 1.5,
-      eye: TRUCK_CAB.eye, lit, haul,
+      eye: TRUCK_CAB.eye, lit, haul, paint, painted,
+      repaint(i) { car.userData.paint = i; painted.material = paintMat(tankerPaint(i)) },
       tilt(q) {
         rock(hull, q, 'truck')
         if (q.th == null) return
@@ -193,10 +195,10 @@ export function rideCockpit(car) {
   if (u.ride === 'bike') return { group, eye: u.eye, windscreen, update() {} }
   const truck = u.ride === 'truck', seat = truck ? TRUCK_CAB : { ...VAN, steered: STEERED }, { paint, glass } = materials(), clear = new THREE.MeshBasicMaterial({ color: 0x9fb4bc, transparent: true, opacity: .05, depthWrite: false })
   // (what a crash bends is the outside: its own copy of the sheet metal, as it was)
-  const cab = truck ? buildTruckCab() : null, body = truck ? piece(cab.body) : u.body.clone(), rest = u.restGeo?.[0]
+  const cab = truck ? buildTruckCab(tankerPaint(u.paint)) : null, body = truck ? piece(cab.body) : u.body.clone(), rest = u.restGeo?.[0]
   if (rest) for (const [name, k] of [['position', 'pos'], ['normal', 'norm'], ['color', 'col']]) body.attributes[name].array.set(rest[k])
   glass.dispose(); nearEye(paint); nearEye(clear)
-  const pane = new THREE.Mesh(truck ? piece([cab.glass]) : u.glassOf, clear), steering = new THREE.Mesh(truck ? piece([buildTruckSteering()]) : u.steer, paint)
+  const pane = new THREE.Mesh(truck ? piece([cab.glass]) : u.glassOf, clear), steering = new THREE.Mesh(truck ? piece([buildTruckSteering(tankerPaint(u.paint))]) : u.steer, paint)
   pane.renderOrder = 4
   steering.position.set(...seat.wheel); steering.rotation.order = 'ZXY'; steering.rotation.z = -seat.lean
   // (the dash is painted and turned by rides.js, in the refinery's kind of geometry)
