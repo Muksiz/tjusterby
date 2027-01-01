@@ -7,7 +7,7 @@ import { cow } from '../../trailer/art/cow.js'
 import { trTrain } from '../../trailer/art/trTrain.js'
 import { setupCinema } from '../../game-intro/film/setkit.js'
 import { baleGeo, BALE_R } from '../../../src/assets/nature/bale.js'
-import { contact, ease, hash, mix } from '../art.js'
+import { contact, ease, hash, mix, puffs } from '../art.js'
 
 function field(scene, ctx) {
   const sun = setupCinema(scene, ctx, { sunAlt: 12, sunDir: [-.8, .45, -.6], exposure: 1.17, skyIntensity: 1.45, shadowSpan: 29 })
@@ -25,17 +25,21 @@ function field(scene, ctx) {
   return sun
 }
 
-export function balar(scene, ctx) {
-  const sun = field(scene, ctx), geo = baleGeo(), r = BALE_R * .6
+function stack(scene) {
+  const geo = baleGeo(), r = BALE_R * .6
   const wrap = finish(0xfffef0, .45), gold = finish(0xffac20, .24, .65, { emissive: 0x8c4000 })
-  const bales = [[0, 0], [-2, 0], [2, 0], [-1, 1], [1, 1], [0, 2]].map(([x, layer], i) => {
+  return [[0, 0], [-2, 0], [2, 0], [-1, 1], [1, 1], [0, 2]].map(([x, layer], i) => {
     const bale = node(scene, x * r, 0, 0)
     form(bale, geo, i === 5 ? gold : wrap).scale.setScalar(.6)
     for (const z of [-.35, .35]) hoop(bale, i === 5 ? 0xffe682 : 0x6a9c45, 0, 0, z, r, .024)
     for (const radius of [.28, .53, .78]) hoop(bale, i === 5 ? 0xf6c868 : 0xe7e6d7, 0, 0, .66, radius, .013)
     const shade = layer ? null : contact(scene, x * r, .01, 0, 2.4, 2.4)
-    return { bale, shade, y: r * (1 + layer * Math.sqrt(3)) }
+    return { bale, shade, x: x * r, y: r * (1 + layer * Math.sqrt(3)) }
   })
+}
+
+export function balar(scene, ctx) {
+  const sun = field(scene, ctx), bales = stack(scene)
   const glow = mist(scene, 0xffb632, 0, 4, .8, 4, 4, .4)
   glow.material.blending = T.AdditiveBlending
   return (cam, u, t) => {
@@ -104,6 +108,36 @@ export function ostbanan(scene, ctx) {
     ctx.key.target.position.set(x, 0, -6)
     ctx.key.position.copy(ctx.key.target.position).addScaledVector(sun.sun, 120)
     shot(cam, [x + 12 - 16 * u, 1.1 + 6 * u * u, 1 + 13 * u], [x - 3 - u * 6, 2.2, -6], 32, -.035)
+    sun.update(cam, t)
+  }
+}
+
+// The return of the pyramid. The gold bale heads straight for the lens.
+export function brytning(scene, ctx) {
+  const sun = field(scene, ctx), bales = stack(scene), { machine, drive } = tractor(scene, 0)
+  machine.rotation.y = -PI / 2
+  contact(machine, 0, .02, 0, 5.8, 3.6)
+  const straw = puffs(scene, 710, 0xffd065, (i, dt) => {
+    if (dt < 0) return null
+    const y = 1.2 + dt * (9 * hash(i) - 4.9 * dt)
+    return y > 0 ? [dt * (hash(i, 2) - .5) * 13, y, dt * hash(i, 3) * 10, .04 + hash(i, 4) * .1, .87] : null
+  })
+  return (cam, u, t) => {
+    const dt = (u * 8 - 2) * .31, a = Math.max(0, dt)
+    machine.position.z = -2.72 + dt * 6.2
+    drive(machine.position.z, t)
+    bales.forEach(({ bale, x, y, shade }, i) => {
+      const vx = [-4, -5, 5, -3.2, 3.2, .14][i], vz = [6, 3, 3, 5, 5, 8.6][i]
+      const h = Math.max(0, y - .8 + a * ([2, 2, 2, 5, 5, 7.83][i] - 4.9 * a))
+      bale.position.set(x + vx * a, .8 + h, vz * a)
+      bale.rotation.set(a * (i % 3 - 1), a * .74, a * -vx)
+      if (shade) {
+        shade.position.set(bale.position.x, .01, bale.position.z)
+        shade.material.opacity = .85 / (1 + h)
+      }
+    })
+    straw(dt)
+    shot(cam, [3.7 * (1 - ease(u, 0, .75)), 1.24, 9.6 + a * 2.5], [0, 1.9 + .36 * Math.sin(a * 2), 3 * a], 41, .05 * Math.sin(dt * 3))
     sun.update(cam, t)
   }
 }

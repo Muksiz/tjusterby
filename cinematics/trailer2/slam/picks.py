@@ -25,9 +25,13 @@ def review():
     for i, (start, shot) in enumerate(picks):
         number = f"{i + 1:02}"
         captions.append(f"{i + 1}\n{stamp(start)} --> {stamp(shot.end)}\n{number}   {shot.pick}\n\n")
-        # Let the bales land and the traffic light turn green before taking the picture.
-        late = shot.film in ("balar", "signalen", "farten", "forradet")
-        at = frame(start + (shot.end - start) * (0.86 if late else 0.59))
+        # Sample the moment of action, before the wheel lands or the worm fills the frame.
+        moment = {
+            "balar": 0.86, "signalen": 0.86, "farten": 0.86, "forradet": 0.86,
+            "brytning": 0.44, "vittnet": 0.85, "smallen": 0.43,
+            "masken": 0.35 if shot.first == 3 else 0.59,
+        }.get(shot.film, 0.59)
+        at = frame(start + (shot.end - start) * moment)
         pixels = sp.check_output(
             ff(
                 "-ss",

@@ -7,6 +7,10 @@ The road here:
 
 - `vagen` (12 s): the drive from the first 2D map to today, past pictures of the game at each stage. The land and the car
   go from card to simple model to film. `history/` holds the old pictures, taken by running the commits of those days.
+- `historien` (12 s) shows full screens from six archived builds at 1280 × 720. The names in `history/` match
+  the Git revisions. The newspaper is from `11de9c51`, the full-screen map from `72185a69`, the village, walk
+  and blue coupé from `c22660dc` and the cockpit from `e2317de9`. The road views start at `enterWalk(941,529)`.
+  The home is from `0925d1b9` and the pool from the bath review in `419be752`.
 - `staden` (8 s): a tower for each day of work, a lit window for each commit (to 1.1.2027; the numbers are `DAYS` in the set).
 - `kartan` (8 s): the game's real roads draw themselves from Tjusterby, then land, woods and houses rise.
 
@@ -32,10 +36,15 @@ For the [extended Slam cut](../trailer2/README.md#slam-rough-cut), four beats pe
 The edit plays these moves at 174 bpm.
 
 - `sets/aker.js` has the tractors in formation (`skorden`), a pyramid of bales (`balar`), the cow (`kon`) and
-  the first train to Lovisa (`ostbanan`).
+  the first train to Lovisa (`ostbanan`). The tractor returns to scatter the bales in `brytning`.
 - `sets/valet.js` has the multiplying donation (`sedlar`, using the intro's banknote), two button presses
   (`valet`, cut in half for the two routes) and a half roll through the racks (`serverhallen`).
 - `sets/tunneln.js` has the traffic light (`signalen`), the M5 and Supra (`duellen`) and the speed display (`farten`).
+  The bike passes both cars in `omkorning`.
+- `sets/svall.js` launches the player's fishing boat over the wake of Eagle S.
+- `sets/kuppen.js` covers the heist (`kuppen`), the lineup (`vittnet`) and the Radio Gupi party (`festen`).
+- `sets/masken.js` stages the chase in the gravel pit (`masken`) and the collision (`smallen`). It borrows
+  the mill from the game intro, the Näste van and the game's own damage model.
 
 A new scene: a set in `sets/`, a row in `film.js` and an import in `main.js`, which explains what a set returns. What several
 scenes use is in `art.js`. Set a shot's last number in `film.js` above 1 for motion blur, where it moves fast.

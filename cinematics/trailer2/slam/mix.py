@@ -26,6 +26,8 @@ if not song:
 credits = [start for start, shot in timeline if shot.credit]
 music_end = next(start for start, shot in timeline if shot.film == "black")
 museum = next(start for start, shot in timeline if shot.film == "buggar")
+breach = next(start for start, shot in timeline if shot.film == "masken" and shot.first == 3)
+impact = next(start for start, shot in timeline if shot.film == "smallen") + 2.5
 total = frame(cuts[-1].end) / F
 audio = np.zeros((samples(total), 2), dtype="f")
 track = read(song, 66.244 - time(128), time(music_end) + 0.56)
@@ -47,6 +49,10 @@ audio[: len(t)] = (
             (time(66), 0.91),
             (time(113), 0.91),
             (time(125), 0.72),
+            (time(impact) - 0.12, 0.72),
+            (time(impact), 0.12),
+            (time(impact + 3), 0.12),
+            (time(impact + 7), 0.72),
             (time(music_end - 5), 0.72),
             (time(music_end), 0.45),
             (time(music_end) + 0.48, 0),
@@ -74,7 +80,7 @@ def thump(t, amp):
     add(t, np.tile(y[:, None], (1, 2)), amp, 0.002)
 
 
-for b in (6, 14, *credits, music_end - 12, music_end - 8):
+for b in (4, 12, 16, 22, *credits, music_end - 12, music_end - 8):
     thump(time(b), 0.26)
 for b in credits:
     q = np.linspace(-1, 1, samples(0.65))
@@ -123,6 +129,15 @@ for start, shot in timeline:
     if shot.film == "balar":
         for hit in range(1, 7):
             thump(time(start + hit), 0.22 if hit == 6 else 0.13)
+    elif shot.film == "omkorning":
+        engine(
+            "s1000rr",
+            time(start - 1),
+            [(0, 6200), (time(3), 9200), (time(5), 13800), (time(5.5), 9800), (time(10), 12700)],
+            0.31,
+        )
+    elif shot.film in ("brytning", "svall"):
+        thump(time(start + 2), 0.33)
     elif shot.film == "valet":
         thump(time(start + 2), 0.18)
     elif shot.film == "duellen":
@@ -133,13 +148,35 @@ for start, shot in timeline:
             0.22,
         )
 
-# The museum's loose wheels clatter, then a short mechanical impact on the cut to black.
+# A rising tremor during the break, with a short tail under the first beat of the chase.
+q = np.arange(samples(time(8) + 1.4)) / rate
+noise = np.cumsum(rng.normal(size=len(q)))
+rumble = noise - np.roll(noise, 550)
+add(time(breach - 8), np.column_stack((rumble, np.roll(rumble, 163))), 0.35, time(8), 1.35)
+thump(time(breach), 0.4)
+thump(time(breach + 12), 0.26)
+
+# Use the third fatal collision from the game's bank, with the playback rate and
+# exponential chassis kick from src/audio/crashsound.js. The rear axle hits four beats later.
 crash = read(root / "public/audio/crashes.wav")
 layout = json.loads((root / "src/audio/crashbank.json").read_text())
+at = sum(layout["fatal"][:2])
+wreck = crash[samples(at) : samples(at + layout["fatal"][2])]
+index = np.arange(0, len(wreck), 0.9)
+pitched = np.column_stack([np.interp(index, np.arange(len(wreck)), channel) for channel in wreck.T])
+add(time(impact) - 0.018, pitched, 0.85, 0.002)
+q = np.arange(samples(0.65)) / rate
+hz = 72 * (24 / 72) ** np.minimum(1, q / 0.55)
+gain = np.exp(ramp(q, [(0, np.log(0.0001)), (0.006, np.log(0.75)), (0.6, np.log(0.0001))]))
+kick = np.sin(np.cumsum(hz) * 2 * np.pi / rate) * gain
+add(time(impact), np.column_stack((kick, kick)), 0.36, 0.002)
+
+# The museum's loose wheels clatter, then a short mechanical impact on the cut to black.
 at = sum(layout["fatal"])
 for i, d in enumerate(layout["bump"]):
     y = crash[samples(at) : samples(at + d)]
     if i == 0:
+        add(time(impact + 4), y, 0.37, 0.004, 0.28)
         add(time(museum), y, 0.22, 0.004, 0.28)
     if i == 1:
         add(time(museum + 6) - 0.09, y, 0.17, 0.004, 0.25)

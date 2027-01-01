@@ -1,6 +1,7 @@
-// Three inserts for the chase in trailer2/slam. Cars travel along +X, past a speed display facing back up the tunnel.
+// Four inserts for the chase in trailer2/slam. Cars travel along +X, past a speed display facing back up the tunnel.
 import { T, PI, node, drum, slab, finish, light, lit, mist, shot, instances } from '../../trailer/art/workshop.js'
 import { setupInteriorCinema, concreteMat } from '../../game-intro/film/setkit.js'
+import { s1000rrBike } from '../../../src/assets/vehicles/s1000rr.js'
 import { supraCar } from '../../../src/assets/vehicles/supra.js'
 import { playerCar } from '../../../src/assets/vehicles/m5.js'
 import { contact, ease, face, gameCar, gloss, lettered } from '../art.js'
@@ -54,7 +55,7 @@ export function signalen(scene, ctx) {
   }
 }
 
-export function duellen(scene, ctx) {
+function race(scene, ctx) {
   tunnel(scene, ctx)
   const cars = [supraCar, playerCar].map((make, i) => {
     const car = gameCar(scene, make)
@@ -64,7 +65,7 @@ export function duellen(scene, ctx) {
     return car
   })
   const lamp = light(scene, 0xffebcd, 100, 0, 5, 0)
-  return (cam, u) => {
+  return u => {
     const x = 128 * u - 64, gain = ease(u, .1, .95)
     cars.forEach((car, i) => {
       car.position.x = x + (i ? 1 : -1) * (5 * gain - 2.5)
@@ -73,6 +74,14 @@ export function duellen(scene, ctx) {
     })
     lamp.position.x = x + 3
     lamp.intensity = 140 + 70 * Math.cos(PI * 16 * u)
+    return { x, gain }
+  }
+}
+
+export function duellen(scene, ctx) {
+  const drive = race(scene, ctx)
+  return (cam, u) => {
+    const { x, gain } = drive(u)
     shot(cam, [x + 11 - 1.5 * u, .48 + .85 * gain, 4.5 - 8 * u], [x, .72, 0], 32, -.05 + .1 * u)
   }
 }
@@ -90,5 +99,29 @@ export function farten(scene, ctx) {
     const reading = Math.min(3, Math.floor(u * 4))
     readings.forEach((r, i) => r.visible = i === reading)
     shot(cam, [-6 + 2.2 * u, 1.7, 3.3 + .8 * u], [0, 2.25, 4.7], 34)
+  }
+}
+
+// Two beats to close the gap. The camera swings out of the way as the bike clears the cars.
+export function omkorning(scene, ctx) {
+  const drive = race(scene, ctx)
+  const bike = gameCar(scene, s1000rrBike), rider = bike.userData
+  rider.sits(true)
+  rider.damageMeshes[3].material = lit(0xf2f8ff, 3)
+  const shade = contact(scene, 0, .016, 0, 2.5, 1, .8)
+  const beam = light(scene, 0x9ceaff, 14, 0, 1.5, 0)
+  let last = 0
+  return (cam, u) => {
+    const { x } = drive(u)
+    const b = u * 8 - 2, pull = ease(b, .6, 5.2), up = .84 * ease(b, 0, 1.9) - .14 * ease(b, 2, 4)
+    const at = x + b * 3.4
+    bike.position.x = at
+    rider.tilt({ lean: .04 * Math.sin(b), tip: 0, up })
+    rider.roll(at - last, 0, 0, at - last)
+    last = at
+    shade.position.x = at - up * .45
+    beam.position.set(at + 1.6, 1.5, .3)
+    shot(cam, [at + 5.2 - 6.4 * pull - Math.min(0, b) * 3, .39 + .27 * pull, .5 + 4.12 * pull],
+      [at + .15, .81 + .36 * up, 0], 38 - 5 * pull + 4 * Math.sin(pull * PI), -.115 * Math.sin(pull * PI))
   }
 }

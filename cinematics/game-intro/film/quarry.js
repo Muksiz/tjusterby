@@ -9,7 +9,7 @@ import { contact } from './shadow.js'
 
 const iron = finish(0x394751, .48, .63), zinc = finish(0x97a4aa, .4, .72)
 const yellow = finish(0xf4a11e, .46, .22)
-function mill(p) {
+export function mill(p) {
   const panel = corrugatedMat({ color: 0x316370, rx: 5, ry: 2 })
   // Crusher house on stilts with a discharge hopper, inspection gallery and safety rail.
   for (const x of [-2, 2]) for (const z of [-2, 2]) {

@@ -29,6 +29,15 @@ const list = [
   ['sedlar', 3, 'The Family money multiplies'],
   ['valet', 3, 'Two decisions on the same desk'],
   ['serverhallen', 3, 'The servers sound the alarm', 2],
+  ['masken', 10.5, 'Something moves under Box Schakt', 2],
+  ['kuppen', 3, 'The 103 euro heist'],
+  ['vittnet', 3, 'The fourth suspect'],
+  ['festen', 4.5, 'The night shift afterparty'],
+  ['historien', 12, 'Eight milestones from the December builds'],
+  ['smallen', 4.5, 'The indestructible bollard', 2],
+  ['omkorning', 3, 'Through the middle on one wheel', 3],
+  ['brytning', 3, 'The tractor breaks through', 2],
+  ['svall', 3, 'Across the wake of Eagle S', 2],
 ]
 let at = 0
 export const cuts = list.map(([name, seconds, label, blur = 1]) => ({ name, label, blur, start: at, end: at += seconds }))

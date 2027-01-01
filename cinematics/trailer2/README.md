@@ -2,20 +2,20 @@
 
 ## Slam rough cut
 
-`sh cinematics/trailer2/slam/render.sh` writes `cinematics/trailer2/out/trailer2-slam.mp4` (2 min 18 s, 720p, 30 fps).
-The **Nya scener** subtitle track numbers the 21 additions to the first cut. The same numbers and start times
+`sh cinematics/trailer2/slam/render.sh` writes `cinematics/trailer2/out/trailer2-slam.mp4` (2 min 39 s, 720p, 30 fps).
+The **Nya scener** subtitle track numbers 39 scenes in playback order. The same numbers and start times
 are on `out/trailer2-slam.jpg`. Switch the subtitles off for the clean picture.
 
-The first new shot comes at 0:50, after the wheelie and the slide on snow. The harvest turns into stacks of
-103 € notes and a city. The same desk offers two futures, with the presses eight bars apart. Östbanan brings the
-train past the cow. Googol leads through the server hall to flooded Hammars. After the escape from Emsalö, the
-M5 catches the Supra in the tunnel and the speed display gives up. The golden bale turns up again in storage.
+The opening visits eight views of the December builds, including three views of the same road. The first
+wheelie still hits beat 128. Later, the tractor breaks through the bales on 192, the fishing boat jumps the
+wake on 224 and the rider comes through the middle of the race on 320. The 103 € robbery leads to a police
+lineup and the award leads to the party. The quarry starts rumbling on 384. The worm surfaces on 392.
 
 `slam/cut.py` lists each shot's last beat (exclusive) and source interval in seconds. It draws the moving credits
 for Bensa, Familjen and Ville. A shot's `pick` caption puts it on the review sheet and subtitle track
 (`slam/picks.py`). `slam/mix.py` uses the same clock, lining up beat 128 with the drop at 66.244 seconds
-in the local recording. The song runs continuously to the break at beat 384. The bug museum plays over effects
-alone. The input films contribute picture only.
+in the local recording. The song runs through beat 444, dipping under the van crash at 414½. The mix uses the game's
+collision bank and the bass hit from `src/audio/crashsound.js`. The bug museum plays over effects alone. The input films contribute picture only.
 
 Run from the repository root with dependencies installed, FFmpeg with libx264, Python 3, NumPy, Pillow with
 WOFF2 support and the local recording at `~/Music/Pendulum - Hold Your Colour/02. Pendulum - Slam.flac`.
@@ -26,7 +26,8 @@ for film in game-intro nightfall bensas-day under-the-refinery; do
   bun run preview-film --film "$film" --out "public/films/$film.mp4"
 done
 for shot in vagen kartan borga pressen garaget wheelie avant parkour karnan flykten buggar staden forradet \
-  skorden balar sedlar valet kon ostbanan serverhallen signalen duellen farten; do
+  skorden balar sedlar valet kon ostbanan serverhallen signalen duellen farten \
+  historien brytning svall omkorning kuppen vittnet festen masken smallen; do
   bun run preview-film "$shot" --film trailer2-scenes --width 1280 --fps 30 \
     --out "cinematics/trailer2-scenes/out/$shot.mp4"
 done
