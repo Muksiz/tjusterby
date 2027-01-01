@@ -259,7 +259,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     if (rides.on) { switchLights(rides.on); return true }
     const s = nearSpot(), l = ladder(), q = rideNear(s)
     if (q) { climbIn(q); return true }
-    if (l && !(s && s.id !== 'exit')) { clearPose(); grab(me, l); say(true); return true }
+    if (l && !(s && s.id !== 'exit')) { clearPose(); grab(me, l); emit('rung'); say(true); return true }
     if (!s) return false
     const done = mission?.use(s)
     if (done?.sit) {
@@ -459,6 +459,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
       if (pose.t >= KNEEL_UP_TIME) clearPose()
     } else {
       const ev = stepClimber(me, input, dt, env)
+      if (ev === 'rung' || ev === 'top' || ev === 'foot') emit('rung')
       if (ev === 'top' && !reduce) { pose.kind = 'mantle'; pose.t = 0; pose.side = me.rung & 1 ? 1 : -1; pose.kicked = false; ladderMantle(0, pose.side, pose.now) }
       // (a truck that comes up from behind nudges one aside)
       if (!me.on && !me.move && !me.legs.up && trucks.push(me.x, me.z, me.y, BODY.r, spot2, me.aboard ? UP.aboard : UP.kerb)) { env.push(spot2.x, spot2.z, me.y, spot2); const h = env.floorAt(spot2.x, spot2.z, me.y); if (h > -5 && Math.abs(h - me.y) < .7) { me.x = spot2.x; me.z = spot2.z } }

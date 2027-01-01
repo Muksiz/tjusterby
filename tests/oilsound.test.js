@@ -1,7 +1,7 @@
 // Level 1 (Välkommen till familjen) audio redesign tests: pure spatial acoustics (world/oil/oillisten.js),
 // true 1/f pink-noise synthesis, smooth PeriodicWave harmonics, synthetic reverb impulse responses,
-// continuous soundscape beds, exterior occlusion, cult choir phrasing, silent player movement (zero
-// player-body footsteps/jumps/climbs), natural SFX library (audio/oilfx.js), and complete node disposal.
+// continuous soundscape beds, exterior occlusion, cult choir phrasing, silent player movement (no
+// footsteps or jumps, only the hands on a ladder), natural SFX library (audio/oilfx.js), and complete node disposal.
 import { describe, expect, test } from 'bun:test'
 import { buildImpulse, buildPinkNoise, createOilAudio } from '../src/audio/oilsound.js'
 import { HORNS, createRideSound } from '../src/audio/ridesound.js'
@@ -345,9 +345,9 @@ describe('oilsound natural engine, pink noise, reverb bank, SFX library, and cle
     engine.play('doorMotor', { x: STORE.x0, y: 3, z: STORE.door.z })
     expect(fake.sources.length).toBe(beforeCulled)
 
-    // Player body makes zero sound: footstep/jump/climb/kneel/wade events must be absent (no-ops)
+    // Walking, jumping, kneeling and wading make no sound (no-ops)
     const beforeBody = fake.sources.length
-    for (const name of ['step', 'land', 'grating', 'grass', 'wade', 'splash', 'oilWade', 'oilSplash', 'rung', 'kneel']) {
+    for (const name of ['step', 'land', 'grating', 'grass', 'wade', 'splash', 'oilWade', 'oilSplash', 'kneel']) {
       engine.play(name)
     }
     expect(fake.sources.length).toBe(beforeBody)
@@ -361,7 +361,7 @@ describe('oilsound natural engine, pink noise, reverb bank, SFX library, and cle
       ['meow', .9, 'curious'], ['meow', .9, 'steal'], ['meow', .9, 'hungry'],
       ['meow', .9, 'scold'], ['meow', 1, 'startled'], ['meow', .8, 'happy', { x: SPAWN.x + 8, y: 1, z: SPAWN.z }],
       ['purr', .9], ['hiss', .9], ['barrelTip', 150, .9], ['catJump', .6],
-      ['carDoor'], ['vanStart'], ['vanHorn'], ['truckHorn', { x: SPAWN.x + 15, y: 2, z: SPAWN.z }],
+      ['rung'], ['carDoor'], ['vanStart'], ['vanHorn'], ['truckHorn', { x: SPAWN.x + 15, y: 2, z: SPAWN.z }],
       ['airBrake', { pan: .4, gain: .8 }], ['bell'], ['freewheel'], ['lightSwitch'], ['tick'], ['bikeMount'], ['bump', .8],
       ['liftStart'], ['liftArrive'], ['raceStart'], ['raceGate'], ['win'],
       ['tubLaunch'], ['tubValveHit', 175], ['tubWhoosh', .9], ['tubSeam', .3], ['tubOffPipe'], ['sulphurLand'],

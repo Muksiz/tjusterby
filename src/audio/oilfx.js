@@ -2,7 +2,7 @@
 // Built on demand by src/audio/oilsound.js with stereo panning, distance attenuation, and automatic
 // routing into the active acoustic space reverb (yard slapback, Warehouse 5 metal hall, stone vault,
 // or dry interior). Uses true 1/f pink & brown noise and smooth custom PeriodicWave harmonics (zero
-// raw buzzing sawtooth/square waves, zero player-body footstep/jump/climb sounds, no ear-fatiguing
+// raw buzzing sawtooth/square waves, no player-body sounds but the hands on a ladder, no ear-fatiguing
 // highs). Every oscillator and noise burst is finite and self-cleaning.
 import { spatialOf } from '../world/oil/oillisten.js'
 
@@ -418,6 +418,14 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, pinkBuf, brownBuf, 
     },
 
     // ----- Vehicles & Traffic -----
+    // Hands on a ladder's rungs: a soft ring of the steel and a dull knock
+    rung() {
+      const t = now(), f = rand(520, 700)
+      tone(f, { t, a: .005, d: .16, vol: .035 })
+      tone(f * 2.4, { t, a: .005, d: .1, vol: .014 })
+      noise({ buf: noiseBuf, t, type: 'lowpass', f: 900, q: 1, d: .05, vol: .06 })
+    },
+
     carDoor() {
       const t = now(), out = route(0, spaceWet(.22), 1)
       // Heavy 1980s van door: latch click + damped body thump + weatherstrip seal
