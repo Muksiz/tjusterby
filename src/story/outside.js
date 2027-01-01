@@ -26,7 +26,7 @@ export function goOutside(world, params, held = () => false) {
   const swum = kept ? !!kept.swum : params.get('at') === 'simhall'
   let mine = CARS.find(k => k === (kept?.mine ?? params.get('mine'))) ?? CAR, cars = { [mine]: HOME_SLOTS[mine] }
   try { cars = kept?.cars ?? JSON.parse(params.get('cars')) ?? cars } catch { /* as they stand at home */ }
-  const out = createOuting({ cars: Object.values(cars).filter(c => c && c.board !== 'lovisa'), tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1' || !!kept?.seen, job: params.get('job') !== '0', done: params.get('done') === '1', nightfall: params.get('nightfall') === '1', swim: params.get('swim') === '1', swum, cabin: params.get('cabin') ?? '' })
+  const out = createOuting({ cars: Object.values(cars).filter(c => c && c.board !== 'lovisa'), tod: num > 0 && num < 1 ? num : START_T, seen: params.get('seen') === '1' || !!kept?.seen, job: params.get('job') !== '0', called: params.get('called') !== '0', done: params.get('done') === '1', nightfall: params.get('nightfall') === '1', swim: params.get('swim') === '1', swum, cabin: params.get('cabin') ?? '' })
   let boat = null
   try { boat = kept?.boat ?? JSON.parse(params.get('boat')) } catch { /* none */ }
   const running = params.has('clock')
@@ -89,6 +89,7 @@ export function goOutside(world, params, held = () => false) {
         const wait = world.readyFor(guest.you().board)
         if (wait) wait.then(down); else down()
       },
+      setOff() { const wait = world.readyFor('main'); if (wait) wait.then(setOff); else setOff() },
       update(dt, fp) {
         const body = fp.body
         if (body) { me.x = body.x; me.z = body.z; me.board = board(); me.drive = fp.mode === 'walk' ? null : fp.mode === 'boat' ? 'bat' : fp.carKind }
@@ -102,6 +103,12 @@ export function goOutside(world, params, held = () => false) {
     // (what it is like there: one of the two)
     function hour() { return running ? { clock: world.clock() } : { tod: out.tod } }
     function leave(id, by, cars) { tellParent({ go: id, by, ...hour(), seen: out.seen, cars, boat: world.boat() }) }
+    // From the map straight into the player's own car, wherever it stands (on the drive at home, if it lies in the sea or is left in Lovisa)
+    function setOff() {
+      const at = world.cars()[mine]
+      if (!at || at.sunk || at.board === 'lovisa') world.setCars({ ...world.cars(), [mine]: HOME_SLOTS[mine] })
+      me.drive = mine; down()
+    }
     function down() { if (!(me.drive === 'bat' ? world.takeBoat() : me.drive ? world.driveCar(me.drive) : world.enterWalk(me.x, me.z, me.yaw))) guest.go('home') }
     function tell(fp) {
       const s = fp.state(), yaw = s.mode === 'drive' ? walkerYaw(s.car.h) : s.me?.yaw ?? 0
@@ -114,7 +121,10 @@ export function goOutside(world, params, held = () => false) {
     }
   })
   const wheel = CARS.find(k => k === params.get('drive'))
+  // (come: seen from above first, whatever the player is in)
+  if (params.get('come') && wheel) me.drive = wheel
   const begin = () => {
+    if (params.get('come')) return
     if (wheel) world.driveCar(wheel, true)
     else if (start === START.bat && world.takeBoat(true)) return
     else if (start !== START.hem) world.enterWalk(start.x, start.z, start.yaw, true)
@@ -129,7 +139,9 @@ export function goOutside(world, params, held = () => false) {
     begin()
   }
   return {
-    you: () => guest.you(), back: () => guest.back(),
+    you: () => guest.you(), back: () => guest.back(), setOff: () => guest.setOff(),
+    // the first mission has been told of: the way leads there from now on
+    call: () => out.call(),
     // where the player is and what it is like there, for a page loaded again (JSON)
     keep: () => ({ tod: out.tod, seen: out.seen, cars: world.cars(), mine, boat: world.boat(), me, homeward: !!homeward, swum, at: world.keep() }),
     // the player has come out anew, and another one of these takes over

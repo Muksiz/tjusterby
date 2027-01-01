@@ -1072,7 +1072,7 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   // (the camera starts over Tjusterby)
   const tj = places.labels.find(l => l[0] === 'Tjusterby') ?? [0, (S.x0 + S.x1) / 2, (S.z0 + S.z1) / 2]
-  const home = () => { const v = homeView(tj[1], tj[2], free); return view(v.x, v.z, v.dist, v.phi, v.theta) }
+  const home = (room = free) => { const v = homeView(tj[1], tj[2], room); return view(v.x, v.z, v.dist, v.phi, v.theta) }
   setView(home())
 
   // ---------- day, night and the seasons ----------
@@ -2729,6 +2729,10 @@ export async function createWorld(container, hooks, opts = {}) {
     },
     setSeason(mode) { if (!SEASONS.includes(mode)) return; seasonMode = mode; changeSeason() },
     setTimeOfDay(v) { manualStart = null; tod = v },
+    // where the map begins, as a glide to it has it (glide.js): in a free part { w, h } of the window, or with cover over it; and how wide the camera sees, degrees
+    homePose({ cover: c, ...room } = {}) { const { target: [x, y, z], dist, phi, theta } = home(room.w ? room : viewWindow(VW, VH, c ?? coverTo).free); return { x, y, z, dist, phi, theta } },
+    get aspect() { return VW / VH },
+    setLens(fov) { if (camera.fov !== fov) { camera.fov = fov; frameView() } },
     // for scripted footage: fn(dt) returns a view { target, dist, phi, theta } every frame; null hands the camera back
     cinematic(fn) { cine = fn },
     // the follow chip's arrows: the next (dir 1) or previous (-1) kind of vehicle

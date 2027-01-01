@@ -1,11 +1,12 @@
 // The film the game starts with, every time the page is loaded: public/films/game-intro.mp4 (rendered by
-// cinematics/game-intro/, its title cards and fades in it; not in git) over the whole window, while main.js loads the house behind it.
+// cinematics/game-intro/, its title cards and fades in it; not in git) over the whole window, while main.js loads the map behind it.
 // Nothing else on the screen but that. Esc ends the film, and nothing says so. Browsers let a page start a film with sound only
 // once the player has clicked or pressed a key there (some remember it from earlier visits): until then it plays silent,
-// a line in the corner says so, and the first click or key turns its sound on. Where the film has not been rendered the game goes straight on to the house.
+// a line in the corner says so, and the first click or key turns its sound on. Where the film has not been rendered the game goes straight on to the map.
 //   When the player goes to another window or tab the film waits (focus.js), and goes on when they are back.
 //   Small, and started by start.js before main.js is fetched, so the film is up before three.js is there.
 
+import { FILMED, MEET, TAKEOVER } from '../world/glide.js'
 import { focus as gameFocus, frost } from './focus.js'
 
 // how long the film may stand still (not come, or stop on the way) before the game goes on without it, ms
@@ -78,20 +79,27 @@ export function showFilm(box, file, volume) {
   film.over.then(() => { deaf(); frost(false) })
   return film
 }
-// the black the film ends in goes, and what is behind it comes up
-export function lift(box) {
+// the film goes, in ms, and what is behind it comes up
+export function lift(box, ms = 900) {
   const gone = () => box.remove()
-  return box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 900, easing: 'ease-in-out', fill: 'forwards' }).finished.then(gone, gone)
+  return box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : ms, easing: 'ease-in-out', fill: 'forwards' }).finished.then(gone, gone)
 }
 
+const NONE = { on: false, escAt: 0, over: Promise.resolve('none'), met: Promise.resolve(), meet: () => TAKEOVER }
 function start() {
   const box = document.querySelector('#intro'), params = new URLSearchParams(location.search)
-  if (!wantsIntro(params, params.has('dev'), sessionStorage)) { box.remove(); return { on: false, escAt: 0, over: Promise.resolve('none') } }
+  if (!wantsIntro(params, params.has('dev'), sessionStorage)) { box.remove(); return NONE }
   let master = 100
   try { master = JSON.parse(localStorage.getItem('tjusterby-3d-prefs'))?.vol?.master ?? 100 } catch { /* as it is */ }
   const film = showFilm(box, 'films/game-intro.mp4', Math.max(0, Math.min(1, master / 100)))
+  // Its last MEET seconds are the map's too (world/glide.js): met comes then, or as it is over. meet(): the map is there and goes
+  // on from where the film is; the film fades over it, and what it answers is how far the scene has come, s. Else, at its end, what is behind it just comes up
+  const video = box.querySelector('video'), left = () => film.on && video.duration > MEET ? Math.max(0, video.duration - video.currentTime) : 0
+  let fading = false
+  film.met = new Promise(ok => { const look = setInterval(() => { if (!film.on || video.duration > MEET && left() <= MEET) { clearInterval(look); ok() } }, 16) })
+  film.meet = () => { const s = FILMED - left(); if (!film.on || fading) return TAKEOVER; fading = true; lift(box, left() * 1000); return s }
   // (no film: straight to what comes after it)
-  film.over.then(how => { if (how === 'failed') box.remove(); else lift(box) })
+  film.over.then(how => { if (how === 'failed') box.remove(); else if (!fading) lift(box) })
   return film
 }
-export const intro = globalThis.document?.querySelector?.('#intro') ? start() : { on: false, escAt: 0, over: Promise.resolve('none') }
+export const intro = globalThis.document?.querySelector?.('#intro') ? start() : NONE

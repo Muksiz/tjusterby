@@ -58,11 +58,25 @@ h1,h2,p{margin:0}
 .showp{position:fixed;left:0;top:0;bottom:0;width:18px;z-index:5;border:0;padding:0;background:transparent}
 .showp[hidden]{display:none}
 .showp:hover,.showp:focus-visible{background:linear-gradient(90deg,rgb(var(--hi) / .12),transparent)}
-.lockedt{display:none;font:500 22px/1.45 Rubik,sans-serif;color:var(--strong)}
-/* before the story's first level is finished (main.js LOCKED): the ledger is only its top row, saying so */
-.game.locked .panel{bottom:auto;overflow:hidden;padding-bottom:16px}
-.game.locked .panel>:not(.bank),.game.locked .bank>:not(.head),.game.locked :is(.money,.rate){display:none!important}
-.game.locked .lockedt{display:block}
+/* the way the camera comes to the map (main.js land): the panel slides in more slowly than when it is asked for, and the place names come with it */
+.game.arriving .ovl{opacity:0}
+.game.arrived .ovl{transition:opacity 1.2s ease}
+.game.arrived,.game.arrived .panel{transition-duration:.9s;transition-timing-function:cubic-bezier(.16,.8,.3,1)}
+/* the story's mission (main.js askNaste): in the refinery's blue, so that it is nothing to buy */
+.mission{display:grid;gap:3px;width:100%;text-align:left;padding:13px 16px 14px;border:1px solid #5b93d6;border-radius:var(--r);background:#12305a;color:#fff;transition:background .15s ease}
+.mission:hover{background:#1a3f73}
+.mission i,.mission em{font-style:normal;font-size:13px;color:#a9cdf7}
+.mission b{font-size:18px;font-weight:600}
+.mission span{font-size:14px}
+.mission em{margin-top:4px}
+@media (prefers-reduced-motion:no-preference){
+  #missec:not([hidden]){animation:missionin .7s cubic-bezier(.16,.8,.3,1)}
+  @keyframes missionin{from{opacity:0;transform:translateX(-40px)}}
+  /* (what the first mission opened, one after the other) */
+  .game.opened :is(.proj,.row.locked){animation:lightup 1.4s ease-out both}
+  .game.opened .proj:nth-child(2){animation-delay:.25s}.game.opened .proj:nth-child(3){animation-delay:.5s}.game.opened .proj:nth-child(4){animation-delay:.75s}
+  @keyframes lightup{from{opacity:0;box-shadow:0 0 0 2px var(--gold),0 0 22px var(--gold)}35%{opacity:1;box-shadow:0 0 0 2px var(--gold),0 0 22px var(--gold)}}
+}
 .link{background:none;border:0;padding:6px 0;font-size:13px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
 /* (the sections scroll under it, so it is solid: --ctl's wash mixed into the panel's black, never see-through) */
 .bank{position:sticky;top:0;z-index:2;background:color-mix(in srgb,rgb(var(--hi)) 8%,var(--panel));border:1px solid var(--edge);border-radius:var(--r);padding:14px 16px;transition:padding .18s ease,background .18s ease,box-shadow .18s ease}
@@ -330,8 +344,6 @@ body.dbgmode #shopsec,body.dbgmode #projsec,body.dbgmode #minesec{display:none}
   /* the sheet folds down to its top row (--peek, set by main.js setPanel) with the arrow in it, which points
      down to fold it and up to open it; a tap on the folded bar opens it too */
   .showp{display:none}
-  .game.locked .panel{top:auto;bottom:0}
-  .game.locked.nopanel .lockedt{visibility:hidden}
   .panel{transition:transform .3s ease}
   .hidep svg{transform:rotate(-90deg);transition:transform .3s ease}
   .game.nopanel .hidep svg{transform:rotate(90deg)}

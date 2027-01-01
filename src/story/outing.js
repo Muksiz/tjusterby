@@ -5,27 +5,29 @@
 
 import { climateOf } from '../climate.js'
 import { carsOut } from './cars.js'
-import { levelsDone, openOf, tycoonOn } from './state.js'
+import { allOpen, levelsDone, openOf, told } from './state.js'
 
 // how long the map may be silent before it is given up, ms: as it is built, and as a kept one is woken
 const QUIET = 180e3, WAKE = 60e3
 
-// what the frame is told of how the player comes out: at, drive, kept: as openOuting's
-export function outingQuery({ S, at, drive = null, kept = null, dev }) {
-  const q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, nightfall: +S.missions.naste.nightfall, job: +(S.missions.naste.done || !!S.mails.naste && !S.missions.simmaren.out), swim: +S.missions.simmaren.out, cabin: !S.mails.stugan?.read && !S.missions.emsalo.begun ? '' : S.missions.emsalo.done ? 'oppen' : 'hit', levels: levelsDone(S).join(','), prizes: S.prizes, have: S.garage.owned.join(','), ...(S.boat && { boat: JSON.stringify(S.boat) }), ...(tycoonOn(S) && { tycoon: 1 }), ...(S.clock && { clock: `${S.clock.tod},${S.clock.year}` }), mine: S.garage.chosen, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
+// what the frame is told of how the player comes out: at, drive, kept, come: as openOuting's
+export function outingQuery({ S, at, drive = null, kept = null, come = null, dev }) {
+  const q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, nightfall: +S.missions.naste.nightfall, job: +(S.missions.naste.done || !S.missions.simmaren.out), called: +told(S), all: +allOpen(S), gift: +(S.missions.naste.done && !S.plus), swim: +S.missions.simmaren.out, cabin: !S.mails.stugan?.read && !S.missions.emsalo.begun ? '' : S.missions.emsalo.done ? 'oppen' : 'hit', levels: levelsDone(S).join(','), prizes: S.prizes, have: S.garage.owned.join(','), ...(S.boat && { boat: JSON.stringify(S.boat) }), clock: `${S.clock.tod},${S.clock.year}`, mine: S.garage.chosen, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
   if (dev) q.set('dev', '')
+  if (come) q.set('come', come)
   if (kept) q.set('kept', JSON.stringify(kept))
   return q
 }
-// what the map is built from and can't be changed in it: the regions open, whether Tycoon is on, whether the clock runs (keeper.js key)
-export const outingKey = (S, dev) => JSON.stringify([!!dev, dev ? null : openOf(S), tycoonOn(S), !!S.clock])
+// what the map is built from and can't be changed in it: the regions open (keeper.js key)
+export const outingKey = (S, dev) => JSON.stringify([!!dev, dev ? null : openOf(S)])
 
 // The map's frame, and its world being built. box: where it goes; S: the story; at: where one comes out (drive.js START); drive:
 // the car driven off from home, or null; progress(0..1); tell(message); kept: where the player was, if the page was loaded
-// again (outside.js keep; resume.js); ahead: nobody is going there yet.
+// again (outside.js keep; resume.js); come: how the camera comes to the map seen from above, once land() says so: 'glide' as the
+// game starts, 'rise' after the first mission (tycoon/main.js land), or null; ahead: nobody is going there yet.
 // Returns { place, ready: a promise of the place once it is built }
-export function createFrame({ box, S, at, drive = null, kept = null, dev, progress = () => {}, tell = () => {}, ahead = false }) {
-  const el = document.createElement('iframe'), q = outingQuery({ S, at, drive, kept, dev })
+export function createFrame({ box, S, at, drive = null, kept = null, come = null, dev, progress = () => {}, tell = () => {}, ahead = false }) {
+  const el = document.createElement('iframe'), q = outingQuery({ S, at, drive, kept, come, dev })
   if (ahead) q.set('ahead', '')
   // (the regions open: the rest of the map is black, but not in developer mode)
   if (!dev) el.dataset.open = openOf(S).join(',')
@@ -48,6 +50,8 @@ export function createFrame({ box, S, at, drive = null, kept = null, dev, progre
     frame: true,
     // (esc: when the Esc that ended the pause went down, while it is held; escUp: it came up on this page)
     rest(on, esc = 0) { post({ story: on ? 'pause' : 'wake', esc }) },
+    // the way the player comes (come) begins now, s seconds into it
+    land(s) { post({ story: 'land', s }) },
     escUp() { post({ story: 'escup' }) },
     // the map seen from above, and back into first person from there
     above() { post({ story: 'above' }) },
