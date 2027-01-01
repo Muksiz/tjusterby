@@ -640,7 +640,9 @@ export async function createWorld(container, hooks, opts = {}) {
     // (for what grows: on the refinery's site and by its fence wherever it isn't paved)
     const open = freeOf(extra, true)
     stands = standsGrid(siteShapes(railLine))
-    green = { free: (x, z, r) => stands.free(x, z, r) && (refPlan.distToPlant(x, z) > 24 ? hg.free(x, z, r) : open.free(x, z, r) && growFree(x, z, r)) }
+    // (the trees keep off where a house was moved to in the map editor, and off what the player has put down: placed)
+    const offPlaced = (x, z, r) => { for (const h of placed) if (Math.abs(h.x - x) < 40 && Math.hypot(h.x - x, h.z - z) < Math.hypot(h.w, h.d) / 2 + r) return false; return true }
+    green = { free: (x, z, r) => offPlaced(x, z, r) && stands.free(x, z, r) && (refPlan.distToPlant(x, z) > 24 ? hg.free(x, z, r) : open.free(x, z, r) && growFree(x, z, r)) }
     // (the same without the houses, for what stands close up to them: the yards)
     notHouses = houseGrid(extra)
     putClear = houseGrid(extra.filter(s => !(s.w === 19 && s.d === 19)))
@@ -1873,7 +1875,7 @@ export async function createWorld(container, hooks, opts = {}) {
       scene, camera, el, controls, ground: groundUnder, height: (x, z) => Math.max(0, L.height(x, z)), placing, model: modelOf, wake,
       middle: () => { const r = el.getBoundingClientRect(); return groundUnder(r.left + free.x + free.w / 2, r.top + free.y + free.h / 2) ?? [controls.target.x, controls.target.z] },
       lead: (x, z) => flyTo(view(x, z, 190, .85, 0), 1.6),
-    }, { kind, not: thing?.id ?? null, a: thing?.a ?? null }, {
+    }, { kind, not: thing?.id ?? null, a: thing?.a ?? null, from: thing && [thing.x, thing.z] }, {
       put(at) {
         putting = true
         const out = { lastbil: vehicles.trucks, buss: vehicles.buses, dumper: vehicles.dumpers, tag: vehicles.trains }[kind], had = vehicles.all.length
@@ -1910,10 +1912,6 @@ export async function createWorld(container, hooks, opts = {}) {
   // with how to undo it.
   // (those kept in the browser since earlier first: they are saved together)
   const kept = opts.mapEdits?.main, local = { main: { roads: [...(kept?.roads ?? [])], houses: [...(kept?.houses ?? [])], lanes: [...(kept?.lanes ?? [])] } }, undo = []
-  // (the trees keep off where a house was moved to: green.free is what the forest asks)
-  // (and off what the player has put down: placed, above)
-  const greenFree = green.free
-  green.free = (x, z, r) => { for (const h of placed) if (Math.abs(h.x - x) < 40 && Math.hypot(h.x - x, h.z - z) < Math.hypot(h.w, h.d) / 2 + r) return false; return greenFree(x, z, r) }
   const inHouse = (h, p, pad = 1) => {
     const c = Math.cos(h.a), sn = Math.sin(h.a), dx = p[0] - h.x, dz = p[1] - h.z
     // (the inverse of scenery.js's turn)

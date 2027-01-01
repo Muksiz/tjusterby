@@ -9,9 +9,9 @@ const TURN = Math.PI / 12, SLIP = 6, LIFT = .5
 
 // ctx: { scene, camera, el, controls, ground(clientX, clientY) → [x, z] | null, height(x, z), placing (placing.js), model(kind) →
 //   an object of its own for the ghost, middle() → [x, z] in the middle of the view, lead(x, z, w, d) (brings a plot into view), wake() }
-// kind, not (the number of the thing being moved), a (its turn)
+// kind, not (the number of the thing being moved), a (its turn), from (where it stands, [x, z])
 // on: { put(at) → whether another one comes in hand, state({ bad }) as it changes, end() }
-export function createPlaceTool(ctx, { kind, not = null, a = null }, on) {
+export function createPlaceTool(ctx, { kind, not = null, a = null, from = null }, on) {
   const { scene, el, placing } = ctx, group = new THREE.Group()
   group.name = 'placing'
   const mat = (color, opacity, depthTest = true) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide })
@@ -115,7 +115,7 @@ export function createPlaceTool(ctx, { kind, not = null, a = null }, on) {
   el.addEventListener('pointermove', onMove); el.addEventListener('pointerdown', onDown); el.addEventListener('pointerup', onUp)
   addEventListener('keydown', onKey, true)
   el.style.cursor = 'crosshair'
-  { const [x, z] = plot ? [plot.x, plot.z] : ctx.middle(); over = true; show(x, z) }
+  { const [x, z] = plot ? [plot.x, plot.z] : from ?? ctx.middle(); over = true; show(x, z) }
   return {
     kind, not, put, turn, end, plot: !!plot,
     // whether it can be turned (not what drives, nor what has a plot)

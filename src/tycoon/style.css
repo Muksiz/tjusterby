@@ -232,7 +232,7 @@ body.dbgmode #shopsec,body.dbgmode #projsec{display:none}
 .follow:not([hidden])+.putbar{top:62px}
 .putbar small{color:var(--warn)}
 .putb{display:flex;justify-content:center;gap:6px;margin-top:4px}
-.putb button{pointer-events:auto;display:flex;align-items:center;gap:6px;background:none;border:0;color:var(--text);font:inherit;font-size:13px;padding:5px 8px;border-radius:4px;cursor:pointer}
+.putb button{pointer-events:auto;white-space:nowrap;display:flex;align-items:center;gap:6px;background:none;border:0;color:var(--text);font:inherit;font-size:13px;padding:5px 8px;border-radius:4px;cursor:pointer}
 .putb button:hover{background:color-mix(in srgb,var(--wash) 10%,transparent)}
 .putb button:focus-visible{outline:2px solid var(--fps)}
 .putb button:disabled{opacity:.45;cursor:not-allowed}
