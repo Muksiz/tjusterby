@@ -1,7 +1,7 @@
 // Where the player's vehicles are (src/story/cars.js): home, left somewhere, called home, what stands out on the map; and how
 // Näste's are taken out through the gate, brought to Tjusterby and changed between.
 import { describe, expect, test } from 'bun:test'
-import { CAR, CARS, DRIVEN_OFF, HOME_SLOTS, arrive, carHome, carsOut, choose, freshCars, has, inTown, place, recall, take } from '../src/story/cars.js'
+import { CAR, DRIVEN_OFF, HOME_SLOTS, arrive, carHome, carsOut, choose, freshCars, has, inTown, place, recall, take } from '../src/story/cars.js'
 import { OIL_OUT, OIL_PARKED, oilDriveIn, oilParked } from '../src/world/oilentry.js'
 import { onYard } from '../src/world/refineryplan.js'
 import { PLAYER_HOME, homeWorldToLocal } from '../src/world/playerhome.js'
