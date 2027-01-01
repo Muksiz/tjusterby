@@ -35,7 +35,7 @@ import {
 } from './game.js'
 import { angriest, canTalk, roadFactor, WATCH } from './villages.js'
 import { freightShown } from './caps.js'
-import { thing, things, move, movable } from './placed.js'
+import { things, noChoice } from './placed.js'
 import { createPlaceMode } from './placemode.js'
 import { speedo } from './speedo.js'
 import { createExtras } from './extraspanel.js'
@@ -855,7 +855,6 @@ async function boot() {
       // (a level one can travel to says so)
       tip: (kind, h) => { const t = tip(kind, h); return t && world?.guest?.travels(kind) ? `${t}<i>Klicka för att åka hit</i>` : t },
       onFollow: followChip,
-      onThing: thingPressed,
       onWalk: walkUI,
       onMouseLock: ({ wanted, locked }) => {
         if (OUT && outsideLocked && wanted && !locked) outsideEscape(true)
@@ -976,20 +975,22 @@ function buyProject(id, at = null) {
   if (id === 'p_flyg') win()
   return true
 }
-// What is picked in the menu comes in hand, and is paid for as it is put down on the map (placemode.js). Where that can't
-// be done (no map, Lovisa on show, first person) it is bought at once
+// What is picked in the menu comes in hand, and is paid for as it is put down on the map (placemode.js); picked again, it is
+// put somewhere at random and let go of. What leaves nothing to choose (placed.js noChoice) is bought at once, as is everything where nothing
+// can be put down (no map, Lovisa on show, first person)
 const nameOf = kind => NAMES[kind] ?? BUILD.find(b => b.id === kind)?.n ?? PROJECTS.find(p => p.id === kind)?.n ?? NICE.find(n => n.id === kind)?.n ?? ''
 placeMode = createPlaceMode({
   bar: $('#putbar'),
-  start: (kind, on, moved) => booted ? world?.place(kind, on, moved) ?? null : null,
+  start: (kind, on) => booted ? world?.place(kind, on) ?? null : null,
   // (a phone's panel lies over the map)
   fold: (() => { let was = false; return on => { if (!PHONE.matches) return; if (on) { was = panelShown; if (was) setPanel(false) } else if (was) { was = false; setPanel(true) } } })(),
   rows: () => document.querySelectorAll('[data-b],[data-p],[data-n]'),
 })
 function pick(kind, unit, keys) {
-  if (placeMode.kind === kind) return placeMode.end()
+  const again = placeMode.kind === kind
+  placeMode.end()
   const put = at => unit ? (buyUnit(kind, at) ? canBuy(S, kind) : null) : buyProject(kind, at) ? false : null
-  if (!placeMode.take({ kind, name: nameOf(kind), put }, { keys })) put(null)
+  if (again || noChoice(kind)) { if (!booted || !world?.scatter(kind, put)) put(null) } else if (!placeMode.take({ kind, name: nameOf(kind), put }, { keys })) put(null)
 }
 // the same for what calms a village. Without the map it goes to the angriest one
 function pickNice(kind, keys) {
@@ -1002,13 +1003,6 @@ function pickNice(kind, keys) {
     return false
   }
   if (!placeMode.take({ kind, name: nameOf(kind), put }, { keys })) put(null)
-}
-// something that stands on the map was pressed (id; null: anything else)
-function thingPressed(id) {
-  const t = id == null ? null : thing(S, id)
-  if (!t || !movable(t.kind) || (t.kind === 'p_benkku' && S.benkkuDown)) return placeMode.choose(null)
-  const name = nameOf(t.kind)
-  placeMode.choose({ name, move: () => placeMode.take({ kind: t.kind, name, put: at => { if (move(S, id, at)) { sfx('buy'); afterChange(); return false } return null } }, { thing: t }) })
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-b]'), p = e.target.closest('[data-p]'), n = e.target.closest('[data-n]')

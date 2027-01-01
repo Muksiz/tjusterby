@@ -1303,8 +1303,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (done) for (let p = hit.object; p; p = p.parent) if (p === done) return { kind: 'airport', obj: p, point: hit.point }
       return null
     }
-    // (the excavators are drawn together: which one; and the number of the thing it is, to move it)
-    return { kind: o.userData.kind, obj: o, point: hit.point, thing: o.userData.kind === 'grav' && hit.instanceId !== undefined ? puts.digAt(hit.instanceId) : o.userData.thing ?? null }
+    return { kind: o.userData.kind, obj: o, point: hit.point }
   }
   // where a clicked place is: the middle of its shown meshes (some are groups at the origin with their parts on the map)
   const focusBox = new THREE.Box3(), partBox = new THREE.Box3()
@@ -1518,7 +1517,6 @@ export async function createWorld(container, hooks, opts = {}) {
     // a gull near the click (they're small, so near is enough), unless a vehicle was hit
     // (the gulls are the main board's)
     if (where === 'main' && !followNow().includes(h?.obj)) { const g = gulls.near(e.clientX, e.clientY, camera, el.getBoundingClientRect()); if (g) h = { kind: 'mås', obj: g } }
-    hooks.onThing?.(h?.thing ?? null)
     if (!h) return
     // (developer mode: shift-click one of the player's trucks to send it back to its depot, a bus to the bus station
     // and on to another line, to clear a jam)
@@ -1605,7 +1603,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // second: vehicles.js setFocus)
     vehicles.setFocus(controls.target.x, controls.target.z, 80 + dist * .15, budget.settings.think)
     // (gone into the car or to Lovisa: nothing in hand there)
-    if (placeTool) { if (fp.active || where !== 'main') placeTool.end(); else placeTool.update(clock) }
+    if (placeTool) { if (fp.active || where !== 'main') placeTool.end() }
     vehicles.update(clock, dt, reduce, night)
     protests.update(clock, dt, camera, reduce)
     puts.update(clock, reduce)
@@ -1896,32 +1894,42 @@ export async function createWorld(container, hooks, opts = {}) {
       },
     })
   }
-  // kind in hand (thing: the one that is moved, { id, a }). on: { put(at) → whether another one comes in hand, state, end }. Returns the
-  // tool, or null where nothing can be put down now
-  function place(kind, on, thing = null) {
+  // at: where on the map kind was put down by hand or at random (scatter). buy(at): main.js's, null when nothing was bought → what it gave
+  function putDown(kind, at, buy) {
+    putting = true
+    const out = { lastbil: vehicles.trucks, buss: vehicles.buses, dumper: vehicles.dumpers, tag: vehicles.trains }[kind], had = vehicles.all.length
+    try {
+      const more = buy(at)
+      // (what drives goes on from where it was put down: a new one, or the one farthest off where all that the map holds are out)
+      if (out && more !== null) out.place(at.x, at.z, vehicles.all.length > had)
+      if (KINDS[kind].on === 'ground' && more !== null) sites.beacon(at.x, at.z, 0x9fe07a)
+      return more
+    } finally { putting = false }
+  }
+  const canPlace = kind => where === 'main' && !fp.active && !!KINDS[kind]
+  // kind put down somewhere it can stand, at random → whether there was such a place
+  function scatter(kind, buy) {
+    if (!canPlace(kind)) return false
+    placing ??= makePlacing()
+    const at = placing.somewhere(kind)
+    if (!at) return false
+    putDown(kind, { x: +at.x.toFixed(2), z: +at.z.toFixed(2), a: +at.a.toFixed(3) }, buy)
+    return true
+  }
+  // kind in hand. on: { put(at) → whether another one comes in hand, state, end }. Returns the tool, or null where nothing can be put down now
+  function place(kind, on) {
     placeTool?.end()
-    if (where !== 'main' || fp.active || !KINDS[kind]) return null
+    if (!canPlace(kind)) return null
     closeRoads(); follow = null; fly = null; hooks.onFollow?.(null)
     placing ??= makePlacing()
-    // (a fleet with no road yet, and a tractor where every field has one: bought without a place)
-    const nowhere = () => KINDS[kind].on === 'field' ? !placing.openFields(kind, thing?.id).length : /^(road|rail)$/.test(KINDS[kind].on) && !placing.pointsOf(kind).length
+    // (a fleet with no road yet, and a tractor where every field is full: bought without a place)
+    const nowhere = () => KINDS[kind].on === 'field' ? !placing.openFields(kind).length : KINDS[kind].on === 'road' && !placing.pointsOf(kind).length
     if (nowhere()) return null
     placeTool = createPlaceTool({
       scene, camera, el, controls, ground: groundUnder, height: (x, z) => Math.max(0, L.height(x, z)), placing, model: modelOf, wake,
       middle: () => { const r = el.getBoundingClientRect(); return groundUnder(r.left + free.x + free.w / 2, r.top + free.y + free.h / 2) ?? [controls.target.x, controls.target.z] },
-      lead: (x, z) => flyTo(view(x, z, 190, .85, 0), 1.6),
-    }, { kind, not: thing?.id ?? null, a: thing?.a ?? null, from: thing && [thing.x, thing.z] }, {
-      put(at) {
-        putting = true
-        const out = { lastbil: vehicles.trucks, buss: vehicles.buses, dumper: vehicles.dumpers, tag: vehicles.trains }[kind], had = vehicles.all.length
-        try {
-          const more = on.put(at)
-          // (what drives goes on from where it was put down: a new one, or the one farthest off where all that the map holds are out)
-          if (out && more !== null) out.place(at.x, at.z, vehicles.all.length > had)
-          if (KINDS[kind].on === 'ground') sites.beacon(at.x, at.z, 0x9fe07a)
-          return !!more && !nowhere()
-        } finally { putting = false }
-      },
+    }, kind, {
+      put: at => !!putDown(kind, at, on.put) && !nowhere(),
       state: s => on.state?.(s),
       end() { placeTool = null; on.end?.() },
     })
@@ -2989,7 +2997,7 @@ export async function createWorld(container, hooks, opts = {}) {
     unlabel: id => overlay.unlabel(id),
     tip: (...a) => overlay.tip(...a),
     sync,
-    place,
+    place, scatter,
     get placing() { return placeTool },
     pop: (pos, text, cls) => overlay.pop(pos, text, cls),
     kuvert: () => sites.envelope(),

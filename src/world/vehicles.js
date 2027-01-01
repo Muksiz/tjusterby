@@ -2067,7 +2067,6 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
         let place = -1
         for (let j = 0; j < room; j++) if (st?.from[j] == null && (place < 0 || put != null && off(j) < off(place))) place = j
         const s0 = at(place)
-        obj.userData.thing = p?.id ?? null
         tractors.push({ obj, P, tool, reel, s0, k, id, place, puff: 0 })
         while (this.starts.length < k) this.starts.push(null)
         this.starts[k] = { s0: first, from: (st?.from ?? Array(room).fill(null)).with(place, worldT < 1 ? -P.len : worldT * TRACTOR_V) }

@@ -247,7 +247,7 @@ body.dbgmode #shopsec,body.dbgmode #projsec,body.dbgmode #minesec{display:none}
 .follow .farr:hover{color:var(--fps);background:color-mix(in srgb,var(--wash) 10%,transparent)}
 .follow .farr:focus-visible{outline:2px solid var(--fps)}
 #followt[hidden],#fstop[hidden]{display:none}
-/* what is in hand, or pressed on the map, and what can be done with it (placemode.js): below the follow bar when that is there */
+/* what is in hand, and what can be done with it (placemode.js): below the follow bar when that is there */
 .follow:not([hidden])+.putbar{top:62px}
 .putbar small{color:var(--warn)}
 .putb{display:flex;justify-content:center;gap:6px;margin-top:4px}

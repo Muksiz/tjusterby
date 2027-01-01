@@ -4,9 +4,9 @@ import '../scripts/lib/canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
 import { mainMap, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { createPlacing, WHY, STEEP } from '../src/world/placing.js'
-import { KINDS, SPOTS } from '../src/tycoon/placed.js'
+import { KINDS } from '../src/tycoon/placed.js'
 import { tendedFields } from '../src/world/cropplan.js'
-import { Path } from '../src/world/geo.js'
+import { Path, rng } from '../src/world/geo.js'
 
 afterAll(restoreMap)
 
@@ -33,9 +33,9 @@ describe('a building', () => {
     const P = world(), { w, d } = KINDS.p_kross, z = 4 + 1.5 + (w + d) / 4
     expect(P.at('p_kross', 0, z, { a: 0 }).bad).toBeNull(); expect(P.at('p_kross', 0, z, { a: Math.PI / 2 }).bad).toBe(WHY.road)
   })
-  test('keeps off what the player has put down, but not off itself when it is moved', () => {
+  test('keeps off what the player has put down', () => {
     const P = world({}, [{ id: 7, kind: 'dc', x: 0, z: 60, a: 0 }, { id: 8, kind: 'traktor', x: 0, z: 100, a: 0 }])
-    expect(P.at('p_kross', 10, 60).bad).toBe(WHY.taken); expect(P.at('dc', 4, 60, { not: 7 }).bad).toBeNull()
+    expect(P.at('p_kross', 10, 60).bad).toBe(WHY.taken); expect(P.at('dc', 4, 60).bad).toBe(WHY.taken)
     expect(P.at('p_kross', 0, 100).bad).toBeNull()
   })
   test('faces the road beside it, and has no turn of its own out in the open', () => {
@@ -51,18 +51,24 @@ describe('what is not a building', () => {
     expect(one.at('traktor', -100, 100).bad).toBeNull(); expect(one.openFields('traktor')).toHaveLength(2)
     const P = world({}, [{ id: 1, ...on }, { id: 3, ...on }, { id: 2, kind: 'traktor', x: 100, z: 100, auto: true }])
     expect(P.at('traktor', 0, 30).bad).toBe(WHY.field); expect(P.at('traktor', -100, 100).bad).toBe(WHY.worked)
-    // (its own field, as it is moved; and one the game itself put a tractor on is the player's to take)
-    expect(P.at('traktor', -100, 100, { not: 1 }).bad).toBeNull(); expect(P.at('traktor', 100, 100).bad).toBeNull()
-    expect(P.openFields('traktor')).toEqual([FIELDS[1]]); expect(P.openFields('traktor', 1)).toHaveLength(2); expect(P.openFields('dc')).toEqual([])
+    // (one the game itself put a tractor on is the player's to take)
+    expect(P.at('traktor', 100, 100).bad).toBeNull()
+    expect(P.openFields('traktor')).toEqual([FIELDS[1]]); expect(P.openFields('dc')).toEqual([])
   })
   test('a lorry goes to the nearest road it drives, and no further than one can point', () => {
     const P = world(), q = P.at('lastbil', 20, 30)
     expect(q.bad).toBeNull(); expect(q.at.z).toBeCloseTo(0); expect(Math.abs(q.at.x - 20)).toBeLessThan(3)
-    expect(P.at('lastbil', 20, 150).bad).toBe(WHY.way); expect(P.at('tag', 0, 0).bad).toBe(WHY.track)
+    expect(P.at('lastbil', 20, 150).bad).toBe(WHY.way)
   })
-  test('what has one place on the map is built there, pressed near it', () => {
-    const P = world(), [x, z] = SPOTS.p_lastbil[0]
-    expect(P.at('p_lastbil', x + 20, z)).toMatchObject({ at: { x, z }, bad: null, away: false }); expect(P.at('p_lastbil', x + 200, z).away).toBe(true)
+  test('at random: always somewhere it can stand, not always the same place, and nowhere when there is none', () => {
+    const rnd = rng(4), list = [{ id: 1, kind: 'dc', x: 0, z: 60, a: 0 }], P = world({ ways: { lastbil: () => [way], tag: () => [way] } }, list), seen = new Set()
+    for (const kind of ['p_kross', 'dc', 'traktor', 'lastbil']) for (let i = 0; i < 30; i++) {
+      const at = P.somewhere(kind, rnd)
+      expect([kind, P.at(kind, at.x, at.z, { a: at.a }).bad]).toEqual([kind, null]); seen.add(kind + at.x)
+    }
+    expect(seen.size).toBeGreaterThan(60)
+    expect(P.somewhere('tag', rnd).z).toBe(0); expect(P.somewhere('p_lastbil', rnd)).toBeNull()
+    const dark = world({ dark: () => true }); for (const kind of ['p_kross', 'traktor', 'lastbil']) expect(dark.somewhere(kind, rnd)).toBeNull()
   })
 })
 

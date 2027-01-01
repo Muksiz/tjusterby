@@ -1,7 +1,7 @@
-// Where everything bought stands (src/tycoon/placed.js): the list in the save, by hand and by itself, moved and taken away
+// Where everything bought stands (src/tycoon/placed.js): the list in the save, by hand and by itself, and taken away
 import { describe, expect, test } from 'bun:test'
 import { BUILD, PROJECTS, fresh, restore, buy, project, unlocked, nextStep } from '../src/tycoon/game.js'
-import { KINDS, SPOTS, things, put, move, thing } from '../src/tycoon/placed.js'
+import { KINDS, SPOTS, things, put, noChoice } from '../src/tycoon/placed.js'
 
 const rich = () => Object.assign(fresh(), { naste: true, money: 1e12, earned: 1e12, infl: 1e6 })
 const of = (S, kind) => things(S).filter(t => t.kind === kind)
@@ -36,21 +36,21 @@ describe('the list of things', () => {
     expect(of(S, 'dc')).toHaveLength(SPOTS.dc.length + 1)
   })
 
-  test('numbers are kept by a move, a save and a load, and never used again', () => {
+  test('numbers are kept by a save and a load, and never used again', () => {
     const S = rich()
     buy(S, 'traktor', { x: 1, z: 1 }); S.own.grav = 1
     const t = of(S, 'grav')[0]
-    expect(move(S, t.id, { x: 50, z: 60, a: 2 })).toBe(true)
     const T = restore(fresh(), JSON.parse(JSON.stringify(S)))
-    expect(thing(T, t.id)).toEqual({ id: t.id, kind: 'grav', x: 50, z: 60, a: 2 })
+    expect(of(T, 'grav')).toEqual([t])
     T.own.grav = 0; expect(of(T, 'grav')).toHaveLength(0)
     T.own.grav = 1; expect(of(T, 'grav')[0].id).toBeGreaterThan(t.id)
   })
 
-  test('what has one place only, or has driven off, is not moved', () => {
+  test('what has one place only is put there, with nothing to choose; the rest is the player\'s to place', () => {
     const S = rich()
-    project(S, 'p_lastbil'); buy(S, 'lastbil', { x: 1, z: 2 })
-    for (const t of things(S)) expect(move(S, t.id, { x: 9, z: 9, a: 0 })).toBe(false)
+    project(S, 'p_lastbil')
+    expect(things(S)[0]).toMatchObject({ x: SPOTS.p_lastbil[0][0], z: SPOTS.p_lastbil[0][1] })
+    expect(['p_lastbil', 'p_ostbanan', 'tag'].every(noChoice)).toBe(true); expect(['traktor', 'lastbil', 'grav', 'p_press', 'sopbil'].some(noChoice)).toBe(false)
   })
 
   test('everything sold on this map has a kind, and a spot for when the player has not placed it', () => {

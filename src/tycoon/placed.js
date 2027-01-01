@@ -1,14 +1,14 @@
 // Where everything bought stands on the map: one list in the save, S.things, of { id, kind, x, z, a, auto }.
 // kind is a BUILD or PROJECTS id (game.js) or one added below, x and z are on the main map, a is the turn, and id is the
-// thing's own number for good, however it is moved. auto: put there by the game and not by the player (a save from before
-// things were placed, the simulator, a browser where the map fails), at its kind's first free spot in SPOTS.
+// thing's own number. It stands there for good: nothing is moved. auto: put there by the game and not by the player (a save from before
+// things were placed, what has only one place, the simulator, a browser where the map fails), at its kind's first free spot in SPOTS.
 // Whether a spot is free is the map's to say (world/placing.js); here it is only kept. No DOM, no three.js.
 
 // What each kind is put on:
 //   ground  anywhere there is room, w by d
 //   field   a farm field: a tractor works the one it is put on
-//   road    a road its fleet drives, or the railway (rail)
-//   plot    its one place on the map, which the player presses to build there (SPOTS)
+//   road    a road its fleet drives, or the railway (rail: built at once, somewhere along it)
+//   plot    its one place on the map (SPOTS): built there at once
 // A kind that isn't here (Lovisa's) has no place on this map.
 const ground = (w, d) => ({ on: 'ground', w, d }), plot = { on: 'plot' }
 export const KINDS = {
@@ -62,15 +62,8 @@ export function put(S, kind, at = null, more = null) {
   S.things.push(t)
   return t
 }
-export const thing = (S, id) => S.things.find(t => t.id === id) ?? null
-// the kinds the player can move once they stand: not what has only one place, and not what has driven off
-export const movable = kind => KINDS[kind]?.on === 'ground' || KINDS[kind]?.on === 'field'
-export function move(S, id, at) {
-  const t = thing(S, id)
-  if (!t || !movable(t.kind)) return false
-  t.x = at.x; t.z = at.z; t.a = at.a || 0; delete t.auto
-  return true
-}
+// The kinds there is nothing to choose about: what has only one place, and the trains, which all go on the one railway
+export const noChoice = kind => KINDS[kind]?.on === 'plot' || KINDS[kind]?.on === 'rail'
 export function take(S, id) {
   const i = S.things.findIndex(t => t.id === id)
   if (i < 0) return false

@@ -415,8 +415,7 @@ function carPark(M, P, { slab, rows, x: [b0, b1], w, gate, gateAt = 1, way = () 
 }
 
 // The ground of the metropolis in Kreppelby (KREP in land.js: levelled, index.js), in its towers' frame: the concrete they stand on, its slabs'
-// joints and its kerb, and the car park beside it (its drive down to the road: cityaprons.js). More cars with the first tower
-// (userData.more)
+// joints and its kerb, and the car park beside it (its drive down to the road: cityaprons.js)
 function krepGround(L) {
   const { x: [, b1], w, path } = KREP.lot, g = new THREE.Group(), CONC = 0xb7b2a6, JOINT = 0xa19c90
   g.position.set(KREPPELBY[0], L.height(...KREPPELBY), KREPPELBY[1]); g.rotation.y = KREP.a
@@ -825,7 +824,7 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
   // data centres
   const dcs = []
   const dcEmit = []
-  // spots: where they stand, [x, z, a, the thing's number (src/tycoon/placed.js)] each; one moved is built anew there
+  // spots: where they stand, [x, z, a, the thing's number (src/tycoon/placed.js)] each
   function setDC(spots) {
     for (let i = dcs.length - 1; i >= 0; i--) {
       const q = dcs[i].userData.spot
@@ -837,7 +836,7 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
       // every third one is Microslop's: Googol rents out the space it doesn't need
       const brand = spots.indexOf(spot) % 3 === 2 ? 'microslop' : 'googol'
       const [x, z, a] = spot, d = dataCentre(brand)
-      d.userData.spot = spot; d.userData.thing = spot[3] ?? null
+      d.userData.spot = spot
       d.userData.kind = 'dc'; d.userData.brand = brand
       at(d, x, z, a)
       if (W.ready) { riser(d); risers.push(d); emit.burst(x, L.height(x, z) + 2, z, 40, { color: 0xa88a62, size: 6, grow: 14, life: 2.4, rise: 2, speed: 14 }) }
@@ -852,7 +851,7 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
   function stand(things = []) {
     for (const [obj, kind, home, dy] of MOVABLE()) {
       const t = things.find(t => t.kind === kind), [x, z, a] = t && !t.auto ? [t.x, t.z, t.a] : home
-      hand[kind] = !!t && !t.auto; obj.userData.thing = t?.id ?? null
+      hand[kind] = !!t && !t.auto
       obj.position.set(x, L.height(x, z) + dy, z); obj.rotation.y = a
     }
   }

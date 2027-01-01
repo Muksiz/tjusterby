@@ -1,7 +1,7 @@
 // Kreppelby's office towers (four kinds), with glass that lights at night, and their slabs.
 import * as THREE from 'three/webgpu'
 import { standardMat } from '../../world/material.js'
-import { part, merge, box, cyl, cone, MAT, mesh, signMesh, NIGHT_MATS } from '../../world/kit.js'
+import { part, merge, box, cyl, cone, MAT, mesh, NIGHT_MATS } from '../../world/kit.js'
 
 // ---------- Kreppelby's skyscrapers (the side quest) ----------
 // glass that lights up at night (registered with the day cycle through NIGHT_MATS)
