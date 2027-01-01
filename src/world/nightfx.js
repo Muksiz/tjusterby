@@ -7,30 +7,11 @@ import {
   mix, smoothstep, max, abs, exp, dot, cross, sin, cos, atan, floor, fract,
 } from 'three/tsl'
 import { rng } from './geo.js'
+import { noiseTexture } from './noisetex.js'
 import { FIREBALL_EVERY, FIREBALL_TIME } from './nightevents.js'
 
 const U = value => uniform(value).setGroup(renderGroup)
 const TURN = Math.PI * 2
-
-// Tiling value noise, a different one in each channel: CELLS lattice cells across.
-const SIZE = 256, CELLS = 32
-function noiseTexture() {
-  const rand = rng(5821), lattice = Array.from({ length: CELLS * CELLS * 4 }, () => rand()), data = new Uint8Array(SIZE * SIZE * 4)
-  const at = (x, y, c) => lattice[((y % CELLS) * CELLS + x % CELLS) * 4 + c]
-  const ease = t => t * t * (3 - 2 * t)
-  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-    const gx = x * CELLS / SIZE, gy = y * CELLS / SIZE, x0 = Math.floor(gx), y0 = Math.floor(gy), fx = ease(gx - x0), fy = ease(gy - y0)
-    for (let c = 0; c < 4; c++) {
-      const top = at(x0, y0, c) * (1 - fx) + at(x0 + 1, y0, c) * fx, bottom = at(x0, y0 + 1, c) * (1 - fx) + at(x0 + 1, y0 + 1, c) * fx
-      data[(y * SIZE + x) * 4 + c] = 255 * (top * (1 - fy) + bottom * fy)
-    }
-  }
-  const t = new THREE.DataTexture(data, SIZE, SIZE)
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.magFilter = t.minFilter = THREE.LinearFilter
-  t.needsUpdate = true
-  return t
-}
 
 function additive() {
   const mat = new THREE.MeshBasicNodeMaterial({

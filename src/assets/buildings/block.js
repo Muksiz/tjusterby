@@ -7,7 +7,8 @@ import { standardMat } from '../../world/material.js'
 import { NIGHT_MATS } from '../../world/kit.js'
 import { sunGlass } from '../../world/glints.js'
 import { rng } from '../../world/geo.js'
-import { shade, createBuf, bufToGeo, pushBox, pushBoxRx, pushCyl, pushQuad, pushHipRoof, pushGableEnds } from './meshbuf.js'
+import { KIND, facade } from '../../world/facade.js'
+import { shade, createBuf, bufToGeo, madeOf, pushBox, pushBoxRx, pushCyl, pushQuad, pushHipRoof, pushGableEnds } from './meshbuf.js'
 
 const SKIRT = 1.4
 
@@ -213,7 +214,9 @@ export function blockLayout(b, r = rng(blockSeed(b))) {
   return { apt, frameCol, balconyCol, roofCol, doorCol, plinthH, bodyH, floors, nBays, stairIdx, allBands, hipped, rise, frontBalc, backBalc }
 }
 
-function emitBlock(out, b, seed, world) {
+const emitBlock = (out, b, seed, world) => madeOf(out.solid, () => pushBlock(out, b, seed, world))
+// Returns what its paints are on, for madeOf: rendered walls, a tin or a tiled roof
+function pushBlock(out, b, seed, world) {
   const r = rng(seed)
   const w = b.w, d = b.d, h = b.h
   const { apt, frameCol, balconyCol, roofCol, doorCol, plinthH, bodyH, floors, nBays, stairIdx, allBands, hipped, rise, frontBalc, backBalc } = blockLayout(b, r)
@@ -380,13 +383,14 @@ function emitBlock(out, b, seed, world) {
     }
     addParapetRoof(out, world, { w, d, h, wallCol, metalCol, deckCol, trimCol, stairX: 0, isApt: false, r })
   }
+  return [[wallCol, KIND.plaster], [plinthCol, KIND.plaster], [roofCol, roofCol === 0x6c3b32 ? KIND.tiles : KIND.tin], [0x6f6862, KIND.brick]]
 }
 
 // Shared materials for all block buildings across boards (registered once in NIGHT_MATS)
 let _mats = null
 export function blockMats() {
   if (!_mats) {
-    const solid = standardMat({ vertexColors: true, roughness: .82, metalness: .04 })
+    const solid = facade(standardMat({ vertexColors: true, roughness: .82, metalness: .04 }))
     const glassOff = standardMat({ color: 0x364754, roughness: .22, metalness: .38 })
     const glassWarm = standardMat({ color: 0x3a4b56, roughness: .24, metalness: .35, emissive: 0xffca72, emissiveIntensity: 0 })
     const glassCool = standardMat({ color: 0x3a4b56, roughness: .24, metalness: .35, emissive: 0xe6e4d6, emissiveIntensity: 0 })

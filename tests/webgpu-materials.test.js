@@ -43,6 +43,8 @@ import { createBackfire } from '../src/assets/vehicles/backfire.js'
 import { sopbil } from '../src/assets/vehicles/rubbishTruck.js'
 import { raggCar } from '../src/assets/vehicles/raggare.js'
 import { cathedral } from '../src/assets/buildings/cathedral.js'
+import { homeMats, homeModel } from '../src/assets/buildings/homes.js'
+import { oldPorvooGeos, oldPorvooMats } from '../src/assets/buildings/oldporvoo.js'
 import { dataCentre } from '../src/assets/buildings/dataCentre.js'
 import { pitch } from '../src/assets/buildings/pitch.js'
 import { rink } from '../src/assets/buildings/rink.js'
@@ -738,6 +740,17 @@ describe('no shader asks Firefox for a mix() or smoothstep() of numbers only', (
       // (two looks beside the noise for its slope, one into the lit air for what is mirrored; by day two more of the sun's shadow)
       expect(reads(high)).toBe(reads(low) + 3 + (day ? 2 : 0))
       if (isWebGPU) { expect(only(low)).toEqual([]); expect(only(high)).toEqual([]) }
+    }
+  })
+  test("the houses' boards, tin, tiles, stone and brick (facade.js), and the homes', which have theirs in their paints", () => {
+    const old = oldPorvooGeos({ x: 3, z: 4, w: 7, d: 6, h: 4, style: 'townhouse' }).solid, home = homeModel('stuga', [{ wall: 0x8c2a20, roof: 0x2e3032 }]).body
+    const scene = new THREE.Scene()
+    mirrorSky(scene, vec3(.2))
+    for (const isWebGPU of [true, false]) for (const mesh of [new THREE.Mesh(old, oldPorvooMats().solid), new THREE.InstancedMesh(home, homeMats().body, 1)]) {
+      const { fs } = compileShaders(mesh, isWebGPU, null, scene.environmentNode)
+      // (its reads stand in a branch, which has no derivatives: each at a given sharpness. Four, and no more when a kind is added)
+      expect(fs.split(isWebGPU ? 'textureSampleGrad(' : 'textureGrad(').length - 1).toBe(4)
+      if (isWebGPU) expect(only(fs)).toEqual([])
     }
   })
   test('the cobbles, deep as the eye nears them, and what mirrors the sky', () => {
