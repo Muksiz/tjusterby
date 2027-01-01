@@ -38,6 +38,8 @@ const list = [
   ['omkorning', 3, 'Through the middle on one wheel', 3],
   ['brytning', 3, 'The tractor breaks through', 2],
   ['svall', 3, 'Across the wake of Eagle S', 2],
+  ['varv', 2.25, 'Up to the shift light'],
+  ['fikat', 3, 'Coffee break at Box Schakt'],
 ]
 let at = 0
 export const cuts = list.map(([name, seconds, label, blur = 1]) => ({ name, label, blur, start: at, end: at += seconds }))

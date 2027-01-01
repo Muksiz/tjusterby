@@ -224,7 +224,7 @@ def ff(*args):
     return ["ffmpeg", "-nostdin", "-v", "error", "-threads", "3", "-filter_threads", "2", *map(str, args)]
 
 
-def render():
+def render(edit=timeline):
     out = sp.Popen(
         ff(
             "-f",
@@ -250,7 +250,7 @@ def render():
         ),
         stdin=sp.PIPE,
     )
-    for start, (end, id, a, b, _, credit) in timeline:
+    for start, (end, id, a, b, _, credit) in edit:
         n = frame(end) - frame(start)
         print(start, id, n, flush=True)
         if id == "black":

@@ -27,8 +27,10 @@ import { masken, smallen } from './sets/masken.js'
 import { kuppen, vittnet, festen } from './sets/kuppen.js'
 import { historien } from './sets/historien.js'
 import { svall } from './sets/svall.js'
+import { varv, fikat } from './sets/teaser.js'
 
 const sets = {
+  varv, fikat,
   svall,
   historien,
   kuppen, vittnet, festen,

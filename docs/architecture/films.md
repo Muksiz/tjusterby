@@ -87,6 +87,9 @@ The [Slam rough cut](../../cinematics/trailer2/README.md#slam-rough-cut) in `cin
 offline edit. Its `cut.py` assembles previews from `trailer2-scenes/out/` and `public/films/` and draws the character
 credits. Its `mix.py` shares the edit clock. `picks.py` uses the marked shots to make the review sheet and Swedish
 subtitle track with matching numbers. `render.sh` assembles the review copy in `trailer2/out/`.
+The [short teaser](../../cinematics/trailer2/README.md#slam-teaser) has its own edit and music cues in
+`slam/teaser.py`. Both versions share the picture renderer in `cut.py` and the audio mixer in `sound.py` and
+write separate MP4s.
 
 `cinematics/in-this-town/` is a vertical short (9:16) meant for the start of trailer 2, filmed in its `sets/minnet.js`. The two share how
 a set lights itself and the dark in its corners (`lib/bounce.js`). Its sound is mixed by `mix.js` from recordings kept out of git.
