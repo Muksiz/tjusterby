@@ -23,7 +23,7 @@ import {
   HOME_LAYOUT, HOME_SPAWN, HOME_WALKER, HOME_INTERACTABLES, DOG_ZONE,
   createHomeEnv, homeFloorAt, nearestHomeInteractable, stepHomeWalk, createHomeEdge,
   createSwingState, stepSwing, createHammockState, stepHammock, hammockSide, besideHammock,
-  BED_EYE, BED_RISE_TIME, bedRise, besideBed,
+  BED_EYE, BED_RISE_TIME, bedLie, bedLieTime, bedRise, besideBed,
   BEANBAG_SIT_TIME, BEANBAG_RISE_TIME, beanbagSit, beanbagRise,
   JACUZZI_FACE, JACUZZI_PITCH, JACUZZI_SPLASH_T, JACUZZI_SIT_TIME, JACUZZI_RISE_TIME, jacuzziSit, jacuzziRise,
   LOUNGER_SIT_TIME, LOUNGER_RISE_TIME, loungerSit, loungerRise,
@@ -635,6 +635,44 @@ describe('detailed house interior & backyard simulation (homeplan.js)', () => {
         expect(p.y).toBeGreaterThan(floorY + .7)
         expect(p.y).toBeLessThan(homeCeilingAt(p.x, p.z, floorY))
       }
+    })
+  })
+
+  describe('getting into bed', () => {
+    const { bed, house: { floorY } } = HOME_LAYOUT, side = bed.x - bed.w / 2
+    // (beside it on the room's side, at the foot end, by the wall, and up on the bed)
+    const stands = [[1.1, -4.2], [1.1, -5.3], [2.4, -3.1], [3.3, -3.0], [3.75, -4.5], [2.9, -4.4, .5]]
+    const fromAt = ([x, z, up = 0], yaw = -Math.PI / 2) => ({ x, y: floorY + up + HOME_WALKER.eye, z, yaw, pitch: -.3 })
+
+    test('from wherever one can ask for it, one ends with the head on the pillow, and never through the floor or the roof', () => {
+      for (const at of stands) for (const yaw of [-Math.PI / 2, 0, 2.8, 7]) {
+        const from = fromAt(at, yaw), time = bedLieTime(from), end = bedLie(time, from)
+        expect(bedLie(0, from)).toMatchObject({ x: from.x, y: from.y, z: from.z, yaw, pitch: from.pitch, roll: 0 })
+        for (const k of ['x', 'y', 'z', 'pitch']) expect(end[k]).toBeCloseTo(BED_EYE[k], 5)
+        expect(Math.cos(end.yaw - BED_EYE.yaw)).toBeCloseTo(1, 5); expect(end.roll).toBeCloseTo(0, 5)
+        let was = from
+        for (let t = 0; t <= time; t += .02) {
+          const p = bedLie(t, from)
+          expect(p.y).toBeGreaterThan(floorY + .7); expect(p.y).toBeLessThan(homeCeilingAt(p.x, p.z, floorY))
+          // (no jolts: nowhere faster than a run)
+          expect(Math.hypot(p.x - was.x, p.y - was.y, p.z - was.z)).toBeLessThan(HOME_WALKER.run * .02)
+          was = { ...p }
+        }
+      }
+    })
+
+    test('one sits on the edge first, looking down, then lifts the legs up and lies back', () => {
+      const from = fromAt(stands[0]), sat = bedLie(1, from), legs = bedLie(1.75, from)
+      expect(sat.x).toBeCloseTo(side, 5); expect(sat.y).toBeLessThan(from.y - .4); expect(sat.y).toBeGreaterThan(BED_EYE.y + .3)
+      expect(sat.pitch).toBeLessThan(-.4)
+      expect(legs.y).toBeGreaterThan(BED_EYE.y + .3); expect(legs.x).toBeGreaterThan(side + .1)
+    })
+
+    test('it takes longer from round the corner than from right beside it, and one sits on the side one comes from', () => {
+      const long = fromAt(stands[3]), wall = fromAt(stands[4], Math.PI / 2)
+      expect(bedLieTime(long)).toBeGreaterThan(bedLieTime(fromAt(stands[0])) + .5)
+      expect(bedLie(bedLieTime(long) - bedLieTime(fromAt(stands[0])) + 1, long).x).toBeCloseTo(side, 5)
+      expect(bedLie(1, wall).x).toBeCloseTo(bed.x + bed.w / 2, 5)
     })
   })
 

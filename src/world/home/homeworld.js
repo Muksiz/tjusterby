@@ -13,7 +13,7 @@ import * as THREE from 'three/webgpu'
 import {
   CARS, HOME_INTERACTABLES, HOME_LAYOUT, HOME_SPAWN, HOME_WALKER, createHomeEnv, nearestHomeInteractable,
   stepHomeWalk, createHomeEdge, createSwingState, stepSwing, createHammockState, stepHammock, hammockRise, hammockSide, besideHammock, RISE_TIME,
-  BED_EYE, BED_RISE_TIME, bedRise, besideBed,
+  BED_EYE, BED_RISE_TIME, bedLie, bedLieTime, bedRise, besideBed,
   BEANBAG_SIT_TIME, BEANBAG_RISE_TIME, beanbagSit, beanbagRise,
   JACUZZI_FACE, JACUZZI_PITCH, JACUZZI_SPLASH_T, JACUZZI_SIT_TIME, JACUZZI_RISE_TIME, jacuzziSit, jacuzziRise,
   LOUNGER_SIT_TIME, LOUNGER_RISE_TIME, loungerSit, loungerRise,
@@ -270,7 +270,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   }
   // getting up out of the hammock or bed: seconds on the way (-1: not), the side (hammock), how one looked when it began, the eyes now
   const rise = { t: -1, side: 1, from: { yaw: 0, pitch: 0 }, now: { yaw: 0, pitch: 0, roll: 0, tilt: 1 } }
-  // embodied sit-down and stand-up transitions for beanbag, jacuzzi, lounger and swing
+  // embodied sit-down and stand-up transitions for beanbag, jacuzzi, lounger and swing, and lying down in bed
   const anim = { mode: null, t: 0, dur: 0, splashed: false, from: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, to: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, now: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 } }
   function startSit(dur, target = null) {
     anim.mode = 'sit'; anim.t = 0; anim.dur = dur
@@ -284,12 +284,14 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     // (the eyes glide back first: update)
     if (sitting === 'computer' && now) { sitting = null; glide.at = 0; glide.dir = 0; pushState(true); return true }
     if (sitting === 'computer') { if (glide.dir > 0) { glide.dir = -1; pushState(true) } return true }
+    // (on the way down into bed: lie down first)
+    if (sitting === 'bed' && anim.mode && !now) return true
     if (sitting === 'hammock' || sitting === 'bed') {
       const hm = sitting === 'hammock'
       if (rise.t < 0) { rise.side = hm ? hammockSide(me.yaw) : 1; rise.from.yaw = rise.now.yaw = me.yaw; rise.from.pitch = rise.now.pitch = me.pitch }
       // (update takes it from here)
       if (!now) { if (rise.t < 0) { rise.t = 0; pushState(true) } return true }
-      if (hm) { hammock.seated = false; hammock.pull = 0; besideHammock(rise.side, me) } else besideBed(me)
+      if (hm) { hammock.seated = false; hammock.pull = 0; besideHammock(rise.side, me) } else { besideBed(me); anim.mode = null; anim.now.roll = 0 }
       rise.t = -1
       me.y = env.floorAt(me.x, me.z, me.y)
     } else if (isAnimatedSeat(sitting)) {
@@ -348,7 +350,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     }
     if (near.id === 'wardrobe') { wardrobe.open = !wardrobe.open; onSound?.(wardrobe.open ? 'doorOpen' : 'doorShut'); pushState(true); return true }
     if (near.id === 'catalog') { onSound?.('paper'); onCatalog?.(); return true }
-    if (near.id === 'bed') { layInBed(); pushState(true); bed.onSleep(); return true }
+    if (near.id === 'bed') { goToBed(); return true }
     if (near.id === 'book') { onSound?.('paper'); book.onOpen(); return true }
     if (near.id === 'board') { onSound?.('paper'); game.onPlay(); return true }
     if (near.id === 'bag') { onSound?.('paper'); bag.onTake(); return true }
@@ -475,12 +477,13 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     stepDog(dog, dt, env.solids, me, Math.random, night)
     backyard.dog.pose(dog, winter)
 
-    if (anim.mode && isAnimatedSeat(sitting)) {
+    if (anim.mode) {
       const { yaw, pitch } = anim.now
       anim.t += dt
       let p
       if (anim.mode === 'sit') {
         if (sitting === 'beanbag') p = beanbagSit(anim.t, anim.from, anim.to, anim.now)
+        else if (sitting === 'bed') p = bedLie(anim.t, anim.from, anim.now)
         else if (sitting === 'lounger') p = loungerSit(anim.t, anim.from, anim.to, anim.now)
         else if (sitting === 'jacuzzi') {
           spaSeat(reduce ? 0 : clock, seat)
@@ -497,7 +500,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       // (turned by as much as the transition turns, so that one can look about meanwhile)
       me.yaw += p.yaw - yaw; me.pitch = clamp(me.pitch + p.pitch - pitch, -PITCH_MAX, PITCH_MAX)
       if (anim.t >= anim.dur) {
-        if (anim.mode === 'sit') { anim.mode = null; anim.now.roll = 0 }
+        if (anim.mode === 'sit') { anim.mode = null; anim.now.roll = 0; if (sitting === 'bed') bed.onSleep() }
         else standUp(true)
       }
     } else if (sitting === 'swing') {
@@ -677,6 +680,15 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   function layInBed() {
     sitting = 'bed'
     Object.assign(seat, { x: BED_EYE.x, y: BED_EYE.y, z: BED_EYE.z }); me.yaw = BED_EYE.yaw; me.pitch = BED_EYE.pitch
+  }
+  // (asleep once the head is on the pillow)
+  function goToBed(instant = reduce) {
+    if (instant) { layInBed(); pushState(true); bed.onSleep(); return }
+    startSit(0)
+    anim.dur = bedLieTime(anim.from)
+    sitting = 'bed'
+    Object.assign(seat, { x: BED_EYE.x, y: BED_EYE.y, z: BED_EYE.z })
+    pushState(true)
   }
   function keep() { return { x: me.x, y: me.y, z: me.z, yaw: me.yaw, pitch: me.pitch, sitting: sitting === 'computer' ? null : sitting, doors: Object.keys(env.doors).filter(k => env.doors[k].open), blinds, wardrobe: wardrobe.open } }
   function back(k) {
