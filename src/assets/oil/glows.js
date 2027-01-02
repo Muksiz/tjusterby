@@ -11,12 +11,12 @@ const quad = () => new THREE.PlaneGeometry(1, 1)
 const TINT = Object.fromEntries(Object.entries(LAMPS).map(([k, l]) => [k, l.c]))
 const SIZE = { sodium: 1.9, green: 1.8, warm: 1.2, ember: .7, red: 2 }
 
-// lamps: the site's ({ x, y, z, kind, k, unseen: it only lights }); lights: the far ones ({ x, y, z, c, s, k, blink })
+// lamps: the site's ({ x, y, z, kind, k, unseen: it only lights, way: out from the wall it is on }); lights: the far ones ({ x, y, z, c, s, k, blink })
 // sea: the level they are mirrored in (null: they aren't)
 export function buildGlows(air, lamps, lights, sea = SEA) {
   const group = new THREE.Group(), { u } = air
-  const all = [...lamps.filter(l => l.kind !== 'ember' && !l.unseen).map(l => ({ x: l.x, y: l.y, z: l.z, c: TINT[l.kind], s: SIZE[l.kind] * (.75 + .25 * l.k), k: l.kind === 'red' ? 1.7 : .8 + .2 * l.k, blink: l.kind === 'red' ? .35 + (l.x * 7 + l.z * 3) % 5 * .02 : 0, wet: l.x > 40 || l.y > 25 })), ...lights.map(l => ({ blink: 0, wet: Math.hypot(l.x, l.z) < 1900, ...l }))]
-  const pack = L => { const at = new Float32Array(L.length * 4), c = new Float32Array(L.length * 4); L.forEach((l, i) => { at.set([l.x, l.y, l.z, l.s], i * 4); c.set([l.c[0] * l.k, l.c[1] * l.k, l.c[2] * l.k, l.blink], i * 4) }); return { iAt: [at, 4], iCol: [c, 4] } }
+  const all = [...lamps.filter(l => l.kind !== 'ember' && !l.unseen).map(l => ({ x: l.x, y: l.y, z: l.z, c: TINT[l.kind], s: SIZE[l.kind] * (.75 + .25 * l.k), k: l.kind === 'red' ? 1.7 : .8 + .2 * l.k, blink: l.kind === 'red' ? .35 + (l.x * 7 + l.z * 3) % 5 * .02 : 0, wet: l.x > 40 || l.y > 25, way: l.way })), ...lights.map(l => ({ blink: 0, wet: Math.hypot(l.x, l.z) < 1900, ...l }))]
+  const pack = L => { const at = new Float32Array(L.length * 4), c = new Float32Array(L.length * 4), way = new Float32Array(L.length * 2); L.forEach((l, i) => { if (l.way) way.set(l.way, i * 2); at.set([l.x, l.y, l.z, l.s], i * 4); c.set([l.c[0] * l.k, l.c[1] * l.k, l.c[2] * l.k, l.blink], i * 4) }); return { iAt: [at, 4], iCol: [c, 4], iWay: [way, 2] } }
   const material = mirrored => {
     const m = air.material(); m.transparent = true; m.depthWrite = false; m.blending = THREE.AdditiveBlending
     const at = attribute('iAt', 'vec4'), P = positionGeometry, y = mirrored ? float(sea * 2).sub(at.y) : at.y, v0 = cameraViewMatrix.mul(vec4(at.x, y, at.z, 1)).xyz, d = v0.length()
@@ -24,7 +24,7 @@ export function buildGlows(air, lamps, lights, sea = SEA) {
     const least = d.mul(u.px).mul(mirrored ? 2.6 : 3.4), size = max(at.w, least), faint = pow(at.w.div(size), .8)
     const pull = v0.sub(normalize(v0).mul(mirrored ? 0 : .35))
     m.vertexNode = cameraProjectionMatrix.mul(vec4(pull.add(vec3(P.x.mul(size), P.y.mul(size).mul(mirrored ? 9 : 1), 0)), 1))
-    const c = varying(attribute('iCol', 'vec4')), dim = varying(faint.mul(exp(d.mul(-1 / 3400)))), x = varying(at.x.add(at.z))
+    const c = varying(attribute('iCol', 'vec4')), seen = select(cameraPosition.xz.sub(at.xz).dot(attribute('iWay', 'vec2')).lessThan(-.25), 0, 1), dim = varying(faint.mul(exp(d.mul(-1 / 3400))).mul(seen)), x = varying(at.x.add(at.z))
     m.colorNode = Fn(() => {
       const q = uv().sub(.5).mul(2), r = q.length(), blink = select(c.a.greaterThan(.01), smoothstep(.15, .6, sin(u.time.mul(c.a.mul(6.28)))), 1)
       if (mirrored) {
