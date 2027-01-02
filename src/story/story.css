@@ -368,8 +368,9 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 #toolError:empty{display:none}
 .reset button{padding:9px 14px;background:color-mix(in srgb,var(--wash) 8%,transparent);border-radius:2px;font-size:15px}
 
-#resetStory{color:var(--sub);display:inline-flex;align-items:center;gap:9px}
-#resetStory svg{width:17px;height:17px}
+/* (aligned by their tops: an icon would move a button's baseline) */
+:is(#newGame,#resetStory){color:var(--sub);display:inline-flex;align-items:center;gap:9px;vertical-align:top}
+:is(#newGame,#resetStory) svg{width:17px;height:17px}
 #resetStory:hover{background:var(--danger);color:var(--on);box-shadow:none}
 .reset button:hover{box-shadow:inset 0 0 0 50px color-mix(in srgb,var(--wash) 9%,transparent)}
 #newGame:not([hidden])+#confirmNew+#resetStory{margin-left:8px}
