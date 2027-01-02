@@ -74,6 +74,18 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, pinkBuf, brownBuf, 
     return o
   }
 
+  // A horn: notes [frequency, loudness] that come on at once, hold as long as it is pressed (len) and stop
+  function blare(notes, len, out, t = now()) {
+    for (const [f, v] of notes) {
+      const o = ctx.createOscillator(), g = ctx.createGain()
+      if (W.brass && o.setPeriodicWave) o.setPeriodicWave(W.brass); else o.type = 'triangle'
+      o.frequency.setValueAtTime(f, t); o.detune.setValueAtTime(rand(-4, 4), t)
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .025)
+      g.gain.setValueAtTime(v, t + len); g.gain.exponentialRampToValueAtTime(.0001, t + len + .12)
+      o.connect(g).connect(out); o.start(t); o.stop(t + len + .15)
+    }
+  }
+
   // Natural filtered noise burst; defaults to true 1/f pink noise for organic, fatigue-free texture.
   function noise({ buf = pink, t = now(), a = .005, d = .18, vol = .16, type = 'bandpass', f = 1200, q = .9, to = null, out = sfxOut } = {}) {
     if (!out || vol <= .0002) return null
@@ -447,12 +459,9 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, pinkBuf, brownBuf, 
       tone(54, { type: W.brass, t: t + .45, a: .018, d: .22, vol: .085, to: 42, out: lp })
     },
 
+    // (its own horn must be heard over the diesel one sits by, in the seat and from behind)
     vanHorn() {
-      const t = now(), out = route(0, spaceWet(.3), 1)
-      const bp = filterNode('bandpass', 820, .95, out)
-      for (const [f, v] of [[395, .052], [498, .046], [790, .016]]) {
-        tone(f, { type: W.brass, t, a: .016, d: .4, vol: v, detune: rand(-3, 3), out: bp })
-      }
+      blare([[395, .27], [498, .24], [790, .08]], .42, filterNode('bandpass', 820, .95, route(0, spaceWet(.3), 1)))
     },
 
     truckHorn(opts = null) {
@@ -461,9 +470,9 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, pinkBuf, brownBuf, 
       const t = now(), lp = filterNode('lowpass', 960, .95, out)
       // Twin-trumpet compressed-air tanker horn (deep resonant major third)
       noise({ t, a: .014, d: .11, vol: .06, type: 'bandpass', f: 1150, q: 1.0, out })
-      for (const [f, v] of [[164.8, .068], [207.6, .062], [329.6, .022]]) {
-        tone(f, { type: W.brass, t: t + .012, a: .04, d: .8, vol: v, detune: rand(-4, 4), out: lp })
-      }
+      // (opts: another truck's, somewhere in the yard; none: the player's own, over its diesel)
+      const k = opts ? .17 : 1
+      blare([[164.8, .2 * k], [207.6, .18 * k], [329.6, .065 * k]], .75, lp, t + .012)
     },
 
     airBrake(opts = null) {

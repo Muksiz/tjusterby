@@ -1,6 +1,5 @@
-// Borgåbladet as it is read: an edition (paper.js) as a page. The player reads it on the computer at home (story/computer.js)
-// out of the Tycoon save, as the map is not loaded there; the map shows only the extra edition when Hammars goes under
-// (main.js). No DOM here: strings. The look is bladet.css.
+// Borgåbladet as it is read: an edition (paper.js) as a page. The player reads it over the map (main.js showPaper), or on
+// the computer at home (story/computer.js) out of the Tycoon save, as the map is not loaded there. No DOM here: strings. The look is bladet.css.
 
 // where the Tycoon game is saved (main.js writes it; '-dev' after it in developer mode)
 export const TYCOON_SAVE = 'tjusterby-story-idle'
@@ -33,7 +32,7 @@ export function paperPage(ed, close = '') {
     <h2 id="ph">${ed.head}</h2>
     <p class="lead">${ed.text}</p>
     <div class="cols">
-      <section><h3>Nyheter</h3>${ed.items.length ? `<ul>${ed.items.map(x => `<li><b>${stop(x.h)}</b> ${x.t}</li>`).join('')}</ul>` : '<p class="none">Inga fler nyheter.</p>'}<p class="poll">${ed.poll}</p></section>
+      <section><h3>Nyheter</h3>${ed.items.length ? `<ul>${ed.items.map(x => `<li><b>${stop(x.h)}</b> ${x.t}</li>`).join('')}</ul>` : '<p class="none">Inga fler nyheter.</p>'}${ed.poll ? `<p class="poll">${ed.poll}</p>` : ''}</section>
       <section><h3>Insändare</h3>${ed.letters.map(l => `<blockquote><p>${l.t}</p><cite>${l.s}</cite>${l.reply ? `<em>${l.reply}</em>` : ''}</blockquote>`).join('')}</section>
     </div>
     <figure class="pq${q.under ? ' under' : ''}">${q.under ? UNDER_FACE : face(MOODNUM[q.mood], q.who)}<blockquote>”${q.text}”</blockquote><figcaption>${q.who}, ${q.role || 'fullmäktige'}</figcaption></figure>

@@ -14,7 +14,7 @@ describe('debug mode', () => {
   })
 
   test('puts every vehicle on the map, with what they need, and leaves the rest of the state alone', () => {
-    const G = { traktor: 1, lastbil: 0, dumper: 0, buss: 2, tag: 0, grav: 0, depot: false, busStops: false, rail: false, villages: [], dc: 3, lovisa: { open: true, sopbil: 1 } }
+    const G = { traktor: 1, lastbil: 0, dumper: 0, buss: 2, tag: 0, grav: 0, depot: false, busStops: false, rail: false, dc: 3, lovisa: { open: true, sopbil: 1 } }
     const D = debugFleet(G)
     for (const k of ['traktor', 'lastbil', 'dumper', 'buss', 'tag']) expect(D[k]).toBe(MANY)
     expect(D.lovisa.sopbil).toBe(MANY)
@@ -22,18 +22,17 @@ describe('debug mode', () => {
     expect(D.grav).toBe(1)
     expect(D.depot && D.busStops && D.rail).toBe(true)
     expect(D.dumpMode).toBe('work')
-    expect(D.villages).toBe(G.villages)
     // every building bought (Biltema, the åkeri's depot, Box Schakt, ...), every data centre and Kreppelby tower, and the
     // camera not sent round them all
-    for (const k of ['biltema', 'kross', 'strom', 'damm', 'haxPaved', 'station', 'rink', 'swim', 'krepSt', 'hq']) expect(D[k]).toBe(true)
+    for (const k of ['biltema', 'kross', 'strom', 'damm', 'haxPaved', 'station', 'rink', 'swim', 'krepSt']) expect(D[k]).toBe(true)
     expect(D.dc).toBe(DC_SPOTS.length)
     expect(D.krep).toBe(PROJECTS.filter(p => p.krep).length)
     expect([D.benkku, D.gupi]).toEqual(['up', 'mast'])
     expect(D.animate).toBe(false)
     // (what the game had already stays: Benkku knocked down stays down)
     expect(debugFleet({ ...G, benkku: 'down' }).benkku).toBe('down')
-    // not the airport, the flood nor the blockade: they close roads
-    expect([D.airCut, D.airLevel, D.flood, D.blockade]).toEqual([undefined, undefined, undefined, undefined])
+    // not the airport nor the flood: they close roads
+    expect([D.airCut, D.airLevel, D.flood]).toEqual([undefined, undefined, undefined])
     // (a copy: the game's own state is untouched)
     expect(G.lastbil).toBe(0)
     expect(G.lovisa.sopbil).toBe(1)

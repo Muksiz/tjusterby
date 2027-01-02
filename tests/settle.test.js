@@ -29,6 +29,13 @@ describe('the ground under a house and a small road', () => {
     }
     expect(now).toBeLessThan(was * .2)
   })
+  test('the last of a small road runs on from the edge of the bigger one, whatever rise the bank makes there', () => {
+    // (a road along x = 0, 4 wide each side, its bank a unit and a half high just outside it, the ground falling away beyond)
+    const bank = x => x < 4 ? 3 : 3 + 1.5 * Math.exp(-((x - 6) ** 2) / 3) - Math.max(0, x - 7) * .1, g = settleGround(bank, { roadD: x => Math.max(0, Math.abs(x) - 4) })
+    g.lane({ w: 2.2, pts: [[2, 0], [30, 0]] })
+    for (let x = 5; x <= 6.5; x += .5) { expect(bank(x)).toBeGreaterThan(3.7); expect(Math.abs(g.height(x, 0) - 3)).toBeLessThan(.2) }
+    for (let x = 5; x < 14; x += .5) expect(Math.abs(g.height(x + .5, 0) - g.height(x, 0))).toBeLessThan(.2)
+  })
   test('a road keeps its own bed, and water its own bottom', () => {
     const g = settleGround(slope, { roadD: x => Math.abs(x) }), w = settleGround(slope, { wet: () => 1 }), h = { x: 0, z: 0, w: 8, d: 6, a: 0 }
     g.house(h); w.house(h)

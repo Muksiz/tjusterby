@@ -1,8 +1,23 @@
 // Headless tests for the rules in src/tycoon/game.js and the paper in src/tycoon/paper.js: run with `bun test`.
 // An example to copy: import the module, set up a state with fresh(), act, and check the result.
 import { describe, expect, test } from 'bun:test'
-import { BUILD, DONATION, bribe, canBribe, fresh, donate, startMoney, tick, buy, buildCost, project, rate, restore, visibleProjects } from '../src/tycoon/game.js'
+import { BUILD, PROJECTS, stopped, DONATION, bribe, canBribe, fresh, donate, startMoney, tick, buy, buildCost, project, rate, restore, visibleProjects } from '../src/tycoon/game.js'
 import { freshPaper, note, publish } from '../src/tycoon/paper.js'
+
+test('only so many of a vehicle are ever sold: then it is gone from the shop, until one is lost', () => {
+  for (const b of BUILD.filter(b => b.id !== 'dc')) {
+    const S = Object.assign(fresh(), { money: 1e15 })
+    if (b.route) S.route = b.route
+    if (b.req) S.done[b.req] = true
+    for (const k in b.need) S.own[k] = b.need[k]
+    let n = 0; while (buy(S, b.id)) n++
+    expect([b.id, n]).toEqual([b.id, b.max]); expect(stopped(S, b.id)).toBe(true)
+    S.own[b.id]--; expect(stopped(S, b.id)).toBe(false)
+  }
+  // (and never fewer than the projects ask for)
+  const most = id => BUILD.find(b => b.id === id).max
+  for (const p of PROJECTS) { expect(p.dig ?? 0).toBeLessThanOrEqual(most('grav')); expect(p.haul ?? 0).toBeLessThanOrEqual(most('dumper')); for (const k in p.need) if (k !== 'dc') expect(p.need[k]).toBeLessThanOrEqual(most(k)) }
+})
 
 describe('game rules', () => {
   test('a new game starts with what one tractor costs, and nothing else', () => {

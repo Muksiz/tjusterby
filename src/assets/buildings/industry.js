@@ -556,8 +556,9 @@ function parkering({ w, d }) {
   const g = new THREE.Group(); g.add(mesh(merge(solid)), mesh(merge([part(box(w, 1.7, d), ASPHALT, { y: -1.5 })]), MAT.lot, { shadow: false })); g.userData.cars = cars
   return g
 }
+// the yards' models, by their ids
+export const YARD_MODELS = { norrsken, krossus, krossus2, asfalt, hamn, kiviaines, elstation, dansholmen, langmalm }
 if (CITY === 'b') {
-  Object.assign(MODELS, { hamn, kiviaines, elstation, dansholmen })
+  Object.assign(MODELS, YARD_MODELS)
   for (const [id, o] of LOTS) if (o.type === 'burgare') MODELS[id] = () => burgare(o); else if (o.type === 'parkering') MODELS[id] = () => parkering(o)
 }
-if (CITY === 'b') Object.assign(MODELS, { norrsken, krossus, krossus2, asfalt, langmalm })

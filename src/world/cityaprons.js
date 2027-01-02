@@ -99,7 +99,7 @@ export function planAprons(L, N, lotY, places, lanes = []) {
   lots.push(...gateLots())
   // (Kullo åkeri's drive down to its road, drawn apart, with the depot: later)
   if (SITES.depot && CITY) { const [x0, x1, z0, z1] = DEPOT_LOT.slab, [x, z] = depotAt((x0 + x1) / 2, (z0 + z1) / 2); lots.push({ id: 'depot', x, z, a: SITES.depotA, w: x1 - x0, d: z1 - z0, open: true, level: true, by: 'depot', later: 'depot', far: 40, gates: [[(DEPOT_LOT.rear + DEPOT_LOT.out - x0 - x1) / 2, 5.4]] }) }
-  // (Kreppelby's car park, its drive bent down to the road, drawn with the headquarters)
+  // (Kreppelby's car park, its drive bent down to the road, drawn with the towers)
   if (CITY) { const [x0, x1, z0, z1] = KREP.lot.slab, [x, z] = krepAt((x0 + x1) / 2, (z0 + z1) / 2), [gz, half] = KREP.lot.gate; lots.push({ id: 'krep', x, z, a: KREP.a + Math.PI / 2, w: z1 - z0, d: x1 - x0, open: true, level: true, by: KREPPELBY, later: 'krep', k: .9, gates: [[(z0 + z1) / 2 - gz, half, krepAt(...KREP.lot.to)]] }) }
   const out = []
   // where the road (or small road) begins, out from p along f: { t, lane }, or null

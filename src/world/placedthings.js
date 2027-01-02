@@ -3,26 +3,15 @@
 import * as THREE from 'three/webgpu'
 import { groundOf } from './placing.js'
 import { UPGRADES, upgrade } from '../assets/buildings/upgrades.js'
-import { excavatorStatic } from '../assets/vehicles/excavator.js'
 import { dataCentre } from '../assets/buildings/dataCentre.js'
-import { rink } from '../assets/buildings/rink.js'
-import { benkku } from '../assets/buildings/benkku.js'
-import { hayHq, towerModel } from '../assets/buildings/tower.js'
-import { MODELS, BIG_SIZE } from './vehicles.js'
+import { MODELS } from './vehicles.js'
 
 const DRAWN = new Set(UPGRADES)
-const scaled = (o, k) => { o.scale.setScalar(k); const g = new THREE.Group(); g.add(o); return g }
 
 // a fresh one of kind, for the ghost: its own materials are not touched, as it is thrown away
 export function modelOf(kind) {
   if (DRAWN.has(kind)) return upgrade(kind)
-  if (kind === 'grav') return scaled(excavatorStatic(.15, .9, 1, -.5), BIG_SIZE)
   if (kind === 'dc') return dataCentre('googol')
-  if (kind === 'p_hockey') return rink()
-  if (kind === 'p_benkku') return benkku().group
-  if (kind === 'p_hk') return hayHq()
-  if (/^p_krep\d$/.test(kind)) return scaled(towerModel(+kind.slice(-1) - 1), .6)
-  if (kind === 'tag') return MODELS.tagCar('lok', true)
   if (MODELS[kind]) return MODELS[kind](0)
   return new THREE.Group()
 }
@@ -66,11 +55,9 @@ export function createPlacedThings(scene, { beds, kept, grown, height, emit, sno
         const fresh = !o
         if (fresh) {
           o = upgrade(t.kind)
-          Object.assign(o.userData, { kind: 'thing', thing: t.id, id: t.kind })
+          Object.assign(o.userData, { kind: 'thing', id: t.kind })
           if (t.kind === 'p_marbella') o.userData.solids = [] // (a green is walked on)
           shown.set(t.id, o); group.add(o)
-          // (a grill smokes, and its guests hop: update)
-          if (t.kind === 'grill') o.userData.smokes = emit.add({ x: t.x, y: height(t.x, t.z) + o.userData.smoke, z: t.z, rate: 5, size: .5, grow: 2.6, life: 3, color: 0xcfcfcf, rise: 2, drift: .6, alpha: .5 })
         }
         if (fresh || !same(o.userData.at, t)) {
           o.userData.at = { x: t.x, z: t.z, a: t.a }
@@ -79,10 +66,7 @@ export function createPlacedThings(scene, { beds, kept, grown, height, emit, sno
         }
         if (fresh) snow()
       }
-      for (const [id, o] of shown) if (!on.has(id)) { group.remove(o); shown.delete(id); if (o.userData.smokes) emit.remove(o.userData.smokes); o.traverse(m => m.geometry?.dispose()) }
-    },
-    update(t, still) {
-      if (!still) for (const o of shown.values()) if (o.userData.smokes) o.userData.guests.forEach((g, i) => { g.position.y = Math.max(0, Math.sin(t * 5 + i)) * .12 })
+      for (const [id, o] of shown) if (!on.has(id)) { group.remove(o); shown.delete(id); o.traverse(m => m.geometry?.dispose()) }
     },
     // the ground under them was drawn again: they stand on it as it is now
     get objects() { return [...shown.values()] },

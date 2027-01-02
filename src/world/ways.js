@@ -58,8 +58,9 @@ function cheapest() {
 // a turn at a plain junction back sharper than this (the cosine between the ways in and out: about 114°) costs
 // TURN_BACK_COST more, as far again round the streets: a truck or bus can't make it (planner's way)
 export const TURN_BACK_COS = -.4, TURN_BACK_COST = 400, TURN_SPAN = 12
-// bars: road blocks ({ id, s }: where on which street), which no way goes past; read at each search, so they may come and go
-export const barred = (bars, id, a, b) => { for (const q of bars) if (q.id === id && (q.s - a) * (q.s - b) < 0) return true; return false }
+// bars: places ({ id, s }: where on which street) no way goes past; read at each search, so they may come and go (a bus is kept from
+// turning on the spot by one behind it: buses.js)
+const barred = (bars, id, a, b) => { for (const q of bars) if (q.id === id && (q.s - a) * (q.s - b) < 0) return true; return false }
 export function planner(G, { ok = r => r.kind !== 'e18', weight = () => 1, motorway = null, rates = undefined, bars = [] } = {}) {
   // (the ramps, which the traffic graph has for the cars, are the motorway's: motorway.js plans over them)
   // (nor the ways in to car parks through a kerb, gateways.js: the cars' only)

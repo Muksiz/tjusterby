@@ -44,6 +44,8 @@ in [optimisations_tricks.md](optimisations_tricks.md).
   a way to stop it, and call that when the place, the page or the tool closes. A looping oscillator plays on until `stop()`.
 - **A looping sound past its fader.** A send to a reverb or a delay is taken after the gain that turns the sound down, not
   before it: the choir under the refinery hummed all over the level through the yard's reverb, with its own bed at zero.
+- **A sound nobody hears.** The van's horn worked and had tests, but was 15 dB under the diesel it sits by, and passed for
+  missing. Render a new sound next to what plays at the same time (an `OfflineAudioContext`) and compare their loudness.
 - **A glide that begins in the past.** The audio thread is ahead of the clock a frame reads (`ctx.currentTime`), most in
   Firefox. What is changed every frame with `setTargetAtTime(v, currentTime)` then moves in steps and crackles: the cars'
   engines did. Schedule it a little ahead (`LEAD` in `enginebank.js`), and listen in Firefox too: Chromium hides it.
@@ -58,6 +60,8 @@ in [optimisations_tricks.md](optimisations_tricks.md).
 
 ## Numbers
 
+- **A push held into a wall that brakes.** An air strafe adds speed until it goes one's way; a wall keeps taking that away, so
+  the push never ends and eats the speed along the wall. Leave it out while it points into the wall (`scrape` in `parkour.js`).
 - **A step longer than what it can hit.** A slow frame moves a runner further than a wall is thick. Split the movement into
   steps no longer than the body (`walkStep`).
 - **A search smaller than the body.** A grid lookup in one cell misses what stands just across the cell's edge. Look in every

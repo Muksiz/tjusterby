@@ -19,7 +19,6 @@ import { Path, clamp, lerp } from './geo.js'
 import { kmh, VEHICLE_MAX } from './speeds.js'
 import { TYPES, wayOk, unit } from './roadgraph.js'
 import { laneBy, nearIsle } from './islands.js'
-import { barred } from './ways.js'
 
 const LANE = { e18: TYPES.motorvag.fast, road: TYPES.vag.lane }
 // (each street's speed, opts.limit: speeds.js; without it, the E18's and the rest's)
@@ -46,12 +45,9 @@ const A_LAT = 7, BRAKE = 9, BRAKE_E18 = 4
 // a junction, for who may be in it at once: this far from its middle
 export const BOX = { e18: 12, road: 8.5 }
 
-// at a road block a car turns round this far short of it (the crowd's depth, and a car's turning loop)
-export const BAR_TURN = 20
-
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
-export function traffic(net, closed = new Set(), parks = [], taken = () => new Map(), works = [], { weight = () => 1, trips = false, limit = null, bars = [] } = {}) {
+export function traffic(net, closed = new Set(), parks = [], taken = () => new Map(), works = [], { weight = () => 1, trips = false, limit = null } = {}) {
   const G = net.graph, R = G.roads
   // every road end off the board, the way in
   const entries = Object.values(R).flatMap(r => r.ends.flatMap((e, end) => e === 'edge' ? [{ id: r.id, s: end ? r.len : 0, dir: end ? -1 : 1, kind: r.kind }] : []))
@@ -124,7 +120,7 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
       if (v > A.get(key(id, k, dir))) continue
       const r = R[id], w = weight(id), p = k - dir
       // (come along the stretch from the stop behind; or round at the dead end behind it, if there is one)
-      if (p >= 0 && p < r.stops.length) { if (!barred(bars, id, r.stops[p].s, r.stops[k].s)) out(r.stops[p].node, [id, p, dir], Math.abs(r.stops[k].s - r.stops[p].s) * w + (planned.get(key(id, k, dir)) ?? 0) + v) }
+      if (p >= 0 && p < r.stops.length) out(r.stops[p].node, [id, p, dir], Math.abs(r.stops[k].s - r.stops[p].s) * w + (planned.get(key(id, k, dir)) ?? 0) + v)
       else { const end = dir > 0 ? 0 : 1; if (r.ends[end] === 'dead') out(r.stops[k].node, [id, k, -dir], 2 * Math.abs((end ? r.len : 0) - r.stops[k].s) * w + TURN_COST + v) }
     }
     plans.set(gk, A)
@@ -135,7 +131,7 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
   function goalCost(goal, id, s, dir) {
     const r = R[id], w = weight(id), A = plan(goal), at = (k, d) => A.get(key(id, k, d)) ?? Infinity
     const here = ix(r, s), next = here >= 0 ? here + dir : dir > 0 ? r.stops.findIndex(t => t.s > s) : r.stops.findLastIndex(t => t.s < s)
-    if (next >= 0 && next < r.stops.length && (here < 0 || here !== next)) return barred(bars, id, s, r.stops[next].s) ? Infinity : Math.abs(r.stops[next].s - s) * w + (planned.get(key(id, next, dir)) ?? 0) + at(next, dir)
+    if (next >= 0 && next < r.stops.length && (here < 0 || here !== next)) return Math.abs(r.stops[next].s - s) * w + (planned.get(key(id, next, dir)) ?? 0) + at(next, dir)
     const end = dir > 0 ? 1 : 0, toEnd = Math.abs((end ? r.len : 0) - s)
     if (terminal(goal, id, end)) return toEnd * w
     if (r.ends[end] !== 'dead') return Infinity
@@ -239,15 +235,6 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
     for (let n = 0; ; n++) {
       const r = R[id], stop = dir > 0 ? r.stops.find(t => t.s > s + .5) : r.stops.findLast(t => t.s < s - .5)
       const sEnd = stop ? stop.s : dir > 0 ? r.len : 0
-      // (a road block before that: round in a loop short of it, and back. One that is at it already drives on, to stand before it)
-      if (bars.length && barred(bars, id, s, sEnd)) {
-        const q = bars.find(q => q.id === id && (q.s - s) * (q.s - sEnd) < 0), sr = q.s - dir * BAR_TURN
-        if ((sr - s) * dir > 10) {
-          legs.push({ id, s0, s1: sr, p: atS(r, sr), round: true })
-          total += Math.abs(sr - s0); s0 = s = sr; dir = -dir
-          continue
-        }
-      }
       // far enough: stop half way along the next stretch, if it is long enough to start the next tour on (any
       // stretch will do in the end)
       if (((total > BUDGET && !goal) || n > (goal ? 300 : 80)) && Math.abs(sEnd - s) > (n > 80 ? 12 : 40)) {
@@ -299,9 +286,6 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
       if (ways.some(w => !toWork(w))) for (let i = ways.length - 1; i >= 0; i--) if (toWork(ways[i])) ways.splice(i, 1)
       // (nor down the way to a car park with every bay taken: it would queue on the road for one)
       const toFull = w => { if (goal) return false; const lot = parks.find(k => k.road === w.id && k.free); return lot && toEnd(w) && !hasRoom(lot) }
-      // (nor towards a road block, if there is another way)
-      const toBar = w => { if (!bars.length) return false; const q = R[w.id], t = w.dir > 0 ? q.stops.find(t => t.s > w.s + .5) : q.stops.findLast(t => t.s < w.s - .5); return barred(bars, w.id, w.s, t ? t.s : w.dir > 0 ? q.len : 0) }
-      if (ways.some(w => !toBar(w))) for (let i = ways.length - 1; i >= 0; i--) if (toBar(ways[i])) ways.splice(i, 1)
       if (ways.some(w => !toFull(w))) for (let i = ways.length - 1; i >= 0; i--) if (toFull(ways[i])) ways.splice(i, 1)
       let k = rand() * ways.reduce((a, w) => a + w.w, 0), way = ways[0]
       // (a trip at its junction: reached, and on at random; one that can't get there any more: at random from here)
@@ -495,8 +479,6 @@ export function traffic(net, closed = new Set(), parks = [], taken = () => new M
 
   return {
     entries,
-    // a road block (bars) has come or gone: the ways to the goals worked out again
-    reroad() { plans.clear() },
     // the cars standing in queues ([road id, the junction node they queue for, which way along the road]), dt seconds
     // since last time: the trips' costs follow (congestion, above). True when the plans were worked out again
     congest,

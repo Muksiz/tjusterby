@@ -69,4 +69,13 @@ describe("the industry's yards", () => {
     expect(blocked(-5, 0)).toBe(false)
     expect(blocked(7.4, 0)).toBe(true)
   })
+  test('what blocks the way in a yard is what stands there, never the whole yard as one wall', async () => {
+    const { YARD_MODELS } = await import('../src/assets/buildings/industry.js')
+    const { meshFootprints } = await import('../src/world/firstperson.js')
+    for (const y of YARDS) {
+      const { x0, x1, z0, z1 } = yardBox(y), boxes = meshFootprints([YARD_MODELS[y.id]()], () => 0)
+      // (in the yard's own frame round its middle)
+      for (const b of boxes) expect([y.id, (b.w ?? 0) * (b.d ?? 0) < (x1 - x0) * (z1 - z0) * .4]).toEqual([y.id, true])
+    }
+  })
 })

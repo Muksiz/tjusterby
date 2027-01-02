@@ -22,25 +22,25 @@ export const MANY = 99
 // the stress test's factor (prefs.debugStress): 1 (normal play's caps, caps.js MAP_CAP) to STRESS_MAX
 export const stressOf = prefs => Math.min(STRESS_MAX, Math.max(1, Math.round(+prefs?.debugStress || 1)))
 // (and every building the board has a place for, bought: the depot, Box Schakt, Biltema, the crusher, the power line,
-// the dam, the rink, the baths, the station, Kreppelby's towers and HQ, every data centre... Not the airport, the
-// flood or the blockade: they close roads and the debug mode is for watching the traffic on them. animate: false,
+// the dam, the rink, the baths, the station, Kreppelby's towers, every data centre... Not the airport, the
+// flood: they close roads and the debug mode is for watching the traffic on them. animate: false,
 // so switching it on does not fly the camera round each of them)
 export function debugFleet(G) {
   // (what the player has put down stands where it does, and the rest at the game's own spots: placed.js)
-  const T = { things: [...G.things ?? []], thingN: 1e6, own: { dc: Math.max(G.dc || 0, DC_MAX) }, done: { p_hockey: 1, p_benkku: 1, p_hk: 1, p_krep1: 1, p_krep2: 1, p_krep3: 1, p_krep4: 1 } }
+  const T = { things: [...G.things ?? []], thingN: 1e6, own: { dc: Math.max(G.dc || 0, DC_MAX) }, done: { p_hockey: 1, p_benkku: 1, p_krep1: 1, p_krep2: 1, p_krep3: 1, p_krep4: 1 } }
   return {
     ...G, things: things(T), schakt: true,
     traktor: MANY, lastbil: MANY, dumper: MANY, buss: MANY, tag: MANY, grav: Math.max(G.grav || 0, 1),
     depot: true, busStops: true, rail: true, freight: 2, dumpMode: 'work',
     biltema: true, kross: true, strom: true, damm: true, haxPaved: true, station: true, rink: true, swim: true,
-    krepSt: true, hq: true, krep: Math.max(G.krep || 0, KREP_MAX), dc: Math.max(G.dc || 0, DC_MAX),
+    krepSt: true, krep: Math.max(G.krep || 0, KREP_MAX), dc: Math.max(G.dc || 0, DC_MAX),
     benkku: G.benkku ?? 'up', gupi: G.gupi ?? 'mast', animate: false,
     lovisa: { ...G.lovisa, sopbil: MANY, karn: true, sophamn: true },
   }
 }
 
 // why a vehicle is held up (vehicles.js: v.why for the player's fleets, c.why for the background cars), in Swedish, and
-// the colour of its mark on the map by kind: red lights, giving way, queueing, the blockade, parked
+// the colour of its mark on the map by kind: red lights, giving way, queueing, parked
 export const REASONS = {
   light: ['Rött ljus', 'light'],
   giveway: ['Lämnar företräde vid utfarten', 'yield'],
@@ -56,7 +56,6 @@ export const REASONS = {
   queue: ['Väntar på sin tur', 'queue'],
   tipq: ['I kö till tippen', 'queue'],
   home: ['Väntar på lastplatsen', 'queue'],
-  blockade: ['Blockaden', 'block'],
   park: ['Parkerad', 'park'],
   car: ['I kö bakom en bil', 'queue'],
   mover: ['I kö bakom en lastbil eller buss', 'queue'],
@@ -71,7 +70,7 @@ export const REASONS = {
   'j:merge': ['Väntar på lucka på E18', 'yield'],
   loop: ['Låst: kön går runt i en ring', 'stuck'],
 }
-export const REASON_COLORS = { light: 0xff3b30, yield: 0xffcc00, queue: 0x3a8dff, block: 0xb04dff, park: 0x8e8e93, stuck: 0xff2bd6 }
+export const REASON_COLORS = { light: 0xff3b30, yield: 0xffcc00, queue: 0x3a8dff, park: 0x8e8e93, stuck: 0xff2bd6 }
 // One held behind another (FOLLOW) is in that one's queue: it takes the reason of the vehicle at the head of the queue
 // (settle), so a queue at a red light reads as the red light and a queue behind a bus giving way as giving way. Every
 // other reason is an ordinary wait. A wait is a problem (stuck) only when the queue runs round in a ring (each held by

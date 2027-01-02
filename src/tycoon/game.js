@@ -4,39 +4,40 @@
 // put data centres in Tjusterby (the bad route, with no ending for now). Googol builds for free, but
 // every data centre needs the council's blessing, paid for in influence.
 import { MAP_CAP } from './caps.js'
-import { put, settle, take, things } from './placed.js'
-import { freshVillages, villageStep, villageAt, bump, angriest, roadFactor, causes, talk, grillGain, VILLAGES, WATCH, GRILL_T } from './villages.js'
+import { put, settle } from './placed.js'
 import { freshMine } from './extras.js'
 
 export const BUILD = [
   // req: the project that opens it. need: how many of other buildings it takes besides (past: the step, or the fork, after
   // which that no longer counts: a save from before need existed can lack them, and what it takes may be sold no more)
+  // max: how many of it are ever sold; then it is gone from the shop too (one that is lost can be bought again). The tractors' is well
+  // under what the fields of the half of the map that is open from the start have room for (world/cropplan.js roomOn: 50 fields, 2 or 3 on
+  // each); the others' cover what the big projects need (dig, haul, need)
   // stop: once this holds, no more are sold and it is gone from the panel's shop (the early buildings earn too little later on)
-  { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 20, rate: 0.5, ang: 0, stop: S => !!S.done.p_buss || !!S.route },
-  { id: 'lastbil', n: 'Lastbil', d: 'Kör Sköldvik–Borgå på E18', cost: 130, rate: 4, ang: 1.5, req: 'p_lastbil', stop: S => councilOn(S) },
+  { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 20, rate: 0.5, ang: 0, max: 12, stop: S => !!S.done.p_buss || !!S.route },
+  { id: 'lastbil', n: 'Lastbil', d: 'Kör Sköldvik–Borgå på E18', cost: 130, rate: 4, ang: 1.5, max: 20, req: 'p_lastbil', stop: S => councilOn(S) },
   // the earth-moving company's (p_schakt); the big projects need enough machines (dig, below)
-  { id: 'grav', n: 'Grävmaskin', d: '', cost: 300, grow: 1.3, rate: 7, ang: 1, req: 'p_schakt' },
+  { id: 'grav', n: 'Grävmaskin', d: '', cost: 300, grow: 1.3, rate: 7, ang: 1, max: 26, req: 'p_schakt' },
   // dump trucks: they carry what the excavators dig, so the big projects need some of them too (haul, below).
   // Each sponsored by a hockey club: IFK, or now and then Jokerit (see the Jokerit section below)
-  { id: 'dumper', n: 'Dumper', d: 'Kör jord och grus åt Box Schakt.', cost: 450, grow: 1.3, rate: 9, ang: 1.5, req: 'p_buss', need: { buss: 2 }, past: 'fork' },
-  { id: 'buss', n: 'Buss', d: 'Tjusterby–Borgå', cost: 900, rate: 24, ang: 0.5, req: 'p_buss' },
-  { id: 'tag', n: 'Tåg', d: 'Östbanan till Helsingfors', cost: 7000, rate: 80, ang: 3, req: 'p_ostbanan', route: 'ostbanan' },
+  { id: 'dumper', n: 'Dumper', d: 'Kör jord och grus åt Box Schakt.', cost: 450, grow: 1.3, rate: 9, ang: 1.5, max: 15, req: 'p_buss', need: { buss: 2 }, past: 'fork' },
+  { id: 'buss', n: 'Buss', d: 'Tjusterby–Borgå', cost: 900, rate: 24, ang: 0.5, max: 20, req: 'p_buss' },
+  { id: 'tag', n: 'Tåg', d: 'Östbanan till Helsingfors', cost: 7000, rate: 80, ang: 3, max: 30, req: 'p_ostbanan', route: 'ostbanan' },
   // costs no money: Googol pays for it, the council has to approve it (influence)
   // Lovisa's rubbish trucks: Nyland's rubbish to the harbour at Valkom (they make Lovisa angrier, see SOP_RISE)
-  { id: 'sopbil', n: 'Sopbil', d: 'Kör Nylands sopor genom Lovisa till sophamnen i Valkom', cost: 90000, grow: 1.22, rate: 900, ang: 0, req: 'p_sophamn', route: 'ostbanan' },
+  { id: 'sopbil', n: 'Sopbil', d: 'Kör Nylands sopor genom Lovisa till sophamnen i Valkom', cost: 90000, grow: 1.22, rate: 900, ang: 0, max: 10, req: 'p_sophamn', route: 'ostbanan' },
   { id: 'dc', n: 'Datacenter', d: 'Googol bygger gratis och betalar markhyra', cost: 0, infl: 3, rate: 170, ang: 6, req: 'p_googol', route: 'googol' },
 ]
 const B = Object.fromEntries(BUILD.map(b => [b.id, b]))
 
-// fx: mul = income multiplier per building, ang = anger change, infl = influence now, kuvert = influence per envelope,
+// fx: mul = income multiplier per building, ang = how much it sours the council, infl = influence now, kuvert = influence per envelope,
 // lobby = influence per second per data centre, mood = council mood now, moodRate = council mood per second,
 // susp = Borgåbladet's suspicion now (see the journalist below), all = multiplier on all income (Kreppelby).
 // when: what it waits for. need: the same for the steps of the way through the game (STEPS, below), which come one at a time:
 // how many of a building it takes, once the step before it is done.
 // dig and haul (on the project, not in fx) = excavators and dump trucks it needs before it can start: the big building projects.
-// ang is how much it angers the villages near where it stands (villages.js), under 0 calms them; after the election it lowers the
-// council's mood too (see ANGER_TO_MOOD).
-// The panel appends the ang and mood effects to the description, so d leaves them out.
+// ang is how much it annoys the villagers, under 0 pleases them: nothing until the election, then it lowers the council's mood (see ANGER_TO_MOOD).
+// The panel then appends the ang and mood effects to the description, so d leaves them out.
 export const FIRST_EARNED = 90
 const G = S => S.route === 'googol', O = S => S.route === 'ostbanan'
 export const PROJECTS = [
@@ -47,7 +48,7 @@ export const PROJECTS = [
   { id: 'p_buss', n: 'Busstillstånd', d: 'Låser upp bussar', m: 700, i: 2, need: { grav: 1 } },
   { id: 'p_kuvert', n: 'Tjockare kuvert', d: 'Varje kuvert ger dubbelt inflytande', m: 1200, when: S => S.kuvert >= 3, fx: { kuvert: 2 } },
   { id: 'p_diesel', n: 'Billig diesel från Sköldvik', d: 'Lastbilar ger dubbelt', m: 2200, when: S => S.own.lastbil >= 5, fx: { mul: ['lastbil', 2] } },
-  { id: 'p_hockey', n: 'Sponsra hockeylaget', d: '', m: 2500, when: S => angriest(S).a >= 25, fx: { ang: -25 } },
+  { id: 'p_hockey', n: 'Sponsra hockeylaget', d: '', m: 2500, when: S => councilOn(S), fx: { ang: -25 } },
   { id: 'p_ensilage', n: 'Ensilageexport till Sverige', d: 'Traktorer ger tre gånger så mycket', m: 5000, when: S => !!S.done.p_buss && S.own.traktor >= 5, fx: { mul: ['traktor', 3] } },
   { id: 'p_biltema', n: 'Biltema i Kungsporten', d: 'Dumperförarna får ett ställe att ta kaffe på.', m: 1500, when: S => S.own.dumper >= 1, fx: {} },
   { id: 'p_haxvag', n: 'Asfaltera Haxvägen', d: 'Ny asfalt på vägen till Hax.', m: 25000, i: 4, dig: 4, haul: 2, when: S => S.gravel.broke >= 1 || S.gravel.jobs >= 3, fx: { ang: -8 } },
@@ -60,10 +61,9 @@ export const PROJECTS = [
   { id: 'p_plog', n: 'Plogavtal med kommunen', d: 'Lastbilar ger dubbelt', m: 14000, when: S => S.own.lastbil >= 8, fx: { mul: ['lastbil', 2], mood: 5 } },
   { id: 'p_kaffe', n: 'Gratis kaffe på bussen', d: 'Bussar ger dubbelt', m: 7000, when: S => S.own.buss >= 6, fx: { mul: ['buss', 2], ang: -10 } },
 
-  // the side quest, on either route: a new headquarters in Kreppelby, and then the metropolis, one skyscraper at a time
+  // the side quest, on either route: Kreppelby grows into a metropolis, one skyscraper at a time
   // every building has room for more staff, so each one brings in more than the last
-  { id: 'p_hk', n: 'Nytt huvudkontor', d: 'All inkomst +4 %. Låser upp skyskraporna', m: 3000, when: S => !!S.done.p_buss && S.earned >= 30000, fx: { all: 1.04 } },
-  { id: 'p_krep1', krep: 1, n: 'Kreppelby Tower', d: '22 våningar. All inkomst +10 %', m: 15000, when: S => !!S.done.p_hk, fx: { all: 1.1, ang: 3 } },
+  { id: 'p_krep1', krep: 1, n: 'Kreppelby Tower', d: '22 våningar. All inkomst +10 %', m: 15000, when: S => !!S.done.p_buss && S.earned >= 30000, fx: { all: 1.1, ang: 3 } },
   { id: 'p_krep2', krep: 2, n: 'Jackarby Trade Center', d: 'Två torn. All inkomst +16 %', m: 90000, when: S => !!S.done.p_krep1, fx: { all: 1.16, ang: 3 } },
   { id: 'p_krep3', krep: 3, n: 'Kreppelby Heights', d: 'Lyxlägenheter åt 1 500 nya anställda. All inkomst +24 %', m: 600000, when: S => !!S.done.p_krep2, fx: { all: 1.24, ang: 3 } },
   { id: 'p_krep4', krep: 4, n: 'Burj Kreppelby', d: 'Nordens högsta hus. All inkomst +30 %', m: 4e6, when: S => !!S.done.p_krep3, fx: { all: 1.3, ang: 5 } },
@@ -179,7 +179,7 @@ export function nextStep(S) {
 
 export const POLITICIANS = ['Bengt Brännvinsson', 'Pirjo Pykälä', 'Ulf Ulfsson', 'Rauno Rahakas', 'Greta Grönkvist']
 // The five councillors after the election, each with their own mood. lean: mood at the election compared with
-// MOOD_START; touchy: share of what angers the villagers that sours them (per building in `src`, which also
+// MOOD_START; touchy: share of what annoys the villagers that sours them (per building in `src`, which also
 // covers projects that boost that building); kuvert: mood from an envelope (0: refuses them); infl and susp:
 // influence and suspicion per envelope compared with the others; dinner: mood from a lobster dinner, as a share.
 export const COUNCIL = [
@@ -190,11 +190,9 @@ export const COUNCIL = [
   { lean: -15, touchy: 1.5, kuvert: 0, t: 'Tar inte emot kuvert' },
 ]
 
-// The villages are angry about what stands near them, all through the game (villages.js). The municipal election, partway down
-// either route, brings in the council too: from then on whatever is bought that angers villagers also sours the council's
-// mood (humör, 0–100 %): the villagers complain to their councillors.
-// The mood also sinks by itself, and only bribes lift it (envelopes, lobster dinners, golf trips, saunas),
-// never sausage.
+// The municipal election, partway down either route, brings in the council: from then on whatever is bought that annoys the
+// villagers sours the council's mood (humör, 0–100 %): they complain to their councillors. Before it nobody minds.
+// The mood also sinks by itself, and only bribes lift it (envelopes, lobster dinners, golf trips, saunas).
 // Each councillor has a mood of their own (S.cm). An envelope goes to one of them and gives more influence
 // the happier they are. The average mood costs income below 50 %. A councillor votes yes
 // from MOOD_YES; the third happiest is the swing vote and sets the influence prices, and with fewer than
@@ -204,11 +202,11 @@ const MOOD_DECAY = 0.05 // per second
 
 // Borgåbladet's reporter digs into the bribes: suspicion (S.susp, 0–100) rises with every envelope, dinner
 // and shady project and sinks slowly by itself. From SUSP_DIG she is on the story and the paper hints at
-// it; at 100 the paper runs the exposé (anger in every village before the election, every councillor's mood after it).
+// it; at 100 the paper runs the exposé (after the election every councillor's mood falls).
 // A full-page ad in Borgåbladet, bought once, buys her editor's patience: SUSP_AD off at once, and for SUSP_AD_TIME
 // seconds (S.adT counts down) suspicion rises half as fast (SUSP_AD_SLOW).
 export const SUSP_KUVERT = 6, SUSP_DINNER = 4, SUSP_DIG = 35, SUSP_CLOSE = 70, SUSP_AD = 40, SUSP_AD_SLOW = 0.5, SUSP_AD_TIME = 300
-export const EXPOSE_ANG = 30, EXPOSE_MOOD = 20
+export const EXPOSE_MOOD = 20
 // the second exposé is one too many: the prosecutor takes over, and the game ends in Kervo prison
 export const EXPOSE_JAIL = 2
 // but not at once: the paper needs EXPOSE_GAP seconds after an exposé before it can run another (S.exposeT counts down),
@@ -229,19 +227,19 @@ export const dumpState = S => !S.own.dumper || S.dumpT < DUMP_SHIFT ? 'work' : S
 export const stromOn = S => !!S.done.p_strom && S.strom !== false
 export const stromRate = S => stromOn(S) ? STROM_INFL * SPEED : 0
 // The salmon come back: while the fish ladder's upkeep is paid, LAX_RATE salmon a second climb it (S.lax). At each count in
-// LAX_FEST a Laxfest in Saxby can be held (laxfest), free: anger LAX_ANG lower in Saxby, or every councillor LAX_MOOD happier.
-export const LAX_RATE = .4, LAX_FEST = [50, 200, 500], LAX_ANG = 30, LAX_MOOD = 10
-export const laxFestDue = S => S.laxFests < LAX_FEST.length && S.lax >= LAX_FEST[S.laxFests] && !S.jailed
+// LAX_FEST a Laxfest in Saxby can be held (laxfest) once there is a council to please, free: every councillor LAX_MOOD happier.
+export const LAX_RATE = .4, LAX_FEST = [50, 200, 500], LAX_MOOD = 10
+export const laxFestDue = S => councilOn(S) && S.laxFests < LAX_FEST.length && S.lax >= LAX_FEST[S.laxFests] && !S.jailed
 export function laxfest(S) {
   if (!laxFestDue(S)) return false
   S.laxFests++
-  if (councilOn(S)) addMood(S, LAX_MOOD); else bump(S, -LAX_ANG, 'saxby')
+  addMood(S, LAX_MOOD)
   return true
 }
-// Kreppelby's night cruise (cruise): once the first tower stands, the metropolis's youth cruise Jackarbyvägen at night in
-// old American cars, and the villagers come to look. At most every CRUISE_EVERY seconds, for cruiseCost: anger CRUISE_ANG
-// lower, or every councillor CRUISE_MOOD happier after the election.
-export const CRUISE_EVERY = 240, CRUISE_ANG = 35, CRUISE_MOOD = 8
+// Kreppelby's night cruise (cruise): once the first tower stands and there is a council to please, the metropolis's youth cruise Jackarbyvägen at night in
+// old American cars, and the villagers come to look. At most every CRUISE_EVERY seconds, for cruiseCost:
+// every councillor CRUISE_MOOD happier.
+export const CRUISE_EVERY = 240, CRUISE_MOOD = 8
 export const cruiseCost = S => Math.ceil(1500 * 1.6 ** S.cruises)
 // ---------- Lovisa ----------
 // The train goes to Lovisa, and its power station and harbour come up for sale, with p_lovisa (Östbanan): Borgå station
@@ -370,13 +368,13 @@ export function declineSop(S) {
   S.sop.offer = null; S.sop.next = sopWait(S)
   return true
 }
-export const cruiseOpen = S => krepBuilt(S) >= 1 && !S.jailed
-export const cruiseReady = S => cruiseOpen(S) && S.cruiseT <= 0 && (councilOn(S) ? S.cm.some(m => m < 100) : S.villages.kreppelby.a > 0)
+export const cruiseOpen = S => councilOn(S) && krepBuilt(S) >= 1 && !S.jailed
+export const cruiseReady = S => cruiseOpen(S) && S.cruiseT <= 0 && S.cm.some(m => m < 100)
 export function cruise(S) {
   const c = cruiseCost(S)
   if (!cruiseReady(S) || S.money < c) return false
   S.money -= c; S.cruises++; S.cruiseT = CRUISE_EVERY
-  if (councilOn(S)) addMood(S, CRUISE_MOOD); else bump(S, -CRUISE_ANG, 'kreppelby')
+  addMood(S, CRUISE_MOOD)
   return true
 }
 // Ville (p_ville; useless: the simulator never hires him): an old Åbo taxi driver who knows the board in Gupittaa. Sent
@@ -406,11 +404,11 @@ export function villeStep(S, dt, rnd = Math.random) {
 }
 // Ville drives like he owns the road and overtakes blind: now and then (on the map, vehicles.js onClose) a car coming the
 // other way ends in the ditch, with its people dead. His Pösö is indestructible, and so is he. The toll: VILLE_CRASH_INFL
-// influence (it was your man at the wheel) and VILLE_CRASH_ANG anger, or mood
+// influence (it was your man at the wheel) and after the election the council's mood (VILLE_CRASH_ANG)
 export const VILLE_CRASH_INFL = 5, VILLE_CRASH_ANG = 10
 export function villeCrash(S) {
   if (S.jailed || S.won) return false
-  S.infl = Math.max(0, S.infl - VILLE_CRASH_INFL); upset(S, VILLE_CRASH_ANG, null, 'ville')
+  S.infl = Math.max(0, S.infl - VILLE_CRASH_INFL); sour(S, VILLE_CRASH_ANG, 'ville')
   S.villeCrashes = (S.villeCrashes || 0) + 1
   return true
 }
@@ -439,7 +437,7 @@ export const busyTrains = S => S.contract ? S.contract.n : 0
 
 // naste: the story's first mission is done (nasteDone); gift: the cult's donation has been given (donate); prizes: how much of what the story's levels have paid is in the bank (collect)
 export const fresh = () => ({
-  money: START_MONEY, earned: 0, naste: false, gift: false, prizes: 0, infl: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, fest: 0, dinner: 0, t: 0, won: false,
+  money: START_MONEY, earned: 0, naste: false, gift: false, prizes: 0, infl: 0, council: false, cm: COUNCIL.map(() => MOOD_START), kuvert: 0, dinner: 0, t: 0, won: false,
   susp: 0, ads: 0, adT: 0, exposed: 0, exposeT: 0, jailed: false, // jailed: the game is over (prison, or Albert in Lovisa: albert)
   closeNews: false, // closeNews: the ticker has said the story is nearly done (once a game)
   offer: null, contract: null, offerIn: 45, contracts: 0,
@@ -456,7 +454,6 @@ export const fresh = () => ({
   sop: { offer: null, job: null, next: 40, jobs: 0 }, // rubbish contracts in Lovisa (see sopStep)
   gravel: { offer: null, job: null, next: 60, jobs: 0, broke: 0 }, // gravel orders (see gravelStep) // Jokerit's dump trucks (see jokeritStep)
   own: Object.fromEntries(BUILD.map(b => [b.id, 0])), done: {},
-  villages: freshVillages(), villageT: 0, blockade: false, // how angry each village is, the time since the last step, and the tractors on the E18 (protestStep)
   things: [], thingN: 0, // where everything bought stands, and the last one's number (placed.js)
   mine: freshMine(), // what the player has bought for themselves (extras.js)
   roads: {}, // what the player has done to the roads: a list of actions (build, upgrade, bulldoze) by board (world/roadgraph.js), free for now
@@ -521,15 +518,15 @@ export const unlocked = (S, id) => {
   const b = B[id], past = b.past === 'fork' ? S.route : S.done[b.past]
   return onRoute(S, id) && (!b.req || !!S.done[b.req] || id === 'grav' && schaktOpen(S)) && (!b.need || !!past || S.own[id] > 0 || has(S, b.need))
 }
-export const stopped = (S, id) => !!B[id].stop?.(S)
+export const stopped = (S, id) => S.own[id] >= B[id].max || !!B[id].stop?.(S)
 
 function mulFor(S, id) {
   let m = 1
   for (const [k, v] of fx(S, 'mul')) if (k === id) m *= v
   return m
 }
-// share of income left after the villagers' road blocks and the sour council
-export const incomeFactor = S => roadFactor(S) * (councilOn(S) ? 1 - Math.max(0, 50 - moodAvg(S)) / 100 : 1)
+// share of income left after the sour council
+export const incomeFactor = S => councilOn(S) ? 1 - Math.max(0, 50 - moodAvg(S)) / 100 : 1
 // overall pace: everything that runs by itself (income, the lobbyist) is scaled by this, which sets
 // how long both routes take
 export const SPEED = 0.7
@@ -558,26 +555,24 @@ export const blocked = S => councilOn(S) && yesCount(S) < 3
 // influence prices: ×1.25 with a sour swing vote, ×0.75 with a delighted one
 function inflMul(S) { return 1.25 - swing(S) / 200 }
 export const projInfl = (S, p) => p.i ? Math.ceil(p.i * inflMul(S)) : 0
-// how much of what angers the villagers sours councillor i; src is the building it comes from, if any
+// how much of what annoys the villagers sours councillor i; src is the building it comes from, if any
 const touch = (i, src) => COUNCIL[i].src?.[src] ?? COUNCIL[i].touchy
 // the building a project belongs to, for touch(): the one it boosts
 export const projSrc = p => p.fx?.mul?.[0]
-// the average mood effect of a project or building, angering the villagers included, once the council counts
+// the average mood effect of a project or building, annoying the villagers included, once the council counts
 export const moodFx = (ang = 0, mood = 0, src) => mood - ang * ANGER_TO_MOOD * COUNCIL.reduce((a, _, i) => a + touch(i, src), 0) / COUNCIL.length
 const clampMood = v => Math.max(0, Math.min(100, v))
 // v for everyone, or only for councillor i
 const addMood = (S, v, i) => { if (councilOn(S)) S.cm = S.cm.map((m, j) => i == null || i === j ? clampMood(m + v) : m) }
-// what angers the villagers sours the council
+// what annoys the villagers sours the council; before the election it does nothing
 const sour = (S, v, src) => { if (councilOn(S)) S.cm = S.cm.map((m, i) => clampMood(m - v * ANGER_TO_MOOD * touch(i, src))) }
-// something that happens once: the council's mood after the election, before it the anger of one village (id) or of all (null)
-const upset = (S, v, id, src) => councilOn(S) ? sour(S, v, src) : bump(S, v, id)
 const addSusp = (S, v) => { S.susp = Math.max(0, Math.min(100, S.susp + (v > 0 && S.adT > 0 ? v * SUSP_AD_SLOW : v))) }
 
 // ---------- Benkku ----------
-// p_benkku (useless: the simulator never buys it) costs a million and enrages everyone, but while it stands Tel Aviv loves
+// p_benkku (useless: the simulator never buys it) costs a million and sours the council, but while it stands Tel Aviv loves
 // it and the tourists bring BENKKU_PAY every BENKKU_EVERY s. After a random BENKKU_FALL s the villagers pull it down with their tractors
 // (S.benkkuDown): the tourists go home, and the council, furious at the chaos in Tjusterby, blames you: influence is cut
-// by BENKKU_INFL and the council's mood falls by BENKKU_MOOD (before the election the anger rises by as much).
+// by BENKKU_INFL and the council's mood falls by BENKKU_MOOD.
 export const BENKKU_PAY = 1e6, BENKKU_EVERY = 60, BENKKU_FALL = [60, 300], BENKKU_INFL = .5, BENKKU_MOOD = 30
 export function benkkuStep(S, dt) {
   if (!S.done.p_benkku || S.benkkuDown || S.jailed) return {}
@@ -589,7 +584,7 @@ export function benkkuStep(S, dt) {
   if (S.benkkuT >= S.benkkuFall) {
     S.benkkuDown = true
     S.infl *= 1 - BENKKU_INFL
-    if (councilOn(S)) addMood(S, -BENKKU_MOOD); else bump(S, BENKKU_MOOD)
+    addMood(S, -BENKKU_MOOD)
     out.fell = true
   }
   return out
@@ -600,7 +595,7 @@ export function benkkuStep(S, dt) {
 // or a road association (väglag) in one of GRAVEL_PLACES. A job (S.gravel.job) takes GRAVEL_TRIP s and pays when the truck
 // is back. Hax is far off: that job takes HAX_TRIP s, as long as the truck is on its way there on the map (vehicles.js hax),
 // and pays as it gets there, HAX_PAY times as much. But its road is all potholes: HAX_AT of the way the truck breaks its axle with HAX_BREAK
-// chance and is scrap (own.dumper down, no pay, HAX_ANG anger or mood). Asfaltera Haxvägen (p_haxvag) ends that.
+// chance and is scrap (own.dumper down, no pay, HAX_ANG off the mood). Asfaltera Haxvägen (p_haxvag) ends that.
 export const GRAVEL_OFFER = 30, GRAVEL_TRIP = 40, HAX_TRIP = 240, HAX_AT = .94, HAX_PAY = 3, HAX_BREAK = .3, HAX_ANG = 6
 export const gravelTrip = place => place === 'hax' ? HAX_TRIP : GRAVEL_TRIP
 export const GRAVEL_PLACES = [
@@ -623,7 +618,7 @@ export function gravelStep(S, dt) {
       // the truck is scrap: the newest one goes (and with it a Jokerit sticker, if it had one)
       S.own.dumper--; S.jokIdx = S.jokIdx.filter(i => i < S.own.dumper)
       G.broke++
-      upset(S, HAX_ANG, 'hax', 'dumper')
+      sour(S, HAX_ANG, 'dumper')
       G.job = null; G.next = gravelWait(S)
       out.broke = true
     } else if (G.job.left <= 0) { earn(S, G.job.pay); out.paid = G.job.pay; G.jobs++; G.job = null; G.next = gravelWait(S) }
@@ -684,7 +679,7 @@ export function exposeDue(S) {
   if (S.won || S.jailed || S.susp < 100 || S.exposeT > 0) return false
   S.susp = 0; S.exposed++; S.exposeT = EXPOSE_GAP
   if (S.exposed >= EXPOSE_JAIL && !S.noEnd) { S.jailed = true; return true }
-  if (councilOn(S)) addMood(S, -EXPOSE_MOOD); else bump(S, EXPOSE_ANG)
+  addMood(S, -EXPOSE_MOOD)
   return true
 }
 // developer mode (?dev on the dev server): money and influence never run out. earned follows money,
@@ -762,45 +757,6 @@ export function advertise(S) {
   S.money -= adCost(S); addSusp(S, -adEffect(S)); S.ads++; S.adT = SUSP_AD_TIME
   return true
 }
-// ---------- the villages ----------
-// What stands on the map with how much each thing angers those near it: the buildings' and projects' ang, and NICE's.
-// The things the player can put by a village to calm it. A grill party (grill) works at once, on the nearest village, and its grill is
-// gone after GRILL_T seconds; the others stand, and can be moved. cost: seconds of income, never under min, grow more for each one before.
-export const NICE = [
-  { id: 'grill', n: 'Korvgrillfest', d: 'Lugnar byn en stund', ang: 0, min: 30, secs: 8, grow: 1.05 },
-  { id: 'dunge', n: 'Skogsdunge', d: 'Lugnar byn intill', ang: -8, min: 120, secs: 8, grow: 1.1 },
-  { id: 'lekplats', n: 'Lekplats', d: 'Lugnar byn intill, mer än träd', ang: -14, min: 250, secs: 14, grow: 1.1 },
-]
-const N = Object.fromEntries(NICE.map(n => [n.id, n]))
-const angOf = (S, kind) => kind === 'p_benkku' && S.benkkuDown ? 0 : B[kind]?.ang ?? P[kind]?.fx?.ang ?? N[kind]?.ang ?? 0
-export const nuisances = S => things(S).map(t => ({ kind: t.kind, x: t.x, z: t.z, ang: angOf(S, t.kind) }))
-export const villageCauses = (S, id) => causes(id, nuisances(S))
-// (offered from when a village shows its anger)
-export const niceOn = S => S.fest > 0 || S.things.some(t => N[t.kind]) || angriest(S).a >= WATCH
-export const niceCost = (S, id) => Math.ceil(Math.max(N[id].min, rate(S) * N[id].secs) * N[id].grow ** (id === 'grill' ? S.fest : S.things.filter(t => t.kind === id).length))
-export const canNice = (S, id) => !S.jailed && niceOn(S) && S.money >= niceCost(S, id)
-// put up at ({ x, z, a }); a grill party only near a village. → the village a party calmed, or true; false when nothing was bought
-export function nice(S, id, at) {
-  const v = villageAt(at.x, at.z)
-  if (!canNice(S, id) || id === 'grill' && !v) return false
-  S.money -= niceCost(S, id)
-  if (id !== 'grill') { put(S, id, at); return true }
-  put(S, id, at, { t: GRILL_T }); S.fest++
-  bump(S, -grillGain(S, v.id), v.id); S.villages[v.id].grills++
-  return v.id
-}
-// What happens each tick, counted once a second: see villages.js villageStep for what it returns ({} in between)
-export function protestStep(S, dt) {
-  if (S.jailed) return {}
-  for (const t of S.things) if (t.t > 0 && (t.t -= dt) <= 0) { take(S, t.id); break }
-  if ((S.villageT += dt) < 1) return {}
-  const d = S.villageT
-  S.villageT = 0
-  // (Hammars lies under water: nobody is left to be angry)
-  if (flooded(S)) S.villages.hammars = freshVillages().hammars
-  return villageStep(S, d, nuisances(S), flooded(S) ? 'hammars' : null)
-}
-export { talk, VILLAGES }
 export function dinner(S) {
   const c = dinnerCost(S)
   if (S.jailed || !councilOn(S) || S.money < c || S.cm.every(m => m >= 100)) return false
@@ -815,11 +771,11 @@ export function dinner(S) {
 // map draws. Pedro sabotages it after JOK_TRIP / JOK_CRASH seconds on average (as a JOK_CRASH chance every JOK_TRIP
 // seconds would, but drawn once when the sticker shows up, half to one and a half times that, S.jokTrip, so it can't
 // drag on for ever): the truck is destroyed (one dump truck fewer) and JOK_INFL influence is lost while the police ask around. It is too
-// much for the club: Jokerit goes bankrupt, Borgåbladet prints it and everyone cheers up (villagers' anger before the
-// election, the council's mood after it). From then on there are no Jokerit trucks: the ones left get IFK's sticker
+// much for the club: Jokerit goes bankrupt, Borgåbladet prints it and everyone cheers up (the council's mood, after
+// the election). From then on there are no Jokerit trucks: the ones left get IFK's sticker
 // when they are next back at the yard, and Pedro has nothing left to sabotage.
 export const JOK_STEP = 0.125, JOK_BY = 8, JOK_SHOWN = MAP_CAP.dumper, JOK_TRIP = 40, JOK_CRASH = 0.2
-export const JOK_INFL = 5, JOK_JOY_ANG = 35, JOK_JOY_MOOD = 30
+export const JOK_INFL = 5, JOK_JOY_MOOD = 30
 // what happens each tick; returns { crash: { truck, infl } } when Pedro sabotages a Jokerit truck (main.js and the map)
 export function jokeritStep(S, dt) {
   if (S.jokBust || !S.jokIdx.length || S.jailed) return {}
@@ -831,7 +787,7 @@ export function jokeritStep(S, dt) {
   S.own.dumper--
   S.jokIdx = S.jokIdx.filter(i => i !== truck).map(i => i > truck ? i - 1 : i)
   S.jokBust = true
-  if (councilOn(S)) addMood(S, JOK_JOY_MOOD); else bump(S, -JOK_JOY_ANG)
+  addMood(S, JOK_JOY_MOOD)
   return { crash: { truck, infl } }
 }
 
@@ -869,7 +825,7 @@ export function acceptOffer(S) {
   S.contract = { n, dur, pay, cargo, left: dur }
   S.offer = null
   // the commuters notice that their trains are gone
-  upset(S, CONTRACT_ANG, 'tjusterby', 'tag')
+  sour(S, CONTRACT_ANG, 'tag')
   return true
 }
 export function declineOffer(S) {

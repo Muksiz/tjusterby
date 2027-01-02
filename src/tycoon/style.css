@@ -175,10 +175,6 @@ h1,h2,p{margin:0}
 .ovl{position:absolute;inset:0;pointer-events:none;overflow:hidden;contain:strict}
 .lb3{position:absolute;left:0;top:0;white-space:nowrap;font:600 14px/1.1 Rubik,sans-serif;color:#1d2b24;text-shadow:0 0 3px rgba(253,251,243,.95),0 0 6px rgba(253,251,243,.8);will-change:transform}
 .lb3>*{display:block;font:500 12px Rubik,sans-serif;color:#4a5a52}
-/* a village whose people stand by the road, and one that blocks it (overlay.js moods) */
-.lb3.upset{color:#8a5200}
-.lb3.angry{color:#b3200f}
-.lb3.block{font:700 12px Rubik,sans-serif;color:#b3200f}
 .lb3.a-middle{translate:-50% -100%;text-align:center}
 .lb3.a-start{translate:0 -100%}
 .lb3.a-end{translate:-100% -100%;text-align:right}
@@ -200,6 +196,19 @@ h1,h2,p{margin:0}
 /* the GPS in the car (story/gps.js): a piece of the map, in the corner across from the speedometer */
 .gps{position:absolute;left:calc(22px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));z-index:2;width:clamp(150px,17vw,250px);aspect-ratio:4/3;border-radius:12px;box-shadow:0 0 0 2px rgb(8 14 11 / .75),0 4px 16px rgb(0 0 0 / .45);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
 .gps.on{opacity:1;visibility:visible}
+/* Borgåbladet (main.js paperButton): down by the panel, gold and glowing while there is a number the player has not read */
+.bladb{position:absolute;left:calc(max(var(--inset), 12px) + 14px);bottom:calc(14px + env(safe-area-inset-bottom));z-index:2;width:46px;height:46px;padding:0;display:grid;place-items:center;border-radius:8px;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);background:var(--panel);color:var(--text);box-shadow:0 6px 18px rgb(0 0 0 / .28);cursor:pointer;transition:background .3s,color .3s}
+.bladb svg{width:26px;height:26px}
+.bladb:hover{background:var(--ctl-hi);color:var(--strong)}
+.bladb:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.bladb.fresh{background:#f2c14e;border-color:#ffe7a8;color:#2b2410;box-shadow:0 0 0 3px rgb(242 193 78 / .35),0 0 22px 4px rgb(242 193 78 / .65);animation:bladb 1.8s ease-in-out infinite}
+.bladb.fresh:hover{background:#ffd873}
+.bladb[hidden],.game.loading .bladb,.game.walking .bladb{display:none}
+@keyframes bladb{50%{box-shadow:0 0 0 6px rgb(242 193 78 / .18),0 0 34px 10px rgb(242 193 78 / .85)}}
+/* (the paper's own buttons: older and newer numbers) */
+.bladnav{display:flex;gap:8px;flex-wrap:wrap}
+.bladnav .btn{flex:1 1 30%}
+.bladnav .btn:disabled{opacity:.4;cursor:default}
 /* debug mode's readout (main.js setDebug): bottom right of the map above the frame rate, over it, never in the way of a click */
 .dbg{position:absolute;right:12px;bottom:46px;z-index:4;max-width:min(360px, calc(100% - var(--inset) - 24px));max-height:calc(100% - 174px);display:flex;flex-direction:column;overflow:hidden;border-radius:12px;background:var(--box);color:var(--text)}
 .dbgh{display:flex;align-items:center;gap:6px;width:100%;padding:7px 12px;border:0;background:none;color:inherit;font-family:inherit;font-weight:700;font-size:12px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
@@ -247,7 +256,7 @@ body.dbgmode #shopsec,body.dbgmode #projsec,body.dbgmode #minesec{display:none}
 .follow .farr:hover{color:var(--fps);background:color-mix(in srgb,var(--wash) 10%,transparent)}
 .follow .farr:focus-visible{outline:2px solid var(--fps)}
 #followt[hidden],#fstop[hidden]{display:none}
-/* what is in hand, or pressed on the map, and what can be done with it (placemode.js): below the follow bar when that is there */
+/* what is in hand, and what can be done with it (placemode.js): below the follow bar when that is there */
 .follow:not([hidden])+.putbar{top:62px}
 .putbar small{color:var(--warn)}
 .putb{display:flex;justify-content:center;gap:6px;margin-top:4px}
@@ -272,10 +281,6 @@ body.dbgmode #shopsec,body.dbgmode #projsec,body.dbgmode #minesec{display:none}
 .fpcar svg{width:17px;height:17px;filter:drop-shadow(0 0 3px rgb(0 0 0 / .8))}
 .placeprompt[hidden]{display:none}
 .placeprompt{position:absolute;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;font-size:14px;white-space:nowrap}
-/* what somebody on the map says to the player */
-.mapsay{position:absolute;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;margin:0;max-width:min(92%,520px);text-align:center;font-size:14px;color:var(--say);text-shadow:var(--shade);pointer-events:none}
-.mapsay[hidden]{display:none}
-.mapsay b{display:block;font-size:12px;color:var(--tint)}
 /* where the player is, on the map seen from above (world/youmark.js) */
 .youmark{position:absolute;left:0;top:0;z-index:2;padding:0;border:0;background:none;font:inherit;cursor:pointer}
 .youmark[hidden]{display:none}
@@ -353,6 +358,7 @@ body.dbgmode #shopsec,body.dbgmode #projsec,body.dbgmode #minesec{display:none}
   .lb3.dir,.lb3.v,.lb3.part{display:none}
   .score{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fork{grid-template-columns:1fr}
+  .bladb{left:12px;bottom:auto;top:calc(var(--band) - 58px)}
   /* (the debug readout: on the map band, never under the panel) */
   .dbg{top:12px;left:12px;right:auto;bottom:auto;max-width:calc(100% - 24px);max-height:calc(var(--band) - 24px)}
   /* the follow chip goes below the debug header (an open readout covers it until folded) */
@@ -460,7 +466,7 @@ body.dbgmode #shopsec,body.dbgmode #projsec,body.dbgmode #minesec{display:none}
 /* the junction editor's own page (map.html?dev&korsningar): the editor a side panel by the map, the game's panels hidden;
    on a phone the map on top and the editor below it */
 /* out on the map in the story (index.html): only the world and first person's own controls */
-body.ute .game>:not(.mapbox),body.ute .follow,body.ute .travel,body.ute .fps{display:none!important}
+body.ute .game>:not(.mapbox),body.ute .bladb,body.ute .follow,body.ute .travel,body.ute .fps{display:none!important}
 body.jedpage .panel,body.jedpage .mapbox>:not(canvas):not(.loader),body.jedpage :is(.fps,.speed){display:none!important}
 body.jedpage .jed{top:0;left:0;bottom:0;width:min(440px,46vw);height:100dvh;max-height:none;border-radius:0}
 body.jedpage .mapbox{left:min(440px,46vw)}

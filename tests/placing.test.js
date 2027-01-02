@@ -4,8 +4,9 @@ import '../scripts/lib/canvas-stub.js'
 import { afterAll, describe, expect, test } from 'bun:test'
 import { mainMap, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { createPlacing, WHY, STEEP } from '../src/world/placing.js'
-import { KINDS, SPOTS } from '../src/tycoon/placed.js'
+import { KINDS } from '../src/tycoon/placed.js'
 import { tendedFields } from '../src/world/cropplan.js'
+import { rng } from '../src/world/geo.js'
 
 afterAll(restoreMap)
 
@@ -31,9 +32,9 @@ describe('a building', () => {
     const P = world(), { w, d } = KINDS.p_kross, z = 4 + 1.5 + (w + d) / 4
     expect(P.at('p_kross', 0, z, { a: 0 }).bad).toBeNull(); expect(P.at('p_kross', 0, z, { a: Math.PI / 2 }).bad).toBe(WHY.road)
   })
-  test('keeps off what the player has put down, but not off itself when it is moved', () => {
+  test('keeps off what the player has put down', () => {
     const P = world({}, [{ id: 7, kind: 'dc', x: 0, z: 60, a: 0 }, { id: 8, kind: 'traktor', x: 0, z: 100, a: 0 }])
-    expect(P.at('p_kross', 10, 60).bad).toBe(WHY.taken); expect(P.at('dc', 4, 60, { not: 7 }).bad).toBeNull()
+    expect(P.at('p_kross', 10, 60).bad).toBe(WHY.taken); expect(P.at('dc', 4, 60).bad).toBe(WHY.taken)
     expect(P.at('p_kross', 0, 100).bad).toBeNull()
   })
   test('faces the road beside it, and has no turn of its own out in the open', () => {
@@ -44,22 +45,24 @@ describe('a building', () => {
 })
 
 describe('what is not a building', () => {
-  test('a tractor wants a field of its own', () => {
-    const P = world({}, [{ id: 1, kind: 'traktor', x: -95, z: 102 }, { id: 2, kind: 'traktor', x: 100, z: 100, auto: true }])
+  test('a tractor wants a field with room for it', () => {
+    const on = { kind: 'traktor', x: -95, z: 102 }, one = world({}, [{ id: 1, ...on }])
+    expect(one.at('traktor', -100, 100).bad).toBeNull(); expect(one.openFields('traktor')).toHaveLength(2)
+    const P = world({}, [{ id: 1, ...on }, { id: 3, ...on }, { id: 2, kind: 'traktor', x: 100, z: 100, auto: true }])
     expect(P.at('traktor', 0, 30).bad).toBe(WHY.field); expect(P.at('traktor', -100, 100).bad).toBe(WHY.worked)
-    // (its own field, as it is moved; and one the game itself put a tractor on is the player's to take)
-    expect(P.at('traktor', -100, 100, { not: 1 }).bad).toBeNull(); expect(P.at('traktor', 100, 100).bad).toBeNull()
-    expect(P.openFields('traktor')).toEqual([FIELDS[1]]); expect(P.openFields('traktor', 1)).toHaveLength(2); expect(P.openFields('dc')).toEqual([])
+    // (one the game itself put a tractor on is the player's to take)
+    expect(P.at('traktor', 100, 100).bad).toBeNull()
+    expect(P.openFields('traktor')).toEqual([FIELDS[1]]); expect(P.openFields('dc')).toEqual([])
   })
-  test('what has one place on the map is built there, pressed near it', () => {
-    const P = world(), [x, z] = SPOTS.p_lastbil[0]
-    expect(P.at('p_lastbil', x + 20, z)).toMatchObject({ at: { x, z }, bad: null, away: false }); expect(P.at('p_lastbil', x + 200, z).away).toBe(true)
-  })
-  test("the map's own place counts before the list's, and can be another for the next one", () => {
-    let n = 0
-    const P = world({ plot: k => k === 'grav' ? [[10, 20], [30, 40, 1]][n] : null })
-    expect(P.spot('grav')).toEqual({ x: 10, z: 20, a: 0 }); n = 1; expect(P.at('grav', 31, 40).at).toEqual({ x: 30, z: 40, a: 1 })
-    expect(P.spot('lastbil')).toMatchObject({ x: SPOTS.lastbil[0][0] })
+  test('at random: always somewhere it can stand, not always the same place, and nowhere when there is none', () => {
+    const rnd = rng(4), list = [{ id: 1, kind: 'dc', x: 0, z: 60, a: 0 }], P = world({}, list), seen = new Set()
+    for (const kind of ['p_kross', 'dc', 'traktor']) for (let i = 0; i < 30; i++) {
+      const at = P.somewhere(kind, rnd)
+      expect([kind, P.at(kind, at.x, at.z, { a: at.a }).bad]).toEqual([kind, null]); seen.add(kind + at.x)
+    }
+    expect(seen.size).toBeGreaterThan(50)
+    expect(P.somewhere('p_lastbil', rnd)).toBeNull()
+    const dark = world({ dark: () => true }); for (const kind of ['p_kross', 'traktor']) expect(dark.somewhere(kind, rnd)).toBeNull()
   })
 })
 

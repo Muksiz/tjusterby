@@ -21,7 +21,7 @@ import { createMirrorChoice, createRects, fillRect, roomsMirrored, roomsSeen, we
 import { eyeAdapt, eyeLight, unpackLight } from './bathlight.js'
 import { BATHER, POOLS, ROOMS, ROOM_IDS, createBather, roomAt } from './bathplan.js'
 import { createParkour } from '../../story/parkour.js'
-import { SCALE, sections } from './courses.js'
+import { SCALE } from './courses.js'
 import { createBathEnv } from './bathsolids.js'
 import { createRipples } from '../ripples.js'
 import { CASTER_LAYER, walkMatrices } from '../scenewalk.js'
@@ -102,7 +102,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   const ripples = createRipples(), water = createWater(S, { ripples, mirror: mirror?.texture ?? null, bent: !low() })
 
   // the rooms, one a turn
-  const maker = buildModel(S, { water, low: low(), sections: parkour ? sections : null })
+  const maker = buildModel(S, { water, low: low(), sections: parkour?.sections ?? null })
   let made = maker.next()
   for (let n = 0; !made.done; made = maker.next(), n++) { progress(`Bygger ${ROOMS[ROOM_IDS[Math.min(n + 1, ROOM_IDS.length - 1)]].name.toLowerCase()}…`); await breathe() }
   const rooms = made.value, casters = new THREE.Group(), caster = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), cutter = S.foliageCaster()
@@ -135,7 +135,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   scene.fogNode = fog(haze.xyz, float(1).sub(exp(distance.mul(haze.w).negate())))
 
   const env = parkour && createBathEnv(), me = createBather()
-  const input = { f: 0, s: 0, jump: false, slide: false }
+  const input = { f: 0, s: 0, jump: false }
   parkour?.attach(me)
   let space = false
   const exposure0 = renderer?.toneMappingExposure ?? 1
@@ -284,13 +284,11 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
       input.f = (k.has('fwd') ? 1 : 0) - (k.has('back') ? 1 : 0)
       input.s = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0)
       input.jump = !!keys.jump
-      input.slide = !!(keys.crouch || keys.control)
       const sound = parkour.tick(dt, input, env)
       if (sound) onSound?.(sound)
-      const r = course.frame
+      const r = parkour.frame
       eyes.set(me.x / SCALE - r.dx, (me.y + BATHER.eye - parkour.lower) / SCALE + r.y, me.z / SCALE - r.dz)
       if (sound === 'splash') ripples.drop(eyes.x, eyes.z, .9, .3)
-      if (!reduce && (sound === 'skip' || parkour.ride === 'current')) ripples.drop(eyes.x, eyes.z, .34, .085)
       space = course.update()
     } else {
       eyes.fromArray(filmCamera.at)
@@ -315,7 +313,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     else if (!settled || roomAt(eyes.x, eyes.z, eyes.y - 1)) roomsSeen(camera.position, all.elements, seen, rects)
     showRooms(camera.position)
     const local = roomAt(eyes.x, eyes.z, eyes.y - 1)?.id
-    const here = course?.frame.room ?? local ?? shot.room ?? 'aula'
+    const here = parkour?.frame.room ?? local ?? shot.room ?? 'aula'
     sky.moon.position.sub(sky.moon.target.position).applyMatrix4(toHall).add(sky.moon.target.position)
     corner.set(c.x, c.y, c.z)
     sun.intensity = 4.6 * c.direct * (1 - c.winter * .22) * clamp(c.y * 5, 0, 1) + c.flash * 1.5
@@ -396,7 +394,7 @@ export async function buildBathWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     // (the falls: louder the nearer)
     let fall = 0; for (const f of falls) if (f[0] === r.id) fall = Math.max(fall, 1 / (1 + Math.hypot(f[1] - eye.x, f[2] - eye.z) * .16))
     scape.rush = parkour ? clamp((parkour.speed - 5) / 8, 0, 1) : 0
-    scape.fall = fall + (parkour?.ride === 'surf' || parkour?.ride === 'current' ? .55 : 0)
+    scape.fall = fall + (parkour?.ride === 'surf' ? .55 : 0)
     scape.night = night; scape.winter = w
     scape.rain = (weather?.rain ?? 0) * (r.custom === 'glasshouse' ? .8 : .3); scape.thunder = (weather?.thunder ?? 0) * .5; scape.birds = r.id === 'vinter' ? .4 : r.id === 'djungel' ? 1 : 0
     return scape

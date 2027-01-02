@@ -53,11 +53,6 @@
       <p class="dcnote" id="dcnote" hidden></p>
     </section>
 
-    <section class="sec" id="bysec" hidden>
-      <h2><button class="sech" type="button" aria-expanded="true"><span>Lugna en by</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
-      <div class="shop" id="nice"></div>
-    </section>
-
     <section class="sec" id="forksec" hidden>
       <h2>Vägskäl</h2>
       <p class="fnote">Två erbjudanden ligger på bordet. Du kan bara välja ett.</p>
@@ -110,9 +105,10 @@
       <button class="dbgh" id="dbgfold" type="button" aria-expanded="true" aria-controls="dbgtext">Felsökning<span class="dbgfh" id="dbgfh">Dölj</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <pre id="dbgtext"></pre>
     </section>
+    <button class="bladb" id="bladb" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h14v13a2 2 0 0 0 2 2H5a2 2 0 0 1-2-2zM17 9h4v9a2 2 0 0 1-4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M6 8.5h8M6 12h3.5v4H6zM12 12h2M12 14h2M12 16h2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="follow placehud" data-theme="ute" id="follow" hidden><button class="farr" id="fprev" type="button" aria-label="Föregående fordonstyp" title="Föregående fordonstyp">‹</button><span id="followt">Följer <span id="followk"></span></span><button class="farr" id="fnext" type="button" aria-label="Nästa fordonstyp" title="Nästa fordonstyp">›</button><button class="farr" id="fstop" type="button" aria-label="Sluta följa" title="Sluta följa" hidden>✕</button><small id="radio" hidden></small></div>
     <div class="follow placehud putbar" data-theme="ute" id="putbar" role="status" hidden><b id="putn"></b><small id="putwhy" hidden></small>
-      <span class="putb"><button id="putok" type="button">Ställ här</button><button id="putturn" type="button"><kbd>R</kbd>Vrid</button><button id="putend" type="button"><kbd>Esc</kbd>Avbryt</button><button id="putmove" type="button">Flytta</button></span></div>
+      <span class="putb"><button id="putok" type="button">Ställ här</button><button id="putturn" type="button"><kbd>R</kbd>Vrid</button><button id="putend" type="button"><kbd>Esc</kbd>Avbryt</button></span></div>
     <section class="roadbox" id="roadbox" aria-labelledby="roadh" hidden>
       <header><h2 id="roadh">Vägbygge</h2><span class="free">Gratis just nu</span></header>
       <div class="seg" role="radiogroup" aria-label="Verktyg">
@@ -137,7 +133,6 @@
     </section>
     <button class="travel placehud" data-theme="ute" id="travel" type="button" hidden>← Tåget tillbaka till Borgå</button>
     <button class="placeprompt placehud" data-theme="ute" id="placeprompt" type="button" hidden><kbd>E</kbd><span id="placepromptt">Gå in i huset</span></button>
-    <p class="mapsay placehud" data-theme="ute" id="mapsay" role="status" hidden><b></b><span></span></p>
     <div class="fpbar placehud" data-theme="ute" id="fpbar" hidden>
       <button class="fpcar" id="fpcar" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11m-14 0h14a1.5 1.5 0 0 1 1.5 1.5V16a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-3.5A1.5 1.5 0 0 1 5 11zm2 6v1.5m10-1.5v1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.5" cy="14" r="1" fill="currentColor"/><circle cx="16.5" cy="14" r="1" fill="currentColor"/></svg><span id="fpcart">Kör</span><kbd id="fpcare">E</kbd><kbd>F</kbd></button>
     </div>

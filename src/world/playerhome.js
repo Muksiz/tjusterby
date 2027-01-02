@@ -44,6 +44,10 @@ export const PLAYER_HOME = {
   drive: { u0: per(FENCE.driveX0) - .2, u1: per(FENCE.x1), v0: per(H.garage.z1) - .3, v1: per(FENCE.z1 + 2.29) + .4 },
   // Where the player's vehicle stands on it, by its kind (the truck: its tractor's middle)
   cars: Object.fromEntries(CARS.map(k => [k, spot({ x: H[k].x, z: H[k].z + (H[k].ahead ?? 0) })])),
+  // What hangs on the garage's right wall, as at home: the button that brings the player's vehicle back, and the clipboard
+  // to change it by. y: over the ground (the wall is thicker here: onWall below)
+  recall: { ...spot(H.recall), y: per(H.recall.y) },
+  fleet: { ...spot(H.fleet), y: per(H.fleet.y) },
   // Overall levelled & cleared plot in local (u, v)
   plot: { u0: per(FENCE.x0) - 1.2, u1: per(FENCE.x1) + 1.2, v0: per(FENCE.z0) - 1.2, v1: per(FENCE.z1) + 2.2 },
 }
@@ -203,6 +207,21 @@ export function playerHomeSolids() {
     boxLocal((y.u0 + y.gate0) / 2, y.v1, y.gate0 - y.u0, 0.35),
     boxLocal((y.gate1 + y.drive0) / 2, y.v1, y.drive0 - y.gate1, 0.35),
   ]
+}
+
+// What the walker at x, z looks at (yaw) of what hangs on the garage's wall: 'recall', 'fleet' or null, as near and as
+// straight on as at home (homeplan.js nearestHomeInteractable). away(): whether the button has anything to bring back
+const REACH = per(1.6), AIM = .85
+export function garageAt(x, z, yaw, away = () => true) {
+  const { garage: g } = PLAYER_HOME, [u, v] = homeWorldToLocal(x, z)
+  if (Math.abs(u - g.u) > g.w / 2 || Math.abs(v - g.v) > g.d / 2 + .5) return null
+  let best = null, least = Infinity
+  for (const id of away() ? ['recall', 'fleet'] : ['fleet']) {
+    const [px, pz] = homeLocalToWorld(PLAYER_HOME[id].u, PLAYER_HOME[id].v), dx = px - x, dz = pz - z, d = Math.hypot(dx, dz) || 1e-6
+    const off = Math.acos(Math.max(-1, Math.min(1, (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / d))), score = d / REACH + off * .8
+    if (d <= REACH && off <= AIM && score < least) { best = id; least = score }
+  }
+  return best
 }
 
 // Entry trigger check for first-person walker on the main map:

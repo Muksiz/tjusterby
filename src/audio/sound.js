@@ -119,14 +119,16 @@ const FX = {
   kuvert() { const t = now(); for (let i = 0; i < 4; i++) noise({ f: 3200 + Math.random() * 1500, q: 1.5, t: t + i * .06, d: .07, vol: .09 }); tone(220, { t: t + .28, d: .08, vol: .1 }) },
   // the newspaper lands on the doormat
   paper() { const t = now(); noise({ type: 'lowpass', f: 1800, to: 300, d: .22, vol: .3, t }); noise({ f: 4000, q: 1, d: .12, vol: .06, t: t + .02 }) },
+  // a new number of the newspaper is out: it lands, and a little bell
+  edition() { FX.paper(); const t = now() + .16;[[1175, 0], [1568, .16], [2349, .16]].forEach(([f, w], i) => tone(f, { t: t + w, d: i === 2 ? .9 : .75, vol: i === 2 ? .035 : .1 })) },
   // the presses stop: the exposé
   expose() { FX.paper(); const t = now() + .15, l = lowpass(900);[98, 117, 147].forEach(f => tone(f, { type: 'sawtooth', t, a: .02, d: 1.4, vol: .09, out: l })) },
   golden() { const t = now();[1568, 2093, 2637, 3136, 4186].forEach((f, i) => tone(f, { t: t + i * .06, d: .5, vol: .07 })) },
   // lobster dinner: glasses clink
   dinner() { const t = now(); tone(2900, { t, d: .6, vol: .07 }); tone(3480, { t: t + .12, d: .7, vol: .06 }) },
-  // sausage party: the grill sizzles
+  // the Laxfest: the grill sizzles
   party() { noise({ type: 'highpass', f: 3500, a: .1, d: 1.6, vol: .05 }) },
-  // tractors honk at the blockade
+  // the riots in Lovisa: horns from every street
   honk() {
     const t = now(), l = lowpass(1400)
     for (let i = 0; i < 3; i++) { tone(330, { type: 'square', t: t + i * .32, d: .2, vol: .07, out: l }); tone(415, { type: 'square', t: t + i * .32, d: .2, vol: .05, out: l }) }
@@ -225,7 +227,6 @@ const FX = {
   grind() { noise({ f: 3900, to: 1450, q: 2, d: .32, vol: .06 }); tone(835, { to: 580, d: .09, vol: .018 }) },
   skate() { noise({ type: 'highpass', f: 2300, to: 5100, a: .045, d: .29, vol: .037 }) },
   swing() { noise({ f: 300, to: 1600, a: .065, d: .25, q: .7, vol: .08 }) },
-  kick() { tone(165, { to: 65, d: .09, vol: .11 }); noise({ f: 830, to: 3200, d: .14, vol: .06 }) },
   gate() { tone(820, { to: 1230, d: .14, vol: .047 }); tone(1640, { t: now()+.08, d: .22, vol: .032 }) },
   spring() { tone(190, { to: 630, d: .21, vol: .055 }); noise({ f: 610, to: 2100, d: .17, vol: .07 }) },
   wetstep() { const t = now(), f = rand(900, 1300); noise({ type: 'lowpass', f, to: 300, d: .07, vol: .06, t }); noise({ f: f * 2.6, q: 1.6, a: .01, d: .05, vol: .018, t: t + .045 }) },
@@ -448,25 +449,13 @@ function lark(out) { const t = now(), p = panner(rand(-.7, .7), out); for (let s
 function clank(out) { const t = now(), p = panner(rand(-.7, .7), out); if (Math.random() < .45) { for (let i = 0; i < 6; i++) tone(1150, { type: 'triangle', t: t + i * .62, a: .01, d: .26, vol: .022, out: p }); return } const f = rand(240, 420); for (const [k, v] of [[1, .07], [2.32, .045], [4.1, .025]]) tone(f * k, { t, a: .002, d: .7 / k + .15, vol: v, out: p }); noise({ t, type: 'lowpass', f: 900, d: .12, vol: .16, out: p }) }
 // and steam let off
 function puff(out) { noise({ f: 2400, to: 1500, q: .5, a: .25, d: rand(1, 2.6), vol: .06, out: panner(rand(-.7, .7), out) }) }
-// a car on the E18: it swells and fades as it passes from one side to the other, its pitch rising and falling
-function car(out) {
-  const t = now(), d = rand(2.2, 4), dir = Math.random() < .5 ? -1 : 1
-  const s = ctx.createBufferSource(), f = filter('bandpass', 350, .8), g = gain(.0001), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null
-  s.buffer = brownBuf; s.loop = true
-  f.frequency.setValueAtTime(320, t); f.frequency.linearRampToValueAtTime(rand(600, 760), t + d * .5); f.frequency.linearRampToValueAtTime(300, t + d)
-  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(rand(.5, .9), t + d * .5); g.gain.exponentialRampToValueAtTime(.0001, t + d)
-  s.connect(f).connect(g)
-  if (p) { p.pan.setValueAtTime(-.8 * dir, t); p.pan.linearRampToValueAtTime(.8 * dir, t + d); g.connect(p).connect(out) } else g.connect(out)
-  s.start(t, Math.random() * 6); s.stop(t + d + .05)
-}
-
 // state: { night, winter (both 0 to 1, eased), trains,
 // scape (what the camera hears, from world.hear: near, sea, forest, field, road, dc and their pans; null without the map) }
-// cars: trafficear.js's slots, cabin: whether one sits in a car (0 to 1); town, plant, works, rapids: listen.js
+// cars: trafficear.js's slots, busy: how much traffic there is there (0 to 1), cabin: whether one sits in a car (0 to 1); town, plant, works, rapids: listen.js
 const NOTHING = { near: 0, sea: 0, forest: 0, field: 0, road: 0, dc: 0, pan: {} }
 let lastThunder = 0
-let traffic = null, shut = 0, townIn = 5, woodIn = 14, larkIn = 6, mowIn = 25, bellIn = 60, yardIn = 6, puffIn = 9
-let gullIn = 3, birdIn = 1, owlIn = 6, carIn = 2, trainIn = 15, dripIn = 2
+let traffic = null, flow = 0, shut = 0, townIn = 5, woodIn = 14, larkIn = 6, mowIn = 25, bellIn = 60, yardIn = 6, puffIn = 9
+let gullIn = 3, birdIn = 1, owlIn = 6, trainIn = 15, dripIn = 2
 export function ambient(st, dt) {
   if (!ctx || vol.master <= 0 || document.hidden) return
   if (ctx.state !== 'running') return
@@ -504,8 +493,10 @@ export function ambient(st, dt) {
     set(B.pool, .045 * (S.pool || 0) * dry); set(B.fall, .1 * (S.fall || 0) * (.12 + .88 * dry)); set(B.under, .4 * (S.under || 0))
     if (S.pool > .25 && dry && (dripIn -= dt) <= 0) { dripIn = rand(1.2, 5); drops(now(), 1, .02 * S.pool) }
   }
-  // the cars and trucks that pass, each its own voice
-  if (S.cars) (traffic ??= createTrafficSound({ ctx, out: ambBus, noise: noiseBuf, brown: brownBuf })).update(S.cars); else traffic?.quiet()
+  // the cars and trucks that pass, each its own voice, softer where there are few; the hum of roads and towns follows how
+  // much really drives there, slowly, so that it does not rise and fall with each car
+  flow += ((S.busy || 0) - flow) * (1 - Math.exp(-dt / 5))
+  if (S.cars) (traffic ??= createTrafficSound({ ctx, out: ambBus, noise: noiseBuf, brown: brownBuf })).update(S.cars, .45 + .55 * flow); else traffic?.quiet()
   const cab = S.cabin || 0
   if (cab !== shut) { shut = cab; ambShut.frequency.setTargetAtTime(cab ? SHUT : OPEN, now(), .12) }
   const v = k => S[k] || 0, awake = 1 - .75 * night, dry = 1 - .7 * rain
@@ -516,12 +507,12 @@ export function ambient(st, dt) {
   set(B.birds, Math.min(1.8, S.forest * 2.2 + .7 * v('town') + .5 * S.field) * day * (summer + .5 * winter), P.forest)
   set(B.owls, Math.min(1.8, S.forest * 2.4) * night, P.forest)
   set(B.crickets, .03 * S.field * night * summer * (1 - (S.autumn || 0)) * (1 - rain), P.field)
-  set(B.road, .13 * S.road * (1 - .6 * night), P.road)
+  set(B.road, .13 * S.road * flow * (1 - .6 * night), P.road)
   set(B.dc, .15 * S.dc, P.dc)
   set(B.wind, S.inside ? .23 * (S.rush || 0) : .06 * far + winter * (.03 + .06 * far), 0)
   set(B.breeze, S.inside || S.town == null ? 0 : .1 * S.near * (1 - .45 * v('town')), 0)
   set(B.meadow, .09 * S.field * day * summer * (1 - (S.autumn || 0)) * dry, P.field)
-  set(B.town, .2 * v('town') * (1 - .55 * night), P.town)
+  set(B.town, .2 * v('town') * (.25 + .75 * flow) * (1 - .55 * night), P.town)
   set(B.plant, .32 * v('plant'), P.plant); set(B.works, .22 * v('works') * awake, P.works); set(B.rapids, .22 * v('rapids'), P.rapids)
   set(B.towns, Math.min(1.5, 2 * v('town')) * S.near, 0); set(B.fields, Math.min(1.5, 2 * S.field) * S.near, P.field); set(B.yards, Math.min(1.5, 1.8 * Math.max(v('plant'), v('works'))) * S.near, P.works)
   set(B.horns, 1)
@@ -541,7 +532,6 @@ export function ambient(st, dt) {
     if ((yardIn -= dt) <= 0) { yardIn = every(B.yards.v, 6, 16) * (1 + night); clank(B.yards.g) }
     if (v('plant') > .1 && (puffIn -= dt) <= 0) { puffIn = rand(6, 18); puff(B.yards.g) }
   }
-  if (B.road.v > .003 && (carIn -= dt) <= 0) { carIn = every(B.road.v * 8, 1.2, 5) * (1 + 2 * night); car(B.road.g) }
   if (st.trains && (trainIn -= dt) <= 0) { trainIn = 30 + Math.random() * 40; FX.train(B.horns.g) }
 }
 // fade every shared bed down when entering a level that runs its own soundscape (audio/oilsound.js)
