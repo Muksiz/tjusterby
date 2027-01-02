@@ -169,9 +169,16 @@ describe('TSL shader compilation to WGSL (WebGPU) and GLSL (WebGL 2 fallback)', 
       const sample = isWebGPU ? 'textureSample' : 'texture('
       const land = compileShaders(new THREE.Mesh(geo, new THREE.MeshBasicNodeMaterial()), isWebGPU, scene.fogNode)
       expect(land.fs).toContain(sample); expect(land.fs).toContain('smoothstep')
-      expect(compileShaders(new THREE.InstancedMesh(carStreaks(), carStreakMat(), 1), isWebGPU).fs).toContain(sample)
+      // (the cars' streaks, and the weather: none of it shines over the black)
+      const noFog = () => {
+        const winter = new THREE.Scene()
+        buildWinter(winter, { water: new THREE.Mesh(geo, standardMat()), boats: [], quality: 'high', reduce: false })
+        return [new THREE.InstancedMesh(carStreaks(), carStreakMat(), 1), rainField().drops,
+          mistField({ x0: 0, z0: 0, x1: 800, z1: 800 }, () => 2, 1).mesh, winter.children.find(c => c.isSprite)]
+      }
+      for (const o of noFog()) expect(compileShaders(o, isWebGPU).fs).toContain(sample)
       createUnseen(new THREE.Scene(), null)
-      expect(compileShaders(new THREE.InstancedMesh(carStreaks(), carStreakMat(), 1), isWebGPU).fs).not.toContain(sample)
+      for (const o of noFog()) expect(compileShaders(o, isWebGPU).fs).not.toContain(sample)
     })
 
     test(`compiles all world, nature, water, particle, sky and refinery TSL pipelines to ${lang}`, () => {
