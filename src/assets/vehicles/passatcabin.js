@@ -1,5 +1,5 @@
 // The inside of the Passat (passat.js; cockpit.js puts it together): the steering wheel, a wide, level dash whose air vents run
-// all the way across it with a small clock in the middle, the touch screen and the climate controls under it, the console with the
+// all the way across it with a small clock in the middle, the radio and the climate controls under it, the console with the
 // gear selector, and the instruments, two dials drawn on a screen with what the car is doing between them. The seats, the doors,
 // the back and the roof are the Avant's, a little bigger (avantcabin.js estateCabin). Colours and light are baked into the vertices.
 import * as THREE from 'three/webgpu'
@@ -7,10 +7,10 @@ import { merge, part } from '../../world/kit.js'
 import { KMH } from '../../world/walk.js'
 import { PASSAT, PASSAT_DSC } from '../../world/m5drive.js'
 import { estateCabin } from './avantcabin.js'
-import { black, box, nearEye, pillow, ring, seenFrom, shadeCabin } from './cabinparts.js'
+import { black, box, nearEye, pillow, placed, ring, seenFrom, shadeCabin } from './cabinparts.js'
 import { PASSAT_SILVER } from './passat.js'
 
-const soft = 0x25282c, dark = 0x1b1e21, rubber = 0x101214, gloss = 0x0c0e10, satin = 0x9aa4ad, wood = 0x6d5f50, lit = 0xe8eef4, blue = 0x3b8fe0
+const soft = 0x25282c, dark = 0x1b1e21, rubber = 0x101214, gloss = 0x0c0e10, satin = 0x9aa4ad, wood = 0x6d5f50, lit = 0xe8eef4
 const { cos, sin, PI } = Math
 export const PASSAT_EYE = [-.28, 1.205, -.365]
 export const PASSAT_COLUMN = { at: [.15, .815, -.365], tilt: -.3, size: .96 }
@@ -51,11 +51,15 @@ function dash() {
   // the clock in the middle of it
   P.push(part(new THREE.CylinderGeometry(.033, .035, .016, 28).rotateZ(PI / 2), satin, { x: .378, y: .838, z: .03 }), part(new THREE.CylinderGeometry(.029, .029, .018, 28).rotateZ(PI / 2), gloss, { x: .3765, y: .838, z: .03 }),
     box(lit, .3665, .847, .03, .001, .018, .0025), box(lit, .3665, .8345, .037, .001, .0025, .014), ...[0, 1, 2, 3].map(i => box(lit, .3668, .838 + cos(i * PI / 2) * .024, .03 + sin(i * PI / 2) * .024, .001, i % 2 ? .002 : .005, i % 2 ? .005 : .002)))
-  // the touch screen in its black glass, the map on it
-  P.push(pillow(soft, .37, .69, .03, .1, .16, .29, .02, .12, 0, 0, 2), pillow(gloss, .318, .698, .03, .012, .135, .262, .008, .12))
-  const S = (c, y, z, h, w, up = 0) => box(c, .3105 - (y - .698) * .1206 - up, y, z, .001, h, w, .12)
-  P.push(S(0x18303c, .7, .03, .102, .188), S(0x24505c, .722, -.02, .05, .07, .0004), S(0x2c4a2e, .682, .08, .06, .078, .0004), S(0xd9dfe4, .7, .045, .1, .006, .0008), S(0xd9dfe4, .69, .03, .005, .186, .0008), S(blue, .715, .045, .05, .0045, .0012), S(blue, .69, .005, .0045, .08, .0012), S(0xf0c040, .74, .045, .009, .009, .0016))
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) P.push(S(0x8d979f, .662 + i * .025, .03 + s * .112, .003, .012))
+  // the radio in its black panel: a knob at each side, the disc's slot, six keys for the stations and a row of small ones
+  const radio = [pillow(gloss, 0, 0, 0, .012, .135, .262, .008), pillow(satin, -.006, .045, 0, .004, .013, .136, .002), box(black, -.0085, .045, 0, .001, .006, .126)]
+  for (const z of [-.096, .096]) {
+    radio.push(ring(satin, 0, z, .0285, .0016, -.0065), part(new THREE.CylinderGeometry(.0225, .025, .024, 28).rotateZ(PI / 2), soft, { x: -.018, z }), ring(satin, 0, z, .0215, .0014, -.03), box(lit, -.0305, .0125, z, .001, .011, .0025))
+    for (const a of [-2.2, -1.1, 0, 1.1, 2.2]) radio.push(box(lit, -.0065, cos(a) * .0345, z + sin(a) * .0345, .001, .003, .003))
+  }
+  for (const y of [.014, -.014]) for (const z of [-.038, 0, .038]) radio.push(pillow(soft, -.009, y, z, .008, .022, .033, .003), box(lit, -.0135, y, z, .001, .0025, .009))
+  for (const z of [-.096, -.048, 0, .048, .096]) radio.push(pillow(dark, -.008, -.049, z, .006, .014, .038, .003), box(z ? lit : 0xd03a2a, -.0115, -.049, z, .001, .0025, .01))
+  P.push(pillow(soft, .37, .69, .03, .1, .16, .29, .02, .12, 0, 0, 2), ...placed(radio, { x: .318, y: .698, z: .03, rz: .12 }))
   // the climate: three knobs with what they are set to, and a row of keys
   P.push(pillow(gloss, .318, .583, .03, .03, .056, .25, .01, .12))
   for (const z of [-.06, .03, .12]) P.push(part(new THREE.CylinderGeometry(.019, .021, .02, 24).rotateZ(PI / 2 + .12), dark, { x: .296, y: .585, z }), ring(satin, 0, 0, .0195, .0015).rotateZ(.12).translate(.2865, .586, z), box(lit, .285, .599, z, .001, .008, .002, .12))
