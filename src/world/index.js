@@ -633,6 +633,8 @@ export async function createWorld(container, hooks, opts = {}) {
   { const st = placeStop(ways, new Map(fleetNet.roads.map(r => [r.id, r]))); if (st) L.stops.busA = st }
   // (the ground under it level with its road)
   L.height = L.groundY = stopLevel(L.height, L.stops.busA)
+  // (and the small roads there on it)
+  if (L.stops.busA) { const [x, z] = L.stops.busA.Q; laneMesh.refresh(x - 90, z - 90, x + 90, z + 90) }
   {
     const along = ([a, b], w) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); return Array.from({ length: n + 1 }, (_, i) => ({ x: a[0] + (b[0] - a[0]) * i / n, z: a[1] + (b[1] - a[1]) * i / n, w, d: w })) }
     const extra = [...Object.values(TIPS).flatMap(t => along(t, 9)), ...[...Object.values(SNOW_TIPS), ...Object.values(SNOW_PILES), ...Object.values(GRAVEL_PITS)].flatMap(t => along(t, 30)),
@@ -825,7 +827,8 @@ export async function createWorld(container, hooks, opts = {}) {
   const clearOfWays = offWays({ roadD: (x, z) => L.roadD(x, z), laneD: (x, z) => L.laneD(x, z), railD: (x, z) => L.railD(x, z), fill: (x, z) => fills.at(x, z) })
   // (a clump keeps its blades off everything: TUFT is how far they reach. Asked only as they are planted, when yards,
   // just below, is built)
-  const growFreely = (x, z) => clearOfWays(x, z) && green.free(x, z, TUFT + .3) && (refPlan.inFence(x, z) || !L.keepOut(x, z, TUFT)) && boulders.free(x, z, TUFT) && baled.free(x, z, TUFT) && canPlant(x, z) && (yards?.clear(x, z, TUFT) ?? true)
+  const byShelter = (x, z) => (L.stops?.kerbs ?? []).some(k => Math.hypot(k.x - x, k.z - z) < 5) || sites.tipDiggers.some(d => Math.hypot(d[0] - x, d[1] - z) < 5)
+  const growFreely = (x, z) => clearOfWays(x, z) && !byShelter(x, z) && green.free(x, z, TUFT + .3) && (refPlan.inFence(x, z) || !L.keepOut(x, z, TUFT)) && boulders.free(x, z, TUFT) && baled.free(x, z, TUFT) && canPlant(x, z) && (yards?.clear(x, z, TUFT) ?? true)
   const noPlants = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noplants')
   // (and the crops on the tractors' fields: crops.js)
   await rest()
@@ -842,11 +845,18 @@ export async function createWorld(container, hooks, opts = {}) {
     juts: h => houseMesh.juts(h),
     free: (x, z) => clearOfWays(x, z, .5, 3) && notHouses.free(x, z, .5) && stands.free(x, z, .5) && boulders.free(x, z, .5) && !L.keepOut(x, z, 1) && !L.nearSite(x, z, .5) && canPlant(x, z),
   })
+  function* sunkSteps([x0, z0, x1, z1], n) {
+    const w = (x1 - x0) / n, d = (z1 - z0) / n
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { terrain.refresh(x0 + i * w, z0 + j * d, x0 + (i + 1) * w, z0 + (j + 1) * d); yield }
+    for (const o of [forest, plants, yards, waterLook, laneMesh]) { o?.refresh(x0, z0, x1, z1); yield }
+  }
   // Hammars sinks (world/flood.js), after everything else is built: it collects what stands there
   await rest()
   flood = buildFlood(L, scene, {
     groundCanvas: cv, groundTex: terrain.texture, texScale: 1, board: { x0: G.x0, z0: G.z0 }, emit, at: hamC, R: hamR, inside: inHammars,
-    chunks: { refresh: (...b) => { terrain.refresh(...b); forest.refresh(...b); plants?.refresh(...b); yards?.refresh(...b); waterLook.refresh(...b); laneMesh.refresh(...b) } },
+    material: terrain.material, top: (x, z) => floorY(x, z, 2),
+    // (soon: the same a square of the ground or one of the others a frame, while the lid hides it)
+    chunks: { refresh: (...b) => finish(sunkSteps(b, 1)), soon: (...b) => spread(sunkSteps(b, 5), createBreather(1)) },
   })
   // (its roads go under with it: a copy of each, which the flood sinks, shown in place of the road while the sea is in)
   await rest()
@@ -1190,11 +1200,9 @@ export async function createWorld(container, hooks, opts = {}) {
     // (and the road into it cut off at the streets that stay, its own going down with it)
     infra.cutRoad('flood', !!G.flood)
     sunkRoads.visible = !!G.flood
-    if (drives) { drives.depot.visible = !!G.depot; drives.krep.visible = putNow.some(t => t.auto && /^p_krep\d/.test(t.kind)) }
+    if (drives) { drives.depot.visible = !!G.depot; drives.krep.visible = (G.krep || 0) > 0 }
     if (!!G.flood !== flood.on) {
       flood.set(G.flood, !G.animate || reduce)
-      plants?.refresh()
-      yards?.refresh()
       if (G.flood && G.animate && !reduce) flyMain(view(hamC[0], hamC[1] + 6, 520, .8, 0), 2.6)
     }
     // the trucks (fleet.js routes)
@@ -1223,7 +1231,7 @@ export async function createWorld(container, hooks, opts = {}) {
     puts.sync(putNow, G.animate)
     sites.sync({
       things: G.things, dc: G.dc, railProgress: railState.p, railPlan: G.railPlan, airPlan: G.airPlan, air: G.air, station: G.station && railState.p >= 1,
-      depot: G.depot, flood: G.flood, grav: G.things ? putNow.filter(t => t.kind === 'grav' && t.auto).length : G.grav, kross: G.kross, strom: G.strom, biltema: G.biltema, benkku: G.benkku, gupi: G.gupi, lax: G.lax, damm: G.damm, schakt: G.schakt ?? G.grav > 0, rink: G.rink, swim: G.swim, busStops: G.busStops, krepSt: G.krepSt, police: G.police, krep: G.krep, animate: G.animate,
+      depot: G.depot, flood: G.flood, grav: G.grav, kross: G.kross, strom: G.strom, biltema: G.biltema, benkku: G.benkku, gupi: G.gupi, lax: G.lax, damm: G.damm, schakt: G.schakt ?? G.grav > 0, rink: G.rink, swim: G.swim, busStops: G.busStops, krepSt: G.krepSt, ang: G.ang, blockade: G.blockade, police: G.police, krep: G.krep, hq: G.hq, animate: G.animate,
     })
     // something new built: a beacon over it, and the camera goes to have a look
     for (const k of ['depot', 'schakt', 'biltema', 'rink', 'swim', 'station', 'busStops', 'krepSt']) {
@@ -1238,7 +1246,7 @@ export async function createWorld(container, hooks, opts = {}) {
     // (each skyscraper watched as it goes up: the view raised and looking more from the side, to see the tower)
     if ((G.krep || 0) > (state.krep || 0) && G.animate && !reduce && !putting) { const v = view(KREPPELBY[0], KREPPELBY[1], 330, 1.08, 0); v.target[1] += 28; flyMain(v, 2.6) }
     if ((G.krep >= 4) !== (state.krep >= 4)) {
-      if (G.krep >= 4) overlay.label('krepbig', 'Metropolen Kreppelby', ...(sites.byHand('p_krep4') ? [sites.towers[3].position.x, sites.towers[3].position.z + 24] : [KREPPELBY[0] - 10, KREPPELBY[1] + 44]), 'big')
+      if (G.krep >= 4) overlay.label('krepbig', 'Metropolen Kreppelby', KREPPELBY[0] - 10, KREPPELBY[1] + 44, 'big')
       else overlay.unlabel('krepbig')
     }
     state.krep = G.krep || 0
@@ -1841,14 +1849,12 @@ export async function createWorld(container, hooks, opts = {}) {
     return change
   }
   // ---------- putting things down (placetool.js, placing.js) ----------
-  // where there is room: the houses and the places on the map, but not the spots the game itself would have for what is
-  // put down (SPOTS), which are as free as any other ground
+  // where there is room: the houses and the places on the map, but not the spots the game itself would have for the data
+  // centres (SPOTS), which are as free as any other ground
   let placing = null
   function makePlacing() {
-    const spots = ['dc', 'p_hockey', 'p_benkku', 'p_krep1'].flatMap(k => SPOTS[k].map(([x, z]) => k === 'p_krep1' ? [...KREPPELBY, 46] : [x, z, 14]))
-    const mine = s => spots.some(([x, z, r]) => Math.hypot(s.x - x, s.z - z) < r)
+    const mine = s => SPOTS.dc.some(([x, z]) => Math.hypot(s.x - x, s.z - z) < 14)
     const solid = standsGrid([...allHouses, ...[...siteShapes(railLine), ...siteList].filter(s => !mine(s))].map(s => ({ x: s.x, z: s.z, a: s.a ?? 0, w: s.w, d: s.d, r: s.r })))
-    const routes = infra.routes, all = (...l) => l.flat().filter(Boolean)
     return createPlacing({
       things: () => putNow,
       map: {
@@ -1856,29 +1862,44 @@ export async function createWorld(container, hooks, opts = {}) {
         roadD: (x, z) => L.roadD(x, z), laneD: (x, z) => L.laneD(x, z), railD: (x, z) => L.railD(x, z), dark: (x, z) => unseen.at(x, z),
         free: (x, z, pad) => solid.free(x, z, pad) && boulders.free(x, z, pad) && baled.free(x, z, pad) && putClear.free(x, z, pad) && !L.keepOut(x, z, pad) && !onTended(L.tended, x, z, pad) && inHammars(x, z) <= 0,
         fields: () => L.workable,
-        ways: {
-          lastbil: () => all(routes.lastbil, routes.lastbilHem), buss: () => all(routes.buss, routes.bussHem), dumper: () => Object.values(routes.dumpers ?? {}),
-          tag: () => all(rail.path),
-        },
       },
     })
+  }
+  // the one place of what has one: where it is built, or sets out from; the excavators' the yard's, then one at each tipping site,
+  // and the yard's again once all have theirs
+  function plotAt(kind) {
+    const depa = SIGHTS.find(s => s.id === 'depa'), P = {
+      grav: () => sites.tipDiggers[(lastG?.grav ?? 0) - sites.yardDiggers] ?? SITES.schakt, lastbil: () => SITES.depot, dumper: () => SITES.schakt, buss: () => depa ? [depa.x, depa.z] : SITES.busSt, tag: () => lastG?.station ? SITES.station : SITES.borgaSt,
+    }
+    return P[kind]?.() ?? null
+  }
+  // something that drives has been bought: it sets out from its home, a bus from the depot if its line goes by there
+  function setOut(kind) {
+    const [x, z] = plotAt(kind), F = { lastbil: vehicles.trucks, dumper: vehicles.dumpers, buss: vehicles.buses }[kind]
+    if (kind === 'tag') return vehicles.trains.place(x, z, true)
+    const o = F.list.at(-1)?.obj
+    return o && (kind === 'buss' && F.place(x, z, true, { own: true, reach: 110 }) || F.sendHome(o))
   }
   // at: where on the map kind was put down by hand or at random (scatter). buy(at): main.js's, null when nothing was bought → what it gave
   function putDown(kind, at, buy) {
     putting = true
-    const out = { lastbil: vehicles.trucks, buss: vehicles.buses, dumper: vehicles.dumpers, tag: vehicles.trains }[kind], had = vehicles.all.length
     try {
       const more = buy(at)
-      // (what drives goes on from where it was put down: a new one, or the one farthest off where all that the map holds are out)
-      if (out && more !== null) out.place(at.x, at.z, vehicles.all.length > had)
       if (KINDS[kind].on === 'ground' && more !== null) sites.beacon(at.x, at.z, 0x9fe07a)
       return more
     } finally { putting = false }
   }
   const canPlace = kind => where === 'main' && !fp.active && !!KINDS[kind]
-  // kind put down somewhere it can stand, at random → whether there was such a place
+  // kind put down somewhere it can stand, at random, or in its one place → whether there was such a place
   function scatter(kind, buy) {
     if (!canPlace(kind)) return false
+    if (KINDS[kind].on === 'plot') {
+      const had = vehicles.all.length, at = plotAt(kind)
+      if (buy(null) === null || !at) return true
+      // (one of a fleet the map draws them all of already is only counted)
+      if (kind === 'grav') sites.beacon(at[0], at[1]); else if (vehicles.all.length > had) setOut(kind)
+      return true
+    }
     placing ??= makePlacing()
     const at = placing.somewhere(kind)
     if (!at) return false
@@ -1891,8 +1912,8 @@ export async function createWorld(container, hooks, opts = {}) {
     if (!canPlace(kind)) return null
     closeRoads(); follow = null; fly = null; hooks.onFollow?.(null)
     placing ??= makePlacing()
-    // (a fleet with no road yet, and a tractor where every field is full: bought without a place)
-    const nowhere = () => KINDS[kind].on === 'field' ? !placing.openFields(kind).length : KINDS[kind].on === 'road' && !placing.pointsOf(kind).length
+    // (a tractor where every field is full: bought without a place)
+    const nowhere = () => KINDS[kind].on === 'field' && !placing.openFields(kind).length
     if (nowhere()) return null
     placeTool = createPlaceTool({
       scene, camera, el, controls, ground: groundUnder, height: (x, z) => Math.max(0, L.height(x, z)), placing, model: modelOf, wake,

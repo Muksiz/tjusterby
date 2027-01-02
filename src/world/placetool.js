@@ -41,11 +41,8 @@ export function createPlaceTool(ctx, kind, on) {
     C.forEach(([u, v], i) => { const [p, q] = C[(i + 1) % 4]; for (let k = 0; k < 12; k++) { const U = (u + (p - u) * k / 12) * w / 2, V = (v + (q - v) * k / 12) * d / 2; out.push([x + U * c - V * s, z + U * s + V * c]) } })
     return out
   }
-  // where it goes, marked: the roads its fleet drives, the fields with room
-  const ways = new Set(placing.pointsOf(kind).map(p => p[3]))
-  if (ways.size) {
-    group.add(marks = ribbon([...ways].map(P => { const pts = []; for (let s = 0; s <= P.len; s += 6) { const p = P.at(s); pts.push([p[0], p[2], p[1]]) } return pts }), 3.2, mark))
-  } else if (placing.openFields(kind).length) group.add(marks = ribbon(placing.openFields(kind).map(edgeFor), 2, mark, true))
+  // where it goes, marked: the fields with room
+  if (placing.openFields(kind).length) group.add(marks = ribbon(placing.openFields(kind).map(edgeFor), 2, mark, true))
 
   function show(x, z) {
     // (a building faces the road beside it until the player has turned it)

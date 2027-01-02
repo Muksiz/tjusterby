@@ -36,6 +36,8 @@ export function gateWays(net, gates) {
     const { r } = hit, q = net.project(r.id, ...on(hit.t)), a = r.line[q.i], b = r.line[Math.min(q.i + 1, r.line.length - 1)]
     const mid = [a[0] + (b[0] - a[0]) * q.u, a[1] + (b[1] - a[1]) * q.u], pt = (p, y) => Object.assign([p[0], p[1]], { y })
     const edge = on(Math.max(.1, hit.t - r.w / 2))
-    return [{ id: g.id, lots: g.lots, lane: g.lane, w: g.lane * 4, line: [pt(mid, net.yOn(r.id, ...mid)), pt(edge, net.surfaceY(r.id, ...edge)), pt(on(0), g.y), pt(on(-g.inside), g.y)] }]
+    // (as the way in is drawn: eased from the road's height to the lot's, cityaprons.js)
+    const y0 = net.surfaceY(r.id, ...edge), slope = [.8, .6, .4, .2].map(k => pt([on(0)[0] + (edge[0] - on(0)[0]) * k, on(0)[1] + (edge[1] - on(0)[1]) * k], g.y + (y0 - g.y) * k * k * (3 - 2 * k)))
+    return [{ id: g.id, lots: g.lots, lane: g.lane, w: g.lane * 4, line: [pt(mid, net.yOn(r.id, ...mid)), pt(edge, y0), ...slope, pt(on(0), g.y), pt(on(-g.inside), g.y)] }]
   })
 }

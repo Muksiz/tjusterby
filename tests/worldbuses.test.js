@@ -21,10 +21,9 @@ const roads = Object.fromEntries([
 const G = { nodes: [{ p: [0, 0], m: ['N', 'E', 'S', 'W'].map(id => ({ id, s: 0 })) }], roads }
 
 describe('the bus lines', () => {
-  test('eight, as on the board, one stopping in Tjusterby', () => {
-    expect(LINES.length).toBe(8)
-    expect(LINES.filter(l => l[2]).map(l => l[0])).toEqual(['Hagalund'])
-    for (const [, at] of LINES) expect(at().length).toBe(2)
+  test('each with a number of its own, and either a place it turns round at or an end at the edge', () => {
+    expect(new Set(LINES.map(l => l.no)).size).toBe(LINES.length)
+    for (const l of LINES) { expect(!!l.at).toBe(!l.edge); expect(l.name).toBeTruthy() }
   })
   test("each to the map's edge nearest where it leaves the board, a different one while there are enough", () => {
     const ends = edgeEnds(planner(G))

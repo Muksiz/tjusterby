@@ -37,21 +37,46 @@ const FLOOR = -3.4, SHORE = 8
 
 // at, R: about its middle, and how far from there it reaches; inside(x, z): how far inside what sinks a point is (cuts.js
 // inHammars), less than 0 outside it. chunks: { refresh(x0, z0, x1, z1) } rebuilds the ground's chunks there, whose
-// heights come from groundY (below); groundCanvas, groundTex, texScale, board: the ground's picture, where the sea bed
-// is painted
-export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, board, at, R, inside, chunks }) {
+// heights come from groundY (below); soon: the same over some frames, a promise; groundCanvas, groundTex, texScale, board: the ground's picture,
+// where the sea bed is painted; material, top(x, z): the ground's, and its height as drawn, for the lid (below)
+//
+// The ground, the houses and the trees are made as they are once the sea is in all at once, as it begins. What is seen to
+// sink is a copy: one group of everything standing there, lowered as a whole, and a lid of the old ground over the new sea
+// bed. So a frame of it moves a few things and no more (it used to make the ground and the forest anew all the way down).
+export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, board, at, R, inside, chunks, material = MAT.vc, top = (x, z) => L.height(x, z) }) {
   const [cx, cz] = at
   // how far the ground at (x, z) goes under (0: stays, 1: sea bed)
   const sinkW = (x, z) => Math.hypot(x - cx, z - cz) > R + 30 ? 0 : smooth(0, SHORE, inside(x, z)) * smooth(9, 15, L.railD(x, z))
   // touching the water: under it, or within a few units of it
   const wet = (x, z) => sinkW(x, z) > .05 || [[4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => sinkW(x + a, z + b) > .3)
 
-  // ---------- the ground ----------
-  // (the chunks rebuilt now and then as the sea rises, and when it is done; their heights from groundY, below)
-  let refreshedK = -1
-  const setGround = k => {
-    if (Math.abs(k - refreshedK) > .04 || ((k === 0 || k === 1) && k !== refreshedK)) { refreshedK = k; chunks.refresh(cx - R, cz - R, cx + R, cz + R) }
+  // ---------- the lid: the ground there as it was, over the new sea bed ----------
+  const LID = 2
+  let lid = null, lidY = null
+  function makeLid() {
+    const n = Math.ceil(R * 2 / LID) + 1, pos = [], uv = [], at = [], idx = [], id = new Int32Array(n * n).fill(-1)
+    const W = groundCanvas.width / texScale || 1, H = groundCanvas.height / texScale || 1, w = new Float32Array(n * n)
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = cx - R + i * LID, z = cz - R + j * LID; w[j * n + i] = L.height(x, z) < -.35 ? 0 : sinkW(x, z) }
+    const point = k => {
+      if (id[k] >= 0) return id[k]
+      const x = cx - R + k % n * LID, z = cz - R + Math.floor(k / n) * LID, y = top(x, z) + .04
+      pos.push(x, y, z); uv.push((x - board.x0) / W, 1 - (z - board.z0) / H); at.push([y, w[k]])
+      return id[k] = at.length - 1
+    }
+    for (let j = 0; j + 1 < n; j++) for (let i = 0; i + 1 < n; i++) {
+      const a = j * n + i, q = [a, a + 1, a + n, a + n + 1]
+      if (!q.some(k => w[k] > 0)) continue
+      const [A, B, C, D] = q.map(point)
+      idx.push(A, C, B, B, C, D)
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals()
+    const m = new THREE.Mesh(g, material)
+    m.receiveShadow = true; m.frustumCulled = false; m.name = 'flood lid'
+    lidY = at
+    return m
   }
+  const setLid = k => { const P = lid.geometry.attributes.position; lidY.forEach(([y, w], i) => P.setY(i, lerp(y, Math.min(y, FLOOR - .1), w * k))); P.needsUpdate = true }
 
   // ---------- the sea bed, painted over the meadow ----------
   const g = groundCanvas.getContext('2d')
@@ -79,8 +104,8 @@ export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, 
   }
 
   // ---------- houses, barns, trees: everything instanced that stands where the water comes ----------
-  const items = []
-  const m4 = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3()
+  const items = new Map()
+  const m4 = new THREE.Matrix4(), p = new THREE.Vector3(), GONE = new THREE.Matrix4().makeScale(0, 0, 0)
   scene.traverse(o => {
     if (!o.isInstancedMesh || o.userData.dynamic) return
     // (a hidden one's world matrix is not kept up to date each frame: scenewalk.js)
@@ -89,23 +114,40 @@ export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, 
       o.getMatrixAt(i, m4)
       p.setFromMatrixPosition(m4).applyMatrix4(o.matrixWorld)
       if (Math.abs(p.x - cx) > R + 6 || Math.abs(p.z - cz) > R + 6 || !wet(p.x, p.z)) continue
-      items.push({ o, i, m: m4.clone(), drop: Math.max(4, L.height(p.x, p.z) - FLOOR) + 8 })
+      if (!items.has(o)) items.set(o, [])
+      items.get(o).push([i, m4.clone()])
     }
   })
-  const setItems = k => {
-    const touched = new Set()
-    for (const it of items) {
-      it.m.decompose(p, q, sc)
-      // they sink a little ahead of the ground, tilting as they go
-      const e = smooth(0, .85, k)
-      p.y -= it.drop * e
-      if (k >= 1) sc.setScalar(0)
-      m4.compose(p, q, sc)
-      it.o.setMatrixAt(it.i, m4)
-      touched.add(it.o)
-    }
-    for (const o of touched) { o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere?.() }
+  // (they stand, or are gone: written once)
+  let gone = false
+  const setItems = on => {
+    if (on === gone) return
+    gone = on
+    for (const [o, L] of items) { for (const [i, m] of L) o.setMatrixAt(i, on ? GONE : m); o.instanceMatrix.needsUpdate = true }
   }
+  // a copy of them all, to sink: a mesh for each of theirs, of only those that stand there
+  const DROP = 18
+  let sinking = null
+  function makeSinking() {
+    const g = new THREE.Group()
+    g.name = 'sinking'
+    for (const [o, L] of items) {
+      if (!o.visible) continue
+      const own = Object.entries(o.geometry.attributes).filter(([, a]) => a.isInstancedBufferAttribute)
+      let geo = o.geometry
+      // (what each has of its own in the geometry, picked out for these)
+      if (own.length) {
+        geo = o.geometry.clone()
+        for (const [k, a] of own) { const A = new a.array.constructor(L.length * a.itemSize); L.forEach(([i], j) => { for (let c = 0; c < a.itemSize; c++) A[j * a.itemSize + c] = a.array[i * a.itemSize + c] }); geo.setAttribute(k, new THREE.InstancedBufferAttribute(A, a.itemSize, a.normalized)) }
+      }
+      const c = new THREE.InstancedMesh(geo, o.material, L.length)
+      L.forEach(([i, m], j) => { c.setMatrixAt(j, m4.multiplyMatrices(o.matrixWorld, m)); if (o.instanceColor) { o.getColorAt(i, _col); c.setColorAt(j, _col) } })
+      c.castShadow = false; c.receiveShadow = o.receiveShadow; c.frustumCulled = false; c.raycast = () => {}; c.userData.own = own.length > 0
+      g.add(c)
+    }
+    return g
+  }
+  const _col = new THREE.Color()
 
   // ---------- a rowboat from the Hammars boat hire, with its rower (hireBoat) ----------
   const boat = hireBoat()
@@ -127,21 +169,33 @@ export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, 
   const finalY = (x, z) => { const y0 = L.height(x, z); return lerp(y0, Math.min(y0, FLOOR), sinkW(x, z)) }
   const rowLoop = () => rowingLoop(finalY, cx, cz, R)
 
-  let on = false, k = 0
-  const apply = () => {
-    setGround(k); setItems(k); setExtras(k); setMelts(k)
-    paint(k > .45)
+  // (k: how far down the copy is; low: the ground itself is down)
+  let on = false, k = 0, low = false, ready = true
+  const ground = (v, soon = false) => { if (low === v) return; low = v; setItems(v); return (soon && chunks.soon || chunks.refresh)(cx - R, cz - R, cx + R, cz + R) }
+  // what sinks with the ground, k of the way
+  const move = () => { setExtras(k); if (sinking) sinking.position.y = -DROP * smooth(0, .85, k); if (lid) setLid(k) }
+  // the copy goes: it is under water, or the sea is out again
+  function clear() {
+    if (sinking) { scene.remove(sinking); for (const m of sinking.children) { if (m.userData.own) m.geometry.dispose(); m.dispose() } sinking = null }
+    if (lid) { scene.remove(lid); lid.geometry.dispose(); lid = null }
   }
   return {
-    // now: no animation (loading a saved game, or a new game)
+    // now: no animation (loading a saved game, or a new game; and the sea going out again is never shown)
     set(v, now = false) {
       on = !!v
-      if (now) { k = +on; apply() }
+      if (now || !on) { clear(); k = +on; ready = true; ground(on); setMelts(k); move(); paint(on); return }
+      if (k >= 1) return
+      // (the copy first, made of everything as it stands, then all of that is taken down, out of sight under it; the car parks
+      // go under at once: a few dark slabs by the shore)
+      sinking = makeSinking(); lid = makeLid(); scene.add(sinking, lid)
+      setMelts(1)
+      const made = ground(true, true)
+      if (made?.then) { ready = false; made.then(() => { ready = true }) }
     },
     // the height of the ground at (x, z) (y0 as it is) with the sea as far up as it has come
     groundY(x, z, y0) {
-      if (k <= 0 || Math.abs(x - cx) > R + 34 || Math.abs(z - cz) > R + 34) return y0
-      return lerp(y0, Math.min(y0, FLOOR), sinkW(x, z) * k)
+      if (!low || Math.abs(x - cx) > R + 34 || Math.abs(z - cz) > R + 34) return y0
+      return lerp(y0, Math.min(y0, FLOOR), sinkW(x, z))
     },
     // whether (x, z) is under the water, or by it, once the sea has risen (what goes under with Hammars)
     wet,
@@ -156,22 +210,23 @@ export function buildFlood(L, scene, { groundCanvas, groundTex, emit, texScale, 
         for (let i = 0; i < P.count; i++) if (take(P.getX(i), P.getZ(i))) at.push([i, P.getY(i)])
         if (at.length) melts.push({ o, at, drop: 14 })
       })
-      if (k) setMelts(k)
+      if (on) setMelts(1)
     },
     // o sinks with Hammars
     add(o) { extras.push({ o, y: o.position.y, drop: Math.max(4, o.position.y - FLOOR) + 8 }); setExtras(k) },
     // the rowboat's loop once the sea is up (rowingLoop), or false where it has none
     boatLoop: () => (loop ??= rowLoop()),
     get on() { return on },
-    // done: the water has finished rising
-    get done() { return on && k >= 1 },
+    // done: the ground is down, and what stood on it gone (but for the copy, while it sinks)
+    get done() { return on && low },
     update(t, dt, reduce, iceOn) {
-      const to = +on
-      if (k !== to) {
-        // the sea takes its time: about 14 seconds
-        k = reduce ? to : Math.max(0, Math.min(1, k + (on ? dt : -dt * 3) / 14))
-        apply()
-        if (on && !reduce && Math.random() < dt * 10) {
+      if (on && k < 1 && ready) {
+        // the sea takes its time: about 12 seconds
+        k = reduce ? 1 : Math.min(1, k + dt / 12)
+        move()
+        if (k > .6) paint(true)
+        if (k >= 1) clear()
+        else if (Math.random() < dt * 10) {
           const a = Math.random() * 6.28, r = Math.random() * R * .6
           emit.puff(cx + Math.cos(a) * r, .3, cz + Math.sin(a) * r, { color: 0xe8f4f8, size: 1.6, grow: 4, life: 1.2, rise: 2, alpha: .8 })
         }

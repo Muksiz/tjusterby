@@ -75,7 +75,8 @@ export const FOV = { walk: 62, drive: 58, cockpit: 72, crash: 52, boat: 66 }
 
 // What blocks the way that is drawn as meshes: each mesh under roots (shown, not instanced) as a box turned with it, if
 // it stands at least 1.2 high, with its foot near the ground (ground(x, z)), and isn't a whole site's slab. A root that says
-// itself what of it is in the way (userData.solids, in its own frame, as walk.js solidGrid takes them) is taken at its word
+// itself what of it is in the way (userData.solids, in its own frame, as walk.js solidGrid takes them) is taken at its word,
+// and so is a mesh under one
 const _v = new THREE.Vector3(), SLAB = .35
 export function meshFootprints(roots, ground) {
   const out = []
@@ -83,12 +84,13 @@ export function meshFootprints(roots, ground) {
   for (const root of roots) {
     if (!root || !shown(root)) continue
     root.updateWorldMatrix(true, true)
-    if (root.userData.solids) {
-      const e = root.matrixWorld.elements, a = Math.atan2(e[8], e[10]), k = Math.hypot(e[0], e[1], e[2]), size = v => v && v * k
-      for (const s of root.userData.solids) { _v.set(s.x, 0, s.z).applyMatrix4(root.matrixWorld); out.push({ ...s, x: _v.x, z: _v.z, w: size(s.w), d: size(s.d), r: size(s.r), a: a + (s.a ?? 0) }) }
-      continue
+    const own = o => {
+      const e = o.matrixWorld.elements, a = Math.atan2(e[8], e[10]), k = Math.hypot(e[0], e[1], e[2]), size = v => v && v * k
+      for (const s of o.userData.solids) { _v.set(s.x, 0, s.z).applyMatrix4(o.matrixWorld); out.push({ ...s, x: _v.x, z: _v.z, w: size(s.w), d: size(s.d), r: size(s.r), a: a + (s.a ?? 0) }) }
     }
+    if (root.userData.solids) { own(root); continue }
     root.traverseVisible(m => {
+      if (m.userData.solids) return own(m)
       if (!m.isMesh || m.isInstancedMesh || !m.geometry?.attributes?.position) return
       const g = m.geometry
       if (!g.boundingBox) g.computeBoundingBox()
