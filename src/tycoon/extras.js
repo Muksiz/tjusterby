@@ -1,4 +1,4 @@
-// What the player buys for themselves with Tycoon's money, the panel's section Privat: cars for the garage at home and colour
+// What the player buys for themselves with Tycoon's money, the panel's section Leksaker: cars for the garage at home and colour
 // themes for the panel. Nothing here earns anything, stands on the map or opens anything else, so the simulator never buys it. No DOM
 // (tests/extras.test.js); the section is drawn by extraspanel.js, the themes' colours are in panelthemes.css.
 // Which cars the player has is the story's to keep (src/story/cars.js garage.owned): have, here, is that list as a Set.

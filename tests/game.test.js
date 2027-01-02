@@ -1,12 +1,12 @@
 // Headless tests for the rules in src/tycoon/game.js and the paper in src/tycoon/paper.js: run with `bun test`.
 // An example to copy: import the module, set up a state with fresh(), act, and check the result.
 import { describe, expect, test } from 'bun:test'
-import { BUILD, PROJECTS, stopped, DONATION, bribe, canBribe, fresh, donate, startMoney, tick, buy, buildCost, project, rate, restore, visibleProjects } from '../src/tycoon/game.js'
+import { BUILD, PROJECTS, stopped, DONATION, fresh, donate, startMoney, tick, buy, buildCost, project, rate, restore, visibleProjects } from '../src/tycoon/game.js'
 import { freshPaper, note, publish } from '../src/tycoon/paper.js'
 
 test('only so many of a vehicle are ever sold: then it is gone from the shop, until one is lost', () => {
-  for (const b of BUILD.filter(b => b.id !== 'dc')) {
-    const S = Object.assign(fresh(), { money: 1e15 })
+  for (const b of BUILD) {
+    const S = Object.assign(fresh(), { money: 1e15, permits: 99 })
     if (b.route) S.route = b.route
     if (b.req) S.done[b.req] = true
     for (const k in b.need) S.own[k] = b.need[k]
@@ -16,7 +16,7 @@ test('only so many of a vehicle are ever sold: then it is gone from the shop, un
   }
   // (and never fewer than the projects ask for)
   const most = id => BUILD.find(b => b.id === id).max
-  for (const p of PROJECTS) { expect(p.dig ?? 0).toBeLessThanOrEqual(most('grav')); expect(p.haul ?? 0).toBeLessThanOrEqual(most('dumper')); for (const k in p.need) if (k !== 'dc') expect(p.need[k]).toBeLessThanOrEqual(most(k)) }
+  for (const p of PROJECTS) { expect(p.dig ?? 0).toBeLessThanOrEqual(most('grav')); expect(p.haul ?? 0).toBeLessThanOrEqual(most('dumper')); for (const k in p.need) expect(p.need[k]).toBeLessThanOrEqual(most(k)) }
 })
 
 describe('game rules', () => {
@@ -27,8 +27,8 @@ describe('game rules', () => {
   })
 
   test('a broken or an old save is made whole, and the game goes on', () => {
-    const S = restore({ ...fresh(), paper: freshPaper() }, { money: null, cm: null, offer: { n: 2 }, own: { traktor: 3, dumper: null }, gravel: null, done: [], paper: { no: 4, since: { flags: ['flood'] } } })
-    expect(S.own).toMatchObject({ traktor: 3, dumper: 0, sopbil: 0 }); expect(S).toMatchObject({ money: fresh().money, offer: { n: 2 }, done: {}, cm: fresh().cm, gravel: fresh().gravel })
+    const S = restore({ ...fresh(), paper: freshPaper() }, { money: null, inf: null, offer: { n: 2 }, own: { traktor: 3, dumper: null }, gravel: null, done: [], paper: { no: 4, since: { flags: ['flood'] } } })
+    expect(S.own).toMatchObject({ traktor: 3, dumper: 0, sopbil: 0 }); expect(S).toMatchObject({ money: fresh().money, offer: { n: 2 }, done: {}, inf: fresh().inf, gravel: fresh().gravel })
     note(S.paper, 'buy', 'traktor'); note(S.paper, 'proj', 'p_press'); tick(S, 1)
     expect(S.paper.since).toMatchObject({ flags: ['flood'], buy: { traktor: 1 }, proj: ['p_press'] }); expect(S.money).toBeGreaterThan(fresh().money)
   })
@@ -50,11 +50,9 @@ describe('game rules', () => {
     let seed = 5; const rnd = n => (seed = (seed * 16807) % 2147483647) % n
     for (let k = 0; k < 200; k++) {
       const S = fresh(); if (k % 2) { S.naste = true; donate(S) }
-      for (let i = 0; i < 12; i++) [() => bribe(S), () => buy(S, BUILD[rnd(BUILD.length)].id), () => { const p = visibleProjects(S); if (p.length) project(S, p[rnd(p.length)].id) }][rnd(3)]()
+      for (let i = 0; i < 12; i++) [() => buy(S, BUILD[rnd(BUILD.length)].id), () => { const p = visibleProjects(S); if (p.length) project(S, p[rnd(p.length)].id) }][rnd(2)]()
       expect(rate(S) > 0 || S.money >= buildCost(S, 'traktor')).toBe(true)
     }
-    // (once something earns, the envelopes are the player's own affair)
-    const S = fresh(); donate(S); while (bribe(S)) { /* as many as go */ } expect(canBribe(S)).toBe(false); buy(S, 'traktor'); S.money = 1e3; expect(canBribe(S)).toBe(true)
   })
 
   test('a tractor costs money, earns over time and makes the next one dearer', () => {

@@ -1,6 +1,6 @@
 
 // Things that appear as the game goes on: data centres, the airport, Tjusterby C, the depot,
-// the hockey rink, the swimming hall, bus stops, the salmon party, envelopes.
+// the hockey rink, the swimming hall, bus stops, the salmon party.
 import * as THREE from 'three/webgpu'
 import { standardMat } from './material.js'
 import { AIR, KREPPELBY } from './data.js'
@@ -42,7 +42,6 @@ import { digPose, excavatorStatic, excavatorLoader } from '../assets/vehicles/ex
 import { headlights } from '../assets/vehicles/lights.js'
 import { person } from '../assets/people/person.js'
 import { policeVan, blueLights } from '../assets/vehicles/police.js'
-import { envelope } from '../assets/people/envelope.js'
 import { finish } from './slices.js'
 
 const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2 }
@@ -1047,9 +1046,6 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
   const smoke = emit.add({ x: SITES.laxfest[0], y: L.height(...SITES.laxfest) + smokeUp, z: SITES.laxfest[1], rate: 5, size: .5, grow: 2.6, life: 3, color: 0xcfcfcf, rise: 2, drift: .6, alpha: .5, on: false })
   let partyT = 0
 
-  // envelopes in flight
-  const flights = []
-
   // pulse rings that point at something new
   const rings = [], ringGeo = new THREE.RingGeometry(.86, 1, 48).rotateX(-Math.PI / 2)
   function beacon(x, z, color = 0xe4b45c) {
@@ -1124,13 +1120,6 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
     laxfest(dur = 28) {
       partyT = dur; party.visible = true; smoke.on = true
     },
-    envelope(from = SITES.manor, to = SITES.townhall) {
-      return new Promise(res => {
-        const m = envelope(); scene.add(m)
-        const a = new THREE.Vector3(from[0], L.height(...from) + 8, from[1]), b = new THREE.Vector3(to[0], L.height(...to) + 14, to[1])
-        flights.push({ m, a, b, t: 0, dur: 2.4, res })
-      })
-    },
     beacon,
     // the villagers pull Benkku over (sync puts it straight on its back; this lets it fall)
     benkkuFall() {
@@ -1176,15 +1165,6 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
         partyT -= dt
         guests.forEach((g, i) => { g.position.y = Math.max(0, Math.sin(t * 5 + i)) * .12 })
         if (partyT <= 0) { party.visible = false; smoke.on = false }
-      }
-      for (let i = flights.length - 1; i >= 0; i--) {
-        const f = flights[i]
-        f.t += dt
-        const k = Math.min(1, f.t / f.dur), e = k * k * (3 - 2 * k)
-        f.m.position.lerpVectors(f.a, f.b, e)
-        f.m.position.y += Math.sin(Math.PI * e) * 70
-        f.m.rotation.set(Math.sin(t * 5) * .3, t * 6, Math.cos(t * 4) * .2)
-        if (k >= 1) { scene.remove(f.m); emit.burst(f.b.x, f.b.y, f.b.z, 18, { color: 0xe4b45c, size: 1.6, life: 1.2, rise: 5, speed: 8, bright: true, alpha: 1 }); f.res(f.b); flights.splice(i, 1) }
       }
       for (let i = rings.length - 1; i >= 0; i--) {
         const r = rings[i]

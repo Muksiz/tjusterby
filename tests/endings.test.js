@@ -1,20 +1,24 @@
 // The endings reached over all games, and what unlocks the secret film (src/tycoon/endings.js)
 import { describe, expect, test } from 'bun:test'
-import { fresh, project, visibleProjects, exposeDue, albertStep, EXPOSE_JAIL, EXPOSE_GAP, tick, ALBERT_T, PROJECTS } from '../src/tycoon/game.js'
+import { fresh, project, visibleProjects, albertStep, ALBERT_T, PROJECTS } from '../src/tycoon/game.js'
+import { JAIL, needsVote, vote } from '../src/tycoon/votes.js'
 import { freshPaper, publish, SECRET, SECRET_NO } from '../src/tycoon/paper.js'
 import { ENDINGS, endingOf, readEndings, addEnding, allEndings } from '../src/tycoon/endings.js'
 
 // a game brought to each ending by the rules themselves
 const won = () => {
   const S = fresh()
-  S.route = 'ostbanan'; S.money = S.infl = 1e9; S.own.tag = 30; S.own.grav = 30; S.own.dumper = 15
-  for (let p; (p = visibleProjects(S)[0]) && !p.win;) expect(project(S, p.id)).toBe(true)
+  S.route = 'ostbanan'; S.money = 1e9; S.own.tag = 30; S.own.grav = 30; S.own.dumper = 15
+  const yes = p => { if (needsVote(S, p.id)) expect(vote(S, p.id, () => 0).passed).toBe(true) }
+  for (let p; (p = visibleProjects(S)[0]) && !p.win;) { yes(p); expect(project(S, p.id)).toBe(true) }
+  yes(PROJECTS.find(p => p.win))
   expect(project(S, PROJECTS.find(p => p.win).id)).toBe(true)
   return S
 }
-const jailed = () => {
-  const S = fresh()
-  for (let i = 0; i < EXPOSE_JAIL; i++) { S.susp = 100; expect(exposeDue(S)).toBe(true); tick(S, EXPOSE_GAP) }
+// (votes that fail, each time with Borgåbladet finding out)
+const jailed = (times = JAIL) => {
+  const S = Object.assign(fresh(), { naste: true, earned: 2e6, money: 1e9 })
+  for (let i = 0; i < times; i++) { S.heat = 1; expect(vote(S, 'p_benkku', () => .999).leaked).toBe(true) }
   return S
 }
 const sabotaged = () => {
@@ -32,9 +36,7 @@ describe('endings', () => {
     expect(endingOf(sabotaged())).toBe('albert')
   })
   test('one exposé is no ending', () => {
-    const S = fresh()
-    S.susp = 100; exposeDue(S)
-    expect(addEnding([], S)).toEqual([])
+    expect(addEnding([], jailed(1))).toEqual([])
   })
   test('all three, in any order and over several games, unlock the film; two or repeats do not', () => {
     let list = []

@@ -18,7 +18,6 @@ import { busTerminal, busCanopy, busBikeShelter } from '../src/assets/buildings/
 import { crane } from '../src/assets/machines/crane.js'
 import { excavatorStatic, excavatorLoader } from '../src/assets/vehicles/excavator.js'
 import { person, skin } from '../src/assets/people/person.js'
-import { envelope } from '../src/assets/people/envelope.js'
 import { NIGHT_MATS } from '../src/world/kit.js'
 
 const boxOf = o => new THREE.Box3().setFromObject(o.isObject3D ? o : o.obj ?? o.group ?? o.g)
@@ -47,10 +46,9 @@ describe('machine and people assets', () => {
   test('crane, excavator and loader stand on the ground', () => {
     for (const f of [crane, excavatorStatic, excavatorLoader]) grounded(f())
   })
-  test('a person with and without a sign, in the skin tones the pitch shares, and an envelope', () => {
+  test('a person with and without a sign, in the skin tones the pitch shares', () => {
     const a = grounded(person(0, true)), b = grounded(person(0, false))
     expect(a.max.y).toBeGreaterThanOrEqual(b.max.y)
     expect(skin.length).toBeGreaterThan(1)
-    expect(envelope()).toBeTruthy()
   })
 })

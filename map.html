@@ -26,11 +26,6 @@
       <div id="fallback" hidden>
         <button class="btn ghost" type="button" id="retryMap">Försök igen med kartan</button>
       </div>
-      <div class="pills">
-        <span class="pill" id="inflp" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="5" width="16" height="11" rx="1.5" fill="#e4b45c"/><path d="M2 6l8 6 8-6" fill="none" stroke="#8a6420" stroke-width="1.4"/></svg><b id="infl">0</b> inflytande</span>
-        <span class="pill moodp" id="moodp" hidden title="Fullmäktiges humör"><span class="faces" id="faces"></span>Fullmäktige<span class="bar"><i id="moodbar"></i></span><b id="mood">60 %</b></span>
-        <span class="pill suspp" id="suspp" hidden title="Borgåbladets reporter gräver i kuverten. Når det 100 % publiceras avslöjandet."><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.2" fill="none" stroke="#ffb347" stroke-width="2.2"/><path d="M12 12l5.5 5.5" stroke="#ffb347" stroke-width="2.6" stroke-linecap="round"/></svg>Borgåbladet gräver<span class="bar"><i id="suspbar"></i></span><b id="susp">0 %</b></span>
-      </div>
       <p class="warn" id="warn" hidden></p>
     </section>
 
@@ -41,16 +36,11 @@
     <section class="sec" id="polsec" hidden>
       <h2><button class="sech" type="button" aria-expanded="true"><span>Politik</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
       <div class="two">
-        <button class="act" id="kuvert" type="button"><b>Ge ett kuvert</b><span id="kuvertc"></span></button>
-        <button class="act" id="dinner" type="button" hidden><b>Hummermiddag med fullmäktige</b><span id="dinnerc"></span></button>
         <button class="act" id="annons" type="button" hidden><b>Helsidesannons i Borgåbladet</b><span id="annonsc"></span></button>
-        <button class="act" id="strom" type="button" hidden aria-pressed="true"><b>Strömsbergs fisktrappa</b><span id="stromc"></span></button>
         <button class="act" id="laxfest" type="button" hidden><b>Laxfest i Saxby</b><span id="laxfestc"></span></button>
         <button class="act" id="cruise" type="button" hidden><b>Nattcruising i Kreppelby</b><span id="cruisec"></span></button>
         <button class="act" id="ville" type="button" hidden><b>Ville till Gupittaa</b><span id="villec"></span></button>
       </div>
-      <div class="council" id="council" hidden></div>
-      <p class="dcnote" id="dcnote" hidden></p>
     </section>
 
     <section class="sec" id="forksec" hidden>
@@ -89,7 +79,7 @@
     </section>
 
     <section class="sec" id="minesec" hidden>
-      <h2><button class="sech" type="button" aria-expanded="true"><span>Privat</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
+      <h2><button class="sech" type="button" aria-expanded="true"><span>Leksaker</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></h2>
       <div id="minecars"></div>
       <div class="themes" id="minethemes" role="group" aria-label="Menyns färger"></div>
     </section>
@@ -196,6 +186,8 @@
     <div class="dbgdbtns"><button class="sbtn plain" type="button" id="dbgdone">Klar</button><button class="sbtn plain" type="button" id="dbgdl">Ladda ner</button><button class="sbtn" type="button" id="dbgcopy">Kopiera</button></div>
   </div>
 </dialog>
+<!-- the council's votes: src/tycoon/voteroom.js -->
+<dialog class="votedlg" id="votedlg" aria-labelledby="voteh"></dialog>
 <script type="module" src="/src/tycoon/main.js"></script>
 </body>
 </html>

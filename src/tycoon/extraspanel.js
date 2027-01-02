@@ -1,4 +1,4 @@
-// The panel's section Privat (map.html #minesec): the cars and colour themes the player can buy for themselves. Its rules: extras.js;
+// The panel's section Leksaker (map.html #minesec): the cars and colour themes the player can buy for themselves. Its rules: extras.js;
 // its themes' colours: panelthemes.css. main.js calls update() as often as it does the rest of the panel.
 import './panelthemes.css'
 import { buyCar, buyTheme, canBuyCar, canBuyTheme, carsShown, extrasOpen, hasTheme, themeOf, themesShown, wearTheme } from './extras.js'

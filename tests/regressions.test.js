@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
-import { fresh, project, exposeDue, busyTrains, busySop } from '../src/tycoon/game.js'
+import { fresh, project, busyTrains, busySop } from '../src/tycoon/game.js'
+import { vote } from '../src/tycoon/votes.js'
 import { createChunkPool } from '../src/world/chunkpool.js'
 import { visitPlot, onPlot, PLOT } from '../src/world/airport.js'
 import { AIR } from '../src/world/data.js'
@@ -7,19 +8,18 @@ import { AIR } from '../src/world/data.js'
 test('funds alone cannot bypass project prerequisites or change an existing route', () => {
   const s = fresh()
   s.money = 4e7
-  s.infl = 100
+  s.passed.p_flyg = s.passed.p_googol = 1
   expect(project(s, 'p_flyg')).toBe(false)
   expect(project(s, 'missing')).toBe(false)
   s.own.buss = 2
   s.route = 'ostbanan'
   expect(project(s, 'p_googol')).toBe(false)
   expect(s.money).toBe(4e7)
-  expect(s.infl).toBe(100)
 })
 
 test('the first flight releases outstanding jobs and precludes a prison ending', () => {
   const s = fresh()
-  Object.assign(s, { route: 'ostbanan', money: 1e8, infl: 100, exposed: 1, susp: 100 })
+  Object.assign(s, { route: 'ostbanan', money: 1e8, exposed: 2, heat: 1, passed: { p_flyg: 1 } })
   for (const id of ['p_station', 'p_godstag', 'p_dubbel', 'p_snabb', 'p_air0', 'p_air1', 'p_air2', 'p_air3', 'p_air4']) s.done[id] = true
   s.contract = { left: 70, n: 5 }
   s.gravel.job = { left: 4 }
@@ -28,7 +28,7 @@ test('the first flight releases outstanding jobs and precludes a prison ending',
   expect(busyTrains(s)).toBe(0)
   expect(busySop(s)).toBe(0)
   expect(s.gravel.job).toBeNull()
-  expect(exposeDue(s)).toBe(false)
+  expect(vote(s, 'p_benkku')).toBe(null)
   expect(s.jailed).toBe(false)
 })
 
