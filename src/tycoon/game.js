@@ -14,14 +14,15 @@ export const BUILD = [
   // max: how many of it are ever sold; then it is gone from the shop too (one that is lost can be bought again). The tractors' is well
   // under what the fields of the half of the map that is open from the start have room for (world/cropplan.js roomOn: 50 fields, 2 or 3 on
   // each); the others' cover what the big projects need (dig, haul, need)
+  // grow: how much dearer each one is than the last (COST_GROWTH without it): the excavators' and dump trucks' rises fastest, as there are few
   // stop: once this holds, no more are sold and it is gone from the panel's shop (the early buildings earn too little later on)
   { id: 'traktor', n: 'Traktor', d: 'Pressar hö åt dig', cost: 20, rate: 0.5, max: 12, stop: S => !!S.done.p_buss || !!S.route },
   { id: 'lastbil', n: 'Lastbil', d: 'Kör Sköldvik–Borgå på E18', cost: 130, rate: 4, max: 20, req: 'p_lastbil', stop: S => settled(S) },
   // the earth-moving company's (p_schakt); the big projects need enough machines (dig, below)
-  { id: 'grav', n: 'Grävmaskin', d: '', cost: 300, grow: 1.3, rate: 7, max: 26, req: 'p_schakt' },
+  { id: 'grav', n: 'Grävmaskin', d: '', cost: 300, grow: 1.4, rate: 7, max: 20, req: 'p_schakt' },
   // dump trucks: they carry what the excavators dig, so the big projects need some of them too (haul, below).
   // Each sponsored by a hockey club: IFK, or now and then Jokerit (see the Jokerit section below)
-  { id: 'dumper', n: 'Dumper', d: 'Kör jord och grus åt Box Schakt.', cost: 450, grow: 1.3, rate: 9, max: 15, req: 'p_buss', need: { buss: 2 }, past: 'fork' },
+  { id: 'dumper', n: 'Dumper', d: 'Kör jord och grus åt Box Schakt.', cost: 450, grow: 1.36, rate: 9, max: 15, req: 'p_buss', need: { buss: 2 }, past: 'fork' },
   { id: 'buss', n: 'Buss', d: 'Tjusterby–Borgå', cost: 900, rate: 24, max: 20, req: 'p_buss' },
   { id: 'tag', n: 'Tåg', d: 'Östbanan till Helsingfors', cost: 7000, rate: 80, max: 30, req: 'p_ostbanan', route: 'ostbanan' },
   // Lovisa's rubbish trucks: Nyland's rubbish to the harbour at Valkom (they make Lovisa angrier, see SOP_RISE)
@@ -97,10 +98,10 @@ export const PROJECTS = [
   // the airport, built in stages (air: the stage it brings the map to, see sites.js); the last one wins
   // the airport plot in Hindhår is forest: felling it is the first step (the earthworks cost what they did, split)
   { id: 'p_air0', n: 'Avverka skogen i Hindhår', d: 'Skogen där flygplatsen ska ligga måste bort.', m: 3e6, need: {}, fx: {} },
-  { id: 'p_air1', air: 1, n: 'Markarbeten för flygplatsen', d: 'Grävmaskinerna rullar in på hygget. Tåg ger 20 % mer', m: 5e6, dig: 14, haul: 7, need: {}, fx: { mul: ['tag', 1.2] } },
-  { id: 'p_air2', air: 2, n: 'Landningsbanan', d: '2,5 kilometer asfalt. Tåg ger 20 % mer', m: 16e6, vote: true, dig: 18, haul: 9, need: {}, fx: { mul: ['tag', 1.2] } },
-  { id: 'p_air3', air: 3, n: 'Terminalen', d: 'Glas, gater. Tåg ger 20 % mer', m: 28e6, dig: 22, haul: 11, need: {}, fx: { mul: ['tag', 1.2] } },
-  { id: 'p_air4', air: 4, n: 'Flygledartornet', d: 'Med utsikt över hela Tjusterby. Tåg ger 20 % mer', m: 42e6, vote: true, dig: 26, haul: 13, need: {}, fx: { mul: ['tag', 1.2] } },
+  { id: 'p_air1', air: 1, n: 'Markarbeten för flygplatsen', d: 'Grävmaskinerna rullar in på hygget. Tåg ger 20 % mer', m: 5e6, dig: 12, haul: 7, need: {}, fx: { mul: ['tag', 1.2] } },
+  { id: 'p_air2', air: 2, n: 'Landningsbanan', d: '2,5 kilometer asfalt. Tåg ger 20 % mer', m: 16e6, vote: true, dig: 15, haul: 9, need: {}, fx: { mul: ['tag', 1.2] } },
+  { id: 'p_air3', air: 3, n: 'Terminalen', d: 'Glas, gater. Tåg ger 20 % mer', m: 28e6, dig: 18, haul: 11, need: {}, fx: { mul: ['tag', 1.2] } },
+  { id: 'p_air4', air: 4, n: 'Flygledartornet', d: 'Med utsikt över hela Tjusterby. Tåg ger 20 % mer', m: 42e6, vote: true, dig: 20, haul: 13, need: {}, fx: { mul: ['tag', 1.2] } },
   { id: 'p_flyg', n: 'Första flyget till Tel Aviv', d: 'Klipp bandet och vinn', m: 56e6, vote: true, need: {}, win: true },
 
   // Googol: the bad route (no ending for now)
@@ -394,7 +395,7 @@ export const busyTrains = S => S.contract ? S.contract.n : 0
 
 // naste: the story's first mission is done (nasteDone); gift: the cult's donation has been given (donate); prizes: how much of what the story's levels have paid is in the bank (collect)
 export const fresh = () => ({
-  money: START_MONEY, earned: 0, naste: false, gift: false, prizes: 0, t: 0, won: false,
+  money: START_MONEY, earned: 0, idle: 0, naste: false, gift: false, prizes: 0, t: 0, won: false,
   ...freshVotes(), jailed: false, // the council (votes.js); jailed: the game is over (prison, or Albert in Lovisa: albert)
   offer: null, contract: null, offerIn: 45, contracts: 0,
   route: null, desk: [], deskT: 0, // desk: the side projects on offer, and the seconds before another can come (see SIDE_MAX)
@@ -469,10 +470,16 @@ function mulFor(S, id) {
 // how long both routes take
 export const SPEED = 0.7
 export const unitRate = (S, id) => B[id].rate * mulFor(S, id) * SPEED
+// Left alone, the business slackens: S.idle counts the seconds since the player last did something in Tycoon (main.js busy: not on foot
+// or in a car, where nobody runs a business), and past each of IDLE's times everything earns only that share, until the player is back
+export const IDLE = [[180, .5], [1800, .1]]
+export const idleFactor = S => IDLE.findLast(([t]) => S.idle >= t)?.[1] ?? 1
 export const allMul = S => fx(S, 'all').reduce((a, b) => a * b, 1)
 // Kreppelby's skyscrapers built so far (0-4)
 export const krepBuilt = S => PROJECTS.filter(p => p.krep && S.done[p.id]).length
 export const rate = S => BUILD.reduce((a, b) => a + (b.id === 'dumper' && dumpState(S) !== 'work' ? 0 : S.own[b.id] - (b.id === 'tag' ? busyTrains(S) : b.id === 'sopbil' ? busySop(S) : 0)) * unitRate(S, b.id), S.own.traktor > 0 ? FIRST_TRACTOR * SPEED : 0) * allMul(S)
+// what really comes in a second: rate is what everything is worth when it is looked after, which prices and prizes go by
+export const income = S => rate(S) * idleFactor(S)
 // (in rate: what the first tractor brings in besides, so that the second one is never far off)
 export const FIRST_TRACTOR = 1.2
 // ---------- Benkku ----------
@@ -486,7 +493,7 @@ export function benkkuStep(S, dt) {
   const before = S.benkkuT
   S.benkkuT += dt
   const out = {}
-  if (Math.floor(S.benkkuT / BENKKU_EVERY) > Math.floor(before / BENKKU_EVERY)) { earn(S, BENKKU_PAY); out.paid = BENKKU_PAY }
+  if (Math.floor(S.benkkuT / BENKKU_EVERY) > Math.floor(before / BENKKU_EVERY)) { out.paid = BENKKU_PAY * idleFactor(S); earn(S, out.paid) }
   if (S.benkkuT >= S.benkkuFall) {
     S.benkkuDown = true
     favour(S, -Infinity); S.good = 0
@@ -561,7 +568,8 @@ const earn = (S, v) => { S.money += v; S.earned += v }
 export function tick(S, dt) {
   if (S.jailed) return
   S.t += dt
-  earn(S, rate(S) * dt)
+  earn(S, income(S) * dt)
+  S.idle += dt
   if (S.cruiseT > 0) S.cruiseT -= dt
   if (S.permitT > 0) S.permitT = Math.max(0, S.permitT - dt)
   if (S.gupiLate > 0) S.gupiLate = Math.max(0, S.gupiLate - dt)

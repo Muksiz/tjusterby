@@ -1,7 +1,7 @@
 // Headless tests for the rules in src/tycoon/game.js and the paper in src/tycoon/paper.js: run with `bun test`.
 // An example to copy: import the module, set up a state with fresh(), act, and check the result.
 import { describe, expect, test } from 'bun:test'
-import { BUILD, PROJECTS, stopped, DONATION, fresh, donate, startMoney, tick, buy, buildCost, project, rate, restore, visibleProjects } from '../src/tycoon/game.js'
+import { BUILD, PROJECTS, stopped, DONATION, fresh, donate, startMoney, tick, buy, buildCost, project, rate, income, IDLE, prize, restore, visibleProjects } from '../src/tycoon/game.js'
 import { freshPaper, note, publish } from '../src/tycoon/paper.js'
 
 test('only so many of a vehicle are ever sold: then it is gone from the shop, until one is lost', () => {
@@ -92,5 +92,20 @@ describe('Borgåbladet', () => {
   test('the same game gives the same paper', () => {
     const a = publish(fresh(), freshPaper()), b = publish(fresh(), freshPaper())
     expect(a).toEqual(b)
+  })
+})
+
+describe('a business nobody looks after', () => {
+  test('earns half after a few minutes and a tenth after half an hour, until the player is back; prices and prizes stay as they were', () => {
+    const S = fresh(); S.own.buss = 10
+    const full = rate(S), got = s => { const was = S.money; for (let i = 0; i < s; i++) tick(S, 1); return (S.money - was) / s }
+    expect(got(IDLE[0][0])).toBeCloseTo(full, 5); expect(got(60)).toBeCloseTo(full * .5, 5)
+    const price = [prize(S), prize(S, true)]
+    for (let i = S.idle; i < 1800; i++) tick(S, 1)
+    expect(income(S)).toBeCloseTo(full * .1, 5); expect(rate(S)).toBe(full); expect([prize(S), prize(S, true)]).toEqual(price)
+    S.idle = 0; expect(income(S)).toBe(full)
+  })
+  test('the airport needs no more than twenty excavators', () => {
+    expect(Math.max(...PROJECTS.map(p => p.dig ?? 0))).toBe(20); expect(BUILD.find(b => b.id === 'grav').max).toBe(20)
   })
 })

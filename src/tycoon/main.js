@@ -25,7 +25,7 @@ import './bladet.css'
 import './style.css'
 import {
   BUILD, PROJECTS, fresh, restore, donate, startMoney, nasteDue, DONATION, collect, tick, buy, project,
-  buildCost, unlocked, stopped, canBuy, unitRate, rate, visibleProjects, nextStep, FIRST_EARNED, canProject, devFill, flooded, krepBuilt, gupiOnAir,
+  buildCost, unlocked, stopped, canBuy, unitRate, rate, income, idleFactor, visibleProjects, nextStep, FIRST_EARNED, canProject, devFill, flooded, krepBuilt, gupiOnAir,
   contractStep, acceptOffer, declineOffer, contractsOpen, busyTrains, OFFER_TIME, allMul, digShort, haulShort, jokeritStep, laxfest, laxFestDue, LAX_FEST, LAX_GOOD, cruise, cruiseOpen, cruiseReady, cruiseCost, villeOpen, villeCost, sendVille, villeStep, VILLE_TRIP, villeCrash, CRUISE_GOOD, benkkuStep, gravelStep, acceptGravel, declineGravel, gravelOpen, haxRisky, GRAVEL_OFFER, GRAVEL_TRIP, HAX_TRIP, gravelTrip, HAX_BREAK, dumpState, DUMP_SHIFT, stromOn,
   lovisaOpen, lovisaRise, lfest, lfestCost, LFEST_ANG, albertStep, rioting, RIOT, ALBERT_T, klagStep, cleanUp, ignoreKlag, klagOpen, KLAG_OFFER, KLAG_CALM, KLAG_ANG,
   schaktOpen, sopStep, acceptSop, declineSop, sopOpen, SOP_OFFER, SOP_TRIP, SOP_ANG, SOP_MIN,
@@ -392,10 +392,10 @@ function update() {
     $('#kbar').style.width = `${o.left / KLAG_OFFER * 100}%`
     disabled($('#kyes'), S.money < o.cost)
   }
-  const r = rate(S)
+  const r = income(S), slack = idleFactor(S)
   text($('#money'), eurFloor(S.money - ticking))
   askNaste()
-  text($('#rate'), `${eur(r)} per sekund`)
+  text($('#rate'), `${eur(r)} per sekund${slack < 1 ? ` (${slack * 100} %)` : ''}`); $('#rate').classList.toggle('slack', slack < 1)
   // the ad that makes Borgåbladet forget an exposé
   hidden($('#annons'), !adOpen(S))
   if (adOpen(S)) { text($('#annonsc'), `${eur(adCost(S))} · redaktören glömmer ett avslöjande`); disabled($('#annons'), !canAd(S)) }
@@ -428,6 +428,7 @@ function update() {
   const warn = []
   if (rioting(S) && !S.jailed) warn.push(`Kravaller i Lovisa! Albert har setts nära kärnkraftverket. Lugna staden inom ${Math.max(0, Math.ceil(ALBERT_T - S.riotT))} s, annars saboterar han det.`)
   else if (lovisaRise(S) && S.lang >= RIOT - 15) warn.push('Lovisaborna är nära kravaller. Bjud på kräftskiva eller städa upp soporna!')
+  if (slack < 1 && !S.won) warn.unshift(`Ingen sköter bygget. Inkomsten är nere på ${slack * 100} % tills du är igång här igen.`)
   hidden($('#warn'), !warn.length)
   text($('#warn'), warn.join(' '))
   for (const b of BUILD) {
@@ -1399,6 +1400,25 @@ $('#ov').addEventListener('click', e => {
   else if (e.target.dataset.no) showPaper({ no: +e.target.dataset.no })
 })
 
+// ---------- nobody at work ----------
+// Anything done in Tycoon, the mouse over its map too, keeps the business going (S.idle, game.js IDLE); on foot and in a car nothing does
+const busy = () => { if (!$('.game').classList.contains('walking')) S.idle = 0 }
+for (const on of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(on, busy, { capture: true, passive: true })
+let slackWas = idleFactor(S), slackTimer = 0
+// told over the map as it slackens, in first person too
+function slackStep() {
+  const k = idleFactor(S)
+  if (k === slackWas) return
+  const less = k < slackWas
+  slackWas = k
+  const el = $('#slacksay')
+  delays.cancel(slackTimer)
+  if (!less || S.won) { el.hidden = true; return }
+  el.textContent = k > .2 ? 'Ingen sköter bygget. Inkomsten är halverad tills du är tillbaka i Tycoon.' : `Bygget står nästan still. Inkomsten är nere på ${k * 100} % tills du är tillbaka i Tycoon.`
+  el.hidden = false; slackTimer = later(() => { el.hidden = true }, 9000)
+  news(el.textContent)
+}
+
 // ---------- Borgåbladet ----------
 let paperOpen = false // an edition is over the map
 function newEdition(extra) {
@@ -1450,7 +1470,7 @@ setInterval(() => {
   if (S.jailed) return
   // (debug mode: no bad ending, game.js S.noEnd)
   S.noEnd = debugOn(DEV, prefs)
-  tick(S, dt)
+  tick(S, dt); slackStep()
   if (DEV) devFill(S)
   // Jokerit's dump trucks: Pedro sabotages one, and the club is gone
   const jc = jokeritStep(S, dt).crash
