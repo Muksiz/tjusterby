@@ -52,5 +52,5 @@ export function starLapse(start, tod, mode) {
 // Automatic seasons run independently of the time of day.
 const YEAR = ['summer', 'autumn', 'winter', 'spring']
 export const SEASONS = [...YEAR, 'cycle']
-export const SEASON_DAYS = 2
+export const SEASON_DAYS = 3
 export const seasonAt = (mode, t = 0) => mode === 'cycle' ? YEAR[Math.floor(t / (SEASON_DAYS * CYCLE)) % YEAR.length] : mode

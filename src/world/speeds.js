@@ -1,6 +1,8 @@
 // Speed limits (#190): each street's limit by what road it is and whether it is in town there, each kind of
 // vehicle's top speed, winter's caps, and the snow showers that set them. Plain numbers, no three.js, so tests can use
 // it. Speeds in km/h; KMH turns km/h into the map's units per second (the vehicles' scale, 1.35 m a unit).
+import { WEATHER_PACE } from './weather.js'
+
 export const KMH = 1 / 3.6 / 1.35
 export const kmh = v => v * KMH
 
@@ -59,11 +61,11 @@ export const dumperGear = k => k >= .5
 export const dumperLoad = (k, site) => !dumperGear(k) ? null : site ? 'snow' : 'sand'
 export const dumperCap = (k, fall = 0, gear = dumperGear(k)) => Math.min(winterCap(k, fall), gear ? PLOUGH_KMH : Infinity)
 
-// how hard it snows at time t (seconds) in winter, 0..1: showers that come and go, a few minutes apart (two slow
-// waves out of step, so the gaps vary), snowing about half the time
+// how hard it snows at time t (seconds) in winter, 0..1: showers that come and go, some minutes apart (two slow
+// waves out of step, so the gaps vary; weather.js WEATHER_PACE), snowing about half the time
 const TAU = Math.PI * 2
 export const snowFall = t => {
-  const w = Math.sin(t * TAU / 260) + .6 * Math.sin(t * TAU / 97 + 1.3)
+  const s = t / WEATHER_PACE, w = Math.sin(s * TAU / 260) + .6 * Math.sin(s * TAU / 97 + 1.3)
   return Math.min(1, Math.max(0, (w + .35) / .7))
 }
 

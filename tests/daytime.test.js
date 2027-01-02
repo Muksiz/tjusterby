@@ -107,7 +107,7 @@ describe('the night is shown a little brighter', () => {
 describe('seasons', () => {
   test('manual seasons hold; the cycle takes turns, SEASON_DAYS days each, summer first', () => {
     const SEASON = SEASON_DAYS * CYCLE
-    expect(SEASON).toBe(40 * 60)
+    expect(SEASON).toBe(60 * 60)
     expect(seasonAt('summer', 5 * SEASON)).not.toBe('winter')
     expect(seasonAt('winter', 0)).toBe('winter')
     expect(seasonAt('cycle', 0)).not.toBe('winter')

@@ -4,6 +4,11 @@ import { clamp, smooth, rng } from './geo.js'
 
 export const WEATHER_MODES = ['clear', 'partly', 'overcast', 'mist', 'rain', 'storm', 'snow', 'auto']
 
+// How slowly the weather changes: how many seconds one second of the forecast takes, in rain (t, duration and strike below)
+// and in the winter's snow showers (speeds.js snowFall). A higher number makes showers, dry spells and the change between
+// them longer, and leaves how much of the time it rains or snows as it is. Lightning and the morning's mist don't go by it
+export const WEATHER_PACE = 2.5
+
 const flashAt = age => age < 0 || age > 1 ? 0 : Math.exp(-age * 7) * smooth(0, .04, age)
 
 // The forecast as it can be handed on (climate.js): the house and the map each have a weather of their own, and the one the
@@ -77,16 +82,17 @@ export function createWeather(random = Math.random) {
       return
     }
     const last = t
-    t += dt
+    t += dt / WEATHER_PACE
     if (last < 0 && t >= 0) {
       flurry = autumn && random() < .08
       duration = flurry ? 18 + 17 * random() : autumn ? 65 + 45 * random() : spring ? 30 + 28 * random() : 45 + 40 * random()
       strike = season === 'summer' && random() < .25 ? duration * (.28 + .43 * random()) : Infinity
     }
-    const age = t - strike
+    const age = (t - strike) * WEATHER_PACE
     if (last < strike && age >= 0) state.thunder++
     state.flash = reduce ? 0 : flashAt(age)
-    state.cloud = smooth(-18, 3, t) * (1 - smooth(duration - 3, duration + 22, t))
+    // (before the rain duration is still the last front's, or 0: only once it has begun can the clouds clear)
+    state.cloud = smooth(-18, 3, t) * (t < 0 ? 1 : 1 - smooth(duration - 3, duration + 22, t))
     const intensity = smooth(0, 7, t) * (1 - smooth(duration - 9, duration, t))
     state.rain = flurry ? 0 : intensity
     if (flurry) state.snow = intensity * .32

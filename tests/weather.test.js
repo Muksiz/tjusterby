@@ -2,7 +2,7 @@ import { describe, test, expect } from 'bun:test'
 import { Mesh, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
 import { CYCLE, stepTod } from '../src/world/daytime.js'
 import { rng } from '../src/world/geo.js'
-import { WEATHER_MODES, createWeather, mistBanks, MIST_DRIFT } from '../src/world/weather.js'
+import { WEATHER_MODES, WEATHER_PACE, createWeather, mistBanks, MIST_DRIFT } from '../src/world/weather.js'
 import { buildWinter } from '../src/world/winter.js'
 import { standardMat } from '../src/world/material.js'
 import { rainField, mistField } from '../src/world/precipitation.js'
@@ -10,16 +10,16 @@ import { rainField, mistField } from '../src/world/precipitation.js'
 describe('summer weather', () => {
   test('a front arrives before the drops and the surface dries after they stop', () => {
     const w = createWeather(() => 0)
-    w.update(95, .34, 'summer')
+    w.update(95 * WEATHER_PACE, .34, 'summer')
     expect(w.cloud).toBeGreaterThan(.5)
     expect(w.rain).toBe(0)
-    w.update(19, .34, 'summer')
+    w.update(19 * WEATHER_PACE, .34, 'summer')
     expect(w.rain).toBe(1)
     expect(w.wet).toBe(1)
-    w.update(32, .34, 'summer')
+    w.update(32 * WEATHER_PACE, .34, 'summer')
     expect(w.rain).toBe(0)
     expect(w.wet).toBeGreaterThan(.9)
-    w.update(48, .34, 'summer')
+    w.update(48 * WEATHER_PACE, .34, 'summer')
     expect(w.wet).toBe(0)
     expect(w.cloud).toBe(0)
   })
@@ -46,8 +46,8 @@ describe('summer weather', () => {
   test('reduced motion silences the flash, leaving the rumble. Leaving summer clears the shower', () => {
     for (const reduce of [false, true]) {
       const w = createWeather(() => 0)
-      w.update(100, .34, 'summer', reduce)
-      w.update(12.65, .34, 'summer', reduce)
+      w.update(100 * WEATHER_PACE, .34, 'summer', reduce)
+      w.update(12.6 * WEATHER_PACE + .05, .34, 'summer', reduce)
       expect(w.thunder).toBe(1)
       expect(w.flash > 0).toBe(!reduce)
       w.update(.1, .34, 'winter', reduce)
@@ -131,6 +131,24 @@ test('drops follow the surface and replant only on landing', () => {
   expect(field.drops.geometry.instanceCount).toBeLessThan(instanceCount)
 })
 
+test('the weather changes slowly: showers and the dry between them last minutes, clouds gather gradually', () => {
+  for (const [season, least] of [['summer', 110], ['autumn', 160]]) {
+    const w = createWeather(rng(77)), wet = [], dry = []
+    let raining = false, since = 0, jump = 0
+    for (let s = 0; s < 20000; s++) {
+      const cloud = w.cloud
+      w.update(1, .34, season)
+      jump = Math.max(jump, Math.abs(w.cloud - cloud))
+      // (an autumn flurry is a short one and brings no rain: it only makes the dry spell longer)
+      if (w.rain > 0 !== raining) { (raining ? wet : dry).push(s - since); since = s; raining = !raining }
+    }
+    expect(wet.length).toBeGreaterThan(10)
+    expect(Math.min(...wet)).toBeGreaterThan(least)
+    expect(Math.min(...dry.slice(1))).toBeGreaterThan(170)
+    expect(jump).toBeLessThan(.04)
+  }
+})
+
 describe('weather controls', () => {
   test('every mode can be set and an unknown one leaves the last alone', () => {
     const w = createWeather(() => .5)
@@ -174,7 +192,7 @@ describe('weather controls', () => {
 
   test('auto resumes the paused shower', () => {
     const w = createWeather(() => 0)
-    w.update(110, .34, 'summer')
+    w.update(110 * WEATHER_PACE, .34, 'summer')
     expect(w.rain).toBe(1)
     w.setMode('clear')
     w.update(500, .34, 'summer')
@@ -237,11 +255,11 @@ test('automatic winter has frequent heavy snow and fully clear breaks', () => {
   const winter = buildWinter(scene, { water: new Mesh(undefined, standardMat()), boats: [], quality: 'low' })
   winter.set(true, true)
   let heavy = 0, clear = 0
-  for (let i = 0; i < 1200; i++) {
+  for (let i = 0; i < 1200 * WEATHER_PACE; i++) {
     winter.update(1, camera, 100, 1, 0)
     if (!scene.children[0].visible) clear++
     else if (winter.fall > .8) heavy++
   }
-  expect(heavy).toBeGreaterThan(400)
-  expect(clear).toBeGreaterThan(120)
+  expect(heavy).toBeGreaterThan(400 * WEATHER_PACE)
+  expect(clear).toBeGreaterThan(120 * WEATHER_PACE)
 })
