@@ -4,6 +4,7 @@
 // footsteps or jumps, only the hands on a ladder), natural SFX library (audio/oilfx.js), and complete node disposal.
 import { describe, expect, test } from 'bun:test'
 import { buildImpulse, buildPinkNoise, createOilAudio } from '../src/audio/oilsound.js'
+import { createOilFx } from '../src/audio/oilfx.js'
 import { HORNS, createRideSound } from '../src/audio/ridesound.js'
 import { HALL } from '../src/world/oil/oilcult.js'
 import { CONTROL, lift, storyGround } from '../src/world/oil/oilground.js'
@@ -413,6 +414,16 @@ describe("Näste's vehicles out on the map (audio/ridesound.js)", () => {
       expect(r.step({ box: { honks: 4 } }), kind).toBeGreaterThan(0); expect(r.step({}), kind).toBe(0)
       r.gone(); r.mute(); expect(r.step({ box: { honks: 5 } }), kind).toBe(0)
     }
+  })
+  test("the van's and the truck's horns are heard over the diesel one sits by: far louder than the bell, or another truck's in the yard", () => {
+    const loudest = (name, opts) => {
+      const { ctx, bus } = fakeAudio(), gain = ctx.createGain; let top = 0
+      ctx.createGain = () => { const n = gain(), ramp = n.gain.exponentialRampToValueAtTime; n.gain.exponentialRampToValueAtTime = (v, t) => { top = Math.max(top, v); ramp(v, t) }; return n }
+      createOilFx({ ctx, sfxOut: gain(), noiseBuf: bus.noise, pinkBuf: bus.noise, brownBuf: bus.brown }).play(name, opts)
+      return top
+    }
+    for (const name of [HORNS.van, HORNS.truck]) expect(loudest(name), name).toBeGreaterThan(loudest(HORNS.bike) * 4)
+    expect(loudest('truckHorn')).toBeGreaterThan(loudest('truckHorn', { pan: 0 }) * 3)
   })
   test("the truck's brakes let their air out as they are let go of when it has nearly stopped, the van's don't", () => {
     for (const [kind, v, heard] of [['truck', .5, true], ['truck', 9, false], ['van', .5, false]]) {

@@ -11,7 +11,7 @@ export const DC_SPOTS = [[385, 95, .3], [350, 50, -.2], [372, 2, .5], [105, 375,
 export const TJ = [296, 204]
 // Where a point given as numbers for this board stands on the board being built: here, where it is. The map
 // (src/world/game.js) sets f to its own projection of the old board, so the few spots the world's modules write as
-// numbers (sites.js: the E18 blockade, Neste's staff car park) land at their real place there too; the places in
+// numbers (Neste's staff car park) land at their real place there too; the places in
 // SITES and the tables below it it sets outright.
 export const OLD_AT = { f: (x, z) => [x, z] }
 export const oldAt = (x, z) => OLD_AT.f(x, z)
@@ -256,7 +256,7 @@ export const SCHAKT_HEAPS = [
   { x: -12, z: -1, r: 4, h: 3.6, n: 9, color: 0x9a9a92, kross: true },
 ]
 // Kreppelby's ground, in a frame turned with its towers round KREPPELBY (krepAt: from there out on the map): plaza, the concrete the
-// towers and the headquarters stand on, [x0, x1, z0, z1] each; lot, the car park's slab beside it, with two rows of bays along x ([z0, z1]
+// towers stand on, [x0, x1, z0, z1] each; lot, the car park's slab beside it, with two rows of bays along x ([z0, z1]
 // each), w wide a bay, from x[0] to x[1]; gate: where its drive leaves its +x side [z, half as wide], to: where by the road that ends
 // (cityaprons.js), and path, over the grass to the plaza
 export const KREP = { a: .35, plaza: [[-22, 21, -22, 9.4], [-4, 14.5, 9.4, 19]],
