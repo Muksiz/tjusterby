@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
-import { createNightEvents, fireballLight, NIGHT_EVENTS, EVENT_CHANCE, EVENT_EASE, FIREBALL_EVERY, FIREBALL_TIME } from '../src/world/nightevents.js'
+import { createNightEvents, fireballLight, NIGHT_EVENTS, EVENT_CHANCES, EVENT_EASE, FIREBALL_EVERY, FIREBALL_TIME } from '../src/world/nightevents.js'
 import { CYCLE, DAY_T, NIGHT_T } from '../src/world/daytime.js'
 import { buildSky } from '../src/world/sky.js'
 import { rng } from '../src/world/geo.js'
@@ -12,8 +12,9 @@ const none = { blood: 0, aurora: 0, meteors: 0 }
 
 describe('the rare nights', () => {
   for (const [i, name] of NIGHT_EVENTS.entries()) {
+    const before = NIGHT_EVENTS.slice(0, i).reduce((s, k) => s + EVENT_CHANCES[k], 0)
     test(`${name} comes on as a night begins, alone`, () => {
-      const events = createNightEvents(() => (i + .5) * EVENT_CHANCE)
+      const events = createNightEvents(() => before + EVENT_CHANCES[name] / 2)
       expect(run(events, 60, 0)).toEqual(none)
       expect(events(1, 1)[name]).toBeCloseTo(1 / EVENT_EASE)
       expect(run(events, EVENT_EASE, 1)).toEqual({ ...none, [name]: 1 })
@@ -21,11 +22,11 @@ describe('the rare nights', () => {
   }
 
   test('most nights have nothing', () => {
-    const events = createNightEvents(() => NIGHT_EVENTS.length * EVENT_CHANCE + .001)
+    const events = createNightEvents(() => Object.values(EVENT_CHANCES).reduce((s, v) => s + v) + .001)
     expect(run(events, 60, 1)).toEqual(none)
   })
 
-  test('each is as rare as the others', () => {
+  test('each has its share of the nights, the blood moon the smallest', () => {
     const events = createNightEvents(rng(5)), seen = { ...none }, nights = 3000
     for (let i = 0; i < nights; i++) {
       const a = run(events, CYCLE * .4, 1, 4)
@@ -34,9 +35,10 @@ describe('the rare nights', () => {
       run(events, CYCLE * .6, 0, 4)
     }
     for (const k of NIGHT_EVENTS) {
-      expect(seen[k] / nights).toBeGreaterThan(EVENT_CHANCE * .8)
-      expect(seen[k] / nights).toBeLessThan(EVENT_CHANCE * 1.2)
+      expect(seen[k] / nights).toBeGreaterThan(EVENT_CHANCES[k] * .8)
+      expect(seen[k] / nights).toBeLessThan(EVENT_CHANCES[k] * 1.2)
     }
+    expect(Math.min(seen.aurora, seen.meteors)).toBeGreaterThan(seen.blood)
   })
 
   test('switching the time back and forth does not roll again', () => {

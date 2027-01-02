@@ -5,7 +5,7 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { mainMap, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { fieldsOf, fieldRows, rowPlan } from '../src/world/game.js'
-import { tendedFields, onTended, overlap, plantField, growth, paintField, CROPS, CUT_AHEAD, GROW } from '../src/world/cropplan.js'
+import { tendedFields, onTended, roomOn, overlap, plantField, growth, paintField, CROPS, CUT_AHEAD, GROW } from '../src/world/cropplan.js'
 import { createCrops, roundOf, CROP_REACH } from '../src/world/crops.js'
 import { createPlants } from '../src/world/plants.js'
 import { Path } from '../src/world/geo.js'
@@ -109,11 +109,15 @@ describe('the meshes', () => {
     C.update(at, 100); C.update(at, 100)
     C.drive(500, [])
     expect(born(0)).toBeGreaterThan(1e8)
-    C.drive(500, [{ s0: 7, from: 500 }])
+    C.drive(500, [{ s0: 7, from: [500, null, null] }])
     expect(born(0)).toBe(500)
     expect(born(1)).toBeGreaterThan(1e8)
     const A = C.fields[0].mesh.geometry.attributes.crop
     for (let i = 0; i < 20; i++) expect(A.getX(i)).toBeCloseTo(7 - C.fields[0].s[i] + C.fields[0].len, 2)
+    // (a second one: cut by it a third of the round on, from when it started; no third)
+    C.drive(550, [{ s0: 7, from: [500, 550, null] }])
+    const M = C.fields[0].mesh.geometry.attributes.more
+    expect(born(0)).toBe(500); expect([M.getX(0), M.getZ(0)]).toEqual([550, Math.fround(C.fields[0].len / roomOn(C.fields[0].f))]); expect(M.getY(0)).toBeGreaterThan(1e8)
     C.drive(600, [])
     expect(born(0)).toBeGreaterThan(1e8)
   })
@@ -141,10 +145,10 @@ describe('the tractors', () => {
     const [hx, hz] = mainMap().L.map.home, f = field({ x: hx + 60, z: hz + 40 }), g = field({ x: hx + 160, z: hz + 40 })
     const B = mainBoard({ on: mainMap(), fields: [f, g] }), T = B.vehicles.tractors
     T.set(1)
-    expect(T.starts[0].from).toBeCloseTo(-roundOf(fieldRows(f)), 2)
+    expect(T.starts[0].from[0]).toBeCloseTo(-roundOf(fieldRows(f)), 2)
     B.vehicles.update(100, .1, false, 0)
     T.set(2)
-    expect(T.starts[1].from).toBeCloseTo(T.round, 5)
+    expect(T.starts[1].from[0]).toBeCloseTo(T.round, 5)
     // (driven a round and a bit on: where the crops say the header is, the tractor is)
     B.vehicles.update(190, .1, false, 0)
     const o = B.vehicles.all.filter(q => q.userData.kind === 'traktor')[1], pts = fieldRows(g), P = new Path([...pts, pts[0]], null)
@@ -152,5 +156,25 @@ describe('the tractors', () => {
     expect(Math.hypot(o.position.x - p[0], o.position.z - p[2])).toBeLessThan(.01)
     T.set(0)
     expect(T.starts).toEqual([])
+  })
+  test('two or three work one field, by its rows, well clear of each other, and no more than it has room for', () => {
+    const [hx, hz] = mainMap().L.map.home
+    for (const [d, room] of [[21, 3], [31, 2]]) {
+      const f = field({ x: hx + 60, z: hz + 40, d }), B = mainBoard({ on: mainMap(), fields: [f] }), T = B.vehicles.tractors
+      const spots = [1, 2, 3, 4].map(id => ({ x: f.x + id * 3, z: f.z, id })), out = () => B.vehicles.all.filter(q => q.userData.kind === 'traktor')
+      expect(roomOn(f)).toBe(room)
+      B.vehicles.update(50, .1, false, 0)
+      for (let n = 1; n <= 4; n++) { T.set(n, spots.slice(0, n)); expect(out()).toHaveLength(Math.min(n, room)) }
+      for (let t = 50; t < 130; t += .5) {
+        T.update(t, false, .5)
+        const at = out().map(o => o.position)
+        for (let i = 0; i < at.length; i++) for (let j = 0; j < i; j++) expect(Math.hypot(at[i].x - at[j].x, at[i].z - at[j].z)).toBeGreaterThan(4)
+      }
+      // (the first one gone: the others go on)
+      const left = out()[1], was = left.position.clone()
+      T.set(1, [spots[1]]); T.update(130, false, .5)
+      expect(out()).toEqual([left]); expect(left.position.distanceTo(was)).toBeLessThan(3)
+      T.set(0)
+    }
   })
 })

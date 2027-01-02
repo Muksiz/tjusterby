@@ -40,6 +40,9 @@ export function tendedFields(fields, [hx, hz], max = Infinity) {
   }
   return out
 }
+// How many tractors a field (a rectangle, f) has room for. They drive the same round, evenly far apart on it: three keep clear of
+// each other where there are four rows, two where there are more (tests/crops.test.js)
+export const roomOn = f => rowPlan(f)?.n > 4 ? 2 : 3
 // whether (x, z) is on one of the tended fields, or within m of it
 export const onTended = (tended, x, z, m = 0) => tended.some(q => inside(q.f, x, z, m))
 

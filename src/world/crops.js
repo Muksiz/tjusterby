@@ -1,14 +1,14 @@
 // The crops on the tractors' fields (cropplan.js says which fields and where each plant stands): an InstancedMesh a
 // field, built when the camera comes near. Each plant works out in the vertex shader how long ago the tractor's header
-// cut it: stubble just behind the tractor, then green sprouts, tall and ripe again when it comes back round. So all that
+// cut it (the last of them, where up to three work the field): stubble just behind the tractor, then green sprouts, tall and ripe again when it comes back round. So all that
 // changes in a frame is one uniform. Put away in winter and from far off. No shadows cast.
 import * as THREE from 'three/webgpu'
-import { uniform, renderGroup, attribute, positionLocal, positionGeometry, float, vec3, mod, step, mix, smoothstep, sin, varying, diffuseColor } from 'three/tsl'
+import { uniform, renderGroup, attribute, positionLocal, positionGeometry, float, vec3, mod, step, mix, min, smoothstep, sin, varying, diffuseColor } from 'three/tsl'
 import { standardMat } from './material.js'
 import { autumn } from './seasons.js'
 import { wind } from '../assets/nature/tree.js'
 import { cropGeometry } from '../assets/nature/crop.js'
-import { plantField, GROW } from './cropplan.js'
+import { plantField, roomOn, GROW } from './cropplan.js'
 import { pressedDown } from './pressed.js'
 
 // near, far: the camera's distance where they stand whole and are gone; r: a field this far from where the camera looks
@@ -31,17 +31,19 @@ export function createCrops(scene, tended, { free, yAt, low = false }) {
   const mat = standardMat({ vertexColors: true, roughness: .96, metalness: 0 })
   mat.userData.noSnow = true
   // (crop: where on the round it is cut, as an offset to what the tractors have driven; what they had driven when this
-  // field's started; the round's length; the plant's size)
-  const crop = attribute('crop', 'vec4'), h = positionGeometry.y
-  const driven = mod(uRound.add(crop.x), crop.z)
-  const worked = step(driven, uRound.sub(crop.y)), age = driven.div(crop.z)
+  // field's first started; the round's length; the plant's size. more: the same for its second and its third, and how far
+  // apart on the round they drive)
+  const crop = attribute('crop', 'vec4'), more = attribute('more', 'vec3'), h = positionGeometry.y
+  // (how far one has driven since it cut the plant: a whole round, so ripe, if it hasn't yet)
+  const since = (ahead, from) => { const d = mod(uRound.add(ahead), crop.z); return mix(crop.z, d, step(d, uRound.sub(from))) }
+  const age = min(since(crop.x, crop.y), min(since(crop.x.add(more.z), more.x), since(crop.x.add(more.z.mul(2)), more.y))).div(crop.z)
   const grown = step(GROW.stubble, age)
   const height = mix(float(GROW.cut), smoothstep(GROW.stubble, GROW.tall, age).mul(1 - GROW.from).add(GROW.from), grown)
-  const young = varying(grown.mul(smoothstep(GROW.green, GROW.ripe, age).oneMinus()).mul(worked))
+  const young = varying(grown.mul(smoothstep(GROW.green, GROW.ripe, age).oneMinus()))
   mat.fx.plants = {
     key: 'crops',
     post() {
-      const k = mix(float(1), height, worked).mul(float(1).sub(autumn.mul(.6))).mul(uGrow)
+      const k = height.mul(float(1).sub(autumn.mul(.6))).mul(uGrow)
       // (the whole plant sunk a little as they go, so what is gone is under the ground)
       positionLocal.y.subAssign(h.mul(crop.w).mul(float(1).sub(k)).add(float(1).sub(uGrow).mul(.2)))
       const sway = sin(wind.mul(1.7).add(positionLocal.x.mul(.35)).add(positionLocal.z.mul(.22))).mul(h).mul(k)
@@ -67,6 +69,7 @@ export function createCrops(scene, tended, { free, yAt, low = false }) {
       for (const k of ['position', 'normal', 'color']) g.setAttribute(k, own.attributes[k])
       g.setIndex(own.index)
       g.setAttribute('crop', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4))
+      g.setAttribute('more', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3))
       const m = q.mesh = new THREE.InstancedMesh(g, mat, cap)
       m.name = 'crop ' + q.crop
       m.receiveShadow = true
@@ -90,18 +93,18 @@ export function createCrops(scene, tended, { free, yAt, low = false }) {
     m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true
     time(q)
   }
-  // the plants' times to be cut, by where the field's tractor started
+  // the plants' times to be cut, by where the field's tractors started
   function time(q) {
-    const C = q.mesh.geometry.attributes.crop, at = q.start
-    for (let i = 0; i < q.n; i++) { C.setX(i, (at ? at.s0 : 0) - q.s[i] + q.len); C.setY(i, at ? at.from : NEVER) }
-    C.needsUpdate = true
+    const { crop: C, more: M } = q.mesh.geometry.attributes, at = q.start, from = k => at?.from[k] ?? NEVER, apart = q.len / roomOn(q.f)
+    for (let i = 0; i < q.n; i++) { C.setX(i, (at ? at.s0 : 0) - q.s[i] + q.len); C.setY(i, from(0)); M.setXYZ(i, from(1), from(2), apart) }
+    C.needsUpdate = M.needsUpdate = true
   }
 
   return {
     group, fields,
     // one more field tilled (a tractor put down on it)
     add(q) { fields.push(planted(q)) },
-    // every frame: how far the tractors have driven, and where the one on each field started (vehicles.js tractors.round, starts)
+    // every frame: how far the tractors have driven, and where those on each field started (vehicles.js tractors.round, starts)
     drive(round, starts) {
       uRound.value = round
       for (let i = 0; i < fields.length; i++) {

@@ -6,8 +6,6 @@ import * as THREE from 'three/webgpu'
 import { ball, box, cone, cyl, gable, part, signMesh } from '../../world/kit.js'
 import { rod } from '../nature/hull.js'
 import { kit } from './sights.js'
-import { festival } from './festival.js'
-import { grove, playground } from './villagegifts.js'
 
 const WHITE = 0xf1eee4, CONCRETE = 0xa9a69c, GRAVEL = 0x9b9384, ASPHALT = 0x55595b, DARK = 0x2f3336, STEEL = 0x8d979b, RED = 0xb23a2c, WOOD = 0x8a5f3a, TAR = 0x5b4030, GREEN = 0x3f7d4a, BLUE = 0x2f6fb3, YELLOW = 0xe3b43a, HAY = 0xd8b65a, TIN = 0x5d6468, GOLD = 0xe2b43c
 const SUNK = .9
@@ -31,8 +29,6 @@ const man = ({ add }, x, z, coat, y = .12) => { add(box(.36, .8, .26), 0x2b333c,
 const umbrella = ({ add }, x, z, color) => { add(cyl(.05, .05, 2.5, 6), WHITE, { x, z }); add(cone(1.5, .6, 10), color, { x, y: 2.2, z }); add(cyl(.6, .6, .08, 12), WHITE, { x, y: .95, z }) }
 
 const MAKE = {
-  // (what calms a village: game.js NICE)
-  grill: festival, lekplats: playground, dunge: grove,
   // the hydraulic hay press: a frame, its ram, a bale under it and the finished ones
   p_press() {
     const K = kit(), { b, add, done } = K
