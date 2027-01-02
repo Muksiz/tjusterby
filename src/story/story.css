@@ -103,7 +103,7 @@ body:has(#note:not([hidden])) .line{top:15%;bottom:auto}
 .list button:focus-visible{outline-offset:-3px}
 #letter,#issue{background:var(--paper);overflow-y:auto;padding:36px clamp(20px,5vw,64px) 60px}
 #letter>*{max-width:62ch}
-#issue{padding-inline:max(20px,calc(50% - 340px))}
+#issue{padding-inline:max(20px,calc(50% - 330px))}
 #letter h2{font:400 clamp(24px,3vw,32px)/1.2 'Alfa Slab One',serif;text-wrap:balance}
 #letter h3{font-size:16px;margin:32px 0 10px}
 #letter p+p{margin-top:12px}

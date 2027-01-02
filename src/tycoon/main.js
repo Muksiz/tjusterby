@@ -19,6 +19,14 @@ import '@fontsource/rubik/latin-700.css'
 import '@fontsource/rubik/latin-800.css'
 import '@fontsource/rubik/latin-500-italic.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
+import '@fontsource/source-serif-4/latin-400.css'
+import '@fontsource/source-serif-4/latin-400-italic.css'
+import '@fontsource/source-serif-4/latin-600.css'
+import '@fontsource/source-serif-4/latin-700.css'
+import '@fontsource/libre-franklin/latin-400.css'
+import '@fontsource/libre-franklin/latin-500.css'
+import '@fontsource/libre-franklin/latin-600.css'
+import '@fontsource/libre-franklin/latin-800.css'
 import '../entry.css'
 import '../placethemes.css'
 import './bladet.css'
@@ -1397,7 +1405,6 @@ $('#ov').addEventListener('click', e => {
   if (e.target.id === 'secret') showSecret()
   if (e.target.id === 'stay') $('#ov').hidden = true
   if (e.target.id === 'pclose') closePaper()
-  else if (e.target.dataset.no) showPaper({ no: +e.target.dataset.no })
 })
 
 // ---------- nobody at work ----------
@@ -1436,15 +1443,13 @@ function paperButton() {
   const b = $('#bladb'), fresh = S.paper.no > S.paper.read, say = fresh ? 'Nytt nummer av Borgåbladet' : 'Borgåbladet'
   hidden(b, !editions(S).length); b.classList.toggle('fresh', fresh); b.title = say; b.setAttribute('aria-label', say)
 }
-// an edition over the map, the newest one when none is given, with the older ones behind it (they are on the computer at home too)
-function showPaper(ed = null) {
-  const all = editions(S), i = Math.max(0, all.findIndex(q => q.no === ed?.no)), at = all[i]
-  if (!at) return
-  const nav = (id, to, t) => `<button class="btn ghost" id="${id}" type="button"${all[to] ? ` data-no="${all[to].no}"` : ' disabled'}>${t}</button>`
-  paperOpen = true; S.paper.read = Math.max(S.paper.read, at.no); paperButton()
-  $('#ov').innerHTML = `<div class="paper bladet" role="dialog" aria-modal="true" aria-labelledby="ph">${paperPage(at, `<div class="bladnav">${nav('polder', i + 1, '‹ Äldre')}<button class="btn" id="pclose" type="button">Stäng</button>${nav('pnewer', i - 1, 'Nyare ›')}</div>`)}</div>`
+// an edition over the map, the newest one when none is given (the older ones are on the computer at home)
+function showPaper(ed = editions(S)[0]) {
+  if (!ed) return
+  paperOpen = true; S.paper.read = Math.max(S.paper.read, ed.no); paperButton()
+  $('#ov').innerHTML = `<div class="paper bladet" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="ph">${paperPage(ed, '<button class="close" id="pclose" type="button" aria-label="Stäng">✕</button>')}</div>`
   $('#ov').hidden = false; $('#ov').scrollTop = 0
-  $('#pclose').focus({ preventScroll: true })
+  $('#ov .paper').focus({ preventScroll: true }) // (not the cross: it would get a frame round it)
 }
 $('#bladb').addEventListener('click', () => { if (!paperOpen && $('#ov').hidden) showPaper() })
 paperButton()
@@ -1545,7 +1550,7 @@ setInterval(() => {
     const open = () => {
       if (S.won || S.jailed) return
       if (!$('#ov').hidden || $('#votedlg').open) { later(open, 1000); return }
-      const ed = S.paper.since.flags.includes('flood') ? newEdition(true) : S.paper.list.findLast(e => e.quote?.under)
+      const ed = S.paper.since.flags.includes('flood') ? newEdition(true) : S.paper.list.findLast(e => e.flood)
       if (ed) { placeMode.end(); showPaper(ed) }
     }
     later(open, reduce || !world ? 800 : 15000)

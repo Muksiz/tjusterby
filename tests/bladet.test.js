@@ -21,15 +21,22 @@ describe('Borgåbladet on the computer at home', () => {
   })
   test('a page has all of the number, and a button only when it is given one', () => {
     const S = Object.assign(fresh(), { paper: freshPaper() })
-    note(S.paper, 'proj', 'p_press')
+    note(S.paper, 'proj', 'p_press'); note(S.paper, 'proj', 'p_turbo')
     const ed = saved(publish(S, S.paper, true)), html = paperPage(ed)
-    for (const part of ['Extranummer', ed.head, ed.text, ed.letters[0].t, ed.quote.text, ed.quote.who, ed.ad.t, ed.weather]) expect(html).toContain(part)
-    // (the poll is the council's: none before they have voted)
-    expect(html).not.toContain('class="poll"')
-    S.held = 1; S.last = 3; const later = saved(publish(S, S.paper, true)); expect(later.poll).toContain('3–2'); expect(paperPage(later)).toContain(later.poll)
+    for (const part of ['Extranummer', ed.head, ed.text, ed.items[0].h, ed.items[0].t, ed.letters[0].t, ed.letters[0].s]) expect(html).toContain(part)
     expect(html).not.toContain('undefined')
     expect(html).not.toContain('<button')
-    expect(paperPage(ed, '<button>Stäng</button>')).toEndWith('<button>Stäng</button>')
+    const over = paperPage(ed, '<button>Stäng</button>')
+    expect(over).toContain('<button>Stäng</button></div>')
     expect(paperPage({ ...ed, extra: false })).not.toContain('Extranummer')
+  })
+  test('a number without short news has no empty column', () => {
+    const S = Object.assign(fresh(), { paper: freshPaper() })
+    expect(paperPage({ ...publish(S, S.paper), items: [] })).not.toContain('<ul')
+  })
+  test('numbers saved before the paper lost its quote, ad and weather can still be read', () => {
+    const old = { no: 3, extra: false, head: 'Ny höpress', text: 'Den väser.', items: [], poll: null, quote: { who: 'Pirjo', mood: 'sur', text: 'Nej.' }, ad: { h: 'Säljes', t: 'Ko.' }, letters: [{ t: 'Hej.', s: 'Bo' }, { t: 'Hå.', s: 'Li' }], weather: 'Blåsigt.' }
+    const [ed] = editions({ paper: { list: [old] } })
+    expect(paperPage(ed)).toContain('Ny höpress'); expect(paperPage(ed)).not.toContain('Blåsigt')
   })
 })
