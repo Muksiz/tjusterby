@@ -36,7 +36,7 @@ export function frame(S, { nx = 3, nz = 2, bay = 7, levels = LEVELS.slice(0, 4),
   const px = i => -W + i * bay, pz = j => -D + j * bay, side = stair === 'w' ? -1 : 1
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
     S.bar(px(i), 0, pz(j), px(i), H, pz(j), .34, color); S.post(px(i), pz(j), .24, 0, H)
-    S.box(px(i), 0, pz(j), .9, .35, .9, C.conc)
+    S.box(px(i), 0, pz(j), .9, .35, .9, C.conc); S.part('base|steel', px(i), .35, pz(j))
   }
   let below = 0
   levels.forEach((y, k) => {
@@ -89,12 +89,32 @@ function floorKit(S, { W, D, y, below, rnd, holes, side, last, zs }) {
 }
 
 // ---------- equipment ----------
+// (which of n it is, by where it stands: nothing that is laid out by chance moves)
+const some = (S, n) => { const [x, y, z] = S.world(0, 0, 0); return Math.abs(Math.round(x * 7.3 + y * 3.1 + z * 11.9)) % n }
+// a gauge with its back towards what it measures: n is which picture (assets/oil/panels.js dial), a the way it looks, r its face
+export function dial(S, x, y, z, a, n, r = .1) {
+  const u = Math.sin(a), w = Math.cos(a), k = r / .1
+  // (from far off a plain can, from near oilparts.js gauge)
+  S.bar(x - u * .05 * k, y, z - w * .05 * k, x - u * .006, y, z - w * .006, r * 1.5, C.dark, { fine: true, cap: true }); S.bar(x - u * .2 * k, y, z - w * .2 * k, x - u * .05 * k, y, z - w * .05 * k, r * .3, C.dark, { fine: true })
+  S.part('gauge', x, y, z, [u, 0, w], [0, 1, 0], k); S.screen(`dial${n}`, x + u * .009 * k, y, z + w * .009 * k, r * 1.96, r * 1.96, a, 0, { round: true })
+}
+// a number on a plate, held off a shell whose outside is at (x, z), looking the way a. None on what has been left to rust
+function number(S, text, x, y, z, a, w = .42, h = .16) {
+  if (S.rusty) return
+  const u = Math.sin(a), q = Math.cos(a); S.part(`tag|${w}|${h}`, x + u * .09, y, z + q * .09, [u, 0, q]); S.sign(text, x + u * .098, y, z + q * .098, w, h, a, { bg: '#f4f1e6', fg: '#22262a', glow: .25 })
+}
 export function exchanger(S, len = 5, r = .6, rnd = Math.random, stack = 1) {
-  const p = rnd() < .5 ? C.alu : C.white
+  const white = rnd() >= .5, p = white ? C.white : C.alu, c = white ? 'white' : 'alu'
   for (let k = 0; k < stack; k++) {
     const y = r + .7 + k * (r * 2 + .5)
-    S.lathe(0, y, 0, [[0, -len / 2 - .3], [r * .8, -len / 2 - .1], [r, -len / 2 + .15], [r, -len / 2 + .5], [r * 1.18, -len / 2 + .5], [r * 1.18, -len / 2 + .68], [r, -len / 2 + .68], [r, len / 2 - .5], [r * 1.18, len / 2 - .5], [r * 1.18, len / 2 - .32], [r * 1.05, len / 2 - .32], [r * 1.05, len / 2], [0, len / 2]], p, { axis: 'x', sharp: true, seg: 14 })
-    for (const s of [-1, 1]) S.pipe([[s * len * .3, y + r * .9, 0], [s * len * .3, y + r + .5, 0], [s * len * .3, y + r + .5, s * (r + .5)], [s * len * .3, .1, s * (r + .5)]], r * .22, C.green)
+    S.lathe(0, y, 0, [[0, -len / 2 - .3], [r * .8, -len / 2 - .1], [r, -len / 2 + .15], [r, -len / 2 + .5], [r * 1.18, -len / 2 + .5], [r * 1.18, -len / 2 + .68], [r, -len / 2 + .68], [r, len / 2 - .5], [r * 1.18, len / 2 - .5], [r * 1.18, len / 2 - .32], [r * 1.05, len / 2 - .32], [r * 1.05, len / 2], [0, len / 2]], p, { axis: 'x', sharp: true, seg: 24 })
+    for (const s of [-1, 1]) {
+      S.pipe([[s * len * .3, y + r * .9, 0], [s * len * .3, y + r + .5, 0], [s * len * .3, y + r + .5, s * (r + .5)], [s * len * .3, .1, s * (r + .5)]], r * .22, C.green, { seg: 12 })
+      S.part('flange|steel', s * len * .3, y + r + .17, 0, [0, 1, 0], [0, 0, 1], [r * .22, r * .22, 1]); S.part('flange|steel', s * len * .3, y - r * .3, s * (r + .5), [0, 1, 0], [0, 0, 1], [r * .22, r * .22, 1]); S.part('strap', s * len * .28, y, 0, [1, 0, 0], [0, 1, 0], [r, r, 1.6])
+    }
+    // (its ends, bolted on, its number, and how warm it is)
+    S.part(`exhead|${c}`, len / 2 - .41, y, 0, [1, 0, 0], [0, 1, 0], [r, r, 1]); S.part(`exdome|${c}`, .59 - len / 2, y, 0, [-1, 0, 0], [0, 1, 0], [r, r, 1]); S.part('strap', len * .06, y, 0, [1, 0, 0], [0, 1, 0], [r, r, 1])
+    number(S, `E-10${some(S, 6) + 1}${'AB'[k]}`, -len * .1, y, r - .03, 0); dial(S, len * .16, y + .04, r + .2, 0, [0, 1, 7][(some(S, 3) + k) % 3], .075)
   }
   for (const s of [-1, 1]) S.box(s * len * .28, 0, 0, .3, .8, r * 1.7, C.conc)
   S.wall(0, 0, len + .3, r * 2.1, 0, (r * 2 + .5) * stack + .2, { along: 'x' })
@@ -102,31 +122,37 @@ export function exchanger(S, len = 5, r = .6, rnd = Math.random, stack = 1) {
 export function drum(S, r, h, rnd = Math.random) {
   const p = rnd() < .5 ? C.white : C.alu
   for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + .78; S.bar(Math.cos(a) * r * .8, 0, Math.sin(a) * r * .8, Math.cos(a) * r * .8, .8, Math.sin(a) * r * .8, .12, C.steel) }
-  S.lathe(0, .6, 0, [[0, 0], [r * .7, .1], [r, .35], [r, h - .35], [r * .7, h - .1], [0, h]], p, { seg: 14 })
-  S.lathe(0, .6, 0, [[r * 1.02, h * .45], [r * 1.02, h * .52]], C.alu2, { seg: 14, fine: true })
-  S.pipe([[0, h + .55, 0], [0, h + 1.05, 0], [r + .35, h + 1.05, 0], [r + .35, 0, 0]], .09, C.green)
-  S.cyl(r * .5, h * .55, r * .9, .12, .16, C.white, { seg: 10, fine: true })
+  S.lathe(0, .6, 0, [[0, 0], [r * .7, .1], [r, .35], [r, h - .35], [r * .7, h - .1], [0, h]], p, { seg: 26 })
+  for (const e of [.3, .74]) S.part('strap', 0, .6 + h * e, 0, [0, 1, 0], [0, 0, 1], [r, r, 1])
+  S.pipe([[0, h + .55, 0], [0, h + 1.05, 0], [r + .35, h + 1.05, 0], [r + .35, 0, 0]], .09, C.green, { seg: 12 })
+  // (the way into it, the glass its level is read in, what it holds, and its feet)
+  const mid = .6 + h * .52, m = Math.min(1, r * .9), side = (a, y, fn) => fn(Math.sin(a), y, Math.cos(a), a)
+  S.part(`manway|${p === C.white ? 'white' : 'alu'}`, 0, mid, r, [0, 0, 1], [0, 1, 0], m * .8); S.bar(0, mid, r - .05, 0, mid, r + .31 * m, .43 * m, p, { cap: true, fine: true }); S.part('flange|steel', 0, h + .82, 0, [0, 1, 0], [0, 0, 1], [.09, .09, 1]); S.part('flange|steel', r + .35, .9, 0, [0, 1, 0], [0, 0, 1], [.09, .09, 1])
+  side(-.95, .6 + h * .24, (u, y, w) => S.part('level', u * r, y, w * r, [u, 0, w], [0, 1, 0], h * .5)); side(2.4, mid + .2, (u, y, w, a) => { dial(S, u * (r + .2), y, w * (r + .2), a, 4 + some(S, 3), .08); number(S, `V-20${some(S, 7) + 1}`, u * r, y - .3, w * r, a) })
+  for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + .78; S.part('base|steel', Math.cos(a) * r * .8, 0, Math.sin(a) * r * .8, [0, 0, 1], [0, 1, 0], .36) }
   S.post(0, 0, r + .05, 0, h + .55)
 }
 export function pump(S, rnd = Math.random) {
   S.box(0, 0, 0, 2.3, .28, 1, C.conc)
-  S.lathe(-.45, .72, 0, [[0, -.62], [.3, -.6], [.34, -.5], [.34, .4], [.18, .5], [.1, .5], [.1, .85]], rnd() < .6 ? C.blue : C.green2, { axis: 'x', seg: 12, sharp: true })
-  for (let k = 0; k < 5; k++) S.lathe(-.45, .72, 0, [[.34, -.42 + k * .17], [.39, -.4 + k * .17], [.34, -.38 + k * .17]], C.blue, { axis: 'x', seg: 10, fine: true })
+  const blue = rnd() < .6
+  S.lathe(-.45, .72, 0, [[0, -.62], [.3, -.6], [.34, -.5], [.34, .4], [.18, .5], [.1, .5], [.1, .85]], blue ? C.blue : C.green2, { axis: 'x', seg: 14, sharp: true })
+  // (the rest of it is seen from near: oilparts.js)
+  S.part(`pump|${blue ? 'blue' : 'green2'}`, 0, 0, 0); S.pipe([[.72, 1.42, 0], [.72, 1.42, -.2]], .016, C.dark, { fine: true }); dial(S, .72, 1.42, -.25, Math.PI, 4 + some(S, 3), .07)
   S.lathe(.72, .72, 0, [[0, -.3], [.36, -.26], [.42, 0], [.36, .26], [0, .3]], C.steel, { axis: 'x', seg: 12 })
-  S.pipe([[.72, 1.1, 0], [.72, 2.5, 0], [.72, 2.5, 1.1], [.72, 0, 1.1]], .11, C.green); S.valve(.72, 1.55, 0, .11, C.dark, 'y')
-  S.pipe([[1, .72, 0], [1.5, .72, 0], [1.5, 0, 0]], .13, C.alu)
+  S.pipe([[.72, 1.1, 0], [.72, 2.5, 0], [.72, 2.5, 1.1], [.72, 0, 1.1]], .11, C.green, { seg: 12 }); S.valve(.72, 1.75, 0, .11, C.dark, 'y')
+  S.pipe([[1, .72, 0], [1.5, .72, 0], [1.5, 0, 0]], .13, C.alu, { seg: 12 })
   S.wall(0, 0, 2.3, 1, 0, .28); S.wall(-.05, 0, 2.3, .78, 0, 1.12, { along: 'x' })
 }
 // a stand of valves on a header
 function manifold(S, rnd) {
   const p = PIPES[rnd() * PIPES.length | 0]
-  S.pipe([[-1.5, 0, 0], [-1.5, 1.05, 0], [1.5, 1.05, 0], [1.5, 0, 0]], .13, p)
-  for (let k = 0; k < 4; k++) { const x = -1.05 + k * .7; S.pipe([[x, 1.05, 0], [x, 1.95, 0], [x, 1.95, -.5], [x, 0, -.5]], .06, p); S.valve(x, 1.5, 0, .07, C.dark, 'y') }
+  S.pipe([[-1.5, 0, 0], [-1.5, 1.05, 0], [1.5, 1.05, 0], [1.5, 0, 0]], .13, p, { seg: 12 }); for (const s of [-1, 1]) S.part('flange|steel', s * 1.5, .5, 0, [0, 1, 0], [0, 0, 1], [.13, .13, 1]); S.part('stub', 1.28, 1.05, .14, [0, 0, 1], [0, 1, 0], .5); dial(S, 1.28, 1.05, .33, 0, 4 + some(S, 3), .075)
+  for (let k = 0; k < 4; k++) { const x = -1.05 + k * .7; S.pipe([[x, 1.05, 0], [x, 1.95, 0], [x, 1.95, -.5], [x, 0, -.5]], .06, p, { seg: 10 }); S.part('flange|steel', x, .6, -.5, [0, 1, 0], [0, 0, 1], [.06, .06, .7]); S.valve(x, 1.5, 0, .07, C.dark, 'y') }
   S.wall(0, -.2, 3.2, .8, 0, 1.18)
 }
 function cabinet(S) {
-  S.box(0, 0, 0, 1.5, 1.9, .6, C.cream, { solid: true }); S.box(0, .95, .31, 1.2, .5, .02, C.dark, { fine: true })
-  for (let k = 0; k < 4; k++) S.box(-.42 + k * .28, 1.55, .32, .08, .08, .03, [C.hot, C.cool, C.beacon, C.cool][k], { fine: true })
+  S.box(0, 0, 0, 1.5, 1.9, .6, C.cream, { solid: true }); S.box(-.38, 1.24, .305, .46, .26, .02, C.dark, { fine: true }); S.part('cabinet|cream', 0, 0, 0)
+  for (let k = 0; k < 4; k++) S.box(-.56 + k * .12, 1.615, .315, .04, .05, .03, [C.hot, C.cool, C.beacon, C.cool][k], { fine: true })
 }
 
 // ---------- columns ----------
@@ -135,7 +161,9 @@ function cabinet(S) {
 // where a catwalk comes in. top: what it ends in
 export const GALLERY = 1.4
 export function column(S, { h, r, r1 = r, rings, first = 0, turn = 1, bridges = {}, p = C.alu, lamp = 'sodium', top = 'dome', bands = null, ladder = true, foot = true, wide = GALLERY }) {
-  const at = y => r + (r1 - r) * Math.min(1, y / h), seg = r > 2 ? 24 : 18
+  const at = y => r + (r1 - r) * Math.min(1, y / h), seg = r > 2 ? 44 : 32, name = Object.keys(C).find(k => C[k] === p)
+  // (its foot, bolted down)
+  S.part(`anchors|${name}`, 0, 0, 0, [0, 0, 1], [0, 1, 0], [r, 1, r])
   const profile = [[r * 1.12, 0], [r * 1.12, .5], [r, .5], [r1, h]]
   if (bands) { // (red and white rings, as what stands high is marked for aircraft)
     const n = 7, y0 = h * .62; S.lathe(0, 0, 0, [[r * 1.12, 0], [r * 1.12, .5], [r, .5], [at(y0), y0]], p, { seg })
@@ -162,7 +190,9 @@ export function column(S, { h, r, r1 = r, rings, first = 0, turn = 1, bridges = 
     // (its lamps shine on the shell; more of them on the wide ones)
     if (lamp) for (let i = 1, n = r > 2.2 ? 3 : 2; i < n; i++) { const a = (i + .35) / n * TAU + k * .7; S.bar(Math.cos(a) * R, y, Math.sin(a) * R, Math.cos(a) * R, y + 2.3, Math.sin(a) * R, .06, C.steel, { fine: true }); S.lamp(Math.cos(a) * (R - .15), y + 2.3, Math.sin(a) * (R - .15), lamp, .9) }
     // (a manway, and a line up the side)
-    S.lathe(0, y + 1.1, at(y) - .1, [[.36, 0], [.36, .3], [.46, .3], [.46, .4], [0, .4]], C.alu2, { axis: 'z', seg: 12, sharp: true, fine: true })
+    S.bar(0, y + 1.1, at(y) - .1, 0, y + 1.1, at(y) + .32, .53, C.alu2, { cap: true, fine: true }); S.part('manway|alu2', 0, y + 1.1, at(y) - .02)
+    // (how hot it is in there, off to the side that no ladder is on)
+    { const a = ((q + .5) % 4) * Math.PI / 2, u = Math.cos(a), w = Math.sin(a), d = at(y + 1.5), look = Math.atan2(u, w); S.part('stub', u * d, y + 1.55, w * d, [u, 0, w], [0, 1, 0], .5); dial(S, u * (d + .26), y + 1.55, w * (d + .26), look, k % 4, .1); number(S, `TI-${k + 1}0${some(S, 8) + 1}`, u * d, y + 1.28, w * d, look, .36, .13) }
   })
   if (S.rusty) S.olds.push({ ...spotOf(S), r: r * 1.05, h })
 }
@@ -352,9 +382,12 @@ export function compressors(S, w, d) {
   S.wall(0, 0, w + .8, d + 1, h, h + 2.05, { along: 'x', fall: [[0, 0], [D + .5, 1.9]] })
   const n = Math.floor(w / 7)
   for (let k = 0; k < n; k++) S.at(-W + (k + .5) * w / n, 0, 0, 0, () => {
-    S.box(0, 0, 0, 4.6, .6, 5.6, C.conc); S.lathe(0, 1.9, .9, [[0, -1.5], [1, -1.4], [1.15, -1], [1.15, .8], [.7, 1.1], [.3, 1.2], [.3, 1.8]], C.green2, { axis: 'z', seg: 18, sharp: true })
-    S.lathe(0, 1.9, -1.7, [[.3, 0], [.95, .1], [1.05, .3], [1.05, 1], [0, 1.05]], C.blue, { axis: 'z', seg: 18, sharp: true })
-    for (const s of [-1, 1]) S.pipe([[s * .7, 2.6, .6], [s * .7, 4.6, .6], [s * 1.8, 4.6, .6], [s * 1.8, .2, .6]], .3, C.alu)
+    S.box(0, 0, 0, 4.6, .6, 5.6, C.conc); S.lathe(0, 1.9, .9, [[0, -1.5], [1, -1.4], [1.15, -1], [1.15, .8], [.7, 1.1], [.3, 1.2], [.3, 1.8], [0, 1.8]], C.green2, { axis: 'z', seg: 36, sharp: true })
+    // (its cover's bolts and straps, flanges on its pipes, and a stand with its gauges)
+    S.part('ring|22|0.035', 0, 1.9, 1.7, [0, 0, 1], [0, 1, 0], [1.02, 1.02, 1]); for (const e of [-.1, .5, 1.1]) S.part('strap', 0, 1.9, e, [0, 0, 1], [0, 1, 0], [1.15, 1.15, 1.4]); S.part('motor|blue', 0, 1.9, -1.78, [0, 0, 1], [0, 1, 0], [1.1, 1.1, 1.12])
+    for (const s of [-1, 1]) { S.part('flange|steel', s * .7, 3.5, .6, [0, 1, 0], [0, 0, 1], [.3, .3, 1.4]); S.part('flange|steel', s * 1.8, 1.4, .6, [0, 1, 0], [0, 0, 1], [.3, .3, 1.4]) } S.box(0, .6, 2.45, 1, 1.1, .1, C.cream); for (const [e, n] of [[-.3, 4], [0, 7], [.3, 5]]) dial(S, e, 1.42, 2.56, 0, n, .11)
+    S.lathe(0, 1.9, -1.7, [[.3, 0], [.95, .1], [1.05, .3], [1.05, 1], [0, 1.05]], C.blue, { axis: 'z', seg: 32, sharp: true })
+    for (const s of [-1, 1]) S.pipe([[s * .7, 2.6, .6], [s * .7, 4.6, .6], [s * 1.8, 4.6, .6], [s * 1.8, .2, .6]], .3, C.alu, { seg: 18 })
     S.wall(0, 0, 4.6, 5.6, 0, .6); S.wall(0, -.2, 2.3, 5, 0, 3.05, { along: 'z' }); for (const s of [-1, 1]) S.post(s * 1.8, .6, .3, 0, 4.6)
     for (const z of [-D + 2, D - 2]) { S.bar(0, h - .2, z, 0, h + 1.95 - 1.9 * Math.abs(z) / (D + .5), z, .04, C.steel); S.lamp(0, h - .3, z, 'sodium', 1.4) }
   })
@@ -395,12 +428,12 @@ export function mast(S, h = 26) {
 // ---------- tanks ----------
 // what a sign (assets/oil/panels.js faces, on) follows on a shell of seg flat pieces, its middle on one of their corners
 export function shell(r, seg) {
-  const cols = Array.from({ length: 13 }, (_, k) => r * Math.sin((k - 6) * TAU / seg))
-  return { cols, at(u) { const k = Math.min(5, Math.floor(Math.asin(Math.min(1, Math.abs(u) / r)) * seg / TAU)), a = k * TAU / seg, b = a + TAU / seg, t = (Math.abs(u) / r - Math.sin(a)) / (Math.sin(b) - Math.sin(a)); return r * (Math.cos(a) + (Math.cos(b) - Math.cos(a)) * t - 1) } }
+  const n = Math.max(6, Math.round(seg / 6)), cols = Array.from({ length: n * 2 + 1 }, (_, k) => r * Math.sin((k - n) * TAU / seg))
+  return { cols, at(u) { const k = Math.min(n - 1, Math.floor(Math.asin(Math.min(1, Math.abs(u) / r)) * seg / TAU)), a = k * TAU / seg, b = a + TAU / seg, t = (Math.abs(u) / r - Math.sin(a)) / (Math.sin(b) - Math.sin(a)); return r * (Math.cos(a) + (Math.cos(b) - Math.cos(a)) * t - 1) } }
 }
 // r, h; float: a roof that floats on the oil, down inside the shell; a0: where its winding stairs start
 export function tank(S, { r, h, float = false, a0 = .6, name = '' }) {
-  const seg = 48, turn = h / .74 / (r + .7), end = a0 + turn, col = float ? C.cream : C.white, lit = S.rusty ? null : 'sodium'
+  const seg = 96, turn = h / .74 / (r + .7), end = a0 + turn, col = float ? C.cream : C.white, lit = S.rusty ? null : 'sodium'
   S.lathe(0, 0, 0, float ? [[r, 0], [r, h], [r - .14, h], [r - .14, h * .55]] : [[r, 0], [r, h]], col, { seg, sharp: true })
   for (let y = 2.4; y < h - .5; y += 2.4) S.lathe(0, y, 0, [[r, -.05], [r + .025, 0], [r, .05]], col, { seg, fine: true })
   S.lathe(0, h * .9, 0, [[r, -.12], [r + .5, -.12], [r + .5, .02], [r, .02]], C.alu2, { seg, sharp: true })
@@ -423,7 +456,11 @@ export function tank(S, { r, h, float = false, a0 = .6, name = '' }) {
   // lamps up the stairs and at their head
   if (lit) for (const t of [.12, .55, 1]) { const a = a0 + turn * t, y = h * t; S.bar(Math.cos(a) * (r + 1.3), y, Math.sin(a) * (r + 1.3), Math.cos(a) * (r + 1.3), y + 2.6, Math.sin(a) * (r + 1.3), .06, C.steel, { fine: true }); S.lamp(Math.cos(a) * (r + 1.5), y + 2.6, Math.sin(a) * (r + 1.5), lit, 1.2) }
   // the pipe in at its foot, with its valve
-  S.pipe([[-r + .1, .8, 0], [-r - 2.2, .8, 0], [-r - 2.2, 0, 0]], .26, C.green, { solid: true }); S.valve(-r - 1.1, .8, 0, .28, C.dark, 'x')
+  S.pipe([[-r + .1, .8, 0], [-r - 2.2, .8, 0], [-r - 2.2, 0, 0]], .26, C.green, { solid: true, seg: 16 }); S.part('flange|green', -r - .35, .8, 0, [1, 0, 0], [0, 1, 0], [.26, .26, 1])
+  // (beside it the way in when it is empty, its number and what it holds: where the stairs are well overhead)
+  { const by = (d, fn) => { const a = Math.PI + d / r, u = Math.cos(a), w = Math.sin(a); fn(u, w, Math.atan2(u, w)) }, c = float ? 'cream' : 'white'
+    by(2.6, (u, w) => { S.part(`manway|${c}`, u * r, .95, w * r, [u, 0, w], [0, 1, 0], 1.3); S.bar(u * (r - .1), .95, w * (r - .1), u * (r + .5), .95, w * (r + .5), .7, col, { cap: true }) }); by(4.1, (u, w, a) => { S.part('stub', u * r, 1.5, w * r, [u, 0, w], [0, 1, 0], .6); dial(S, u * (r + .32), 1.5, w * (r + .32), a, 4 + some(S, 3), .11); if (name) number(S, `LT-${name.replace(/\D/g, '') || 1}`, u * r, 1.16, w * r, a) }) }
+  S.valve(-r - 1.1, .8, 0, .28, C.dark, 'x')
   // (its number is painted on the shell: bent as the shell is, a flat piece to each of its, just clear of the bands round it)
   if (name) S.sign(name, 0, h * .55, r + .04, r * .7, r * .35, 0, { fg: '#1f4b7a', bg: null, on: shell(r, seg) })
   if (S.rusty) S.olds.push({ ...spotOf(S), r: r + .05, h })

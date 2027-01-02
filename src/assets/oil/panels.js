@@ -15,6 +15,11 @@ export const picture = cv => { const t = new THREE.CanvasTexture(cv); t.colorSpa
 export function faces(list) {
   const P = [], N = [], U = [], K = [], I = []
   for (const f of list) for (const back of f.double ? [0, 1] : [0]) {
+    if (f.round) { // (a gauge's face: a disc, its picture's corners left out)
+      const o = P.length / 3, c = Math.cos(f.a), s = Math.sin(f.a), n = 28
+      for (let k = 0; k < n; k++) { const u = Math.cos(k / n * Math.PI * 2) / 2, v = Math.sin(k / n * Math.PI * 2) / 2; P.push(f.x + c * u * f.w, f.y + v * f.h, f.z - s * u * f.w); N.push(s, 0, c); U.push(f.uv[0] + (f.uv[2] - f.uv[0]) * (u + .5), f.uv[3] + (f.uv[1] - f.uv[3]) * (v + .5)); K.push(f.glow ?? 0, f.room ? 1 : 0); if (k > 1) I.push(o, o + k - 1, o + k) }
+      continue
+    }
     const a = f.a + back * Math.PI, c = Math.cos(a), s = Math.sin(a), l = f.lean ?? 0, uy = Math.cos(l), ub = Math.sin(l), o = P.length / 3, off = back ? .16 : 0
     const W = f.w / 2, cols = f.on ? [-W, ...f.on.cols.filter(u => Math.abs(u) < W - .01), W] : [-W, W]
     for (const x of cols) for (const y of [-f.h / 2, f.h / 2]) {
@@ -169,8 +174,10 @@ Object.assign(PAINT, {
   // (one gauge's face; n: which of them, and how far its needle is out)
   dial(g, w, h, r, n) {
     const c = w / 2, at = v => Math.PI * (.75 + v * 1.5); fill(g, '#f6f3e8', 0, 0, w, h); g.lineWidth = w * .05; g.strokeStyle = '#c02a1a'; g.beginPath(); g.arc(c, c, w * .4, at(.82), at(1)); g.stroke(); g.strokeStyle = '#22262a'
-    for (let k = 0; k <= 20; k++) { const a = at(k / 20), l = k % 5 ? .36 : .31; g.lineWidth = k % 5 ? 2 : 5; g.beginPath(); g.moveTo(c + Math.cos(a) * w * l, c + Math.sin(a) * w * l); g.lineTo(c + Math.cos(a) * w * .42, c + Math.sin(a) * w * .42); g.stroke() }
-    say(g, n < 4 ? '°C' : 'bar', c, h * .72, h * .13, '#22262a', { at: 'center' }); const a = at([.27, .43, .61, .78, .5][n] ?? .5); g.lineWidth = w * .03; g.beginPath(); g.moveTo(c - Math.cos(a) * w * .1, c - Math.sin(a) * w * .1); g.lineTo(c + Math.cos(a) * w * .36, c + Math.sin(a) * w * .36); g.stroke(); g.fillStyle = '#22262a'; g.beginPath(); g.arc(c, c, w * .055, 0, 7); g.fill()
+    const hot = n < 4 || n === 7, top = hot ? 500 : [40, 16, 10][n - 4]
+    for (let k = 0; k <= 50; k++) { const a = at(k / 50), l = k % 10 ? k % 5 ? .385 : .365 : .35; g.lineWidth = k % 10 ? 1.2 : 3.5; g.beginPath(); g.moveTo(c + Math.cos(a) * w * l, c + Math.sin(a) * w * l); g.lineTo(c + Math.cos(a) * w * .42, c + Math.sin(a) * w * .42); g.stroke() }
+    for (let k = 0; k <= 5; k++) { const a = at(k / 5), t = k / 5 * top; say(g, String(t).replace('.', ','), c + Math.cos(a) * w * .27, c + Math.sin(a) * w * .27, h * .065, '#22262a', { at: 'center' }) }
+    say(g, hot ? '°C' : 'bar', c, h * .7, h * .09, '#22262a', { at: 'center' }); say(g, 'NÄSTE', c, h * .36, h * .045, '#1f4b7a', { at: 'center' }); const a = at([PRODUCTS[0].t / 500, PRODUCTS[1].t / 500, PRODUCTS[2].t / 500, PRODUCTS[3].t / 500, .5, .62, .37, .3][n] ?? .5); g.lineWidth = w * .022; g.beginPath(); g.moveTo(c - Math.cos(a) * w * .1, c - Math.sin(a) * w * .1); g.lineTo(c + Math.cos(a) * w * .36, c + Math.sin(a) * w * .36); g.stroke(); g.fillStyle = '#22262a'; g.beginPath(); g.arc(c, c, w * .055, 0, 7); g.fill()
   },
   // the whole unit on one board, the oil's way through it from the left
   crude(g, w, h) {

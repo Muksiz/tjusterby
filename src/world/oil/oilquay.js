@@ -5,7 +5,7 @@
 // rackStairs). All its lamps are yellow. No DOM, no three.js.
 import { BUNDS, NASTE_CSS, PUMPS, TANKS, VAPOUR } from '../refineryplan.js'
 import { PAINT as C } from './oilkit.js'
-import { LEVELS, column, drum, exchanger, frame, pump } from './oilunits.js'
+import { LEVELS, column, dial, drum, exchanger, frame, pump } from './oilunits.js'
 import { RACK_PATHS, S as K, X, Z } from './oilground.js'
 
 const TAG = { bg: NASTE_CSS, fg: '#ffffff', glow: .5 }, BED = 1.75, BED_H = 16.4
@@ -47,8 +47,8 @@ function pumps(s) {
   for (let k = 0; k < 4; k++) {
     const z = -d + 4 + k * (d * 2 - 8) / 3
     s.box(0, 0, z, 6.4, .5, 2, C.conc, { solid: true })
-    s.lathe(1.3, 1.45, z, [[0, -1.5], [.75, -1.45], [.82, -1.2], [.82, 1], [.5, 1.2], [.5, 1.6], [0, 1.6]], body[k % 2], { axis: 'x', seg: 18, sharp: true }); for (let q = 0; q < 6; q++) s.lathe(1.3, 1.45, z, [[.82, -1 + q * .34], [.9, -.96 + q * .34], [.82, -.92 + q * .34]], body[k % 2], { axis: 'x', seg: 14, fine: true })
-    s.lathe(-.8, 1.45, z, [[.14, -.7], [.14, .7]], C.dark, { axis: 'x', seg: 8 }); s.lathe(-2, 1.45, z, [[0, -.6], [.8, -.5], [1, 0], [.8, .5], [0, .6]], C.steel, { axis: 'x', seg: 18 })
+    s.lathe(1.3, 1.45, z, [[0, -1.5], [.75, -1.45], [.82, -1.2], [.82, 1], [.5, 1.2], [.5, 1.6], [0, 1.6]], body[k % 2], { axis: 'x', seg: 24, sharp: true }); s.part(`motor|${['naste', 'blue'][k % 2]}`, 2.86, 1.45, z, [-1, 0, 0], [0, 1, 0], [.85, .85, 2.7])
+    s.lathe(-.8, 1.45, z, [[.14, -.7], [.14, .7]], C.dark, { axis: 'x', seg: 8 }); s.lathe(-2, 1.45, z, [[0, -.6], [.8, -.5], [1, 0], [.8, .5], [0, .6]], C.steel, { axis: 'x', seg: 32 }); s.part('ring|18|0.04', -2.28, 1.45, z, [-1, 0, 0], [0, 1, 0], [.88, .88, 1]); dial(s, -1.55, 2.75, z, Math.PI / 2, 4 + k % 3, .11); s.part('flange|steel', -2, 2.6, z, [0, 1, 0], [0, 0, 1], [.24, .24, 1])
     s.wall(0, z, 6, 1.7, .5, 2.3, { along: 'x' })
     s.pipe([[east, 1, z + 1.7], [-2, 1, z + 1.7], [-2, 1, z + .7]], .24, C.alu, { solid: true }); s.valve(3.4, 1, z + 1.7, .25, C.dark, 'x')
     s.pipe([[-2, 2.3, z], [-2, 3.4, z], [west, 3.4, z], [west, 1.2, z]], .24, green); s.valve(-2, 2.9, z, .25, C.dark, 'y')

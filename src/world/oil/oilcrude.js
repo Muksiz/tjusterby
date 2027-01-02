@@ -7,7 +7,7 @@
 // (assets/oil/crudeunit.js). Everything is in the unit's own metres round the column's foot. No DOM, no three.js (tests/oilcrude.test.js).
 import { NASTE_CSS } from '../refineryplan.js'
 import { PAINT as C, once, paint } from './oilkit.js'
-import { airCooler, shell } from './oilunits.js'
+import { airCooler, dial, shell } from './oilunits.js'
 
 const { PI, sin, cos, sqrt, abs, hypot } = Math, TAU = PI * 2
 // the column's foot, on the site
@@ -60,15 +60,15 @@ const BRICK = paint(0xd0642a, .05, { glow: .3 }), TUBE = paint(0xf06a24, .1, { g
 const models = new Map(), part = (key, fn) => { if (!models.has(key)) models.set(key, once(fn)); return models.get(key)() }
 // a pair of flanges round a pipe of radius r along y, with their bolts
 const flangePair = r => part(`f${r}`, s => {
-  s.lathe(0, 0, 0, [[r, -.085], [r * 1.5 + .03, -.085], [r * 1.5 + .03, -.012], [r * 1.3, -.012], [r * 1.3, .012], [r * 1.5 + .03, .012], [r * 1.5 + .03, .085], [r, .085]], C.steel, { seg: 14, sharp: true })
+  s.lathe(0, 0, 0, [[r, -.085], [r * 1.5 + .03, -.085], [r * 1.5 + .03, -.012], [r * 1.3, -.012], [r * 1.3, .012], [r * 1.5 + .03, .012], [r * 1.5 + .03, .085], [r, .085]], C.steel, { seg: 28, sharp: true })
   const n = r > .3 ? 12 : 8, R = r * 1.28 + .02; for (let k = 0; k < n; k++) { const a = k / n * TAU; s.cyl(cos(a) * R, -.12, sin(a) * R, .02 + r * .03, .24, C.dark, { seg: 6, fine: true }) }
 })
 // a gate valve on a pipe along y, its handwheel out along z
 const gateValve = r => part(`v${r}`, s => {
-  s.lathe(0, 0, 0, [[r, -r * 2], [r * 1.6, -r * 2], [r * 1.6, -r * 1.6], [r * 1.2, -r * 1.5], [r * 1.35, 0], [r * 1.2, r * 1.5], [r * 1.6, r * 1.6], [r * 1.6, r * 2], [r, r * 2]], C.dark, { seg: 12, sharp: true })
-  s.lathe(0, 0, 0, [[r * .8, r], [r * .8, r * 1.9], [r * 1.15, r * 1.9], [r * 1.15, r * 2.2], [r * .5, r * 2.4], [r * .35, r * 3.6], [0, r * 3.6]], C.dark, { axis: 'z', seg: 10, sharp: true })
+  s.lathe(0, 0, 0, [[r, -r * 2], [r * 1.6, -r * 2], [r * 1.6, -r * 1.6], [r * 1.2, -r * 1.5], [r * 1.35, 0], [r * 1.2, r * 1.5], [r * 1.6, r * 1.6], [r * 1.6, r * 2], [r, r * 2]], C.dark, { seg: 24, sharp: true })
+  s.lathe(0, 0, 0, [[r * .8, r], [r * .8, r * 1.9], [r * 1.15, r * 1.9], [r * 1.15, r * 2.2], [r * .5, r * 2.4], [r * .35, r * 3.6], [0, r * 3.6]], C.dark, { axis: 'z', seg: 20, sharp: true })
   s.lathe(0, 0, 0, [[.022, r * 3.4], [.022, r * 4.6], [0, r * 4.6]], C.alu, { axis: 'z', seg: 6, fine: true })
-  const R = r * 1.4 + .05, z = r * 4; for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, e = (k + 1) / 14 * TAU; s.bar(cos(a) * R, sin(a) * R, z, cos(e) * R, sin(e) * R, z, .035, C.red) }
+  const R = r * 1.4 + .05, z = r * 4; s.lathe(0, 0, z, Array.from({ length: 7 }, (_, k) => { const a = -k / 6 * TAU; return [R + cos(a) * .019, -sin(a) * .019] }), C.red, { axis: 'z', seg: 24 })
   for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + .4; s.bar(0, 0, z, cos(a) * R, sin(a) * R, z, .025, C.red, { fine: true }) }
 })
 const Y = [0, 1, 0], AX = { x: [[0, 0, -1], [1, 0, 0], [0, -1, 0]], y: [[1, 0, 0], Y, [0, 0, 1]], z: [[1, 0, 0], [0, 0, 1], [0, -1, 0]] }
@@ -76,21 +76,14 @@ const flange = (s, x, y, z, r, axis = 'y') => s.place(flangePair(r), x, y, z, ..
 // face: the way the handwheel points, as [x, y, z]
 const valve = (s, x, y, z, r, axis, face) => { const u = AX[axis][1], w = [u[1] * face[2] - u[2] * face[1], u[2] * face[0] - u[0] * face[2], u[0] * face[1] - u[1] * face[0]]; s.place(gateValve(r), x, y, z, w, u, face); for (const e of [-1, 1]) flange(s, x + u[0] * r * 2.3 * e, y + u[1] * r * 2.3 * e, z + u[2] * r * 2.3 * e, r, axis) }
 // what is in a pipe: a ring of its colour between two white ones
-const mark = (s, x, y, z, r, axis, id, l = .34) => { s.lathe(x, y, z, [[r, -l / 2 - .07], [r + .014, -l / 2 - .07], [r + .014, l / 2 + .07], [r, l / 2 + .07]], C.white, { axis, seg: 14, sharp: true }); s.lathe(x, y, z, [[r + .02, -l / 2], [r + .02, l / 2]], INK[id], { axis, seg: 14 }) }
+const mark = (s, x, y, z, r, axis, id, l = .34) => { s.lathe(x, y, z, [[r, -l / 2 - .07], [r + .014, -l / 2 - .07], [r + .014, l / 2 + .07], [r, l / 2 + .07]], C.white, { axis, seg: 24, sharp: true }); s.lathe(x, y, z, [[r + .02, -l / 2], [r + .02, l / 2]], INK[id], { axis, seg: 24 }) }
 // clad pipe along points: seams where the sheets meet
 function clad(s, pts, r, p = CLAD, { step = 1.5, solid = false } = {}) {
-  s.pipe(pts, r, p, { seg: r > .3 ? 14 : 10, solid })
+  s.pipe(pts, r, p, { seg: r > .3 ? 24 : 16, solid })
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i], l = hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), k = abs(b[0] - a[0]) > l * .99 ? 'x' : abs(b[1] - a[1]) > l * .99 ? 'y' : abs(b[2] - a[2]) > l * .99 ? 'z' : null
-    if (k) for (let d = r * 3; d < l - r * 2.5; d += step) { const t = d / l; s.lathe(...a.map((v, j) => v + (b[j] - v) * t), [[r, -.03], [r + .012, -.02], [r + .012, .02], [r, .03]], SEAM, { axis: k, seg: r > .3 ? 14 : 10, fine: true }) }
+    if (k) for (let d = r * 3; d < l - r * 2.5; d += step) { const t = d / l; s.lathe(...a.map((v, j) => v + (b[j] - v) * t), [[r, -.03], [r + .012, -.02], [r + .012, .02], [r, .03]], SEAM, { axis: k, seg: r > .3 ? 24 : 16, fine: true }) }
   }
-}
-// a dial on a stub: n is which picture (assets/oil/panels.js dial), a the way it looks
-function dial(s, x, y, z, a, n, r = .19) {
-  const u = sin(a), w = cos(a)
-  s.bar(x - u * .3, y, z - w * .3, x - u * .05, y, z - w * .05, .05, BRASS); s.lathe(x - u * .045, y, z - w * .045, [[r * 1.15, -.05], [r * 1.15, .05]], C.dark, { axis: abs(u) > .5 ? 'x' : 'z', seg: 16 })
-  s.lathe(x - u * .05, y, z - w * .05, u + w > 0 ? [[r * 1.15, .05], [0, .05]] : [[0, -.05], [r * 1.15, -.05]], C.white, { axis: abs(u) > .5 ? 'x' : 'z', seg: 16 })
-  s.screen(`dial${n}`, x + u * .012, y, z + w * .012, r * 1.6, r * 1.6, a)
 }
 // a lamp on a post
 const lampPost = (s, x, y, z, h = 2.4, k = .9, kind = 'sodium') => { s.bar(x, y, z, x, y + h, z, .06, C.steel); s.lamp(x, y + h, z, kind, k) }
@@ -108,17 +101,17 @@ const flight = (s, y, a, turn, rise) => {
   for (let k = 0; k < n; k++) { const [x0, z0] = at(k), [x1, z1] = at(k + 1), h = q => y + rise * q / n; s.bar(x0, h(k), z0, x1, h(k + 1), z1, .05, C.steel, { h: .24 }); s.rail(x0, z0, x1, z1, h(k), h(k + 1)) }
 }
 function column(s) {
-  const { r, h, ring, feed } = COLUMN, seg = 24
+  const { r, h, ring, feed } = COLUMN, seg = 72
   s.chunk('crudecolumn').trim(C.beam)
   // its foot: a skirt bolted to the concrete, with a way in under it that is shut
-  s.cyl(0, 0, 0, r + .75, .5, C.conc, { seg: 24 }); s.lathe(0, .5, 0, [[r + .32, 0], [r + .32, .14], [r + .04, .14], [r + .04, 2.1], [r, 2.25]], C.naste, { seg, sharp: true })
+  s.cyl(0, 0, 0, r + .75, .5, C.conc, { seg: 48 }); s.lathe(0, .5, 0, [[r + .32, 0], [r + .32, .14], [r + .04, .14], [r + .04, 2.1], [r, 2.25]], C.naste, { seg, sharp: true })
   for (let k = 0; k < 20; k++) { const a = (k + .5) / 20 * TAU; s.cyl(cos(a) * (r + .2), .62, sin(a) * (r + .2), .045, .16, C.steel, { seg: 6, fine: true }) }
   s.post(0, 0, r + .75, -1, .5); s.post(0, 0, r + .03, 0, h - .4)
   s.post(0, 0, r, h - .5, h + r * .62, { fall: [[0, 0], [r * .6, r * .1], [r * .92, r * .32], [r, r * .62]] })
   // the shell in its sheet metal, a seam every metre and a half, and the dome
   s.lathe(0, 0, 0, [[r, 2.2], [r, h]], CREAM, { seg }); s.lathe(0, h, 0, [[r, 0], [r * .92, r * .3], [r * .6, r * .52], [0, r * .62]], CREAM, { seg })
   for (let y = 3; y < h; y += 1.45) s.lathe(0, y, 0, [[r, -.045], [r + .022, -.03], [r + .022, .03], [r, .045]], SEAM, { seg, fine: true })
-  for (let y = 3, k = 0; y < h - 1; y += 1.45, k++) for (let i = 0; i < 6; i++) { const a = (i + (k % 2) * .5) / 6 * TAU + .13; s.bar(cos(a) * (r + .008), y, sin(a) * (r + .008), cos(a) * (r + .008), y + 1.45, sin(a) * (r + .008), .04, SEAM, { fine: true, h: .02 }) }
+  for (let y = 3, k = 0; y < h - 1; y += 1.45, k++) for (let i = 0; i < 6; i++) { const a = (i + (k % 2) * .5) / 6 * TAU + .13; s.bar(cos(a) * (r + .002), y, sin(a) * (r + .002), cos(a) * (r + .002), y + 1.45, sin(a) * (r + .002), .1, CREAM, { fine: true, h: .012 }); s.part('sheet|1.45|2.4|9', 0, y, 0, [cos(a), 0, sin(a)]) }
   PRODUCTS.forEach((q, k) => {
     const east = k % 2 === 1, e = east ? 1 : -1, y = q.y, last = k === PRODUCTS.length - 1
     // the product's own colour round the column over the gallery, with its name to the bridge and to the stairs
@@ -134,15 +127,14 @@ function column(s) {
     if (k) { const up = PRODUCTS[k - 1].y - y; flight(s, y, east ? -WIND.cut : PI - WIND.cut, -(PI - WIND.cut * 2), up) }
     for (const a of [(east ? .75 : PI - .75), east ? -1.05 : PI + 1.05]) { const R = ring - .06; lampPost(s, cos(a) * R, y, sin(a) * R, 2.35, .85) }
     // a manway on davit arms, where one can come at it
-    const mz = r - .12; s.at(0, y + 1.25, 0, k === 2 ? 1 : 0, () => {
+    s.at(0, y + 1.25, 0, k === 2 ? 1 : 0, () => {
       const mx = k % 2 ? -1.1 : 1.1; if (k === 2) return
-      s.lathe(mx, 0, mz - .3, [[.36, 0], [.36, .42], [.47, .42], [.47, .5], [.47, .53], [.47, .6], [0, .6]], C.steel, { axis: 'z', seg: 18, sharp: true })
-      for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; s.lathe(mx + cos(a) * .42, sin(a) * .42, mz + .32, [[.022, -.05], [.022, .05], [0, .05]], C.dark, { axis: 'z', seg: 6, fine: true }) }
-      s.pipe([[mx - .55, -.5, mz + .1], [mx - .55, .75, mz + .1], [mx, .75, mz + .36], [mx, .5, mz + .36]], .03, C.yellow)
+      const a = Math.asin(mx / r), u = sin(a), w = cos(a); s.part('manway|steel', u * r, 0, w * r, [u, 0, w]); s.bar(u * r, 0, w * r, u * (r + .39), 0, w * (r + .39), .53, C.steel, { cap: true })
     })
     if (k !== 2) s.post((k % 2 ? -1.1 : 1.1), r + .02, .4, y + .7, y + 1.75)
     // how hot it is there, by the landing
-    dial(s, (r + .3) * e, y + 1.6, .55, e * PI / 2, k); s.sign(`${q.t} °C`, (r + .06) * e, y + 1.22, .55, .5, .2, e * PI / 2, { bg: '#f4f1e6', fg: '#22262a', glow: .3 })
+    const ga = e * (PI / 2 - .24), gx = sin(ga), gz = cos(ga); dial(s, gx * (r + .33), y + 1.62, gz * (r + .33), ga, k, .16); s.part('stub', gx * r, y + 1.62, gz * r, [gx, 0, gz], Y, .62)
+    s.part('tag|0.5|0.2', gx * (r + .1), y + 1.22, gz * (r + .1), [gx, 0, gz]); s.sign(`${q.t} °C`, gx * (r + .108), y + 1.22, gz * (r + .108), .5, .2, ga, { bg: '#f4f1e6', fg: '#22262a', glow: .3 })
     draw(s, q, k)
   })
   // the last flight, straight towards the furnace, with a landing halfway
@@ -152,7 +144,7 @@ function column(s) {
   // the glowing oil comes in from the furnace, between the lowest gallery and the next
   const z = -1.9, x0 = sqrt(r * r - z * z), xw = HEATER.x - HEATER.w / 2
   const legs = [[xw - .1, xw - 3.5], [xw - 3.5, xw - 8], [xw - 8, xw - 13], [xw - 13, x0 - .2]]
-  legs.forEach(([a, b], i) => { s.pipe([[a, feed, z], [b, feed, z]], .36, HOT[i], { seg: 16 }); if (i) flange(s, a, feed, z, .36, 'x') })
+  legs.forEach(([a, b], i) => { s.pipe([[a, feed, z], [b, feed, z]], .36, HOT[i], { seg: 24 }); if (i) flange(s, a, feed, z, .36, 'x') })
   flange(s, x0 + .55, feed, z, .36, 'x'); flange(s, xw - .4, feed, z, .36, 'x'); mark(s, x0 + 2.9, feed, z, .37, 'x', 'crude'); for (const [x, k] of [[xw - 2, .7], [xw - 6, .4]]) s.lamp(x, feed - .7, z, 'ember', k, { body: false })
   s.line(x0, z, xw, z, feed - .38, feed + .38, .36)
   for (const x of [10.6, 17]) { s.bar(x, 0, z - .55, x, feed - .4, z - .55, .22, C.beam); s.bar(x, 0, z + .55, x, feed - .4, z + .55, .22, C.beam); s.bar(x, feed - .46, z - .8, x, feed - .46, z + .8, .2, C.beam); for (const e of [-.55, .55]) { s.post(x, z + e, .15, 0, feed - .5); s.box(x, 0, z + e, .5, .25, .5, C.conc) } s.bar(x, 1, z - .55, x, 5, z + .55, .08, C.beam); s.bar(x, 5, z - .55, x, 9, z + .55, .08, C.beam) }
@@ -180,24 +172,23 @@ function draw(s, q, k) {
 function pumpSet(s, x, z, ink) {
   s.box(x, 0, z, 1.15, .3, 3, C.conc); s.box(x, .3, z, .8, .12, 2.7, RIB); s.wall(x, z, 1.15, 3, 0, .42)
   // the motor: finned, its fan under a cowl, a box where the cable goes in
-  s.lathe(x, .86, z - .75, [[0, -.72], [.24, -.72], [.31, -.6], [.31, -.46], [.29, -.46], [.29, .42], [.2, .5], [.06, .5], [.06, .9]], C.naste, { axis: 'z', seg: 18, sharp: true })
-  for (let k = 0; k < 18; k++) { const a = k / 18 * TAU; s.bar(x + cos(a) * .32, .86 + sin(a) * .32, z - 1.18, x + cos(a) * .32, .86 + sin(a) * .32, z - .36, .022, C.naste, { fine: true, h: .06 }) }
+  s.lathe(x, .86, z - .75, [[0, -.72], [.24, -.72], [.31, -.6], [.31, -.46], [.29, -.46], [.29, .42], [.2, .5], [.06, .5], [.06, .9]], C.naste, { axis: 'z', seg: 20, sharp: true }); s.part('motor|naste', x, .86, z - 1.5, [0, 0, 1], Y, [.33, .33, 1.3])
   s.box(x + .36, .9, z - .8, .2, .26, .34, C.naste); s.pipe([[x + .46, .95, z - .8], [x + .62, .95, z - .8], [x + .62, .1, z - .8]], .03, C.black, { fine: true }); s.box(x, .42, z - .8, .5, .16, .8, RIB)
   // the coupling's yellow guard, the bearing and the pump's own round house
   s.box(x, .62, z + .02, .34, .42, .36, C.yellow); s.lathe(x, .86, z + .42, [[.13, -.2], [.17, -.1], [.17, .15], [.1, .2]], C.dark, { axis: 'z', seg: 12 })
-  s.lathe(x, .86, z + .86, [[0, -.24], [.3, -.22], [.43, -.12], [.43, .12], [.3, .22], [.16, .24], [.16, .5]], INK[ink], { axis: 'z', seg: 20 }); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; s.lathe(x + cos(a) * .37, .86 + sin(a) * .37, z + .86, [[0, -.18], [.025, -.18], [.025, .18], [0, .18]], C.dark, { axis: 'z', seg: 6, fine: true }) }
+  s.lathe(x, .86, z + .86, [[0, -.24], [.3, -.22], [.43, -.12], [.43, .12], [.3, .22], [.16, .24], [.16, .5]], INK[ink], { axis: 'z', seg: 36 }); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; s.lathe(x + cos(a) * .37, .86 + sin(a) * .37, z + .86, [[0, -.18], [.025, -.18], [.025, .18], [0, .18]], C.dark, { axis: 'z', seg: 6, fine: true }) }
   s.box(x, .42, z + .86, .5, .14, .5, RIB); flange(s, x, .86, z + 1.45, .15, 'z')
   s.wall(x, z, .8, 2.7, .42, 1.22, { along: 'z' })
   // out through the top, past a valve and a dial
-  s.pipe([[x, 1.2, z + .86], [x, 3.7, z + .86]], .13, INK[ink]); flange(s, x, 1.42, z + .86, .13); valve(s, x, 2.1, z + .86, .13, 'y', [0, 0, 1]); s.post(x, z + .86, .16, 1.2, 3.7)
+  s.pipe([[x, 1.2, z + .86], [x, 3.5, z + .86]], .13, INK[ink], { seg: 16 }); flange(s, x, 1.42, z + .86, .13); valve(s, x, 2.1, z + .86, .13, 'y', [0, 0, 1]); s.post(x, z + .86, .16, 1.2, 3.7)
 }
 function pumps(s) {
   s.chunk('crudepumps')
   PRODUCTS.forEach((q, k) => {
-    const x = pumpX(k); pumpSet(s, x, PUMP_Z, q.id); dial(s, x + .3, 1.75, PUMP_Z + 1.02, 0, 4, .1)
+    const x = pumpX(k); pumpSet(s, x, PUMP_Z, q.id); dial(s, x + .42, 1.72, PUMP_Z + 1.14, 0, 4, .1); s.pipe([[x, 1.72, PUMP_Z + .86], [x + .42, 1.72, PUMP_Z + .86], [x + .42, 1.72, PUMP_Z + .96]], .022, BRASS, { seg: 8, fine: true })
     // on over everybody's heads, painted from end to end: west and then south into the rack; the heavy oil east, to the cracker
     const y = 3.7, z = PUMP_Z + .86
-    if (q.id !== 'heavy') { const u = -6.5 - k * .5, v = z - 1.2 - k * .45; s.pipe([[x, y - .2, z], [x, y, z], [x, y, v], [u, y, v], [u, y, 7.6], [u, 7.3, 7.6], [u, 7.3, 11.6]], .13, INK[q.id], { seg: 10 }); for (const w of [-2, 4]) s.lathe(u, y, w, [[.13, -.16], [.15, -.16], [.15, .16], [.13, .16]], C.white, { axis: 'z', seg: 12, sharp: true }) } else s.pipe([[x, y - .2, z], [x, y, z], [x, y, -10.4], [33.2, y, -10.4], [33.2, 2.6, -10.4], [33.2, 2.6, -11.2]], .13, INK.heavy, { seg: 10 })
+    if (q.id !== 'heavy') { const u = -6.5 - k * .5, v = z - 1.2 - k * .45; s.pipe([[x, y - .2, z], [x, y, z], [x, y, v], [u, y, v], [u, y, 7.6], [u, 7.3, 7.6], [u, 7.3, 11.6]], .13, INK[q.id], { seg: 16 }); for (const w of [-2, 4]) s.lathe(u, y, w, [[.13, -.16], [.15, -.16], [.15, .16], [.13, .16]], C.white, { axis: 'z', seg: 12, sharp: true }) } else s.pipe([[x, y - .2, z], [x, y, z], [x, y, -10.4], [33.2, y, -10.4], [33.2, 2.6, -10.4], [33.2, 2.6, -11.2]], .13, INK.heavy, { seg: 16 })
     s.sign(q.name, x, .16, PUMP_Z + 1.52, 1.1, .2, 0, { bg: css(q.id), fg: q.fg, glow: .3 })
   })
   // the stands they lie on
@@ -214,7 +205,7 @@ function pumps(s) {
 function cooler(s) {
   s.chunk('crudecooler')
   const x = -4.4, z = -14.2, y = 8.4
-  for (const e of [-3.2, 0, 3.2]) for (const w of [-2.2, 2.2]) { s.bar(x + e, 0, z + w, x + e, y, z + w, .26, C.beam); s.post(x + e, z + w, .2, 0, y); s.box(x + e, 0, z + w, .7, .25, .7, C.conc) }
+  for (const e of [-3.2, 0, 3.2]) for (const w of [-2.2, 2.2]) { s.bar(x + e, 0, z + w, x + e, y, z + w, .26, C.beam); s.post(x + e, z + w, .2, 0, y); s.box(x + e, 0, z + w, .9, .25, .9, C.conc); s.part('base|beam', x + e, .25, z + w, [0, 0, 1], Y, .85) }
   for (const h of [4, y - .15]) { for (const w of [-2.2, 2.2]) s.bar(x - 3.2, h, z + w, x + 3.2, h, z + w, .2, C.beam, { h: .3 }); for (const e of [-3.2, 0, 3.2]) s.bar(x + e, h, z - 2.2, x + e, h, z + 2.2, .2, C.beam, { h: .3 }) }
   for (const w of [-2.2, 2.2]) for (const e of [-3.2, 0]) { s.bar(x + e, .3, z + w, x + e + 3.2, 3.9, z + w, .1, C.beam); s.bar(x + e + 3.2, 4.2, z + w, x + e, y - .3, z + w, .1, C.beam) }
   s.at(x, 0, z, 0, () => airCooler(s, 7, 4.8, y)); s.pipe([[x, 10.6, -9.4], [x, 9, -9.4], [x, 9, z + 2.4]], .4, CLAD, { seg: 14 })
