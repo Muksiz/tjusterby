@@ -8,7 +8,7 @@ import { chair, mug, shelf } from './oilfurniture.js'
 import { CONTROL } from './oilground.js'
 import { PAINT as C, paint } from './oilkit.js'
 
-const { abs, sin, max } = Math
+const { abs, sin, cos, max } = Math
 const BOARDS = paint(0x74392c, .06), BOARDS2 = paint(0x633026, .06), TRIM = paint(0xb7ae9a, .1), FELT = paint(0x34373a, .15), PLANK = paint(0x6b5a45, .1), PANEL = paint(0x8a6a48, .15, { room: 1 }), PANEL2 = paint(0x7c5e40, .15, { room: 1 }), FLOOR = paint(0x5d4c3a, .2, { room: 1 }), CEIL = paint(0xa39b86, .05, { room: 1 }), DESK = paint(0x6b452a, .3, { room: 1 }), BRASS = paint(0xb8923e, .7, { room: 1 }), PAPER = paint(0xd9cfb4, .05, { room: 1 }), BLACK = paint(0x1b1b1d, .4, { room: 1 }), GLOW = paint(0xffb65a, 0, { glow: 1 })
 const NOTE = { bg: '#e6dcc0', fg: '#3a3026', glow: .25, room: 1 }, OLD = { bg: '#5d5a4a', fg: '#c9bfa0' }
 
@@ -43,22 +43,30 @@ function office(s) {
     const window = (side, u, kind) => {
       const lx = side === 'n' || side === 's', e = side === 's' || side === 'e' ? 1 : -1, off = (lx ? D : W) - T / 2, a = y + .95, b = y + 2.05, P = (v, q, o = off) => lx ? [u + v, q, e * o] : [e * o, q, u + v]
       wall(side, u - .65, u + .65, y - .2, a, false); wall(side, u - .65, u + .65, b, top, false); if (lx) s.wall(u, e * off, 1.3, T, -.6, top); else s.wall(e * off, u, T, 1.3, -.6, top)
-      for (const v of [-.65, .65]) s.bar(...P(v, a), ...P(v, b), .2, TRIM); for (const q of [a, b]) s.bar(...P(-.7, q), ...P(.7, q), .2, TRIM, { h: .09 })
+      // (its frame stands out past the panel and the boards on both sides)
+      for (const v of [-.65, .65]) s.bar(...P(v, a - .045), ...P(v, b + .045), T + .04, TRIM, { cap: true }); for (const q of [a, b]) s.bar(...P(-.58, q), ...P(.58, q), T + .04, TRIM, { h: .09 })
       if (kind !== 'tom') { s.bar(...P(0, a), ...P(0, b), .06, TRIM); s.bar(...P(-.65, (a + b) / 2), ...P(.65, (a + b) / 2), .05, TRIM) }
       if (kind === 'glas') s.glass(P(-.65, a), P(.65, a), P(.65, b), P(-.65, b))
-      if (kind === 'spikat') for (const [q, r] of [[.2, .06], [.52, -.05], [.86, .04]]) s.bar(...P(-.85, a + q - r, off + T / 2 + .03), ...P(.85, a + q + r, off + T / 2 + .03), .035, PLANK, { h: .2 })
+      if (kind === 'spikat') for (const [q, r] of [[.2, .06], [.52, -.05], [.86, .04]]) s.bar(...P(-.85, a + q - r, off + T / 2 + .045), ...P(.85, a + q + r, off + T / 2 + .045), .035, PLANK, { h: .2 })
     }
     wall('n', -W, -3.05); window('n', -2.4, 'glas'); wall('n', -1.75, d0); wall('n', d1, W); wall('n', d0, d1, y + OFFICE_DOOR.h, top, false); s.wall(dx, -D + T / 2, OFFICE_DOOR.w, T, y + OFFICE_DOOR.h, top)
     wall('s', -W, W); wall('e', -D, -.65); window('e', 0, 'spikat'); wall('e', .65, D); wall('w', -D, -.05); window('w', .6, 'glas'); wall('w', 1.25, D)
     for (const a of [-1, 1]) for (const b of [-1, 1]) s.box(a * W, y - .25, b * D, .16, h + .25, .16, TRIM)
     // the door, on one hinge and ajar since the last one went
-    for (const x of [d0 - .04, d1 + .04]) s.box(x, y, -D + T / 2, .08, OFFICE_DOOR.h + .06, T + .06, TRIM); s.box(dx, y + OFFICE_DOOR.h, -D + T / 2, OFFICE_DOOR.w + .16, .08, T + .06, TRIM)
-    s.bar(d1, y + 1.05, -D - .03, d1 + .34, y + .99, -D - .98, .05, PLANK, { h: 2 }); s.bar(d1 + .24, y + 1.02, -D - .82, d1 + .32, y + 1.02, -D - .84, .05, BRASS, { h: .1 })
+    // (the frame lines the opening: it reaches LIP in past the wall's ends, so that they are never in one plane with it)
+    const LIP = .02, fz = -D + T / 2, lintel = y + OFFICE_DOOR.h - LIP
+    for (const [x, e] of [[d0, 1], [d1, -1]]) s.box(x + e * (LIP - .08) / 2, y, fz, .08 + LIP, lintel - y, T + .06, TRIM)
+    s.box(dx, lintel, fz, OFFICE_DOOR.w + .16, .08 + LIP, T + .06, TRIM); s.box(dx, y - .04, fz, OFFICE_DOOR.w - 2 * LIP, .055, T + .05, PLANK)
+    // its leaf: q out from the hinge, v out from its middle to either side; it has sunk a little
+    const open = .34, hx = d1 + .01, hz = -D - .045, L = OFFICE_DOOR.w - 2 * LIP - .02, leaf = (q, up, v = 0) => [hx + q * sin(open) + v * cos(open), y + up - q * .012, hz - q * cos(open) + v * sin(open)]
+    s.bar(...leaf(0, 1.05), ...leaf(L, 1.05), .05, PLANK, { h: 2.03, cap: true })
+    for (const up of [.3, 1.75]) s.cyl(hx - .012, y + up, hz + .005, .014, .12, C.iron, { seg: 8 })
+    for (const e of [-1, 1]) { s.bar(...leaf(L - .1, .98, e * .027), ...leaf(L - .05, .98, e * .027), .012, BRASS, { h: .18, cap: true }); s.bar(...leaf(L - .075, 1.02, e * .025), ...leaf(L - .075, 1.02, e * .075), .018, BRASS); s.bar(...leaf(L - .066, 1.02, e * .075), ...leaf(L - .19, 1.02, e * .075), .018, BRASS, { cap: true }) }
     s.box(dx, -.05, -D - .5, 1.5, .14, .9, C.conc2)
     // the roof: two slopes of felt, with a ridge, moss and what has come up through it
     const up = 1.15, over = .45, at = v => top + up * (1 - abs(v) / (D + over))
     s.box(0, top, 0, w - .1, .05, d - .1, CEIL)
-    for (const e of [-1, 1]) { s.bar(0, top + up, 0, 0, top, e * (D + over), w + .7, FELT, { h: .1 }); for (const x of [-W, W]) for (let k = 0; k < 9; k++) { const v = e * (k + .5) * D / 9; s.box(x - Math.sign(x) * T / 2, top, v, T, max(.02, at(v) - top - .06), D / 9 + .01, k % 2 ? BOARDS : BOARDS2) } }
+    for (const e of [-1, 1]) { s.bar(0, top + up, 0, 0, top, e * (D + over), w + .7, FELT, { h: .1 }); for (const x of [-W, W]) for (let k = 0; k < 9; k++) { const v = e * (k + .5) * D / 9; s.box(x - Math.sign(x) * T / 2, top, v, T, max(.02, at(v) - top - .06), D / 9, k % 2 ? BOARDS : BOARDS2) } }
     { const n = 16, l = 2 * (D + over) / n; for (let k = 0; k < n; k++) { const v = -D - over + (k + .5) * l; s.wall(0, v, w + .7, l, top, at(v) + .05) } }
     for (let k = 0; k < 34; k++) { const x = sin(k * 12.9) * W, v = sin(k * 7.7) * D; s.plant(k % 9 === 4 ? 'fern' : 'moss', x, at(v), v, .6 + (k % 4) * .15) }
     s.plant('birch', -2.7, at(1.4) - .05, 1.4, .32)

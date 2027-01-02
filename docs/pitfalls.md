@@ -82,7 +82,8 @@ in [optimisations_tricks.md](optimisations_tricks.md).
 - **Triangles facing in.** A hand-made mesh with its corners the wrong way round looks inside out: check that the normals
   point away from the middle. The same goes for a turned profile (`lathe`) listed from the wrong end.
 - **Two surfaces in one plane.** They flicker as the camera moves. A thing that stands on, leans on or goes through another
-  needs a few millimetres between them, and a wall that two rooms share is drawn by one of them on each side, never twice.
+  needs a few millimetres between them, and a wall that two rooms share is drawn by one of them on each side, never twice. A door's or window's
+  frame reaches in past the cut ends of the wall and stands out past both its faces: flush with them, the wall shows through.
 - **A wall is one sheet, seen from one side.** One that no room draws from this side is a hole into the next room, and it
   throws no shadow from behind unless its material has `shadowSide: THREE.DoubleSide`.
 - **A guessed list of what can be seen.** Walls come and go when a room is missing from it. Let rays find it
