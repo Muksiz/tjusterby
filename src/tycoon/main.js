@@ -1405,7 +1405,6 @@ $('#ov').addEventListener('click', e => {
   if (e.target.id === 'secret') showSecret()
   if (e.target.id === 'stay') $('#ov').hidden = true
   if (e.target.id === 'pclose') closePaper()
-  else if (e.target.dataset.no) showPaper({ no: +e.target.dataset.no })
 })
 
 // ---------- nobody at work ----------
@@ -1444,18 +1443,13 @@ function paperButton() {
   const b = $('#bladb'), fresh = S.paper.no > S.paper.read, say = fresh ? 'Nytt nummer av Borgåbladet' : 'Borgåbladet'
   hidden(b, !editions(S).length); b.classList.toggle('fresh', fresh); b.title = say; b.setAttribute('aria-label', say)
 }
-// an edition over the map, the newest one when none is given, with the older ones behind it (they are on the computer at home too)
-function showPaper(ed = null) {
-  const all = editions(S), i = Math.max(0, all.findIndex(q => q.no === ed?.no)), at = all[i]
-  if (!at) return
-  const nav = (id, to, say, t) => all[to] ? `<button id="${id}" type="button" data-no="${all[to].no}" aria-label="${say}, nr ${all[to].no}">${t(all[to].no)}</button>` : '<i></i>'
-  paperOpen = true; S.paper.read = Math.max(S.paper.read, at.no); paperButton()
-  $('#ov').innerHTML = `<div class="paper bladet" role="dialog" aria-modal="true" aria-labelledby="ph">${paperPage(at, {
-    close: '<button class="close" id="pclose" type="button" aria-label="Stäng">✕</button>',
-    nav: `<div class="bladnav">${nav('polder', i + 1, 'Äldre', n => `‹ Nr ${n}`)}${nav('pnewer', i - 1, 'Nyare', n => `Nr ${n} ›`)}</div>`,
-  })}</div>`
+// an edition over the map, the newest one when none is given (the older ones are on the computer at home)
+function showPaper(ed = editions(S)[0]) {
+  if (!ed) return
+  paperOpen = true; S.paper.read = Math.max(S.paper.read, ed.no); paperButton()
+  $('#ov').innerHTML = `<div class="paper bladet" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="ph">${paperPage(ed, '<button class="close" id="pclose" type="button" aria-label="Stäng">✕</button>')}</div>`
   $('#ov').hidden = false; $('#ov').scrollTop = 0
-  $('#pclose').focus({ preventScroll: true })
+  $('#ov .paper').focus({ preventScroll: true }) // (not the cross: it would get a frame round it)
 }
 $('#bladb').addEventListener('click', () => { if (!paperOpen && $('#ov').hidden) showPaper() })
 paperButton()

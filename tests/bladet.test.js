@@ -19,15 +19,15 @@ describe('Borgåbladet on the computer at home', () => {
   test('has nothing before the first number, or in a save that is missing or broken', () => {
     for (const save of [null, {}, { paper: null }, { paper: { list: 'x' } }, { paper: { list: [null, {}] } }, saved({ paper: freshPaper() })]) expect(editions(save)).toEqual([])
   })
-  test('a page has all of the number, and buttons only when it is given them', () => {
+  test('a page has all of the number, and a button only when it is given one', () => {
     const S = Object.assign(fresh(), { paper: freshPaper() })
     note(S.paper, 'proj', 'p_press'); note(S.paper, 'proj', 'p_turbo')
     const ed = saved(publish(S, S.paper, true)), html = paperPage(ed)
     for (const part of ['Extranummer', ed.head, ed.text, ed.items[0].h, ed.items[0].t, ed.letters[0].t, ed.letters[0].s]) expect(html).toContain(part)
     expect(html).not.toContain('undefined')
     expect(html).not.toContain('<button')
-    const over = paperPage(ed, { close: '<button>Stäng</button>', nav: '<button>Nr 1</button>' })
-    expect(over).toContain('<button>Stäng</button></div>'); expect(over).toEndWith('<button>Nr 1</button>')
+    const over = paperPage(ed, '<button>Stäng</button>')
+    expect(over).toContain('<button>Stäng</button></div>')
     expect(paperPage({ ...ed, extra: false })).not.toContain('Extranummer')
   })
   test('a number without short news has no empty column', () => {

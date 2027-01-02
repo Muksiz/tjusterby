@@ -11,12 +11,12 @@ export function editions(save) {
 }
 export const issueName = ed => ed.extra ? `Extranummer, nr ${ed.no}` : `Nr ${ed.no}`
 
-// an edition as a page: laid out by bladet.css. Over the map it gets a cross (close) and links to the numbers before and after (nav)
-export function paperPage(ed, { close = '', nav = '' } = {}) {
+// an edition as a page: laid out by bladet.css. Over the map it gets a cross (close)
+export function paperPage(ed, close = '') {
   const l = ed.letters[0]
   return `<div class="top"><div class="mast">Borgåbladet</div><span>${issueName(ed)}</span>${close}</div>
     <div class="front${ed.items.length ? '' : ' alone'}">
       <section><h2 id="ph">${ed.head}</h2><p class="lead">${ed.text}</p>${l ? `<blockquote><p>”${l.t}”</p><cite>${l.s}</cite></blockquote>` : ''}</section>
       ${ed.items.length ? `<ul>${ed.items.map(x => `<li><h3>${x.h}</h3><p>${x.t}</p></li>`).join('')}</ul>` : ''}
-    </div>${nav}`
+    </div>`
 }

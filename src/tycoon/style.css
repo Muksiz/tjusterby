@@ -179,12 +179,11 @@ h1,h2,p{margin:0}
 .bladb.fresh:hover{background:#ffd873}
 .bladb[hidden],.game.loading .bladb,.game.walking .bladb{display:none}
 @keyframes bladb{50%{box-shadow:0 0 0 6px rgb(242 193 78 / .18),0 0 34px 10px rgb(242 193 78 / .85)}}
-/* (the paper's own buttons: the cross, and the numbers before and after) */
+/* (the paper's only button: the cross) */
 .bladet .close{align-self:center;flex:none;width:44px;height:44px;margin:-8px -14px -8px 0;border:0;background:none;color:var(--ink);font:400 18px/1 var(--sans)}
-.bladnav{display:flex;justify-content:space-between;margin:-8px -10px -10px}
-.bladnav button{min-height:44px;padding:0 10px;border:0;background:none;color:#555;font:500 13px/1 var(--sans)}
-.bladet .close:hover,.bladnav button:hover{color:#000;text-decoration:underline}
-.bladet .close:focus-visible,.bladnav button:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
+.paper.bladet:focus{outline:none}
+.bladet .close:hover{color:#000}
+.bladet .close:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
 /* debug mode's readout (main.js setDebug): bottom right of the map above the frame rate, over it, never in the way of a click */
 .dbg{position:absolute;right:12px;bottom:46px;z-index:4;max-width:min(360px, calc(100% - var(--inset) - 24px));max-height:calc(100% - 174px);display:flex;flex-direction:column;overflow:hidden;border-radius:12px;background:var(--box);color:var(--text)}
 .dbgh{display:flex;align-items:center;gap:6px;width:100%;padding:7px 12px;border:0;background:none;color:inherit;font-family:inherit;font-weight:700;font-size:12px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}

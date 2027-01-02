@@ -107,7 +107,7 @@ A big project (`vote` in `PROJECTS`) and the permits for Googol's data centres n
 
 ## Borgåbladet
 
-- **Borgåbladet (`src/tycoon/paper.js`).** Publishes regular editions on a timer and extra editions for major events (the fork, exposés, disasters). Each issue pulls from what happened since the last one (`note(P, kind, id)`): a lead headline, up to three short news items (`ITEMS`) and one villager's letter. It is laid out like a modern morning paper: the headline to the left, the news in a narrow column to the right, a cross to close it and links to the numbers before and after. A button by the panel, down to the left, opens it over the map, the newest first. When a number comes out it chimes, and the button turns gold and glows until that number has been read (`S.paper.read`). The last eight are kept, and are on the computer at home too, under *Borgåbladet*.
+- **Borgåbladet (`src/tycoon/paper.js`).** Publishes regular editions on a timer and extra editions for major events (the fork, exposés, disasters). Each issue pulls from what happened since the last one (`note(P, kind, id)`): a lead headline, up to three short news items (`ITEMS`) and one villager's letter. It is laid out like a modern morning paper: the headline to the left, the news in a narrow column to the right and a cross to close it. A button by the panel, down to the left, opens the newest over the map. When a number comes out it chimes, and the button turns gold and glows until that number has been read (`S.paper.read`). The last eight are kept, and the older ones are read on the computer at home, under *Borgåbladet*.
 
 ## Fleets, events and side quests
 

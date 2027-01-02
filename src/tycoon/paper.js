@@ -4,7 +4,7 @@
 import { flooded } from './game.js'
 
 export const EVERY = 240, FIRST_AT = 150 // seconds of play between editions
-const KEEP = 8 // editions kept for leafing back
+const KEEP = 8 // editions kept, to read on the computer at home
 export const ITEMS = 3 // short news in an edition
 
 const emptySince = () => ({ buy: {}, proj: [], flags: [], kuvert: 0, dinner: 0, annons: 0, gods: 0 })
