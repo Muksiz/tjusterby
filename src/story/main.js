@@ -283,7 +283,7 @@ function drawTodo() {
     $('#raceSplit').dataset.pace = swim.split == null || swim.cleared ? '' : swim.split <= 0 ? 'ahead' : 'behind'
     $('#raceProgress').style.transform = 'scaleX(' + swim.progress + ')'
     $('#raceFlow').style.transform = 'scaleX(' + swim.flow + ')'
-    text($('#raceHint'), !swim.at && document.body.classList.contains('touching') ? 'Håll in Hoppa och styr framåt' : swim.hint)
+    text($('#raceHint'), !swim.at && document.body.classList.contains('touching') ? 'Håll in Hoppa · Strafa: spaken och blicken åt samma håll' : swim.hint)
     $('#raceArrow').hidden = swim.cleared
     $('#raceArrow').style.rotate = swim.bearing + 'rad'
   }
