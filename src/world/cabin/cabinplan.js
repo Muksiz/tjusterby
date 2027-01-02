@@ -14,21 +14,22 @@ export const roofAt = z => HOUSE.eave + (HOUSE.in - Math.abs(z)) * HOUSE.slope
 const L = HOUSE.loft
 
 // box: [x0, x1, z0, z1] inside the walls; y: its floor; top: its ceiling (none: up to the roof); sees: the other rooms that
-// may be seen from it, through doors and windows. (ute, outdoors, sees them all.) open: sides without a wall
+// may be seen from it, through doors and windows, from where one gets to (tests/cabinsight.test.js looks; ute, outdoors, sees
+// them all). open: sides without a wall
 export const ROOMS = {
-  stuga: { name: 'Storstugan', box: [-7, -.06, -4.8, 1.04], y: 0, sees: ['kok', 'gang', 'hall', 'loft', 'veranda', 'ute'] },
-  kok: { name: 'Köket', box: [-7, -.06, 1.16, 4.8], y: 0, top: 2.5, sees: ['stuga', 'skafferi', 'hall', 'gang', 'veranda', 'ute'] },
-  skafferi: { name: 'Skafferiet', box: [-1.66, -.06, 1.16, 3.05], y: 0, top: 2.5, sees: ['kok', 'stuga', 'ute'] },
-  hall: { name: 'Hallen', box: [.06, 2.4, 1.16, 4.8], y: 0, top: 2.5, open: 'n', sees: ['gang', 'kok', 'loft', 'stuga', 'arbetsrum', 'ute'] },
-  gang: { name: 'Gången', box: [.06, 4.4, -.3, 1.16], y: 0, top: 2.5, open: 's', sees: ['hall', 'stuga', 'arbetsrum', 'sovrum', 'bad', 'barn', 'kok', 'loft', 'ute'] },
-  arbetsrum: { name: 'Arbetsrummet', box: [.06, 3.2, -4.8, -.42], y: 0, top: 2.5, sees: ['gang', 'hall', 'ute'] },
-  sovrum: { name: 'Sovrummet', box: [3.32, 7, -4.8, -.42], y: 0, top: 2.5, sees: ['gang', 'hall', 'bad', 'ute'] },
-  bad: { name: 'Badrummet', box: [2.52, 4.4, 1.22, 4.8], y: 0, top: 2.5, sees: ['gang', 'sovrum', 'ute'] },
-  barn: { name: 'Barnkammaren', box: [4.52, 7, -.3, 4.8], y: 0, top: 2.5, sees: ['gang', 'ute'] },
-  veranda: { name: 'Glasverandan', box: [-6.2, -1.3, -7.9, -5], y: 0, top: 2.6, sees: ['stuga', 'kok', 'ute'] },
-  loft: { name: 'Loftet', box: [.06, 7, -4.8, 4.8], y: L, sees: ['stuga', 'vind', 'hall', 'gang', 'ute'] },
-  vind: { name: 'Vinden', box: [-7, -.06, 1.16, 4.8], y: L, sees: ['loft', 'ute'] },
-  bastu: { name: 'Bastun', box: [9.7, 14.3, -20.3, -16.9], y: -1.02, top: 1.2, sees: ['ute'] },
+  stuga: { name: 'Storstugan', box: [-7, -.06, -4.8, 1.04], y: 0, sees: ['kok', 'gang', 'hall', 'loft', 'veranda', 'skafferi', 'arbetsrum', 'bad', 'barn', 'ute'] },
+  kok: { name: 'Köket', box: [-7, -.06, 1.16, 4.8], y: 0, top: 2.5, sees: ['stuga', 'skafferi', 'hall', 'gang', 'veranda', 'loft', 'arbetsrum', 'ute'] },
+  skafferi: { name: 'Skafferiet', box: [-1.66, -.06, 1.16, 3.05], y: 0, top: 2.5, sees: ['kok', 'stuga', 'veranda', 'ute'] },
+  hall: { name: 'Hallen', box: [.06, 2.4, 1.16, 4.8], y: 0, top: 2.5, open: 'n', sees: ['gang', 'kok', 'loft', 'stuga', 'arbetsrum', 'skafferi', 'sovrum', 'bad', 'barn', 'vind', 'veranda', 'ute'] },
+  gang: { name: 'Gången', box: [.06, 4.4, -.3, 1.16], y: 0, top: 2.5, open: 's', sees: ['hall', 'stuga', 'arbetsrum', 'sovrum', 'bad', 'barn', 'kok', 'loft', 'vind', 'veranda', 'skafferi', 'ute'] },
+  arbetsrum: { name: 'Arbetsrummet', box: [.06, 3.2, -4.8, -.42], y: 0, top: 2.5, sees: ['gang', 'hall', 'stuga', 'kok', 'bad', 'barn', 'loft', 'veranda', 'bastu', 'ute'] },
+  sovrum: { name: 'Sovrummet', box: [3.32, 7, -4.8, -.42], y: 0, top: 2.5, sees: ['gang', 'hall', 'bad', 'barn', 'veranda', 'bastu', 'ute'] },
+  bad: { name: 'Badrummet', box: [2.52, 4.4, 1.22, 4.8], y: 0, top: 2.5, sees: ['gang', 'sovrum', 'barn', 'arbetsrum', 'stuga', 'hall', 'ute'] },
+  barn: { name: 'Barnkammaren', box: [4.52, 7, -.3, 4.8], y: 0, top: 2.5, sees: ['gang', 'stuga', 'hall', 'sovrum', 'bad', 'vind', 'ute'] },
+  veranda: { name: 'Glasverandan', box: [-6.2, -1.3, -7.9, -5], y: 0, top: 2.6, sees: ['stuga', 'kok', 'hall', 'gang', 'arbetsrum', 'sovrum', 'loft', 'bastu', 'ute'] },
+  loft: { name: 'Loftet', box: [.06, 7, -4.8, 4.8], y: L, sees: ['stuga', 'vind', 'hall', 'gang', 'kok', 'arbetsrum', 'bad', 'barn', 'veranda', 'ute'] },
+  vind: { name: 'Vinden', box: [-7, -.06, 1.16, 4.8], y: L, sees: ['loft', 'hall', 'bad', 'skafferi', 'ute'] },
+  bastu: { name: 'Bastun', box: [9.7, 14.3, -20.3, -16.9], y: -1.02, top: 1.2, sees: ['veranda', 'stuga', 'arbetsrum', 'sovrum', 'loft', 'gang', 'barn', 'bad', 'ute'] },
 }
 for (const [id, r] of Object.entries(ROOMS)) r.id = id
 
@@ -66,7 +67,7 @@ export const OPENINGS = [
   { id: 'baddorr', at: 'z', c: 1.19, t: .06, a: 2.85, b: 3.6, y0: 0, y1: 2.05, kind: 'door', hung: [2.86, 1.25, -1.62] },
   { id: 'barndorr', at: 'x', c: 4.46, t: .12, a: .02, b: .84, y0: 0, y1: 2.05, kind: 'door', hung: [4.57, .86, -1.5] },
   { id: 'balkong', at: 'x', c: 0, t: .12, a: -2.5, b: .95, y0: L, y1: 4.75, kind: 'arch' },
-  { id: 'vindsdorr', at: 'x', c: 0, t: .12, a: 1.5, b: 2.3, y0: L, y1: L + 1.92, kind: 'door', hung: [-.09, 1.5, 3.1] },
+  { id: 'vindsdorr', at: 'x', c: 0, t: .12, a: 1.5, b: 2.3, y0: L, y1: L + 1.92, kind: 'door', hung: [-.13, 2.33, -2.165] },
 ]
 export const opening = id => OPENINGS.find(o => o.id === id)
 
@@ -80,6 +81,14 @@ export const DECK = { x0: -1.2, x1: 3.6, z0: -7.9, z1: -5, y: -.06 }
 export const JETTY = { x0: 1.1, x1: 3, z0: -42, z1: -24, y: -2.28, head: { x0: -.6, x1: 4.7, z0: -44.4 } }
 export const SAUNA = { x0: 9.5, x1: 14.5, z0: -20.5, z1: -16.7, y: -1.02, wall: 11.9, door: [-19.2, -18.35], inner: [-18, -17.25], porch: 1.7 }
 export const WATER = -2.75
+// The doors' leaves, all standing open: hung at (x, z) over the floor y, reaching w along the way ry turns +x. One walks round them
+export const LEAVES = [
+  ...OPENINGS.flatMap(({ id, kind, a, b, y0, y1, hung, pair }) => [hung, pair].filter(Boolean).map(([x, z, ry]) => ({ id, x, y: y0 + .02, z, ry, w: kind === 'glassdoor' ? (b - a) / 2 - .02 : b - a - .05, h: y1 - y0 - .06 }))),
+  { id: 'terrassdorr', x: ROOMS.veranda.box[1] + .11, y: .01, z: -6.95, ry: .35, w: .9, h: 2.1 },
+  { id: 'bastudorr', x: SAUNA.x0 - .03, y: SAUNA.y, z: SAUNA.door[0], ry: Math.PI + .06, w: SAUNA.door[1] - SAUNA.door[0], h: 1.9 },
+  { id: 'bastuns innerdorr', x: SAUNA.wall + .07, y: SAUNA.y, z: SAUNA.inner[1] + .01, ry: -.2, w: SAUNA.inner[1] - SAUNA.inner[0], h: 1.82 },
+]
+export const leavesOf = id => LEAVES.filter(l => l.id === id)
 // (x-runs climb along x, z-runs along z; y0 at the low coordinate, y1 at the high one)
 const STEPS = [
   { x0: .1, x1: 1.9, z0: PORCH.z1, z1: PORCH.z1 + 1, y0: PORCH.y, y1: HOUSE.ground, along: 'z', n: 3 },
@@ -127,7 +136,7 @@ export function pathAt(x, z, gravel = false) {
 // ---------- the lamps and the fires ----------
 // [x, y, z, strength, radius of the shade, id]: what the baked light comes from (cabinlight.js), and where the models hang them
 export const LAMPS = [
-  [-6.55, 1.5, -3.95, 1.5, .17, 'golvlampa'], [-1.4, 1.72, -3.2, 1.9, .2, 'matbord'], [-5.45, 1.18, -4.5, .55, .12, 'skank'], [-.36, 1.42, -.55, .4, .08, 'piano'], [-1, 3.62, -.8, .5, .8, 'slinga'],
+  [-6.55, 1.5, -3.95, 1.5, .17, 'golvlampa'], [-1.4, 1.72, -3.2, 1.9, .2, 'matbord'], [-5.45, 1.18, -4.5, .55, .12, 'skank'], [-.36, 1.42, -.55, .4, .08, 'piano'], [-3, 3.2, -2.95, .5, .8, 'slinga'],
   [-4.35, 1.95, 3.1, 1.8, .2, 'kok'], [-6.1, 1.42, 4.6, .6, .2, 'bank1'], [-2.8, 1.42, 4.6, .6, .2, 'bank2'], [-.86, 2.22, 2.1, .9, .07, 'skafferi'],
   [.8, 2.02, 2.7, 1.1, .13, 'hall'], [2.6, 1.72, -.18, .7, .1, 'gang'],
   [2.15, 1.22, -4.45, 1.2, .1, 'skrivbord'], [2.95, 1.5, -.75, 1.5, .14, 'laslampa'],
@@ -158,7 +167,7 @@ export const THINGS = {
   bad: { kar: [3.66, 4.38, 2.75, 4.5], toa: [2.52, 3.16, 4.02, 4.42], handfat: [2.52, 2.98, 2.3, 3.2], tvatt: [3.8, 4.4, 1.26, 1.86] },
   barn: { vaning: [6.08, 7, 2.72, 4.78], bord: [6.42, 7, 1.12, 2.5], hylla: [4.52, 4.86, 1.75, 3.35], garderob: [5.85, 6.98, -.3, .24], hast: { x: 5.1, z: 3.85, r: .3 } },
   veranda: { soffa: [-6.18, -5.45, -7.45, -5.75], bord: { x: -4.75, z: -6.55, r: .4 }, stol1: { x: -4.35, z: -5.65, r: .32 }, stol2: { x: -3.7, z: -6.95, r: .32 }, vaxter: [-6.1, -1.45, -7.88, -7.56] },
-  loft: { sang: [6.05, 6.98, -1.1, 1.1], sybord: [3.8, 5.05, 2.45, 3.05], stol: { x: 4.4, z: 2.1, r: .2 }, vavstol: [3.1, 4.6, -3.5, -2.0], spinnrock: { x: 1.15, z: -2.75, r: .3 }, fatolj: { x: 5.6, z: -2.55, r: .42 }, teleskop: { x: 5.55, z: 1.55, r: .22 }, kakelror: { ...CHIMNEY, r: .22 }, hyllaN: [.2, 6.9, -4.8, -3.95], hyllaS: [2.5, 6.9, 3.95, 4.8], halN: [1.46, 1.54, 1.35, 4.8], racke: [0, .1, -2.5, .95] },
+  loft: { sang: [5.9, 6.83, -.6, 1.6], sybord: [3.8, 5.05, 2.45, 3.05], stol: { x: 4.4, z: 2.1, r: .2 }, vavstol: [3.1, 4.6, -3.5, -2.0], spinnrock: { x: 1.15, z: -2.75, r: .3 }, fatolj: { x: 5.6, z: -2.55, r: .42 }, teleskop: { x: 5.35, z: 1.75, r: .22 }, kakelror: { ...CHIMNEY, r: .22 }, hyllaN: [.2, 6.9, -4.8, -3.95], hyllaS: [2.5, 6.9, 3.95, 4.8], halN: [1.46, 1.54, 1.35, 4.8], racke: [0, .1, -2.5, .95] },
   vind: { stock: [-5.25, -3.95, 1.16, 1.75], kistor: [-6.9, -5.4, 2.9, 4.8], lador: [-5.35, -3.4, 3.2, 4.8], hogS: [-3.3, -.2, 3.35, 4.8], docka: { x: -3.35, z: 1.5, r: .22 }, gammalt: [-6.95, -5.4, 1.16, 1.65], spegel: [-1.4, -.6, 2.85, 3.25] },
 }
 export const boxOf = (room, id) => { const t = THINGS[room][id]; return Array.isArray(t) ? { x: (t[0] + t[1]) / 2, z: (t[2] + t[3]) / 2, w: t[1] - t[0], d: t[3] - t[2], x0: t[0], x1: t[1], z0: t[2], z1: t[3] } : t }

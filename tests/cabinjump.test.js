@@ -3,7 +3,7 @@
 // high as it is seen
 import { describe, expect, test } from 'bun:test'
 import '../scripts/lib/canvas-stub.js'
-import { BOUNDS, DECK, HOUSE, PORCH, ROOMS, SAUNA, SPAWN, STAIR, WATER, YARD, floorAt, groundAt, roomAt } from '../src/world/cabin/cabinplan.js'
+import { BOUNDS, DECK, HOUSE, LEAVES, PORCH, ROOMS, SAUNA, SPAWN, STAIR, WATER, YARD, floorAt, groundAt, roofAt, roomAt } from '../src/world/cabin/cabinplan.js'
 import { WALKER, createEnv, groundSolids, stepWalk, upperSolids } from '../src/world/cabin/cabinwalk.js'
 import { trunks } from '../src/world/cabin/cabinvista.js'
 
@@ -51,8 +51,10 @@ describe('up on things', () => {
   })
   test('nothing low holds the head: under the ceiling one stoops', () => {
     for (const o of [plain, {}]) { expect(leap(-4, 3.4, 0, S, o).eye).toBeLessThan(HOUSE.ceil); expect(leap(12.8, -18.6, SAUNA.y, N, o).eye).toBeLessThan(1.2); expect(leap(1, 5.7, PORCH.y, N, { ...o, f: 0 }).eye).toBeLessThan(2.98) }
-    // (the piano stands under one of the big room's beams)
-    expect(leap(-.4, -1.05, 1.22, N, { ...plain, f: 0 }).eye).toBeLessThan(3.3); expect(leap(-.4, -.6, 1.22, N, { ...plain, f: 0 }).eye).toBeGreaterThan(3.4)
+    // (the sofa's back stands under the big room's beam, and nothing is over the piano)
+    expect(leap(-4.8, -3.08, .89, N, { ...plain, f: 0 }).eye).toBeLessThan(3.19); for (const z of [-1.05, -.6]) expect(leap(-.4, z, 1.22, N, { ...plain, f: 0 }).eye).toBeGreaterThan(3.4)
+    // (and by the loft's low wall one stoops under the rafters, not into them)
+    for (const z of [-3.7, 3.7]) expect(leap(1.3, z, L, N, { jump: false, tuck: false, f: 0 }).eye).toBeLessThan(roofAt(z) - .2)
   })
 })
 
@@ -142,3 +144,22 @@ test('what one stands on is seen there: the models are as high as the solids say
   }
   expect(wrong).toEqual([])
 }, 120000)
+
+test('nobody walks through an open door, from either side and anywhere along it', () => {
+  for (const { id, x, y, z, ry, w } of LEAVES) {
+    // u: along the leaf from its hinge, v: out from its face
+    const c = Math.cos(ry), s = Math.sin(ry), to = (u, v) => [x + c * u + s * v, z - s * u + c * v], off = (px, pz) => (px - x) * s + (pz - z) * c, along = (px, pz) => (px - x) * c - (pz - z) * s
+    let tried = 0
+    for (const side of [-1, 1]) for (let u = .1; u < w; u += .1) {
+      const [px, pz] = to(u, side * .5), me = { x: px, z: pz, y: floorAt(px, pz, y), yaw: Math.atan2(side * s, side * c), pitch: 0 }, at = { x: px, z: pz }
+      ;(y > L ? env.upper : env.ground).push(px, pz, WALKER.r, at, me.y + .1)
+      if (Math.hypot(at.x - px, at.z - pz) > .01) continue // (something stands there, or a wall)
+      tried++
+      for (let t = 0; t < .6; t += 1 / 60) {
+        const before = off(me.x, me.z); stepWalk(me, { f: 1, run: true }, 1 / 60, env)
+        const a = along(me.x, me.z); if (a > 0 && a < w) expect([id, u.toFixed(1), Math.sign(before) === Math.sign(off(me.x, me.z))]).toEqual([id, u.toFixed(1), true])
+      }
+    }
+    expect([id, tried > 0]).toEqual([id, true])
+  }
+})

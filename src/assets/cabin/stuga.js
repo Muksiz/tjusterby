@@ -71,8 +71,8 @@ export function furnishStuga(B) {
 
     // ---------- the windows ----------
     for (const id of ['n1', 'n2', 'v1']) curtains(B, id, 'curtain1')
-    for (const [what, x] of [['geranium:0', -6.35], ['foto:4', -6.08], ['geranium:1', -5.6]]) put(B, what, x, .848, -4.79, { ry: .1, s: .92 }); for (const [what, x] of [['geranium:2', -1.8], ['sailboat', -1.4], ['heather', -.98]]) put(B, what, x, .848, -4.79, { s: .85 })
-    for (const [what, z] of [['geranium:0', -3.5], ['binoculars', -3.1], ['oilLamp:0', -2.6], ['geranium:1', -2.15], ['shells', -1.75]]) put(B, what, -6.98, .698, z, { ry: H, s: .95 })
+    for (const [what, x] of [['geranium:0', -6.35], ['foto:4', -6.08], ['geranium:1', -5.6]]) put(B, what, x, .865, -4.79, { ry: .1, s: .92 }); for (const [what, x] of [['geranium:2', -1.8], ['sailboat', -1.4], ['heather', -.98]]) put(B, what, x, .865, -4.79, { s: .85 })
+    for (const [what, z] of [['geranium:0', -3.5], ['binoculars', -3.1], ['oilLamp:0', -2.6], ['geranium:1', -2.15], ['shells', -1.75]]) put(B, what, -6.98, .715, z, { ry: H, s: .95 })
 
     // ---------- the sideboard under the window: records and drink ----------
     { const t = boxOf('stuga', 'skank'); chest(B, t.x, t.z, 0, t.w, t.d - .02, .8, [[.3, 3, 'drawer'], [.7, 3, 'door']], 0x3f5f5c, { front: 0x48696a, top: 0x8a5f38 })
@@ -135,10 +135,10 @@ export function furnishStuga(B) {
     plant(B, monstera, -.42, 0, -2.06, .82, 5); plant(B, fern, -4.02, .0, -4.45, 1.2, 2)
     B.add(turned([[0, 0], [.13, 0], [.16, .3], [.15, .32], [0, .3]], 20), 0x7a8f8c, { x: -4.02, y: -.1, z: -4.45, sy: .3 }, 'stone')
     rug(B, 'rugA0', -2.72, -1.55, .8, 3.0); rug(B, 'rugA2', -2.65, .62, .75, .85)
-    festoon(B, [[-6.9, 3.28, -1.2], [-5.6, 3.12, -1.22], [-4.4, 3.26, -1.2], [-3.2, 3.1, -1.22], [-2, 3.26, -1.2], [-1, 3.1, -1.22], [-.1, 3.28, -1.2]], 42)
+    festoon(B, [[-6.9, 3.28, -2.95], [-5.6, 3.12, -2.93], [-4.4, 3.26, -2.95], [-3.2, 3.1, -2.93], [-2, 3.26, -2.95], [-1, 3.1, -2.93], [-.1, 3.28, -2.95]], 42)
     // a wreath over the veranda's door, a kantele, snow-shoes on the beam's far wall
     { const r = rng(33); for (let i = 0; i < 130; i++) { const a = i / 130 * 6.283, q = .17 + r.range(-.03, .03); B.leaf(new THREE.PlaneGeometry(.055, .02).translate(.027, 0, 0), [0x4f6f3a, 0x6f8a4a, 0x3f5f34, 0xa8322a][i % 9 === 0 ? 3 : i % 3], { x: -3.05 + Math.cos(a) * q, y: 2.4 + Math.sin(a) * q, z: -4.72 + r() * .02, rz: a + 1.2 + r(), ry: r.range(-.6, .6) }) } }
-    { const guitar = (x, y, z, ry, rz) => B.at(x, y, z, ry, () => { const c = 0xb5702c; for (const [cy, r] of [[.17, .19], [.42, .145]]) B.add(drum(r, r, .09, 28).rotateX(H), c, { y: cy, z: -.045 }, 'wood', { rough: .18 }); B.add(bevel(.2, .16, .09, .01), c, { y: .22 }, 'wood', { rough: .18 }); B.add(new THREE.CircleGeometry(.045, 20), 0x1a120c, { y: .37, z: .0465 }); B.add(bevel(.05, .5, .025, .005), 0x3a2418, { y: .5, z: .045 }, 'wood'); B.add(bevel(.07, .15, .02, .005), 0x3a2418, { y: 1.0, z: .035, rx: -.2 }, 'wood'); B.add(bevel(.13, .02, .015, .004), 0x3a2418, { y: .13, z: .05 }, 'wood'); for (let i = 0; i < 6; i++) B.add(rod([-.016 + i * .0064, .14, .062], [-.016 + i * .0064, 1.0, .073], .0006, 3), BRASS, {}, 'brushed') }, { rx: -.2, rz }); guitar(-.55, 0, -2.42, -H - .5, 0) }
+    { const guitar = (x, y, z, ry, rz) => B.at(x, y, z, ry, () => { const c = 0xb5702c; for (const [cy, r] of [[.17, .19], [.42, .145]]) B.add(drum(r, r, cy < .3 ? .09 : .086, 28).rotateX(H), c, { y: cy, z: cy < .3 ? -.045 : -.043 }, 'wood', { rough: .18 }); B.add(bevel(.2, .16, .082, .01), c, { y: .22 }, 'wood', { rough: .18 }); B.add(new THREE.CircleGeometry(.045, 20), 0x1a120c, { y: .37, z: .0465 }); B.add(bevel(.05, .5, .025, .005), 0x3a2418, { y: .5, z: .045 }, 'wood'); B.add(bevel(.07, .15, .02, .005), 0x3a2418, { y: 1.0, z: .035, rx: -.2 }, 'wood'); B.add(bevel(.13, .02, .015, .004), 0x3a2418, { y: .13, z: .05 }, 'wood'); for (let i = 0; i < 6; i++) B.add(rod([-.016 + i * .0064, .14, .062], [-.016 + i * .0064, 1.0, .073], .0006, 3), BRASS, {}, 'brushed') }, { rx: -.2, rz }); guitar(-.55, 0, -2.42, -H - .5, 0) }
     // the way in from the corridor: a cat's bowl, the light switch
     for (const [x, z, k] of [[-.32, .42, 0xa8322a], [-.32, .58, 0x35597c]]) B.add(turned([[0, .004], [.05, .004], [.065, .0], [.055, .03], [.045, .012], [0, .01]], 18), k, { x, z }, 'plain', { rough: .2 })
   })

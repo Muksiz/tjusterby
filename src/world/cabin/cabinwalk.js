@@ -8,14 +8,15 @@ import { solidGrid } from '../walk.js'
 import { carSlices } from '../home/homeplan.js'
 import { CARS, HOME_LAYOUT } from '../home/homelayout.js'
 import { BENCH, CUPBOARD, HIVE_SIGN, LAMPS } from './cabinclues.js'
-import { BOUNDS, DECK, HEARTH, HOUSE, JETTY, OPENINGS, PORCH, ROOMS, SAUNA, STAIR, THINGS, UP, WATER, YARD, boxOf, ceilingAt, floorAt, groundAt, onStair, opening } from './cabinplan.js'
+import { BOUNDS, DECK, HEARTH, HOUSE, JETTY, LEAVES, OPENINGS, PORCH, ROOMS, SAUNA, STAIR, THINGS, UP, WATER, YARD, boxOf, ceilingAt, floorAt, groundAt, onStair, opening } from './cabinplan.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const L = HOUSE.loft
 export const WALKER = { eye: 1.64, r: .22, speed: 2.7, run: 4.8, step: .42 }
 // How high a jump's feet may miss a top by, how far outside its edge one still stands on it, how far down one falls rather
-// than steps, how far the eyes stay under a ceiling and under a lintel, and the room over a top it takes to stand there crouched
-const STEP_UP = .14, LEDGE = .2, FALL = .3, UNDER = .08, BROW = .12, ROOM = WALKER.eye - LEGS.low + UNDER
+// than steps, how far the eyes stay under a ceiling and under a lintel, how deep the rafters under the roof's slopes are,
+// and the room over a top it takes to stand there crouched
+const STEP_UP = .14, LEDGE = .2, FALL = .3, UNDER = .08, BROW = .12, RAFTER = .15, ROOM = WALKER.eye - LEGS.low + UNDER
 
 // ---------- how high the things are ----------
 // Over their room's floor, by THINGS' names: a height, or parts [x0, x1, z0, z1, height] (none: nobody gets up on it), or
@@ -73,6 +74,8 @@ function furnish(list, room) {
 }
 
 // car: which of the player's stands in the yard (homelayout.js CARS)
+// an open door's leaf, its handles too
+const hang = (list, { x, y, z, ry, w }) => put(list, y).at(x, z, ry).box(0, w, -.04, .04)
 export function groundSolids(car = CARS[0]) {
   const list = [], { box: rect } = put(list)
   // a wall with gaps where one walks through
@@ -90,6 +93,7 @@ export function groundSolids(car = CARS[0]) {
   rect(HEARTH.x0, HEARTH.x1, HEARTH.z0, HEARTH.z1); rect(HEARTH.x0 + .1, HEARTH.x1 - .1, HEARTH.z0 - .32, HEARTH.z0, 1.62)
   for (const room of Object.keys(THINGS)) if (room !== 'loft' && room !== 'vind') furnish(list, room)
   list.push(LAMP)
+  for (const l of LEAVES) if (l.y < L) hang(list, l)
   // the veranda's glass walls (its door at the terrace's end)
   const V = ROOMS.veranda.box
   rect(V[0] - .1, V[0], V[2] - .1, -5); rect(V[0] - .1, V[1] + .1, V[2] - .1, V[2]); rect(V[1], V[1] + .1, V[2] - .1, -6.95); rect(V[1], V[1] + .1, -6, -5)
@@ -103,11 +107,12 @@ export function groundSolids(car = CARS[0]) {
   }
   // the sauna: its walls, benches and stove, its porch, the wood behind it and the barrel at its corner
   {
-    const S = SAUNA, p = put(list, S.y), z = S.z1 - .3, x = S.x0 - S.porch + .1
+    const S = SAUNA, p = put(list, S.y), x = S.x0 - S.porch + .1
     rect(S.x0, S.x0 + .2, S.z0, S.door[0]); rect(S.x0, S.x0 + .2, S.door[1], S.z1); rect(S.x1 - .2, S.x1, S.z0, S.z1); rect(S.x0, S.x1, S.z0, S.z0 + .2); rect(S.x0, S.x1, S.z1 - .2, S.z1)
     rect(S.wall - .05, S.wall + .05, S.z0, S.inner[0]); rect(S.wall - .05, S.wall + .05, S.inner[1], S.z1); rect(13.2, 14.3, -17.95, -16.9)
     p.box(12.1, 14.3, -20.3, -19.6, 1); p.box(12.1, 14.3, -19.6, -19.18, .55); p.box(9.7, 11.8, -20.3, -19.85, .47)
-    p.box(S.x0 - .41, S.x0 - .07, -17.65, -16.65, .46); p.box(x - .04, x + .04, S.z0 + .1, S.z0 + 1, .88); p.box(x - .04, x + .04, z - .7, z + .2, .88)
+    p.box(S.x0 - .41, S.x0 - .07, -17.95, -16.95, .46); for (const [a, b] of [[S.z0 + .1, S.z0 + 1], [S.z1 - 1, S.z1 - .1]]) p.box(x - .04, x + .04, a, b, .88)
+    for (const z of [S.z0 + .1, S.z1 - .1]) p.box(x, S.x0, z - .04, z + .04, .88)
     p.box(10.36, 13.64, S.z1 + .1, S.z1 + .54, .92); p.add({ x: 9.2, z: -16.2, r: .32, top: .4 })
   }
   // the jetty's bench
@@ -146,6 +151,7 @@ export function upperSolids() {
   // the stairs' hole: a rail across its foot, where the roof is too low to get over it, and its open side
   rect(STAIR.x0, STAIR.x1 + .06, STAIR.foot, STAIR.foot + .08); rect(STAIR.x1, STAIR.x1 + .06, STAIR.head, STAIR.foot)
   for (const room of ['loft', 'vind']) furnish(list, room)
+  for (const l of LEAVES) if (l.y > L) hang(list, l)
   return list
 }
 
@@ -194,13 +200,13 @@ function clearOf(env, x, z, feet, eyes) {
   for (const l of env.lintels) if (l.up === up && eyes > l.under - BROW + 1e-6 && feet < l.top - STEP_UP) n += l.wall.push(_p.x, _p.z, r, _p)
   if (n) (up ? env.upper : env.ground).push(_p.x, _p.z, r, _p, high)
 }
-// the logs across the big room: their middles along z, and their undersides
-const BEAMS = [-3.1, -1.05], BEAM = 3.3
-// how high the eyes can be under the lintels within reach at (x, z), and under the big room's beams on the way up (rising):
+// the log across the big room: its middle along z, and its underside
+const BEAM = { z: -3.1, y: 3.3 }
+// how high the eyes can be under the lintels within reach at (x, z), and under the big room's beam on the way up (rising):
 // down past them, from the loft, one falls freely
 function browAt(env, x, z, feet, rising) {
   const up = aloft(x, z, feet)
-  let y = rising && !up && x < 0 && z < 1 && Math.abs(x) < 7 && feet < UP && BEAMS.some(b => Math.abs(z - b) < .25) ? BEAM - BROW : Infinity
+  let y = rising && !up && x < 0 && z < 1 && Math.abs(x) < 7 && feet < UP && Math.abs(z - BEAM.z) < .25 ? BEAM.y - BROW : Infinity
   for (const l of env.lintels) if (l.up === up && feet < l.top - STEP_UP && Math.hypot(x - clamp(x, l.x0, l.x1), z - clamp(z, l.z0, l.z1)) < WALKER.r - 1e-6) y = Math.min(y, l.under - BROW)
   return y
 }
@@ -230,12 +236,12 @@ export function stepWalk(me, input, dt, env) {
     legs.tuck = legs.duck0 = legs.duck; legs.airPace = 1 - legs.duck * (1 - LEGS.slow)
     me.y = to
   } else me.y += (to - me.y) * Math.min(1, dt * 14)
-  const lift = legsStep(legs, input, dt, LEGS), ceiling = ceilingAt(me.x, me.z, me.y + legs.h) - UNDER
+  const lift = legsStep(legs, input, dt, LEGS), ceiling = ceilingAt(me.x, me.z, me.y + legs.h) - UNDER, slope = aloft(me.x, me.z, me.y) ? RAFTER : 0
   // (no higher than the head goes, knees bent)
   const over = legs.h - Math.max(0, ceiling - me.y - WALKER.eye + LEGS.low)
   if (legs.up && over > 0) { legs.h -= over; legs.arc -= over; legs.v = Math.min(0, legs.v) }
   // (under a lintel the jump ends there, however the knees are bent)
   const room = browAt(env, me.x, me.z, me.y + legs.h, legs.up && legs.v > 0) - me.y - WALKER.eye, bump = legs.up ? lift - room : 0
   if (bump > 0) { legs.h -= bump; legs.arc -= bump; legs.v = Math.min(0, legs.v) }
-  me.lift = Math.min(lift, ceiling - me.y - WALKER.eye, room)
+  me.lift = Math.min(lift, ceiling - slope - me.y - WALKER.eye, room)
 }

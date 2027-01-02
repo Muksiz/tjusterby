@@ -6,7 +6,8 @@ export function cabinMaterials(S) {
   const lit = uniform(1).setGroup(renderGroup), fire = uniform(1).setGroup(renderGroup), made = new Map(), kept = (k, f) => { if (!made.has(k)) made.set(k, f()); return made.get(k) }
   const color = attribute('color', 'vec4').rgb, finish = attribute('finish', 'vec4')
   const MAKE = {
-    solid: outside => S.mat({ outside }),
+    // (both sides throw shadows: the walls are single sheets, and through the outer ones, seen from behind, the sun lit the inner)
+    solid: outside => S.mat({ outside, shadowSide: THREE.DoubleSide }),
     leaf: outside => S.mat({ leafy: true, relief: false, outside }),
     // thin glass: clear but where one looks along it, coloured as deep as its colour
     glass(outside) {
