@@ -109,15 +109,16 @@ describe('debug readout, ids and the log', () => {
   })
 })
 
-import { fresh, exposeDue, albertStep, EXPOSE_JAIL, ALBERT_T } from '../src/tycoon/game.js'
+import { fresh, albertStep, ALBERT_T } from '../src/tycoon/game.js'
+import { JAIL, vote } from '../src/tycoon/votes.js'
 import { jamLog, exportLog, LOG_README } from '../src/devtools/debuglog.js'
 
 describe('no bad ending in debug mode (S.noEnd)', () => {
-  test('the story run a second time sends nobody to prison', () => {
+  test('the last exposé sends nobody to prison', () => {
     for (const noEnd of [false, true]) {
       const S = fresh()
-      Object.assign(S, { exposed: EXPOSE_JAIL - 1, susp: 100, noEnd })
-      expect(exposeDue(S)).toBe(true)
+      Object.assign(S, { exposed: JAIL - 1, heat: 1, noEnd, naste: true, earned: 2e6, money: 1e9 })
+      expect(vote(S, 'p_benkku').leaked).toBe(true)
       expect(S.jailed).toBe(!noEnd)
     }
   })

@@ -260,6 +260,24 @@ const FX = {
   dice() { const t = now();[0, .17, .31, .42, .5, .56].forEach((at, i) => { noise({ f: rand(1500, 2300), q: 2.2, d: .03, vol: .2 - i * .025, t: t + .15 + at }); tone(rand(330, 420), { to: 190, d: .04, vol: .08 - i * .01, t: t + .15 + at }) }) },
   tap() { const t = now(); noise({ f: rand(1100, 1500), q: 1.8, d: .025, vol: .11, t }); tone(rand(240, 280), { to: 150, d: .045, vol: .07, t }) },
   tick() { noise({ f: 3900, q: 5, d: .012, vol: .03 }) },
+  // ----- the council's votes (tycoon/voteroom.js) -----
+  // the lamp goes back and forth, higher the nearer it is to the answer (k 0 to 1); the heart, harder when it all hangs on one (n 2)
+  voteTick(k = 0) { const t = now(); tone(520 + 420 * k, { type: 'triangle', d: .035, vol: .07, t }); noise({ f: 2600, q: 3, d: .012, vol: .05, t }) },
+  voteHeart(n = 1) { const t = now(); for (const [at, v] of [[0, 1], [.17, .7]]) { tone(74, { to: 42, d: .16, vol: .22 * n * v, t: t + at }); tone(148, { to: 70, d: .06, vol: .05 * n * v, t: t + at }) } },
+  // a yes, each one higher than the last (n: how many there are now), and a no
+  voteYes(n = 1) { const t = now(), f = [523, 659, 784, 988, 1175][n - 1] ?? 523; tone(f, { type: 'triangle', d: .5, vol: .2, t }); tone(f * 2, { d: .35, vol: .07, t: t + .02 }); noise({ type: 'lowpass', f: 900, d: .05, vol: .2, t }) },
+  voteNo() { const t = now(), l = lowpass(620); tone(139, { type: 'square', d: .38, vol: .16, t, out: l }); tone(131, { type: 'square', d: .38, vol: .14, t, out: l }); noise({ type: 'lowpass', f: 500, d: .07, vol: .25, t }) },
+  voteGavel() { const t = now(); for (const at of [0, .22]) { noise({ f: 1100, q: 1.2, d: .05, vol: .4, t: t + at }); tone(210, { to: 120, d: .12, vol: .3, t: t + at }) } },
+  // it goes through: the gavel, a fanfare and, against the odds (big 1), coins
+  voteWin(big = 0) {
+    FX.voteGavel(); const t = now() + .2
+    for (const [f, at, d] of [[523, 0, .16], [659, .12, .16], [784, .24, .16], [1047, .36, 1.3], [784, .36, 1.3], [659, .36, 1.3]]) { tone(f, { type: 'triangle', t: t + at, d, vol: .13 }); tone(f, { type: 'sawtooth', t: t + at, d: d * .7, vol: .025, detune: 7 }) }
+    tone(131, { t: t + .36, d: 1, vol: .2 })
+    if (big) for (let i = 0; i < 22; i++) tone(rand(1900, 3600), { type: 'triangle', t: t + .5 + i * .06 + Math.random() * .03, d: .16, vol: .05 })
+  },
+  voteLose() { const t = now(), l = lowpass(800);[[311, 0], [294, .26], [277, .52], [233, .78]].forEach(([f, at], i) => tone(f, { type: 'sawtooth', t: t + at, d: i === 3 ? 1 : .24, to: i === 3 ? 208 : null, vol: .11, out: l })) },
+  // the reporter's camera
+  voteFlash() { const t = now(); noise({ f: 4200, q: 2, d: .025, vol: .22, t }); noise({ f: 2600, q: 2, d: .03, vol: .16, t: t + .06 }); tone(5200, { to: 9000, a: .05, d: .5, vol: .012, t: t + .09 }) },
   win() { const t = now();[523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, { type: 'triangle', t: t + i * .14, d: i === 5 ? 1.2 : .25, vol: .12 })) },
 }
 // n drops falling on water, over a second or so

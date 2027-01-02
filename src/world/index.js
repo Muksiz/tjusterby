@@ -2984,9 +2984,6 @@ export async function createWorld(container, hooks, opts = {}) {
     place, scatter,
     get placing() { return placeTool },
     pop: (pos, text, cls) => overlay.pop(pos, text, cls),
-    kuvert: () => sites.envelope(),
-    // a lobster dinner with the council at the town hall
-    dinner() { sites.beacon(...SITES.townhall, 0xe4b45c) },
     // a Laxfest in Saxby, by the rapids below Strömsberg
     laxfest() { sites.laxfest(); sites.beacon(...SITES.laxfest, 0xe9b8a8); look(SITES.laxfest[0] - 12, SITES.laxfest[1], 110) },
     benkkuFall() { sites.benkkuFall(); look(sites.benkkuObj.position.x, sites.benkkuObj.position.z, 80) },

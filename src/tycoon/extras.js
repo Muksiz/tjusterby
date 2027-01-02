@@ -1,4 +1,4 @@
-// What the player buys for themselves with Tycoon's money, the panel's section Privat: cars for the garage at home and colour
+// What the player buys for themselves with Tycoon's money, the panel's section Leksaker: cars for the garage at home and colour
 // themes for the panel. Nothing here earns anything, stands on the map or opens anything else, so the simulator never buys it. No DOM
 // (tests/extras.test.js); the section is drawn by extraspanel.js, the themes' colours are in panelthemes.css.
 // Which cars the player has is the story's to keep (src/story/cars.js garage.owned): have, here, is that list as a Set.
@@ -7,8 +7,8 @@
 // (kind: world/home/homelayout.js FOR_SALE; after: the one that must be bought first. Each costs about a third of what an active player earns
 // in the 5 to 10 minutes after the one before it: bun run sim)
 export const CARS = [
-  { kind: 'avant', n: 'Audi A4 Avant', d: 'V6, 193 hk', cost: 15000 },
-  { kind: 'supra', n: 'Toyota GR Supra', d: 'Rak sexa, 340 hk', cost: 180000, after: 'avant' },
+  { kind: 'avant', n: 'Audi A4 Avant', d: 'V6, 193 hk', cost: 6000 },
+  { kind: 'supra', n: 'Toyota GR Supra', d: 'Rak sexa, 340 hk', cost: 250000, after: 'avant' },
   { kind: 'm5', n: 'BMW M5', d: 'V8-hybrid, 727 hk', cost: 1.5e6, after: 'supra' },
   { kind: 's1000rr', n: 'BMW S1000RR', d: 'Motorcykel, 210 hk', cost: 750000, after: 'supra' },
 ]

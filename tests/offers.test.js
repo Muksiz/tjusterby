@@ -7,7 +7,7 @@ import { play } from '../scripts/lib/simplayer.js'
 const past = S => Object.assign(S, { naste: true })
 const ids = S => visibleProjects(S).map(p => p.id)
 const side = S => visibleProjects(S).filter(p => S.desk.includes(p.id)).map(p => p.id)
-const rich = (S = past(fresh())) => Object.assign(S, { money: 1e12, earned: 1e12, infl: 1e6 })
+const rich = (S = past(fresh())) => Object.assign(S, { money: 1e12, earned: 1e12, passed: Object.fromEntries(PROJECTS.filter(p => p.vote).map(p => [p.id, 1])) })
 const wait = (S, s) => { for (let t = 0; t < s; t++) tick(S, 1) }
 
 describe('the way through the game', () => {
@@ -70,7 +70,7 @@ describe('the other projects', () => {
 
   test('a bought one is replaced only after a while, and what waits cannot be bought', () => {
     const S = late(); wait(S, DESK_EVERY * 4)
-    const [a, b] = side(S), waits = PROJECTS.find(p => !p.fork && !p.useless && !p.dig && !p.i && !ids(S).includes(p.id) && p.when?.(S))
+    const [a, b] = side(S), waits = PROJECTS.find(p => !p.fork && !p.useless && !p.dig && !p.vote && !ids(S).includes(p.id) && p.when?.(S))
     expect(canProject(S, waits)).toBe(false); expect(project(S, waits.id)).toBe(false)
     wait(S, DESK_EVERY); S.money = 1e12
     expect(project(S, a)).toBe(true); tick(S, 1)
@@ -88,8 +88,8 @@ describe('the other projects', () => {
 
 describe('saves from before', () => {
   test('keep what they own, and can still get the machines the big projects need', () => {
-    // (two tankers, which are sold no more after the election, and no excavator)
-    const S = restore(fresh(), { route: 'googol', council: true, own: { lastbil: 2, buss: 1, dc: 9 }, done: { p_lastbil: true, p_buss: true, p_googol: true } })
+    // (two tankers, which are sold no more by then, and no excavator)
+    const S = restore(fresh(), { route: 'googol', own: { lastbil: 2, buss: 1, dc: 9 }, done: { p_lastbil: true, p_buss: true, p_googol: true } })
     delete S.desk; delete S.deskT
     const T = restore(fresh(), JSON.parse(JSON.stringify(S)))
     expect(unlocked(T, 'grav')).toBe(true); expect(unlocked(T, 'dumper')).toBe(true)

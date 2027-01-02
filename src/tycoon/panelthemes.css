@@ -1,4 +1,4 @@
-/* The section Privat in the panel (extraspanel.js), and the colour themes bought there (extras.js THEMES): each sets the panel's
+/* The section Leksaker in the panel (extraspanel.js), and the colour themes bought there (extras.js THEMES): each sets the panel's
    colours (style.css :root), on the panel and on its own little picture in the list. Snö is the one light one.
    Every one must be readable: tests/extras.test.js */
 :is(.panel,.swatch)[data-skin=ho]{--panel:#171104;--hi:236 200 120;--acc:#e6b84a;--acc-hi:#f2cb6c;--acc-ink:#1b1303;--acc-soft:rgb(230 184 74 / .28);--text:#fbf3dd;--mut:#c8b68c;--gtext:#dccfae;--gold:#f0cf7a;--goldsoft:#b39a5c;--scroll:#5d4d24;--edge:rgb(236 200 120 / .24)}
