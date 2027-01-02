@@ -1,12 +1,17 @@
-// The rare nights (no three.js: world/sky.js draws them): a blood moon, northern lights or a meteor shower. Each is as
-// rare as the others and only one happens a night. It is rolled when a night begins, at most once in half a cycle (so
+// The rare nights (no three.js: world/sky.js draws them): a blood moon, northern lights or a meteor shower. The blood
+// moon is the rarest and only one happens a night. It is rolled when a night begins, at most once in half a cycle (so
 // the time button can't be toggled to roll again), and again for each whole cycle a night is held.
 import { CYCLE } from './daytime.js'
 import { smooth } from './geo.js'
 
-export const NIGHT_EVENTS = ['blood', 'aurora', 'meteors']
 // each event's share of the nights
-export const EVENT_CHANCE = 1 / 12
+export const EVENT_CHANCES = { blood: 1 / 16, aurora: 1 / 12, meteors: 1 / 12 }
+export const NIGHT_EVENTS = Object.keys(EVENT_CHANCES)
+// the event of the night for a roll from 0 to 1, or null: each has its share of the roll, in turn
+export function eventOf(roll) {
+  for (const k of NIGHT_EVENTS) if ((roll -= EVENT_CHANCES[k]) < 0) return k
+  return null
+}
 // seconds for an event to come on or fade away
 export const EVENT_EASE = 4
 
@@ -20,7 +25,7 @@ export function createNightEvents(random = Math.random, forced = []) {
     const dark = night > .02
     since += dt
     if (!forced.length && dark && since >= (was ? CYCLE : CYCLE / 2)) {
-      tonight = NIGHT_EVENTS[Math.floor(random() / EVENT_CHANCE)] ?? null
+      tonight = eventOf(random())
       since = 0
     }
     was = dark
