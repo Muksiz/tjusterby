@@ -50,12 +50,16 @@ test('every green tile can be reached from the one before, whoever strafes, from
   expect(stuck).toEqual([])
 }, 60000)
 
-test('the first room can be passed without strafing, the ramps and the later rooms ask for it', () => {
-  const passes = gate => { const { run, me, goal } = from(gate); play(run, me, env, { strafe: false, time: 15, until: r => r.at >= goal }); return run.at >= goal }
-  expect(passes(0)).toBe(true)
-  const springs = track.flatMap((p, i) => p.kind === '^' ? [i] : [])
-  for (const i of springs) expect([track[i].section.room, passes(gates.findLast(g => g < i))]).toEqual([track[i].section.room, false])
-}, 60000)
+test('no room can be passed without strafing, but for the few steps down from a ramp, which asked for it', () => {
+  const easy = []
+  for (const gate of gates.slice(0, -1)) {
+    if (track[gate - 1]?.kind === '^') continue
+    const { run, me, goal } = from(gate)
+    play(run, me, env, { strafe: false, time: 15, until: r => r.at >= goal })
+    if (run.at >= goal) easy.push(track[goal].section.room)
+  }
+  expect(easy).toEqual([])
+}, 90000)
 
 test('whoever strafes gets through the whole hall, fast, over the ramps, and the run is kept', () => {
   const { run, me, record } = setup(), rooms = new Set()
