@@ -4,15 +4,17 @@ import './panelthemes.css'
 import { buyCar, buyTheme, canBuyCar, canBuyTheme, carsShown, extrasOpen, hasTheme, nextTheme, themeOf, themesShown, wearTheme } from './extras.js'
 import { PROJECTS } from './game.js'
 import { eur } from './euro.js'
+import { carPic } from './pictures.js'
 
 // game(): Tycoon's save as it is now; have: the kinds of car the player has, a Set; changed(what, id): something was bought ('car',
-// 'theme') or put on ('wear')
-export function createExtras(panel, { game, have, changed }) {
+// 'theme') or put on ('wear');
+// wears: what else than the panel has the theme's look
+export function createExtras(panel, { game, have, changed, wears = [] }) {
   const sec = panel.querySelector('#minesec'), cars = panel.querySelector('#minecars'), themes = panel.querySelector('#minethemes')
   let sig = ''
   function draw(S) {
     cars.innerHTML = carsShown(S, have).map(c => `<button class="row" data-car="${c.kind}" type="button">
-      <span class="carpic"><img src="${import.meta.env.BASE_URL}garage/${c.kind}.webp" alt=""></span>
+      ${carPic(c.kind)}
       <span class="rt"><b>${c.n}</b><span>${c.d}</span></span><span class="rc"><span class="cost">${eur(c.cost)}</span></span></button>`).join('')
     const shown = themesShown(S), on = themeOf(S), own = shown.some(t => hasTheme(S, t.id)), next = shown.length ? nextTheme(S) : null
     // (the panel's own look is there to go back to once there is another)
@@ -28,7 +30,7 @@ export function createExtras(panel, { game, have, changed }) {
     if (s !== sig) {
       sig = s
       const on = themeOf(S), open = extrasOpen(S, have)
-      if (on) panel.dataset.skin = on; else delete panel.dataset.skin
+      for (const el of [panel, ...wears]) if (on) el.dataset.skin = on; else delete el.dataset.skin
       sec.hidden = !open
       // (whoever bought it with the keyboard is still there)
       const at = document.activeElement?.dataset?.themeId

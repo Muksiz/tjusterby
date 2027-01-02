@@ -1,13 +1,13 @@
 /* The section Leksaker in the panel (extraspanel.js), and the colour themes bought there (extras.js THEMES): each sets the colours
-   (style.css :root) of the panel, of the council chamber (voteroom.css) and of its own little picture in the list, and has corners and
+   (style.css :root) of the panel, of the council chamber (voteroom.css) and of its own little picture in the list, of Borgåbladet's button (style.css .bladb), and has corners and
    edges of its own. What is drawn behind them, and the pause menu's colours for each: ../placethemes.css. Simhallen is the light one.
    Every one must be readable: tests/extras.test.js */
-:is(.panel,.swatch,.votedlg)[data-skin=blatt]{--panel:#06121f;--hi:140 195 245;--acc:#62b3f5;--acc-hi:#86c6fa;--acc-ink:#04111d;--acc-soft:rgb(98 179 245 / .28);--text:#eaf4fd;--mut:#9db6cc;--gtext:#c3d6e7;--gold:#7fe0d4;--goldsoft:#5c9f98;--scroll:#274560;--edge:rgb(140 195 245 / .24);--r:12px}
-:is(.panel,.swatch,.votedlg)[data-skin=simhall]{color-scheme:light;--panel:#eff1f5;--hi:76 79 105;--acc:#0f767c;--acc-hi:#12868c;--acc-ink:#fff;--acc-soft:rgb(15 118 124 / .3);--text:#282828;--strong:#16181d;--mut:#5c5f77;--gtext:#4c4f69;--gold:#b8323f;--goldsoft:#8a5a60;--dis:#565a70;--scroll:#acb0be;--edge:rgb(76 79 105 / .24);--ctl:rgb(76 79 105 / .07);--ctl-hi:rgb(76 79 105 / .14);--card:rgb(76 79 105 / .07);--cardt:#4c4f69;--envt:#b8323f;--focus:#0a141c;--red:#c2321c;--ok:#4b8a2c;--warnt:#8c1f0e;--not:#a8260f;--env:#b8323f;--r:10px}
-:is(.panel,.swatch,.votedlg)[data-skin=norrsken]{--panel:#0c0820;--hi:170 160 250;--acc:#5fe3ad;--acc-hi:#8aeec5;--acc-ink:#051a12;--acc-soft:rgb(95 227 173 / .28);--text:#f0edff;--mut:#aca5d2;--gtext:#cfcaea;--gold:#c8a6ff;--goldsoft:#8e78b8;--scroll:#3c3270;--edge:rgb(170 160 250 / .26);--r:8px}
-:is(.panel,.swatch,.votedlg)[data-skin=guld]{--panel:#0f0a02;--hi:255 214 110;--acc:#ffcf4a;--acc-hi:#ffe08a;--acc-ink:#1c1300;--acc-soft:rgb(255 207 74 / .34);--text:#fff7df;--mut:#d3bd86;--gtext:#eadcb4;--gold:#ffd966;--goldsoft:#bb9a45;--scroll:#77601f;--edge:rgb(255 207 74 / .45);--r:2px;--line:1px solid rgb(255 207 74 / .5)}
+:is(.panel,.swatch,.votedlg,.bladb)[data-skin=blatt]{--panel:#06121f;--hi:140 195 245;--acc:#62b3f5;--acc-hi:#86c6fa;--acc-ink:#04111d;--acc-soft:rgb(98 179 245 / .28);--text:#eaf4fd;--mut:#9db6cc;--gtext:#c3d6e7;--gold:#7fe0d4;--goldsoft:#5c9f98;--scroll:#274560;--edge:rgb(140 195 245 / .24);--r:12px}
+:is(.panel,.swatch,.votedlg,.bladb)[data-skin=simhall]{color-scheme:light;--panel:#eff1f5;--hi:76 79 105;--acc:#0f767c;--acc-hi:#12868c;--acc-ink:#fff;--acc-soft:rgb(15 118 124 / .3);--text:#282828;--strong:#16181d;--mut:#5c5f77;--gtext:#4c4f69;--gold:#b8323f;--goldsoft:#8a5a60;--dis:#565a70;--scroll:#acb0be;--edge:rgb(76 79 105 / .24);--ctl:rgb(76 79 105 / .07);--ctl-hi:rgb(76 79 105 / .14);--card:rgb(76 79 105 / .07);--cardt:#4c4f69;--envt:#b8323f;--focus:#0a141c;--red:#c2321c;--ok:#4b8a2c;--warnt:#8c1f0e;--not:#a8260f;--env:#b8323f;--r:10px}
+:is(.panel,.swatch,.votedlg,.bladb)[data-skin=norrsken]{--panel:#0c0820;--hi:170 160 250;--acc:#5fe3ad;--acc-hi:#8aeec5;--acc-ink:#051a12;--acc-soft:rgb(95 227 173 / .28);--text:#f0edff;--mut:#aca5d2;--gtext:#cfcaea;--gold:#c8a6ff;--goldsoft:#8e78b8;--scroll:#3c3270;--edge:rgb(170 160 250 / .26);--r:8px}
+:is(.panel,.swatch,.votedlg,.bladb)[data-skin=guld]{--panel:#0f0a02;--hi:255 214 110;--acc:#ffcf4a;--acc-hi:#ffe08a;--acc-ink:#1c1300;--acc-soft:rgb(255 207 74 / .34);--text:#fff7df;--mut:#d3bd86;--gtext:#eadcb4;--gold:#ffd966;--goldsoft:#bb9a45;--scroll:#77601f;--edge:rgb(255 207 74 / .45);--r:2px;--line:1px solid rgb(255 207 74 / .5)}
 /* (what :root made out of --hi has to be made again where --hi is another) */
-:is(.panel,.swatch,.votedlg)[data-skin]:not([data-skin=simhall],[data-skin=""]){--ctl:rgb(var(--hi) / .08);--ctl-hi:rgb(var(--hi) / .15);--card:rgb(var(--hi) / .08);--cardt:var(--gtext)}
+:is(.panel,.swatch,.votedlg,.bladb)[data-skin]:not([data-skin=simhall],[data-skin=""]){--ctl:rgb(var(--hi) / .08);--ctl-hi:rgb(var(--hi) / .15);--card:rgb(var(--hi) / .08);--cardt:var(--gtext)}
 :is(.panel,.votedlg)[data-skin]{color:var(--text)}
 .panel[data-skin=blatt]{border-radius:18px}.panel[data-skin=simhall]{border-radius:14px}.panel[data-skin=norrsken]{border-radius:12px}.panel[data-skin=guld]{border-radius:3px}
 .panel[data-skin=guld] .money{color:var(--gold)}
@@ -19,9 +19,9 @@
 .panel[data-skin=guld] .proj:not(.locked){outline:1px solid rgb(255 207 74 / .28);outline-offset:-5px}
 .panel[data-skin=guld] button.proj:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 
-.carpic{width:58px;height:40px;display:grid;place-items:center}
-.carpic img{width:100%;height:auto;display:block}
-#minecars .row{grid-template-columns:58px minmax(0,1fr) auto}
+#minecars .row{grid-template-columns:76px minmax(0,1fr) auto;padding:7px 12px 7px 7px}
+.th.car img:first-child{width:170%;left:-62%;top:36%}
+.th.car .fg{width:92%;left:4%;top:56%;filter:drop-shadow(0 3px 2px rgb(0 0 0 / .45))}
 .themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .theme{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px;text-align:left;border:1px solid var(--edge);border-radius:var(--r);background:var(--ctl);color:var(--text)}
 .theme:hover:not(:disabled){background:var(--ctl-hi)}
