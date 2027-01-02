@@ -5,7 +5,7 @@ import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { DRUMS_AT, LANE, LIFT, RACE } from '../src/world/oil/oilside.js'
-import { BARREL, BOWLERS, NOTES, RIDERS, ROUNDS, TUNE, bowlTable, clock, createBowling, createDrums, createRace, freshSide, paceAt, raceTable, restoreSide, sideOf } from '../src/story/side.js'
+import { NOTES, RIDERS, TUNE, clock, createDrums, createRace, freshSide, paceAt, restoreSide, sideOf } from '../src/story/side.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory, restoreStory, tickStory } from '../src/story/state.js'
 import { followed } from '../src/story/wayfind.js'
@@ -64,64 +64,6 @@ describe('the rules', () => {
     for (const n of TUNE.slice(0, 9)) d.hit(n); d.hit(0); expect(d.at).toBe(7); for (const n of TUNE.slice(7)) d.hit(n); expect(got.at(-1)).toBe('spelad'); expect(got.filter(g => g.startsWith('fel')).length).toBe(1)
     d.hit(0); d.hit(3); expect(d.at).toBe(0)
   })
-  test('the bowling: ten fall for a good one, none for the ditch, and it ends after its rounds', () => {
-    let last = null, slag = 0; const B = createBowling((w, a) => { if (w === 'klar') last = a; if (w === 'slag') slag++ })
-    B.start(); expect(B.pins.length).toBe(10); B.steer(1.36, 0, .16); B.roll(); for (let k = 0; k < 900 && B.phase === 'rullar'; k++) B.step(1 / 60); expect(B.up).toBe(10)
-    const best = Math.max(...[0, .02, -.02, .04].flatMap(aim => [.7, .9, 1.1, 1.3].map(w => { const q = createBowling(() => {}); q.start(); for (let t = 0; t < w; t += 1 / 60) q.steer(1 / 60, 0, aim); q.roll(); for (let k = 0; k < 900 && q.phase === 'rullar'; k++) q.step(1 / 60); return 10 - q.up }))); expect(best).toBe(10)
-    for (let k = 0; k < 60000 && B.playing; k++) { if (B.phase === 'sikta') { B.steer(1 / 60, 0, .01); if (B.power > .8) B.roll() } B.step(1 / 60) }
-    expect(B.playing).toBe(false); expect(last).toBe(B.points); expect(B.rows.length).toBe(ROUNDS); expect(slag).toBeLessThanOrEqual(ROUNDS * 2)
-    expect(bowlTable(BOWLERS[0].points + 1)[0].you).toBe(true); expect(raceTable(RIDERS[0].time - 1)[0].you).toBe(true)
-  })
-  test('the sight line holds at different powers and the barrel stops at the back wall', () => {
-    const scores = []
-    for (const wait of [0, 1.3]) {
-      const B = createBowling(() => {})
-      B.start(); B.steer(wait, 0, .02)
-      expect(B.guideEnd).toBe(LANE.pins)
-      B.roll()
-      expect(B.barrel.u).toBe(BARREL.start)
-      for (let k = 0; k < 300 && B.barrel.u < 18; k++) B.step(1 / 60)
-      expect(B.barrel.v).toBeCloseTo((B.barrel.u - BARREL.start) * Math.tan(.02), 5)
-      for (let k = 0; k < 300 && B.phase === 'rullar'; k++) B.step(1 / 60)
-      expect(B.phase).toBe('visar')
-      expect(B.barrel.u + BARREL.r).toBeCloseTo(LANE.l)
-      scores.push(B.points)
-    }
-    expect(scores[1]).toBeGreaterThan(scores[0])
-    expect(scores[1]).toBe(20)
-  })
-  test('a spare and a strike score the same on slow and fast displays', () => {
-    for (const fps of [30, 60, 144]) {
-      const B = createBowling(() => {})
-      B.start()
-      for (const aim of [.01, -.01, .02]) {
-        B.steer(1.2, 0, aim); B.roll()
-        for (let k = 0; k < fps * 6 && B.phase === 'rullar'; k++) B.step(1 / fps)
-        B.step(1.2)
-        if (B.throw === 2) expect(B.pins.filter(p => p.cleared).length).toBe(10 - B.up)
-      }
-      expect(B.rows[0][1]).toBe('/')
-      expect(B.rows[1]).toEqual(['X'])
-      expect(B.points).toBe(35)
-    }
-  })
-  test('the guide ends at the gutter and a new game centres the barrel after quitting', () => {
-    let edge
-    const B = createBowling(event => { if (event === 'ranna') edge = B.barrel.u })
-    B.start(); B.steer(.5, -1, -.12)
-    const end = B.guideEnd
-    expect(end).toBeLessThan(LANE.pins)
-    B.roll()
-    for (let k = 0; k < 120 && !B.barrel.gone; k++) B.step(1 / 60)
-    expect(Math.abs(edge - end)).toBeLessThan(.07)
-    B.stop(); B.start()
-    expect([B.side, B.aim, B.power, B.barrel.v, B.barrel.gone]).toEqual([0, 0, 0, 0, false])
-  })
-  test('the bowling left as the barrel hits the wall, and begun again: the wall stops the next one too', () => {
-    const walls = [], B = createBowling(w => { if (w === 'vagg') walls.push(w) })
-    const throwOne = () => { B.start(); B.steer(1.36, 0, 0); B.roll(); for (let k = 0; k < 900 && B.phase === 'rullar' && !B.barrel.stopped; k++) B.step(1 / 60) }
-    throwOne(); expect(walls.length).toBe(1); expect(B.phase).toBe('rullar'); B.stop(); throwOne(); expect(walls.length).toBe(2)
-  })
 })
 
 describe('the places', () => {
@@ -163,10 +105,10 @@ describe('the places', () => {
 describe('played', () => {
   const said = [], everSaid = [], heard = [], papers = []; let topped = false, talking = false, K, w, me, t = 0
   const cam = new THREE.PerspectiveCamera(68, 1.6, .05, 900), eyes = new THREE.Vector3(), view = { pitch: 0, yaw: 0, roll: 0 }
-  function begin(kept = freshSide()) {
+  function begin(kept = freshSide(), reduce = false) {
     K = kept; me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, legs: {}, on: null, stride: 0 }; const mat = new THREE.MeshBasicMaterial()
     w = createSideWorld(K, { line: l => { said.push(l.join(': ')); everSaid.push(l) }, paper: p => papers.push(p), meter() {}, save() {}, dust() {}, after: f => f(), topped: () => topped, taken: () => talking })
-    w.start({ scene: new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: mat, glow: mat, material: () => new THREE.MeshBasicNodeMaterial() }, site, reduce: false, sound: (...a) => heard.push(a[0]) })
+    w.start({ scene: new THREE.Scene(), air: { u: { px: uniform(.001) }, solid: mat, glow: mat, material: () => new THREE.MeshBasicNodeMaterial() }, site, reduce, sound: (...a) => heard.push(a[0]) })
   }
   const spot = (id, n) => site.spots.find(s => s.id === id && (n === undefined || s.n === n)), stand = s => { me.x = s.x; me.z = s.z; me.y = s.y; eyes.set(me.x, me.y + 1.7, me.z) }
   function go(secs, { on = null, keys = null, input = { s: 0 }, until = () => false } = {}) { for (let k = 0; k < secs * 60 && !until(); k++) { t += 1 / 60; w.control(1 / 60, input, eyes, view); cam.position.copy(eyes); w.update(1 / 60, t, eyes, cam, me, on, keys) } }
@@ -195,24 +137,29 @@ describe('played', () => {
     expect(Math.abs(me.y - env.floorAt(me.x, me.z, me.y + .4))).toBeLessThan(.4); expect(view.roll).toBe(0)
     expect(w.off(spot('rutsch'))).toBe(true); go(40); expect(w.off(spot('rutsch'))).toBe(false)
   })
-  test('bowling keeps the view at the ramp through release, impact and the next throw', () => {
-    use('bowla'); go(.85)
-    const position = eyes.clone(), yaw = me.yaw, pitch = me.pitch
-    w.press()
-    for (let k = 0; k < 5; k++) {
-      me.yaw += .1; me.pitch -= .1
-      go(.6, { input: { s: 1 } })
-      expect(eyes.distanceTo(position)).toBeLessThan(.001)
-      expect([me.yaw + view.yaw, me.pitch + view.pitch]).toEqual([yaw, pitch])
-    }
-    go(4, { until: () => !!w.busy.prompt })
-    expect(w.busy.prompt).toBeTruthy()
-    expect(eyes.distanceTo(position)).toBeLessThan(.001)
-    expect(w.quit()).toBe(true)
+  const throwOne = () => { w.press(); go(1); w.letGo() }, aims = () => w.busy?.keys === 'E'
+  test('bowling: the eyes run after the barrel, and are back at the ramp for the next throw', () => {
+    use('bowla'); go(1.5)
+    const ramp = eyes.clone()
+    throwOne(); let far = 0
+    go(14, { until: () => { far = Math.max(far, eyes.x - ramp.x); return aims() } })
+    expect(far).toBeGreaterThan(12); expect(eyes.x).toBeLessThan(LANE.x + LANE.pins)
+    go(2.5); expect(eyes.distanceTo(ramp)).toBeLessThan(.2)
+    expect(w.quit()).toBe(true); expect(w.busy).toBe(null); expect(w.lens).toBeFalsy()
   })
-  test('the bowling: rolled with E, left with S or X', () => {
-    use('bowla'); expect(w.busy.prompt).toBeTruthy(); for (let k = 0; k < ROUNDS * 2 && w.busy; k++) { go(1.05); w.press(); go(14, { until: () => !w.busy || w.busy.prompt }) } expect(w.busy).toBe(null); expect(K.bowl).toBeGreaterThan(5); expect(Math.abs(env.floorAt(me.x, me.z, me.y + .3) - me.y)).toBeLessThan(.15)
-    use('bowla'); go(.2, { keys: { back: true } }); expect(w.busy).toBe(null); expect(w.quit()).toBe(false)
+  test('bowling for whoever wants less motion: the eyes stay on the ramp', () => {
+    begin(freshSide(), true); go(.1); use('bowla'); go(.5); const ramp = eyes.clone()
+    w.press(); w.drop(); throwOne(); let far = 0
+    go(3, { until: () => { far = Math.max(far, eyes.distanceTo(ramp)); return aims() } })
+    expect(far).toBeLessThan(1); expect([view.roll, view.pitch, view.yaw].every(v => Math.abs(v) < 1e-9)).toBe(true)
+    begin(K); go(.1)
+  })
+  test('the bowling: played to its end with E held and let go of, and left with X, on the ramp both times', () => {
+    const stands = () => Math.abs(env.floorAt(me.x, me.z, me.y + .3) - me.y) < .15
+    use('bowla'); for (let k = 0; k < 12 && w.busy; k++) { throwOne(); go(14, { until: () => !w.busy || aims() }) }
+    expect(w.busy).toBe(null); expect(K.bowl).toBeGreaterThan(5); expect(stands()).toBe(true)
+    // (X first lets go of a throw begun)
+    use('bowla'); w.press(); go(.5); w.quit(); expect(w.busy).not.toBe(null); w.quit(); expect(w.busy).toBe(null); expect(stands()).toBe(true); expect(w.quit()).toBe(false)
   })
   test('cancelling a partial sequence lets the player begin again', () => {
     use('cistern', TUNE[0])

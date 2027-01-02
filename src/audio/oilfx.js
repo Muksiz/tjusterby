@@ -622,6 +622,15 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, pinkBuf, brownBuf, 
       }
     },
 
+    // (an empty oil drum into ten cones: a hollow boom, and plastic that gives)
+    barrelCrash(k = 1) {
+      const t = now(), s = clamp(k, .2, 1), out = route(0, .34, 1)
+      tone(96, { t, a: .003, d: .5, vol: .34 * s, to: 44, out })
+      tone(218, { type: 'triangle', t, a: .003, d: .3, vol: .1 * s, to: 170, out })
+      noise({ buf: brownBuf, t, a: .003, d: .24, vol: .34 * s, type: 'lowpass', f: 900, to: 220, out })
+      for (let i = 0; i < 6; i++) noise({ t: t + .01 + i * .045 + random() * .03, a: .003, d: .06, vol: .1 * s, f: rand(700, 1500), q: 1.1, out })
+    },
+
     pins(k = 1) {
       const t = now(), s = clamp(k, .15, 1.05), out = route(rand(-.16, .16), .35, 1)
       const count = 3 + Math.round(s * 5)
@@ -658,6 +667,12 @@ export function createOilFx({ ctx, sfxOut, wetOut, noiseBuf, pinkBuf, brownBuf, 
       tone(2280, { t, a: .001, d: .028, vol: .085 * s, to: 1850, out: lp })
       tone(3180, { t, a: .001, d: .02, vol: .045 * s, out: lp })
       noise({ t, a: .001, d: .014, vol: .09 * s, f: 2400, q: 2.0, out: lp })
+    },
+
+    poolRail(k = .5) {
+      const t = now(), s = clamp(k, .1, 1), out = route(rand(-.2, .2), spaceWet(.18), 1)
+      tone(150, { t, a: .002, d: .07, vol: .13 * s, to: 88, out })
+      noise({ buf: brownBuf, t, a: .002, d: .06, vol: .14 * s, type: 'lowpass', f: 620, out })
     },
 
     poolPocket() {

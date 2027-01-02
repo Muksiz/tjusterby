@@ -1,12 +1,14 @@
 // What there is to do in the refinery besides the first mission (docs/story-mode.md, Minigames): the rules of the first
-// four, and the list of them. What is kept lies in the mission's own state (naste.js, kept.side). Where
+// ones (the bowling has its own: bowling.js), and the list of them all. What is kept lies in the mission's own state (naste.js, kept.side). Where
 // things stand is world/oil/oilside.js; sideworld.js draws and plays them. No DOM, no three.js (tests/side.test.js).
-import { LANE, RACE } from '../world/oil/oilside.js'
+import { RACE } from '../world/oil/oilside.js'
 import { BUMPS, HEAP, JOINT, LEAN, PUSH, TUB, TUB_START, gather, rideCurve } from '../world/oil/oiltub.js'
 import { hill, lift } from '../world/oil/oilground.js'
-import { BACKERS, FORK_TIMES, POOL_SCORES } from './sidegames.js'
+import { BOWLERS } from './bowling.js'
+import { POOL_SCORES } from './pool.js'
+import { BACKERS, FORK_TIMES } from './sidegames.js'
 
-const { sin, cos, tan, abs, hypot, min, max, exp, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
+const { sin, cos, abs, hypot, min, max, floor } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 export const freshSide = () => ({
   race: 0, ride: 0, clean: false, bowl: 0, tune: false, heard: false,
@@ -139,105 +141,6 @@ export function createTub(on) {
   }
   c.at(S.s, o)
   return S
-}
-
-// ---------- barrel bowling ----------
-export const ROUNDS = 5, BOWLERS = [{ name: 'Siv', points: 78 }, { name: 'Göran', points: 54 }, { name: 'Kaj', points: 9 }]
-export const bowlTable = best => [...BOWLERS, ...(best ? [{ name: 'Du', points: best, you: true }] : [])].sort((a, b) => b.points - a.points)
-export const PIN_R = .17, BARREL = { r: .3, half: .34, start: -1.9 }
-const GUTTER = LANE.half + .12 - BARREL.half * .8
-const PINS = (() => { const o = []; for (let r = 0; r < 4; r++) for (let k = 0; k <= r; k++) o.push([LANE.pins + r * .78, (k - r / 2) * .86]); return o })()
-// the lane: u along it, v across (+ to the right as one looks down it)
-export function createBowling(on) {
-  const tick = 1 / 300, drag = exp(-1.9 * tick)
-  let pending = 0
-  const pin = ([u, v]) => ({ u, v, u0: u, v0: v, du: 0, dv: 0, down: false, cleared: false, tip: 0, dir: 0 })
-  const B = {
-    phase: null, round: 0, throw: 0, points: 0, pins: PINS.map(pin), aim: 0, side: 0, power: 0, t: 0, barrel: { u: BARREL.start, v: 0, du: 0, dv: 0, spin: 0, gone: false }, before: 0, rows: [],
-    get up() { let n = 0; for (const p of B.pins) if (!p.down) n++; return n },
-    get playing() { return B.phase !== null },
-    get guideEnd() {
-      const slope = tan(B.aim)
-      return slope ? min(LANE.pins, BARREL.start + (Math.sign(slope) * GUTTER - B.side) / slope) : LANE.pins
-    },
-    start() { B.side = B.aim = B.power = 0; B.round = 1; B.throw = 1; B.points = 0; B.rows = []; B.set(); B.ready() },
-    set() { B.pins = PINS.map(pin) },
-    ready() {
-      B.phase = 'sikta'; B.t = B.power = 0
-      Object.assign(B.barrel, { u: BARREL.start, v: B.side, du: 0, dv: 0, spin: 0, gone: false, stopped: false })
-    },
-    stop() { B.phase = null; B.set() },
-    // step across the ramp (side -1..1) and aim (rad off straight ahead)
-    steer(dt, side, aim) { if (B.phase !== 'sikta') return; B.t += dt; B.side = clamp(B.side + side * dt * 1.5, -LANE.half + .55, LANE.half - .55); B.aim = clamp(aim, -.16, .16); B.power = .5 - .5 * cos(B.t * 2.3); B.barrel.v = B.side },
-    roll() {
-      if (B.phase !== 'sikta') return false
-      const v = 9 + B.power * 7; B.phase = 'rullar'; pending = B.t = 0; B.before = B.up
-      // Power changes impact speed. Both components slow equally so the sight line holds until contact.
-      B.barrel.du = v * cos(B.aim); B.barrel.dv = v * sin(B.aim); on('rulla', v)
-      return true
-    },
-    step(dt) {
-      if (B.phase === 'visar') { B.t += dt; if (B.t > 1.15) B.next(); return }
-      if (B.phase !== 'rullar') return
-      B.t += dt
-      // The same contact geometry for a throw at 30, 60 or 144 fps.
-      pending += dt
-      const b = B.barrel, h = tick, n = floor(pending / h)
-      pending -= n * h
-      let hit = 0
-      for (let i = 0; i < n; i++) {
-        if (!b.stopped) {
-          const travel = min(b.du * h, LANE.l - BARREL.r - b.u)
-          b.u += travel; b.spin += travel / BARREL.r
-          b.du *= 1 - .035 * h
-          if (!b.gone) {
-            b.v += b.dv * h; b.dv *= 1 - .035 * h
-            if (abs(b.v) > GUTTER) { b.gone = true; b.dv = 0; on('ranna') }
-          } else b.v += (Math.sign(b.v) * (LANE.half + .42) - b.v) * min(1, h * 13)
-          if (b.u >= LANE.l - BARREL.r) { b.du = b.dv = 0; b.stopped = true; on('vagg') }
-        }
-        for (const p of B.pins) {
-          if (p.cleared) continue
-          if (!b.gone && !p.down) { const v = clamp(p.v, b.v - BARREL.half, b.v + BARREL.half), du = p.u - b.u, dv = p.v - v, d = hypot(du, dv); if (d < PIN_R + BARREL.r) { const nu = du / (d || 1), nv = d ? dv / d : 0, k = max(0, b.du * nu + b.dv * nv); p.down = true; p.dir = Math.atan2(nv, nu); p.du = nu * k * 1.05 + b.du * .25; p.dv = nv * k * 1.05 + (p.v - b.v) * 2.2; b.du *= .955; b.dv -= nv * .16; hit = max(hit, k) } }
-          if (p.down && (p.du || p.dv)) {
-            p.u += p.du * h; p.v += p.dv * h; p.du *= drag; p.dv *= drag; p.tip = min(1, p.tip + h * 5)
-            if (p.u > LANE.l - .4) { p.u = LANE.l - .4; p.du *= -.28 }
-            if (abs(p.v) > LANE.half + .57) { p.v = Math.sign(p.v) * (LANE.half + .57); p.dv *= -.24 }
-            // A cone sliding slowly across the deck cannot knock down another one.
-            let speed = hypot(p.du, p.dv)
-            for (const q of B.pins) {
-              if (speed <= 5.5) break
-              if (q.down) continue
-              const du = q.u - p.u, dv = q.v - p.v, d = hypot(du, dv)
-              if (d >= PIN_R * 2.75) continue
-              q.down = true; q.dir = Math.atan2(dv, du)
-              q.du = du / (d || 1) * speed * .66; q.dv = dv / (d || 1) * speed * .66
-              hit = max(hit, speed * .6); p.du *= .7; p.dv *= .7; speed *= .7
-            }
-          }
-        }
-      }
-      if (hit) on('kagla', hit)
-      if (b.stopped && B.pins.every(p => hypot(p.du, p.dv) < 1.35)) {
-        B.phase = 'visar'; B.t = 0
-        const left = B.up, fell = B.before - left, strike = !left && B.throw === 1
-        B.points += fell + (strike ? 10 : left ? 0 : 5)
-        const row = B.rows[B.round - 1] ??= []
-        row.push(strike ? 'X' : left ? String(fell) : '/')
-        on('slag', fell, strike ? 'strike' : left ? null : 'sparr')
-      }
-    },
-    next() {
-      if (B.throw === 1 && B.up) {
-        for (const p of B.pins) p.cleared = p.down
-        B.throw = 2
-        return B.ready()
-      }
-      if (B.round >= ROUNDS) { B.stop(); on('klar', B.points); return }
-      B.round++; B.throw = 1; B.set(); B.ready()
-    },
-  }
-  return B
 }
 
 // ---------- the tanks that ring ----------

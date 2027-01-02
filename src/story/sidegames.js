@@ -1,12 +1,12 @@
-// Pure rules for the three additional refinery minigames (places: world/oil/oilside2.js, 3D presentation:
-// story/sideworld2.js): Backprovet (articulated tanker reversing),
-// Lunchbiljard (canteen pool table), and Truckkörkortet (warehouse forklift pallet stacking).
+// Pure rules for two of the additional refinery minigames (places: world/oil/oilside2.js, 3D presentation:
+// story/sideworld2.js): Backprovet (articulated tanker reversing) and Truckkörkortet (warehouse forklift pallet
+// stacking). The third, Lunchbiljard, is in pool.js.
 // No DOM, no three.js (tests/side.test.js).
-import { BACK_BAY, BACK_CONES, BACK_START, FORK_BAYS, FORK_BOUNDS, FORK_HOME, FORK_PALLETS, POOL_TABLE } from '../world/oil/oilside2.js'
+import { BACK_BAY, BACK_CONES, BACK_START, FORK_BAYS, FORK_BOUNDS, FORK_HOME, FORK_PALLETS } from '../world/oil/oilside2.js'
 import { behind, wrap } from '../world/oil/oilhaul.js'
 import { KINDS, outOf } from '../world/oil/oildrive.js'
 
-const { sin, cos, abs, hypot, min, max, exp, atan2, PI } = Math
+const { sin, cos, abs, hypot, min, max, atan2 } = Math
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 // ============================================================================
@@ -89,160 +89,7 @@ export function createBackprov(on) {
 }
 
 // ============================================================================
-// 2. Lunchbiljard — Playable Pool Table in Matsalen
-// ============================================================================
-export const POOL_SCORES = [
-  { name: 'Siv', shots: 5 },
-  { name: 'Göran', shots: 8 },
-  { name: 'Kaj', shots: 14 },
-]
-export const poolTable = best => [...POOL_SCORES, ...(best ? [{ name: 'Du', shots: best, you: true }] : [])].sort((a, b) => a.shots - b.shots)
-
-// 6 object balls in a tight 3-row triangle (1+2+3) plus white cue ball (index 0)
-export const POOL_BALLS = 7
-const R = POOL_TABLE.r, HX = POOL_TABLE.hx - R, HZ = POOL_TABLE.hz - R
-const RACK = (() => {
-  const out = [{ x: 0, z: .58 }] // cue ball
-  const sp = R * 2.06
-  for (let row = 0; row < 3; row++) {
-    for (let k = 0; k <= row; k++) {
-      out.push({ x: (k - row / 2) * sp, z: -.48 - row * sp * .87 })
-    }
-  }
-  return out
-})()
-
-export function createPool(on) {
-  const tick = 1 / 300, drag = exp(-1.15 * tick)
-  let pending = 0
-  const makeBall = (p, i) => ({ id: i, x: p.x, z: p.z, vx: 0, vz: 0, down: false, drop: 0 })
-  const G = {
-    phase: null, // null | 'sikta' | 'rullar'
-    shots: 0, aim: -PI / 2, power: 0, t: 0, scratch: false,
-    balls: RACK.map(makeBall),
-    guide: { x: 0, z: 0, tx: 0, tz: 0, hit: false },
-    get playing() { return G.phase !== null },
-    get left() { let n = 0; for (let i = 1; i < G.balls.length; i++) if (!G.balls[i].down) n++; return n },
-    rack() { G.balls = RACK.map(makeBall) },
-    start() { G.rack(); Object.assign(G, { phase: 'sikta', shots: 0, aim: -PI / 2, power: 0, t: 0, scratch: false }); pending = 0; G.trace() },
-    stop() { G.phase = null; G.rack() },
-    // Place scratched cue ball cleanly near head spot without overlapping remaining balls
-    respawnCue() {
-      const cue = G.balls[0]
-      cue.down = false; cue.drop = 0; cue.vx = cue.vz = 0
-      for (const [cx, cz] of [[0, .58], [.18, .58], [-.18, .58], [0, .4], [0, .78], [.28, .4]]) {
-        if (!G.balls.some((b, i) => i > 0 && !b.down && hypot(b.x - cx, b.z - cz) < R * 2.4)) { cue.x = cx; cue.z = cz; return }
-      }
-      cue.x = 0; cue.z = .58
-    },
-    // Compute dashed aim line from cue ball to first ball impact or cushion
-    trace() {
-      const cue = G.balls[0], dx = cos(G.aim), dz = sin(G.aim)
-      let best = 3
-      if (dx > 1e-6) best = min(best, (HX - cue.x) / dx)
-      else if (dx < -1e-6) best = min(best, (-HX - cue.x) / dx)
-      if (dz > 1e-6) best = min(best, (HZ - cue.z) / dz)
-      else if (dz < -1e-6) best = min(best, (-HZ - cue.z) / dz)
-      let hit = null
-      const D = R * 2
-      for (let i = 1; i < G.balls.length; i++) {
-        const b = G.balls[i]
-        if (b.down) continue
-        const ox = b.x - cue.x, oz = b.z - cue.z, proj = ox * dx + oz * dz
-        if (proj <= 0) continue
-        const perp2 = ox * ox + oz * oz - proj * proj
-        if (perp2 >= D * D) continue
-        const d = proj - Math.sqrt(D * D - perp2)
-        if (d > 0 && d < best) { best = d; hit = b }
-      }
-      G.guide.x = cue.x + dx * best; G.guide.z = cue.z + dz * best; G.guide.hit = !!hit
-      if (hit) {
-        const nx = hit.x - G.guide.x, nz = hit.z - G.guide.z, nl = hypot(nx, nz) || 1
-        G.guide.tx = hit.x + nx / nl * .28; G.guide.tz = hit.z + nz / nl * .28
-      }
-    },
-    steer(dt, turn) {
-      if (G.phase !== 'sikta') return
-      G.t += dt
-      G.aim = wrap(G.aim + turn)
-      G.power = .5 - .5 * cos(G.t * 2.15)
-      G.trace()
-    },
-    shoot() {
-      if (G.phase !== 'sikta') return false
-      const spd = .75 + G.power * 2.55, cue = G.balls[0]
-      cue.vx = cos(G.aim) * spd; cue.vz = sin(G.aim) * spd
-      G.shots++; G.scratch = false; G.phase = 'rullar'; pending = 0
-      on('stöt', G.power)
-      return true
-    },
-    step(dt) {
-      for (const b of G.balls) if (b.down && b.drop < 1) b.drop = min(1, b.drop + dt * 5)
-      if (G.phase !== 'rullar') return
-      pending += dt
-      const h = tick, n = Math.floor(pending / h)
-      pending -= n * h
-      let clack = 0, rail = 0
-      for (let step = 0; step < n; step++) {
-        // Move & rail bounce
-        for (const b of G.balls) {
-          if (b.down) continue
-          b.x += b.vx * h; b.z += b.vz * h
-          b.vx *= drag; b.vz *= drag
-          const sp = hypot(b.vx, b.vz)
-          if (sp < .018) { b.vx = b.vz = 0 }
-          else if (sp < .14) { const f = max(0, sp - .24 * h) / sp; b.vx *= f; b.vz *= f }
-          // Check pockets first so balls near corners fall in rather than bouncing off rails
-          let sunk = false
-          for (const [px, pz] of POOL_TABLE.pockets) {
-            if (hypot(b.x - px, b.z - pz) < POOL_TABLE.pocketR) {
-              b.down = true; b.vx = b.vz = 0; sunk = true
-              if (b.id === 0) { G.scratch = true; on('vit') } else on('hal', b.id)
-              break
-            }
-          }
-          if (sunk) continue
-          if (b.x < -HX) { b.x = -HX; b.vx = abs(b.vx) * .84; rail = max(rail, abs(b.vx)) }
-          else if (b.x > HX) { b.x = HX; b.vx = -abs(b.vx) * .84; rail = max(rail, abs(b.vx)) }
-          if (b.z < -HZ) { b.z = -HZ; b.vz = abs(b.vz) * .84; rail = max(rail, abs(b.vz)) }
-          else if (b.z > HZ) { b.z = HZ; b.vz = -abs(b.vz) * .84; rail = max(rail, abs(b.vz)) }
-        }
-        // Elastic ball-to-ball collisions
-        for (let i = 0; i < G.balls.length; i++) {
-          const a = G.balls[i]
-          if (a.down) continue
-          for (let j = i + 1; j < G.balls.length; j++) {
-            const b = G.balls[j]
-            if (b.down) continue
-            const dx = b.x - a.x, dz = b.z - a.z, d = hypot(dx, dz)
-            if (d >= R * 2 || d < 1e-6) continue
-            const nx = dx / d, nz = dz / d, overlap = (R * 2 - d) * .5
-            a.x -= nx * overlap; a.z -= nz * overlap; b.x += nx * overlap; b.z += nz * overlap
-            const rvx = b.vx - a.vx, rvz = b.vz - a.vz, vn = rvx * nx + rvz * nz
-            if (vn < 0) {
-              const imp = -.94 * vn
-              a.vx -= imp * nx; a.vz -= imp * nz; b.vx += imp * nx; b.vz += imp * nz
-              clack = max(clack, -vn)
-            }
-          }
-        }
-      }
-      if (clack > .05) on('kula', clack)
-      else if (rail > .1) on('vall', rail)
-
-      if (G.balls.every(b => b.down || b.vx === 0 && b.vz === 0)) {
-        if (G.scratch) { G.shots++; G.respawnCue() }
-        if (G.left === 0) { const s = G.shots; G.phase = null; on('klar', s) }
-        else { G.phase = 'sikta'; G.t = G.power = 0; G.trace() }
-      }
-    },
-  }
-  G.trace()
-  return G
-}
-
-// ============================================================================
-// 3. Truckkörkortet — Forklift Pallet Stacking inside Utrustningsförrådet
+// 2. Truckkörkortet — Forklift Pallet Stacking inside Utrustningsförrådet
 // ============================================================================
 export const FORK_TIMES = [
   { name: 'Siv', time: 42 },

@@ -1,5 +1,5 @@
 // 3D presentation, live controls, scoreboards and beacons for the three additional refinery minigames:
-// Backprovet, Lunchbiljard and Truckkörkortet (rules: sidegames.js, static places: oilside2.js).
+// Backprovet, Lunchbiljard and Truckkörkortet (rules: sidegames.js, static places: oilside2.js; the pool table is poolworld.js).
 // Mounted by sideworld.js and shares its hooks, scene and sound emitter. No per-frame allocations.
 import * as THREE from 'three/webgpu'
 import { buildPoints } from '../assets/oil/glows.js'
@@ -7,16 +7,16 @@ import { part } from '../assets/oil/animals.js'
 import { PAINT as C, paint } from '../world/oil/oilkit.js'
 import { I } from '../world/oil/oilrooms.js'
 import { CONE } from '../world/oil/oilside.js'
-import { BACK_BAY, BACK_BOARD, BACK_CONES, FORK_AT, FORK_BAYS, FORK_BOARD, FORK_HOME, FORK_PALLETS, POOL_AT, POOL_BOARD, POOL_TABLE, poolFloorY } from '../world/oil/oilside2.js'
+import { BACK_BAY, BACK_BOARD, BACK_CONES, FORK_AT, FORK_BAYS, FORK_BOARD, FORK_HOME, FORK_PALLETS } from '../world/oil/oilside2.js'
 import { wrap } from '../world/oil/oilhaul.js'
 import { clock } from './side.js'
-import { CONE_PENALTY, backTable, createBackprov, createForklift, createPool, forkTable, poolTable } from './sidegames.js'
+import { CONE_PENALTY, backTable, createBackprov, createForklift, forkTable } from './sidegames.js'
+import { createPoolWorld } from './poolworld.js'
 import { drawBoard } from './papers.js'
 
-const { sin, cos, PI, hypot, atan2, max, abs } = Math
+const { sin, cos, PI, hypot } = Math
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
-const BALL_PAINTS = [I.white, I.yellow, I.blue, I.red, I.orange, I.navy, I.black]
 const PALLET_PAINTS = [paint(0xc43c32, .35), paint(0x2e6ba8, .35), paint(0x3a8f52, .35)]
 
 // K: kept.side; api: helpers from sideworld.js ({ mesh, put, board, near, y0, tell, sound, kept, full })
@@ -24,8 +24,6 @@ export function createSideWorld2(K, api) {
   let ctx = null, me = null, eye = null, points = null
   const boards = {}, busy = { prompt: null }
   const meterObj = { bowling: false, text: '', k: 0, low: false }
-  const poolY = poolFloorY()
-  const clothY = poolY + POOL_TABLE.cloth
   const forkY0 = FORK_HOME.floor
   const _push = { x: 0, z: 0 }
 
@@ -47,28 +45,7 @@ export function createSideWorld2(K, api) {
   })
 
   // ---------- 2. Lunchbiljard ----------
-  const poolBalls = [], poolVis = { cue: null, guide: null, target: null, ghost: null }
-  let poolPrevYaw = 0, poolHigh = false
-  const poolBoard = c => drawBoard(c, 'LUNCHBILJARD', poolTable(K.pool).map(r => [r.name, `${r.shots} slag`, r.you]), 'Sänk alla 6 kulor.')
-  const pool = createPool((what, a) => {
-    if (what === 'stöt') api.sound('poolHit', .35 + a * .65)
-    else if (what === 'kula') api.sound('poolClack', clamp(a / 2.2, .15, 1))
-    else if (what === 'vall') api.sound('bump', clamp(a / 4, .1, .45))
-    else if (what === 'hal') api.sound('poolPocket')
-    else if (what === 'vit') { api.sound('gutter'); api.tell('Vit i hål! +1 slag.', 3) }
-    else if (what === 'klar') {
-      const best = !K.pool || a < K.pool
-      if (best) { K.pool = a; api.kept(); boards.pool.again(poolBoard) }
-      api.sound(best ? 'win' : 'chime')
-      const n = poolTable(K.pool).findIndex(r => r.you) + 1
-      api.tell(`Bordet rent på ${a} slag. ${best ? `Plats ${n} på tavlan.` : `Ditt bästa är ${K.pool} slag.`}`, 7)
-      leavePoolPos()
-    }
-  })
-  function leavePoolPos() {
-    if (!me) return
-    me.x = POOL_AT.x; me.z = POOL_AT.z; me.y = poolY; me.yaw = -PI / 2; me.pitch = -.15
-  }
+  const pool = createPoolWorld(K, api)
 
   // ---------- 3. Truckkörkortet ----------
   const forkVis = { root: null, carriage: null, pallets: [] }
@@ -121,33 +98,8 @@ export function createSideWorld2(K, api) {
       backCones.push(api.put(g, p.x, api.y0(p.x, p.z), p.z))
     })
 
-    // 2. Lunchbiljard board, 7 balls, cue stick, dashed aim guide & ghost ball
-    boards.pool = api.board(1.42, .94, poolBoard, POOL_BOARD.x - .04, poolY + 1.38, POOL_BOARD.z, -PI / 2)
-    for (let i = 0; i < BALL_PAINTS.length; i++) {
-      const r = POOL_TABLE.r
-      const b = api.mesh(part(s => s.lathe(0, 0, 0, [[0, -r], [r * .72, -r * .72], [r, 0], [r * .72, r * .72], [0, r]], BALL_PAINTS[i], { seg: 12 })))
-      poolBalls.push(api.put(b, POOL_TABLE.x, clothY + r, POOL_TABLE.z))
-    }
-    // Cue stick pointing along +x (scaled/rotated dynamically in update)
-    poolVis.cue = api.put(api.mesh(part(s => {
-      s.lathe(0, 0, 0, [[.007, 0], [.009, .18], [.016, 1.35], [0, 1.36]], I.birch, { axis: 'x', seg: 10 })
-      s.lathe(0, 0, 0, [[.0075, -.01], [.0075, .025]], I.blue, { axis: 'x', seg: 8 })
-      s.lathe(0, 0, 0, [[.0155, .95], [.0165, 1.34]], I.walnut, { axis: 'x', seg: 10 })
-    })), POOL_TABLE.x, -50, POOL_TABLE.z)
-    poolVis.cue.visible = false
-    const glowGuide = paint(0x66ffde, .1, { glow: .95 })
-    poolVis.guide = api.put(api.mesh(part(s => {
-      for (let i = 0; i < 12; i++) s.box((i + .5) / 12, 0, 0, .042, .004, .009, glowGuide)
-    })), POOL_TABLE.x, -50, POOL_TABLE.z)
-    poolVis.guide.visible = false
-    poolVis.target = api.put(api.mesh(part(s => {
-      for (let i = 0; i < 5; i++) s.box((i + .5) / 5, 0, 0, .1, .004, .009, paint(0xffd266, .1, { glow: .95 }))
-    })), POOL_TABLE.x, -50, POOL_TABLE.z)
-    poolVis.target.visible = false
-    poolVis.ghost = api.put(api.mesh(part(s => {
-      s.ring(0, 0, 0, POOL_TABLE.r, .004, glowGuide, { seg: 16 })
-    })), POOL_TABLE.x, -50, POOL_TABLE.z)
-    poolVis.ghost.visible = false
+    // 2. Lunchbiljard
+    pool.start(c)
 
     // 3. Truckkörkortet board, drivable yellow forklift (body + hydraulic fork carriage), and 3 coloured cargo pallets
     boards.fork = api.board(2.05, 1.28, forkBoard, FORK_BOARD.x, forkY0 + 1.75, FORK_BOARD.z + .04, 0)
@@ -206,10 +158,7 @@ export function createSideWorld2(K, api) {
       return true
     }
     if (s.id === 'biljard') {
-      pool.start()
-      poolHigh = false
-      const yaw0 = atan2(-cos(pool.aim), -sin(pool.aim))
-      me.yaw = poolPrevYaw = yaw0; me.pitch = -.42
+      pool.begin(me)
       return true
     }
     if (s.id === 'truckprov') {
@@ -222,28 +171,7 @@ export function createSideWorld2(K, api) {
   }
 
   function control(dt, input, eyes, view) {
-    if (pool.playing) {
-      if (pool.phase === 'sikta') {
-        const mouseTurn = wrap(poolPrevYaw - me.yaw)
-        pool.steer(dt, mouseTurn * .65 + input.s * dt * 1.45)
-        if (input.f > 0) poolHigh = true
-        else if (input.f < 0) poolHigh = false
-      }
-      pool.step(dt)
-      if (!pool.playing) { view.roll = view.pitch = view.yaw = 0; return true }
-      const cue = pool.balls[0], cx = POOL_TABLE.x + cue.x, cz = POOL_TABLE.z + cue.z
-      const dx = cos(pool.aim), dz = sin(pool.aim)
-      const dist = poolHigh ? 1.85 : 1.32, liftEye = poolHigh ? 1.42 : .68
-      const ex = clamp(cx - dx * dist, POOL_TABLE.x - 2.3, POOL_TABLE.x + 2.3)
-      const ez = clamp(cz - dz * dist, POOL_TABLE.z - 2.7, POOL_TABLE.z + 2.7)
-      eyes.set(ex, clothY + liftEye, ez)
-      me.x = ex; me.y = poolY; me.z = ez
-      const lookYaw = atan2(-dx, -dz)
-      me.yaw = poolPrevYaw = lookYaw
-      me.pitch = poolHigh ? -.76 : -.42
-      view.roll = view.pitch = view.yaw = 0
-      return true
-    }
+    if (pool.playing) return pool.control(dt, input, eyes, view)
     if (fork.on) {
       const pushEnv = ctx?.env ? (x, z, r, o) => ctx.env.pushWide(x, z, forkY0 + .2, forkY0 + 2.2, o, r) : null
       fork.step(dt, input, pushEnv)
@@ -260,10 +188,7 @@ export function createSideWorld2(K, api) {
   }
 
   function getBusy() {
-    if (pool.playing) {
-      busy.prompt = pool.phase === 'sikta' ? 'Stöt · A/D & Mus Sikta · W/S Vy · X Avsluta' : null
-      return busy
-    }
+    if (pool.playing) return pool.busy
     if (fork.on) {
       const nearP = fork.carried >= 0 ? 'Sätt ner pall' : fork.nearPallet() ? 'Lyft pall' : null
       busy.prompt = `${nearP ? `${nearP} · ` : ''}WASD Kör · Space/C Gafflar · X Kliv av`
@@ -273,13 +198,13 @@ export function createSideWorld2(K, api) {
   }
 
   function press() {
-    if (pool.playing) { if (pool.phase === 'sikta') pool.shoot(); return true }
+    if (pool.playing) { pool.press(); return true }
     if (fork.on) { fork.toggle(); return true }
     return false
   }
 
   function quit() {
-    if (pool.playing) { pool.stop(); leavePoolPos(); return true }
+    if (pool.playing) { pool.quit(); return true }
     if (fork.on) { fork.stop(); return true }
     if (back.on) { back.stop(); return true }
     return false
@@ -301,38 +226,8 @@ export function createSideWorld2(K, api) {
       g.rotation.set(sin(c.dir) * q, 0, -cos(c.dir) * q, 'XYZ')
     }
 
-    // 2. Lunchbiljard visuals (visible when upstairs in Matsalen)
-    const byPool = api.near(POOL_TABLE.x, POOL_TABLE.z, 55) && abs(eye.y - poolY) < 4.5
-    for (let i = 0; i < poolBalls.length; i++) {
-      const b = pool.balls[i], m = poolBalls[i]
-      m.visible = byPool && (!b.down || b.drop < .95)
-      if (!m.visible) continue
-      m.position.set(POOL_TABLE.x + b.x, clothY + POOL_TABLE.r - b.drop * .09, POOL_TABLE.z + b.z)
-    }
-    const aimShow = byPool && pool.playing && pool.phase === 'sikta'
-    poolVis.cue.visible = aimShow
-    poolVis.guide.visible = aimShow
-    poolVis.ghost.visible = aimShow && pool.guide.hit
-    poolVis.target.visible = aimShow && pool.guide.hit
-    if (aimShow) {
-      const cue = pool.balls[0], cx = POOL_TABLE.x + cue.x, cz = POOL_TABLE.z + cue.z
-      const dx = cos(pool.aim), dz = sin(pool.aim), pull = .04 + pool.power * .26
-      poolVis.cue.position.set(cx - dx * pull, clothY + POOL_TABLE.r + .018, cz - dz * pull)
-      poolVis.cue.rotation.set(0, atan2(dz, -dx), .08, 'YXZ')
-      const gx = POOL_TABLE.x + pool.guide.x, gz = POOL_TABLE.z + pool.guide.z
-      const len = hypot(gx - cx, gz - cz)
-      poolVis.guide.position.set(cx, clothY + .006, cz)
-      poolVis.guide.rotation.y = atan2(-(gz - cz), gx - cx)
-      poolVis.guide.scale.x = max(.01, len)
-      if (pool.guide.hit) {
-        poolVis.ghost.position.set(gx, clothY + .008, gz)
-        const tx = POOL_TABLE.x + pool.guide.tx, tz = POOL_TABLE.z + pool.guide.tz
-        const tl = hypot(tx - gx, tz - gz)
-        poolVis.target.position.set(gx, clothY + .007, gz)
-        poolVis.target.rotation.y = atan2(-(tz - gz), tx - gx)
-        poolVis.target.scale.x = max(.01, tl)
-      }
-    }
+    // 2. Lunchbiljard
+    pool.update(dt, eye)
 
     // 3. Truckkörkortet visuals (visible when near Utrustningsförrådet)
     const byFork = api.near(FORK_HOME.x - 10, FORK_HOME.z, 95)
@@ -391,14 +286,7 @@ export function createSideWorld2(K, api) {
       meterObj.low = back.hits > 0
       return meterObj
     }
-    if (pool.playing) {
-      meterObj.bowling = true
-      const aiming = pool.phase === 'sikta'
-      meterObj.text = `Lunchbiljard · ${pool.shots} slag · ${pool.left} kulor kvar${aiming ? ' · Kraft' : ''}`
-      meterObj.k = aiming ? pool.power : (6 - pool.left) / 6
-      meterObj.low = false
-      return meterObj
-    }
+    if (pool.playing) return pool.meter
     if (fork.on) {
       meterObj.bowling = false
       const carried = fork.carried >= 0 ? `Bär ${fork.pallets[fork.carried].name.toLowerCase()} pall → ruta ${fork.carried + 1}` : 'Hämta en pall'
@@ -413,6 +301,9 @@ export function createSideWorld2(K, api) {
   return {
     start, off, use, control, press, quit, update, meter,
     get busy() { return getBusy() },
+    letGo() { if (pool.playing) pool.letGo() }, drop() { pool.drop() },
+    // (played with the mouse's button, and through a lens of its own)
+    get clicks() { return pool.playing }, get lens() { return pool.playing ? pool.lens : 0 },
     get active() { return pool.playing || fork.on },
     back, pool, fork,
   }

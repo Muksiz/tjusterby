@@ -1,21 +1,22 @@
 // The refinery's minigames as they are seen, heard and played (rules: side.js, places: world/oil/oilside.js): what moves of
-// them, what E does at each, and what the player does while in the drum under the pipe or on the bowling ramp (control). Part of
+// them, what E does at each, and what the player does while in the drum under the pipe (control). The bowling is bowlingworld.js. Part of
 // nasteworld.js, loaded with the refinery. Whatever stands far off isn't drawn, and each game does its work only when near.
 import * as THREE from 'three/webgpu'
 import { texture, vec4 } from 'three/tsl'
 import { bufGeometry } from '../assets/oil/geometry.js'
 import { buildPoints } from '../assets/oil/glows.js'
 import { part } from '../assets/oil/animals.js'
-import { PAINT as C, paint } from '../world/oil/oilkit.js'
+import { PAINT as C } from '../world/oil/oilkit.js'
 import { hill, lift } from '../world/oil/oilground.js'
-import { CONE, DRUMS_AT, LANE, LIFT, RACE, RACE_BOARD, SPEAKER } from '../world/oil/oilside.js'
+import { DRUMS_AT, LIFT, RACE, RACE_BOARD, SPEAKER } from '../world/oil/oilside.js'
 import { HEAP, TUB, bogie, tub as tubParts } from '../world/oil/oiltub.js'
 import { HEAP_START_PITCH, HEAP_UP_TIME, TUB_IN_TIME, heapGetUp, tubClimbIn } from '../world/oil/oilanim.js'
-import { BARREL, NOTES, ROUNDS, TUNE, bowlTable, clock, createBowling, createDrums, createRace, createTub, paceAt, raceTable } from './side.js'
+import { NOTES, TUNE, clock, createDrums, createRace, createTub, paceAt, raceTable } from './side.js'
 import { createSideWorld2 } from './sideworld2.js'
-import { drawBoard, drawBowling } from './papers.js'
+import { createBowlingWorld } from './bowlingworld.js'
+import { drawBoard } from './papers.js'
 
-const { sin, cos, PI, hypot, atan2, max, min, abs, tan } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
+const { sin, cos, PI, hypot, atan2, max, min, abs } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v
 
 // K: kept.side; hooks: line, paper(what or null), meter(null or { text, k }), save, dust(colour, ms), black, taken(): the mission or
 // something said has the player just now, full(): the player has the cat in their arms
@@ -55,10 +56,6 @@ export function createSideWorld(K, hooks) {
     if (what === 'start') { sound('raceStart'); tell('Rörloppet! X avbryter.', 4) } else if (what === 'quit') tell('Rörloppet avbrutet.', 4); else if (what === 'port') sound('raceGate'); else if (what === 'mal') { const best = !K.race || t < K.race; if (best) { K.race = Math.round(t * 10) / 10; kept(); boards.race.again(raceBoard) } sound(best ? 'win' : 'chime'); const n = raceTable(K.race).findIndex(r => r.you) + 1; tell(`${clock(t)}. ${best ? `Plats ${n} på tavlan.` : `Ditt bästa är ${clock(K.race)}.`}`, 7) } else tell(what === 'av' ? 'Man måste sitta på cykeln.' : 'Kaj var snabbare.', 4)
   }), boards = {}
   const raceBoard = c => drawBoard(c, 'RÖRLOPPET', raceTable(K.race).map(r => [r.name, clock(r.time), r.you]), 'Start vid kritstrecket.')
-  const bowlBoard = c => {
-    if (bowl.playing) drawBowling(c, bowl, ROUNDS)
-    else drawBoard(c, 'NATTSKIFTETS BOWLING', bowlTable(K.bowl).map(r => [r.name, String(r.points), r.you]))
-  }
 
   // ----- the drum under the pipe -----
   // (hiss: the steam out of the last valve hit, how much is left of it and where)
@@ -87,33 +84,7 @@ export function createSideWorld(K, hooks) {
     tub.swing.rotation.set(down.on ? -down.a : -down.a + (ctx.reduce ? 0 : sin(t * 1.3) * .015), 0, slope * .35)
   }
 
-  // ----- the bowling -----
-  const score = { bowling: true, text: '', k: 0, low: false }
-  let lastRound, lastThrow, lastPoints, lastStatus
-  function bowlingMeter() {
-    const aiming = bowl.phase === 'sikta', up = bowl.up
-    const status = aiming ? 'Kraft' : bowl.barrel.gone ? 'Ränna' : up
-    if (lastRound !== bowl.round || lastThrow !== bowl.throw || lastPoints !== bowl.points || lastStatus !== status) {
-      lastRound = bowl.round; lastThrow = bowl.throw; lastPoints = bowl.points; lastStatus = status
-      score.text = `Omgång ${bowl.round}/${ROUNDS} · Kast ${bowl.throw}/2 · ${bowl.points} p · ${typeof status === 'number' ? status + ' kvar' : status}`
-    }
-    score.k = aiming ? bowl.power : (10 - up) / 10
-    score.low = aiming ? bowl.guideEnd < LANE.pins : bowl.barrel.gone
-    return score
-  }
-  const pins = [], lane = { barrel: null, guide: null, base: 0 }, bowl = createBowling((what, a, b) => {
-    if (what === 'rulla') sound('rollBarrel', a)
-    else if (what === 'kagla') { sound('pins', clamp(a / 9, .15, 1)); boards.bowl.again(bowlBoard) }
-    else if (what === 'ranna') sound('gutter')
-    else if (what === 'vagg') sound('backWall')
-    else if (what === 'slag') {
-      if (b) sound('win')
-      tell(b === 'strike' ? 'STRIKE! 10 + 10' : b === 'sparr' ? `Spärr! ${a} + 5` : a ? `${a} ${a === 1 ? 'kona' : 'koner'}` : bowl.barrel.gone ? 'Ränna!' : 'Miss!', 1.15)
-      boards.bowl.again(bowlBoard)
-    } else if (what === 'klar') {
-      const best = a > K.bowl; if (best) { K.bowl = a; kept() } boards.bowl.again(bowlBoard); sound(best ? 'win' : 'chime'); tell(`${a} poäng. ${best ? 'Personbästa.' : `Ditt bästa är ${K.bowl}.`}`, 7)
-    }
-  })
+  const bowl = createBowlingWorld(K, { mesh, put, board, near, y0, tell, sound, kept })
 
   // ----- the tanks -----
   const ringing = DRUMS_AT.map(() => 0), drums = createDrums((what, k) => {
@@ -138,26 +109,8 @@ export function createSideWorld(K, hooks) {
     lifted.cage = put(mesh(part(s => { const h = LIFT.half - .06; s.box(0, -.04, 0, h * 2, .08, h * 2, C.grate); s.box(0, 2.3, 0, h * 2, .08, h * 2, C.yellow); for (const x of [-h, h]) { for (const z of [-h, h]) s.bar(x, 0, z, x, 2.3, z, .06, C.yellow); s.bar(x, 1.05, -h, x, 1.05, h, .05, C.yellow) } s.box(h - .06, 1.1, .3, .06, .3, .2, C.dark); s.box(h - .1, 1.25, .3, .03, .06, .06, C.hot) })), LIFT.x, S.cage.y, LIFT.z)
     { const g = tub.group = new THREE.Group(); g.add(tub.bogie = mesh(part(bogie)), tub.swing = mesh(part(tubParts))); c.scene.add(g) }
     // the boards and posters
-    { const { x, z } = RACE_BOARD; boards.race = board(2.6, 1.62, raceBoard, x, y0(x, z) + 1.8, z + .045, 0) } boards.bowl = board(7.4, 4.62, bowlBoard, LANE.x + LANE.l + .98, y0(LANE.x + LANE.l, LANE.z) + 3.27, LANE.z, -PI / 2)
-    // the bowling's barrel and cones
-    lane.base = y0(LANE.x, LANE.z) + .02
-    const rollG = part(s => {
-      s.lathe(0, 0, 0, [[0, -BARREL.half], [BARREL.r, -BARREL.half], [BARREL.r, BARREL.half], [0, BARREL.half]], C.red, { seg: 18, axis: 'z' })
-      for (const e of [-.16, .16]) s.lathe(0, 0, e, [[BARREL.r + .015, -.02], [BARREL.r + .015, .02]], C.yellow, { seg: 18, axis: 'z' })
-      for (const e of [-.32, .32]) s.lathe(0, 0, e, [[BARREL.r + .012, -.018], [BARREL.r + .012, .018]], C.steel, { seg: 18, axis: 'z' })
-      for (const e of [-1, 1]) s.box(e * .297, -.014, 0, .009, .028, .275, C.cream)
-      s.cyl(.15, .14, 0, .04, .2, C.white, { seg: 8 })
-    })
-    lane.barrel = put(mesh(rollG), 0, -50, 0); lane.barrel.visible = false
-    // One dashed sight line, ending at the front cone or the lip of the gutter.
-    const chalk = paint(0x66ffde, .1, { glow: .95 })
-    lane.guide = put(mesh(part(s => {
-      for (let i = 0; i < 16; i++) s.box((i + .5) / 17, 0, 0, .032, .012, .065 + i * .004, chalk)
-      for (const e of [-1, 1]) s.bar(.95, .01, e * .21, 1, .01, 0, .085, chalk, { h: .018 })
-    })), 0, -50, 0)
-    lane.guide.visible = false
-    const cone = part(s => { s.box(0, 0, 0, .4, .035, .4, C.black); s.lathe(0, .03, 0, [[.15, 0], [.035, .62], [0, .63]], CONE, { seg: 14 }); s.lathe(0, .03, 0, [[.112, .22], [.083, .37]], C.white, { seg: 14, fine: true }) }), one = mesh(cone)
-    for (let k = 0; k < 10; k++) { const g = k ? one.clone() : one; pins.push(put(g, 0, -50, 0)) }
+    { const { x, z } = RACE_BOARD; boards.race = board(2.6, 1.62, raceBoard, x, y0(x, z) + 1.8, z + .045, 0) }
+    bowl.start(c, points)
     more.start(c)
     c.scene.updateMatrixWorld(true)
   }
@@ -189,7 +142,7 @@ export function createSideWorld(K, hooks) {
         }
         return true
       }
-      case 'bowla': bowl.start(); me.yaw = -PI / 2; me.pitch = -.14; boards.bowl.again(bowlBoard); return true
+      case 'bowla': bowl.begin(me); return true
       case 'cistern': strike(s.n); if (!waits.some(w => w[2] === 'drums')) drums.hit(s.n); return true
       case 'hogtalare': K.heard = true; kept(); play(.5, 0); tell('Och nu…', 6); return true
       default: return more.use(s)
@@ -240,18 +193,7 @@ export function createSideWorld(K, hooks) {
       if (heapUp.t >= HEAP_UP_TIME) { heapUp.active = false; view.roll = view.pitch = view.yaw = 0 }
       return true
     }
-    if (bowl.playing) {
-      // Consume horizontal mouse movement as fine aim. The camera stays put even on a gutter ball.
-      bowl.steer(dt, input.s, bowl.aim + (-PI / 2 - me.yaw) * .19)
-      const showing = bowl.phase === 'visar'
-      bowl.step(dt)
-      if (showing && bowl.playing && bowl.phase === 'sikta') boards.bowl.again(bowlBoard)
-      me.x = LANE.x + LANE.stand; me.z = LANE.z + bowl.side; me.y = lane.base + LANE.high
-      me.yaw = -PI / 2; me.pitch = -.19
-      view.roll = view.pitch = view.yaw = 0
-      eyes.set(LANE.x - 7.3, lane.base + 3.45, LANE.z)
-      return true
-    }
+    if (bowl.playing) return bowl.control(dt, input, eyes, view)
     return more.control(dt, input, eyes, view)
   }
   const busy = { prompt: null }
@@ -259,7 +201,6 @@ export function createSideWorld(K, hooks) {
   const liftState = { moving: false, dir: 0, y: 0 }
   const world = {
     start, off, use, control,
-    get bowling() { return bowl.playing },
     get tub() {
       tubState.active = down.on && !down.boarding
       tubState.v = down.v
@@ -271,22 +212,26 @@ export function createSideWorld(K, hooks) {
     // what the prompt says while it lasts, or null
     get busy() {
       if (down.on || heapUp.active) { busy.prompt = null; return busy }
-      if (bowl.playing) { busy.prompt = bowl.phase === 'sikta' ? 'Rulla · A/D Flytta · Mus Sikta · X Avsluta' : null; return busy }
+      if (bowl.playing) return bowl.busy
       return more.busy
     },
-    press() { if (bowl.playing) { if (bowl.phase === 'sikta') bowl.roll(); return true } return more.press() },
+    press() { if (bowl.playing) { bowl.press(); return true } return more.press() },
+    // E or the mouse's button let go of (the button: only the games that are played with it), and all of it dropped as the game pauses
+    letGo() { if (bowl.playing) bowl.letGo(); else more.letGo() },
+    drop() { bowl.drop(); more.drop() },
+    get clicks() { return bowl.playing || more.clicks },
+    get lens() { return bowl.playing ? bowl.lens : more.lens },
     quit() {
-      if (bowl.playing) { bowl.stop(); boards.bowl.again(bowlBoard); return true }
+      if (bowl.playing) { bowl.quit(); return true }
       if (down.on) { down.on = down.boarding = false; Object.assign(me, tubStart); return true }
       if (race.on) { race.stop('quit'); return true }
       if (more.quit()) return true
       if (drums.at) { drums.reset(); tell('Melodin avbruten.', 3); return true }
       return false
     },
-    update(dt, t, eyes, camera, body, ride, keys) {
+    update(dt, t, eyes, camera, body, ride) {
       clockNow = t; me = body; eye = eyes
       for (let i = waits.length; i--;) if ((waits[i][0] -= dt) <= 0) waits.splice(i, 1)[0][1]()
-      if (bowl.playing && keys?.back) world.quit()
       // the lift
       { const c = S.cage, to = lifted.to ? c.y1 : c.y0, d = to - c.y; liftState.moving = abs(d) > .005; liftState.dir = d > 0 ? 1 : d < 0 ? -1 : 0; if (liftState.moving) { c.y += clamp(d, -LIFT.speed * dt, LIFT.speed * dt); if (abs(to - c.y) <= .005) { c.y = to; liftState.moving = false; if (lifted.ding) { lifted.ding = false; sound('liftArrive', { x: LIFT.x, y: c.y, z: LIFT.z, ref: 14 }) } } } liftState.y = c.y; lifted.cage.position.y = c.y; lifted.cage.visible = near(LIFT.x, LIFT.z, 190) }
       // the race: rings of light at the next gate, Siv's lamp ahead
@@ -300,25 +245,11 @@ export function createSideWorld(K, hooks) {
       // the drum: back up when nobody is in it; steam out of a valve that was hit
       down.back(dt); placeTub(t)
       if (hiss.left > 0 || hiss.wet) { hiss.left = max(0, hiss.left - dt * .55); const k = 1 - hiss.left; for (let i = 0; i < 12; i++) { const a = i * 2.4, r = (.15 + k * 1.6) * (.4 + (i % 4) * .2), b = hiss.left > 0 ? .3 * hiss.left : 0; points.set(i, hiss.x + cos(a) * r, hiss.y - .3 + k * 1.4 + (i % 3) * .2, hiss.z + sin(a) * r, b ? .5 + k * 2 : 0, b, b, b * .95) } hiss.wet = hiss.left > 0; send = true }
+      bowl.see(me); if (bowl.update(dt)) send = true
       if (send) points.send()
-      // the bowling lane
-      const byLane = near(LANE.x + 15, LANE.z, 110); lane.barrel.visible = byLane && bowl.playing
-      for (let k = 0; k < 10; k++) { const p = bowl.pins[k], g = pins[k]; g.visible = byLane && !p.cleared; if (g.visible) { const q = p.tip * 1.45; g.position.set(LANE.x + p.u, lane.base + sin(q) * .1, LANE.z + p.v); g.rotation.set(sin(p.dir) * q, 0, -cos(p.dir) * q, 'XYZ') } }
-      lane.guide.visible = byLane && bowl.phase === 'sikta'
-      if (lane.guide.visible) {
-        const start = .55
-        lane.guide.position.set(LANE.x + start, lane.base + .035, LANE.z + bowl.side + (start - BARREL.start) * tan(bowl.aim))
-        lane.guide.rotation.y = -bowl.aim
-        lane.guide.scale.x = max(.01, bowl.guideEnd - start) / cos(bowl.aim)
-      }
-      if (lane.barrel.visible) {
-        const b = bowl.barrel, ramp = clamp((.4 - b.u) / 2.1, 0, 1)
-        lane.barrel.position.set(LANE.x + b.u, lane.base + BARREL.r + LANE.high * ramp - (b.gone ? .1 : 0), LANE.z + b.v)
-        lane.barrel.rotation.set(0, bowl.phase === 'sikta' ? -bowl.aim : -atan2(b.dv, max(b.du, 1)), -b.spin, 'YXZ')
-      }
       more.update(dt, t, eyes, body, ride)
       // what is counted on the screen
-      const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : bowl.playing ? bowlingMeter() : down.on && !down.boarding ? { text: `${clock(down.t)} · ${Math.round(down.v * 3.6)} km/h · X Avbryt`, k: down.k } : more.meter()
+      const m = race.on ? { text: `${clock(race.time)} · ${race.left} portar kvar`, k: 1 - race.left / (RACE.length + 1) } : bowl.playing ? bowl.meter : down.on && !down.boarding ? { text: `${clock(down.t)} · ${Math.round(down.v * 3.6)} km/h · X Avbryt`, k: down.k } : more.meter()
       if (m || meterWas) hooks.meter(m); meterWas = m
       // (the loudspeaker plays now and then by itself)
       if ((tolled += dt) > 75 && !waits.length && near(SPEAKER.x, SPEAKER.z, 70)) { tolled = 0; play(.5, 0) }
