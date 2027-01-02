@@ -1,7 +1,10 @@
 import { menuKey } from '../world/keys.js'
 
-// The pause menu. followed(): the id of what in the journal the footsteps lead to (wayfind.js), or null: there are none here; follow(id): it is to be that one. showMap(box, or null when it is put away; the id of an activity to open it at, activities.js): the map of where the player is, a level's own or the computer's (main.js).
-export function createPause(dialog, { showMap, journal, followed = () => null, follow = null, resume, escaping, settings, change, reload, reset, newGame, above, below, dev = null }) {
+// the places whose pause menu has the colours bought in Tycoon
+const SKINNED = ['home', 'ute']
+
+// The pause menu. skin(): the theme the player wears there (tycoon/extras.js), or null. followed(): the id of what in the journal the footsteps lead to (wayfind.js), or null: there are none here; follow(id): it is to be that one. showMap(box, or null when it is put away; the id of an activity to open it at, activities.js): the map of where the player is, a level's own or the computer's (main.js).
+export function createPause(dialog, { showMap, journal, followed = () => null, follow = null, resume, escaping, settings, change, reload, reset, newGame, above, below, skin = () => null, dev = null }) {
   const $ = s => dialog.querySelector(s)
   if (!dev) { $('#devTab').remove(); $('#devtools').remove() }
   const buttons = [...dialog.querySelectorAll('nav button')]
@@ -166,6 +169,8 @@ export function createPause(dialog, { showMap, journal, followed = () => null, f
       tabs.map.hidden = place === 'simmaren'
       if (tabs[tab].hidden) tab = 'journal'
       dialog.dataset.theme = place
+      // (the levels have their own colours; the map and home the theme bought in Tycoon)
+      if (SKINNED.includes(place)) dialog.dataset.skin = skin() ?? ''; else delete dialog.dataset.skin
       for (const id of ['above', 'below']) $('#' + id).hidden = id !== to
       for (const [id, b] of jumps) b.disabled = id === place
       for (const [id, b] of stories) b.disabled = !dev.does(id)

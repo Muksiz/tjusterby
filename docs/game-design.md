@@ -79,10 +79,11 @@ Old saves keep what they own, and the machines the big projects need are always 
 
 ### Leksaker
 
-The panel's last section holds what the player buys for themselves (`src/tycoon/extras.js`). It earns nothing, opens nothing and stands nowhere on the Tycoon map, and the simulator never buys it. A theme and the first car come on offer once half their price has been earned in all, so the section isn't there at first and grows slowly; each next car comes as soon as the one before it is bought.
+The panel's last section holds what the player buys for themselves (`src/tycoon/extras.js`). It earns nothing, opens nothing and stands nowhere on the Tycoon map, and the simulator never buys it. The first car comes on offer once half its price has been earned in all, so the section isn't there at first and grows slowly; each next car comes as soon as the one before it is bought.
 
 - **Cars:** first the Audi A4 Avant, 6 000 €; then the Toyota GR Supra, 250 000 €; then the BMW M5, 1.5 million €, and the BMW S1000RR, 750 000 €. Each is 5 to 10 minutes of active play after the one before it. A car bought is in the garage's catalogue at home for good.
-- **Colour themes for the panel:** Hö 1 000 €, Borgåfjärden 5 000 €, Strandbodarna 25 000 €, Norrsken 120 000 €, Snö (the light one) 600 000 €, Guld 5 million €. A theme is on as soon as it is bought; changing between those one has, and back to *Original*, is free.
+- **Colour themes:** each opens with a big project, so they come spread over the whole game: Borgåfjärden 10 000 € (after Busstillstånd), Simhallen, the light one, 150 000 € (after Kreppelby Tower), Norrsken 1.5 million € (after Jackarby Trade Center) and Guld 25 million € (after Burj Kreppelby). The next one stands locked, with what opens it. A theme is on as soon as it is bought; changing between those one has, and back to *Original*, is free.
+- **What a theme changes:** the colours, corners and edges of the panel, the council's vote and the pause menu on the map and at home, each with the theme's own picture. Every level's pause menu keeps its own colours. A save that had bought one of the themes that are gone (Hö, Strandbodarna, Snö) gets the money back (`refundThemes`).
 
 Cars and themes are kept in a new game.
 
@@ -95,7 +96,7 @@ Once four buses are running, the player chooses one of two routes (`S.route`):
 
 ## The council's votes
 
-A big project (`vote` in `PROJECTS`) and the permits for Googol's data centres need three of five councillors (`src/tycoon/votes.js`). Its row shows the odds as they are (*Rösta: 19 %*), and a click opens the council chamber (`src/tycoon/voteroom.js`).
+A big project (`vote` in `PROJECTS`) and the permits for Googol's data centres need three of five councillors (`src/tycoon/votes.js`). Its row shows the odds as they are (*Rösta: 19 %*), and a click opens the council chamber (`src/tycoon/voteroom.js`): the motion and the odds on the left, and the five behind their desk, in the colour theme the player wears.
 
 - **A gamble, or a bought one.** Each councillor votes by chance. With nothing given a motion has about one chance in seven. The first vote on it is free and can be held before there is money for the project. Voted down, it takes a **revote**, which costs, more each time; everybody gets a little likelier to give in (`TIRED`), so nobody is stuck. A player who never gives anything gets through too: about three minutes later in the median game, but in one of three on Östbanan only after more than an hour.
 - **Envelopes** go to one councillor and raise their chance, each less than the last and never to certain (`LEFT`, `MOST`). What has been given stays through a no; a yes uses up half of it. **A lobster dinner**, once for each motion, helps a little with all five.

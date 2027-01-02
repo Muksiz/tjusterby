@@ -1,8 +1,9 @@
 // The pause menu's colour themes (src/placethemes.css): one for each of the story's places, readable, its settings told apart
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PLACES } from '../src/story/places.js'
+import { THEMES } from '../src/tycoon/extras.js'
 
 const css = readFileSync(join(import.meta.dir, '../src/placethemes.css'), 'utf8')
 const vars = body => Object.fromEntries([...body.matchAll(/--([\w]+):(#[0-9a-f]+)/g)].map(m => [m[1], m[2]]))
@@ -11,6 +12,9 @@ const ROWS = ['quality', 'dynamic', 'clouds', 'fps', 'engine', 'camera', 'dev', 
 const themes = { home: vars(/#pause,\.hud,\.placehud,\.artcat,\.askbox\{(--text:[^}]*)\}/.exec(css)[1]) }
 const own = {}
 for (const [, id, body] of css.matchAll(/:is\(#pause,\.hud,\.placehud\)\[data-theme=(\w+)\]\{([^}]*)\}/g)) { own[id] = vars(body); themes[id] = { ...themes.home, ...own[id] } }
+// the ones bought in Tycoon, on the map and at home
+const bought = {}
+for (const [, id, body] of css.matchAll(/^#pause\[data-skin=(\w+)\]\{([^}]*)\}/gm)) bought[id] = vars(body)
 
 const rgb = c => { const h = c.length < 7 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) }
 const light = c => { const [r, g, b] = rgb(c).map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }
@@ -24,13 +28,20 @@ const oklab = c => {
 const apart = (a, b) => { const q = oklab(b); return Math.hypot(...oklab(a).map((v, i) => v - q[i])) }
 
 describe('the pause menu\'s themes', () => {
+  const places = { ...themes }
   test('every place has one, with all the colours', () => {
-    expect(Object.keys(themes).sort()).toEqual(Object.keys(PLACES).sort())
+    expect(Object.keys(places).sort()).toEqual(Object.keys(PLACES).sort())
     const words = ['text', 'sub', 'soft', 'on', 'grafik', 'sound', 'warn'], rest = Object.keys(themes.home).filter(k => !words.includes(k)).sort()
     for (const [id, t] of Object.entries(own)) expect(Object.keys(t).filter(k => !words.includes(k)).sort(), id).toEqual(rest)
     // the words look the same in every one but the light one, where they are dark
-    for (const [id, t] of Object.entries(themes)) if (id !== 'simmaren') for (const k of words) expect(t[k], `${id} ${k}`).toBe(themes.home[k])
+    for (const [id, t] of Object.entries(places)) if (id !== 'simmaren') for (const k of words) expect(t[k], `${id} ${k}`).toBe(themes.home[k])
   })
+  test('every theme sold in Tycoon has one too, with all the colours, and a picture', () => {
+    expect(Object.keys(bought).sort()).toEqual(THEMES.map(t => t.id).sort())
+    for (const [id, t] of Object.entries(bought)) { expect(Object.keys({ ...themes.home, ...t }).sort(), id).toEqual(Object.keys(themes.home).sort()); for (const k of Object.keys(own.ute)) expect(k in t, `${id} ${k}`).toBe(true) }
+    for (const id of ['original', ...Object.keys(bought)]) { expect(css).toContain(`url(./tycoon/scenes/${id}.svg)`); expect(existsSync(join(import.meta.dir, `../src/tycoon/scenes/${id}.svg`)), id).toBe(true) }
+  })
+  for (const [id, t] of Object.entries(bought)) themes[`bought: ${id}`] = { ...themes.home, ...t }
   test('the ground is black or light, never between', () => {
     for (const [id, t] of Object.entries(themes)) { const l = light(t.panel); expect(l < .01 || l > .8, id).toBe(true) }
   })

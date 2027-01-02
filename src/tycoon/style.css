@@ -46,7 +46,7 @@ h1,h2,p{margin:0}
 
 /* ledger panel */
 .panel{position:fixed;z-index:4;top:var(--gap);left:var(--gap);bottom:var(--gap);width:var(--pw);overflow:auto;overscroll-behavior:contain;
-  padding:16px 18px 20px;border-radius:8px;scrollbar-color:var(--scroll) transparent;scrollbar-width:thin;transition:transform .3s ease,opacity .35s ease,visibility 0s}
+  padding:0 18px 20px;border-radius:8px;scrollbar-color:var(--scroll) transparent;scrollbar-width:thin;transition:transform .3s ease,opacity .35s ease,visibility 0s}
 .head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 /* hiding the panel (the arrow at its top): it slides off to the left over the map, which stays as it is; a strip along
    the screen's left edge (.showp) brings it back on a click. Hovering the strip only lights it, with no arrow and no hint.
@@ -73,14 +73,17 @@ h1,h2,p{margin:0}
   #missec:not([hidden]){animation:missionin .7s cubic-bezier(.16,.8,.3,1)}
   @keyframes missionin{from{opacity:0;transform:translateX(-40px)}}
   /* (what the first mission opened, one after the other) */
-  .game.opened :is(.proj,.row.locked){animation:lightup 1.4s ease-out both}
+  .game.opened :is(.proj,.tile.locked){animation:lightup 1.4s ease-out both}
   .game.opened .proj:nth-child(2){animation-delay:.25s}.game.opened .proj:nth-child(3){animation-delay:.5s}.game.opened .proj:nth-child(4){animation-delay:.75s}
   @keyframes lightup{from{opacity:0;box-shadow:0 0 0 2px var(--gold),0 0 22px var(--gold)}35%{opacity:1;box-shadow:0 0 0 2px var(--gold),0 0 22px var(--gold)}}
 }
 .link{background:none;border:0;padding:6px 0;font-size:13px;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
 /* (the sections scroll under it, so it is solid: --ctl's wash mixed into the panel's black, never see-through) */
-.bank{position:sticky;top:0;z-index:2;background:color-mix(in srgb,rgb(var(--hi)) 8%,var(--panel));border:1px solid var(--edge);border-radius:var(--r);padding:14px 16px;transition:padding .18s ease,background .18s ease,box-shadow .18s ease}
-.panel.scrolled .bank{background:color-mix(in srgb,rgb(var(--hi)) 10%,var(--panel));box-shadow:0 10px 24px rgb(0 0 0 / .28);padding:10px 14px}
+.bank{position:sticky;top:0;z-index:2;margin:0 -18px;min-height:138px;background:linear-gradient(90deg,color-mix(in srgb,var(--panel) 62%,transparent),transparent 62%),var(--scene) 100% 100%/cover var(--panel);border-bottom:var(--line,1px solid var(--edge));padding:18px 18px 14px;transition:min-height .18s ease,padding .18s ease,box-shadow .18s ease}
+.bank .head{text-shadow:0 0 12px var(--panel),0 0 3px var(--panel)}
+.bank .hidep{background:color-mix(in srgb,var(--panel) 82%,transparent)}
+.bank .hidep:hover{background:var(--panel)}
+.panel.scrolled .bank{min-height:78px;box-shadow:0 10px 24px rgb(0 0 0 / .28);padding:10px 18px}
 .panel.scrolled .money{font-size:clamp(22px,2.2vw,26px)}
 .money{font:600 clamp(28px,3.2vw,36px)/1.1 Rubik,sans-serif;letter-spacing:-.02em;color:var(--strong);white-space:nowrap;font-variant-numeric:tabular-nums}
 .rate{color:var(--gold);font-weight:600;margin-top:2px}
@@ -107,7 +110,7 @@ h1,h2,p{margin:0}
 .act:active{transform:scale(.97)}
 .act.off{background:var(--ctl);color:var(--text);outline:1px solid var(--edge);outline-offset:-1px}
 .act.off:hover{background:var(--ctl-hi)}
-.act:disabled,.row:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.act:disabled,.row:disabled,.tile:disabled{opacity:.45;cursor:not-allowed;transform:none}
 /* an action card that can't be used yet (too dear, or waiting) has no accent, and muted text */
 .act:disabled{opacity:1;background:var(--ctl);color:var(--mut)}
 .proj:disabled{cursor:not-allowed;background:rgb(var(--hi) / .06);color:var(--dis);border-color:var(--acc-soft)}
@@ -133,6 +136,22 @@ h1,h2,p{margin:0}
 .row.locked .ic svg{filter:grayscale(1)}
 .ic{width:40px;height:40px;border-radius:var(--r);background:#e5dfcf;display:grid;place-items:center}
 .ic svg{width:30px;height:30px}
+.ic{background:color-mix(in srgb,var(--acc) 26%,#efe9da)}
+/* what there is to build: its picture with how many there are, the name and the price, and what one brings in */
+#shop{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{display:flex;flex-direction:column;align-items:stretch;padding:0 0 9px;text-align:left;overflow:hidden;background:var(--ctl);border:var(--line,1px solid var(--edge));border-radius:var(--r);transition:transform .12s ease}
+.tile:hover:not(:disabled,.locked){background:var(--ctl-hi)}
+.tile:active:not(:disabled,.locked){transform:scale(.97)}
+.tile.locked{opacity:.55;border-style:dashed}
+.tile.locked .pic svg{filter:grayscale(1)}
+.pic{flex:none;position:relative;display:grid;place-items:center;height:72px;background:color-mix(in srgb,var(--acc) 26%,#efe9da)}
+.pic svg{width:60px;height:60px}
+.pic .own{position:absolute;right:7px;top:6px;min-width:24px;padding:1px 6px;border-radius:min(var(--r),6px);background:var(--panel);color:var(--text);font-style:normal;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+.tt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:7px 11px 0}
+.tt b{font-size:15px;font-weight:600}
+.tt .cost{font-size:15px;color:var(--gold)}
+.tt .cost.ask{font-size:13px;color:var(--envt,var(--env))}
+.per{padding:0 11px;font-size:13px;line-height:1.35;color:var(--mut)}
 .rt b{display:block;font-size:15px}
 .rt span{font-size:13px;color:var(--mut)}
 .rc{display:flex;flex-direction:column;align-items:flex-end}
@@ -243,7 +262,7 @@ body.dbgmode #shopsec,body.dbgmode #projsec,body.dbgmode #minesec{display:none}
 /* (a mouse puts it down with a click: the button is for a finger and the keyboard, the keys for those who have them) */
 @media(hover:hover) and (pointer:fine){.putbar:not(.keys) #putok{display:none}}
 @media(hover:none){.putb kbd{display:none}.putb button{min-height:40px;padding:5px 14px;background:color-mix(in srgb,var(--wash) 12%,transparent)}}
-.row.inhand,.proj.inhand,.fcard.inhand{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 26%,var(--panel))}
+:is(.row,.tile).inhand,.proj.inhand,.fcard.inhand{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 26%,var(--panel))}
 /* first person (world/firstperson.js): the car button on the right, and what E does; words alone, as in the story
    (placethemes.css) */
 .fpbar{position:absolute;right:22px;bottom:calc(48px + env(safe-area-inset-bottom));z-index:2}

@@ -9,6 +9,7 @@ import '@fontsource/rubik/latin-600.css'
 import '@fontsource/rubik/latin-700.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
 import { TYCOON_SAVE, editions } from '../tycoon/bladet.js'
+import { wornIn } from '../tycoon/extras.js'
 import { climateOf, heldOf, readClock, seasonOf } from '../climate.js'
 import { skyMaps } from './skymaps.js'
 import { storyTimers } from './timers.js'
@@ -788,6 +789,7 @@ function touchMode() {
 // ---------- the start ----------
 const pc = createComputer($('#pc'), { story: () => S, open: () => DEV ? REGIONS.map(r => r.id) : openOf(S), issues: () => editions(read(TYCOON_SAVE + (DEV ? '-dev' : ''))), leave: standUp, you: youAt, changed: save, sfx, reduce })
 const menu = createPause(pause, {
+  skin: () => wornIn(read(TYCOON_SAVE + (DEV ? '-dev' : ''))),
   showMap, journal: () => swim ? [{ title: MISSIONS.simmaren.title, items: [{ text: swim.goal }] }] : journalOf(S, atlas ? switcher.id : null, atlas?.where(switcher.place.state())?.id), followed: followNow, follow: followThis, resume, // (the frame's Esc handed on to this page: not a second one)
   escaping: () => lock.escaping || switcher.place?.frame && performance.now() - pausedAt < 300,
   settings: () => ({ quality, renderer: noGpu ? 'webgl' : engine, dynamicRes: prefs.dynamicRes ? 'on' : 'off', storyFps: prefs.storyFps, autoFollow: prefs.autoFollow ? 'on' : 'off', clouds: prefs.clouds ? 'on' : 'off', dev: DEV ? 'on' : 'off', debug: prefs.debug ? 'on' : 'off', stress: String(prefs.debugStress ?? 1), ...Object.fromEntries(Object.entries(held).map(([k, v]) => [`hold-${k}`, v ?? ''])), noGpu, master: prefs.vol.master, restart: quality !== initialQuality || engine !== initialRenderer }),

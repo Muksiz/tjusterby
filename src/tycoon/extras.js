@@ -12,26 +12,38 @@ export const CARS = [
   { kind: 'm5', n: 'BMW M5', d: 'V8-hybrid, 727 hk', cost: 1.5e6, after: 'supra' },
   { kind: 's1000rr', n: 'BMW S1000RR', d: 'Motorcykel, 210 hk', cost: 750000, after: 'supra' },
 ]
+// (after: the project that must be built first, so that they come one at a time; each costs more than there is when it does)
 export const THEMES = [
-  { id: 'ho', n: 'Hö', cost: 1000 },
-  { id: 'blatt', n: 'Borgåfjärden', cost: 5000 },
-  { id: 'rott', n: 'Strandbodarna', cost: 25000 },
-  { id: 'norrsken', n: 'Norrsken', cost: 120000 },
-  { id: 'sno', n: 'Snö', cost: 600000 },
-  { id: 'guld', n: 'Guld', cost: 5e6 },
+  { id: 'blatt', n: 'Borgåfjärden', cost: 10000, after: 'p_buss' },
+  { id: 'simhall', n: 'Simhallen', cost: 150000, after: 'p_krep1' },
+  { id: 'norrsken', n: 'Norrsken', cost: 1.5e6, after: 'p_krep2' },
+  { id: 'guld', n: 'Guld', cost: 25e6, after: 'p_krep4' },
 ]
+// (sold once, and what was paid for them)
+const GONE = { ho: 1000, rott: 25000, sno: 600000 }
 const CAR = Object.fromEntries(CARS.map(c => [c.kind, c])), THEME = Object.fromEntries(THEMES.map(t => [t.id, t]))
 
 export const freshMine = () => ({ themes: [], theme: null })
-// The first car and a theme come on offer once half their price has been earned in all, so there are never many at a time; the next
-// car as soon as the one before it is the player's
+// The first car comes on offer once half its price has been earned in all, the next as soon as the one before it is the player's
 const near = (S, { cost }) => S.earned >= cost / 2
 // (a save can hold anything)
 export const hasTheme = (S, id) => !!THEME[id] && S.mine.themes.includes(id)
 export const themeOf = S => hasTheme(S, S.mine.theme) ? S.mine.theme : null
+// the same from a save as it was read, which can be missing or hold anything (the pause menu's: src/story/main.js)
+export const wornIn = save => Array.isArray(save?.mine?.themes) ? themeOf(save) : null
+// a save with themes that are sold no more: the money back for them. True if there were any
+export function refundThemes(S) {
+  const back = Object.keys(GONE).filter(id => S.mine.themes.includes(id))
+  for (const id of back) S.money += GONE[id]
+  S.mine.themes = S.mine.themes.filter(id => !GONE[id]); S.mine.theme = themeOf(S)
+  return back.length > 0
+}
 export const carsShown = (S, have) => CARS.filter(c => !have.has(c.kind) && (c.after ? have.has(c.after) : near(S, c)))
 // the ones bought, and those on offer
-export const themesShown = S => THEMES.filter(t => hasTheme(S, t.id) || near(S, t))
+const offered = (S, t) => !!S.done[t.after]
+export const themesShown = S => THEMES.filter(t => hasTheme(S, t.id) || offered(S, t))
+// the one that comes next, shown locked beside them
+export const nextTheme = S => THEMES.find(t => !hasTheme(S, t.id) && !offered(S, t)) ?? null
 export const extrasOpen = (S, have) => carsShown(S, have).length + themesShown(S).length > 0
 
 const pays = (S, cost) => !S.jailed && S.money >= cost
@@ -41,7 +53,7 @@ export function buyCar(S, have, kind) {
   S.money -= CAR[kind].cost; have.add(kind)
   return true
 }
-export const canBuyTheme = (S, id) => !!THEME[id] && !hasTheme(S, id) && near(S, THEME[id]) && pays(S, THEME[id].cost)
+export const canBuyTheme = (S, id) => !!THEME[id] && !hasTheme(S, id) && offered(S, THEME[id]) && pays(S, THEME[id].cost)
 // bought, it is put on at once
 export function buyTheme(S, id) {
   if (!canBuyTheme(S, id)) return false
