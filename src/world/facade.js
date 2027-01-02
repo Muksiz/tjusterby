@@ -12,8 +12,9 @@ import { parallaxOn } from './parallax.js'
 import { snowUniforms } from './winter.js'
 
 // (upright boards; boards lying down; tin with standing seams; tin whose seams are modelled; roof tiles; shingles;
-// granite blocks; brick; plaster or cast concrete)
-export const KIND = { none: 0, boards: 1, clapboard: 2, tin: 3, sheet: 4, tiles: 5, shingles: 6, stone: 7, brick: 8, plaster: 9 }
+// granite blocks; brick; plaster or cast concrete; pressed straw; gravel and asphalt: the last two only where a material of
+// their own is asked for, grains: true)
+export const KIND = { none: 0, boards: 1, clapboard: 2, tin: 3, sheet: 4, tiles: 5, shingles: 6, stone: 7, brick: 8, plaster: 9, straw: 10, gravel: 11 }
 
 // What lies in courses, one over the other: [length, height, half a joint's width, how much the pieces differ in tone]
 const COURSES = { [KIND.shingles]: [.17, .24, .009, .34], [KIND.stone]: [1.05, .46, .016, .2], [KIND.brick]: [.25, .085, .007, .26] }
@@ -23,10 +24,11 @@ const NEAR = 22, FAR = 48
 
 let noise = null
 
-// Puts the materials on m. kind: a node with each vertex's KIND (or one number for all of m)
-export function facade(m, kind = attribute('facade', 'float')) {
+// Puts the materials on m. kind: a node with each vertex's KIND (or one number for all of m). grains: there is straw or
+// gravel among them (the shader of those without doesn't ask)
+export function facade(m, kind = attribute('facade', 'float'), { grains = false } = {}) {
   m.fx.facade = {
-    key: typeof kind === 'number' ? 'facade' + kind : 'facade',
+    key: (typeof kind === 'number' ? 'facade' + kind : 'facade') + (grains ? '-grains' : ''),
     apply(_, st) {
       noise ??= noiseTexture({ mipmaps: true })
       const id = typeof kind === 'number' ? float(kind) : floor(varying(kind).add(.5)).toVar(), is = k => id.equal(k)
@@ -47,10 +49,11 @@ export function facade(m, kind = attribute('facade', 'float')) {
 
         // the grain: how the noise lies on each of them, and how deep it is
         const wood = is(KIND.boards).or(is(KIND.clapboard)), flat = is(KIND.tin).or(is(KIND.sheet))
-        const per = select(is(KIND.boards), vec2(1.9, .1), select(is(KIND.clapboard), vec2(.1, 1.9), select(flat, vec2(.055, .04), select(is(KIND.plaster), vec2(.62), vec2(.95))))).toVar()
-        const deep = select(wood, .0035, select(flat, .02, select(is(KIND.plaster), .0045, select(is(KIND.stone), .009, .005)))).toVar()
+        const straw = is(KIND.straw), grit = is(KIND.gravel), among = (a, b, rest) => grains ? select(straw, a, select(grit, b, rest)) : rest
+        const per = among(vec2(.12, 1.7), vec2(1.25), select(is(KIND.boards), vec2(1.9, .1), select(is(KIND.clapboard), vec2(.1, 1.9), select(flat, vec2(.055, .04), select(is(KIND.plaster), vec2(.62), vec2(.95)))))).toVar()
+        const deep = among(.012, .013, select(wood, .0035, select(flat, .02, select(is(KIND.plaster), .0045, select(is(KIND.stone), .009, .005))))).toVar()
         // (what has no way of its own has the noise laid on askew, or its squares would show)
-        const turn = select(wood.or(flat), vec2(1, 0), vec2(.8, .6)).toVar(), askew = v => vec2(v.x.mul(turn.x).add(v.y.mul(turn.y)), v.y.mul(turn.x).sub(v.x.mul(turn.y)))
+        const turn = select(grains ? wood.or(flat).or(straw) : wood.or(flat), vec2(1, 0), vec2(.8, .6)).toVar(), askew = v => vec2(v.x.mul(turn.x).add(v.y.mul(turn.y)), v.y.mul(turn.x).sub(v.x.mul(turn.y)))
         const q = askew(at).mul(per).toVar(), qx = askew(gx).mul(per).toVar(), qy = askew(gy).mul(per).toVar(), e = 1.5 / 256
         const look = d => texture(noise, q.add(d)).grad(qx, qy)
         const g = look(vec2(0)).toVar()
@@ -79,7 +82,10 @@ export function facade(m, kind = attribute('facade', 'float')) {
           tone.mulAssign(one(vec2(floor(at.x.div(TILE[0])), row)).sub(.5).mul(.22).add(1.1).mul(d.cos().mul(.13).mul(clear).add(1)).mul(foot.mul(.5).oneMinus()))
           lean.addAssign(vec2(d.sin().mul(-.62).mul(clear), -.1))
           gloss.assign(g.y.mul(.2).add(.62))
-        }).ElseIf(is(KIND.plaster), () => { gloss.assign(.9) })
+        }).ElseIf(grains ? is(KIND.plaster).or(straw).or(grit) : is(KIND.plaster), () => {
+          gloss.assign(.9)
+          if (grains) tone.addAssign(among(g.x.sub(.5).mul(.85), g.y.sub(.5).mul(.6), 0))
+        })
           .Else(() => {
             const pick = i => select(is(KIND.shingles), COURSES[KIND.shingles][i], select(is(KIND.stone), COURSES[KIND.stone][i], COURSES[KIND.brick][i]))
             const long = pick(0).toVar(), high = pick(1).toVar(), t = pick(2).toVar()
