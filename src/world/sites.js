@@ -1144,11 +1144,9 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
       if (schaktObj.visible) { yard.away(vehicles.dumpers?.kitAway?.()); yard.update(dt, vehicles.dumpers?.loading?.(), emit, still) }
       for (const q of roundStops) q.update(dt, vehicles.dumpers?.stopLoads?.(), emit, still, winter)
       updateRisers(risers, dt)
-      updateBlock(t, dt, still)
       updateKrep(t, dt, still)
       updateBiltema(t, dt, still)
       if (police.visible) for (const v of vans) { const { x, z } = v.position, a = v.rotation.y; blueLights(v, t, still); headlights(v, night, 0, 0, d => L.height(x + Math.cos(a) * d, z - Math.sin(a) * d)) }
-      for (const p of crowd) if (extras.visible && !still) p.position.y = groundY(p.position.x, p.position.z) + Math.max(0, Math.sin(t * 5 + p.id)) * .5
       for (const d of dcs) for (const f of d.userData.fans) f.rotation.y += dt * 9
       ledMat2.emissiveIntensity = 1.2 + Math.sin(t * 7 + 1) * .4 + night * 1.5
       if (rinkObj.visible) for (const k of rinkObj.userData.players) {

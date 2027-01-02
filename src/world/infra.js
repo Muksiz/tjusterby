@@ -173,8 +173,6 @@ export function routeKit(L, out) {
     // step sideways)
     path.laneAt = laneOf(path, sm)
     path.ids = ids
-    // (along the motorway)
-    path.e18 = ids.includes('e18')
     return path
   }
   // Roundabouts: a road that ends in one, cut where it reaches the ring, running towards it. from: a point on the road, on
