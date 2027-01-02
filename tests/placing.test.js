@@ -6,18 +6,16 @@ import { mainMap, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { createPlacing, WHY, STEEP } from '../src/world/placing.js'
 import { KINDS, SPOTS } from '../src/tycoon/placed.js'
 import { tendedFields } from '../src/world/cropplan.js'
-import { Path } from '../src/world/geo.js'
 
 afterAll(restoreMap)
 
 // flat, open ground with a road along z = 0 (4 to each side), a track along z = -100, a house and two fields
 const field = (x, z) => ({ f: { x, z, w: 40, d: 30, a: .3 } }), FIELDS = [field(-100, 100), field(100, 100)]
-const way = new Path([[-150, 0, 0], [150, 0, 0]], null)
 const world = (over = {}, list = []) => createPlacing({
   things: () => list,
   map: {
     rect: { x0: -200, z0: -200, x1: 200, z1: 200 }, height: () => 1, water: () => false, dark: () => false, roadD: (x, z) => Math.abs(z) - 4, laneD: () => 99, railD: (x, z) => Math.abs(z + 100),
-    free: (x, z, pad) => Math.hypot(x - 50, z - 50) > 6 + pad, fields: () => FIELDS, ways: { lastbil: () => [way], tag: () => [] }, ...over,
+    free: (x, z, pad) => Math.hypot(x - 50, z - 50) > 6 + pad, fields: () => FIELDS, ...over,
   },
 })
 
@@ -53,14 +51,15 @@ describe('what is not a building', () => {
     expect(P.at('traktor', -100, 100, { not: 1 }).bad).toBeNull(); expect(P.at('traktor', 100, 100).bad).toBeNull()
     expect(P.openFields('traktor')).toEqual([FIELDS[1]]); expect(P.openFields('traktor', 1)).toHaveLength(2); expect(P.openFields('dc')).toEqual([])
   })
-  test('a lorry goes to the nearest road it drives, and no further than one can point', () => {
-    const P = world(), q = P.at('lastbil', 20, 30)
-    expect(q.bad).toBeNull(); expect(q.at.z).toBeCloseTo(0); expect(Math.abs(q.at.x - 20)).toBeLessThan(3)
-    expect(P.at('lastbil', 20, 150).bad).toBe(WHY.way); expect(P.at('tag', 0, 0).bad).toBe(WHY.track)
-  })
   test('what has one place on the map is built there, pressed near it', () => {
     const P = world(), [x, z] = SPOTS.p_lastbil[0]
     expect(P.at('p_lastbil', x + 20, z)).toMatchObject({ at: { x, z }, bad: null, away: false }); expect(P.at('p_lastbil', x + 200, z).away).toBe(true)
+  })
+  test("the map's own place counts before the list's, and can be another for the next one", () => {
+    let n = 0
+    const P = world({ plot: k => k === 'grav' ? [[10, 20], [30, 40, 1]][n] : null })
+    expect(P.spot('grav')).toEqual({ x: 10, z: 20, a: 0 }); n = 1; expect(P.at('grav', 31, 40).at).toEqual({ x: 30, z: 40, a: 1 })
+    expect(P.spot('lastbil')).toMatchObject({ x: SPOTS.lastbil[0][0] })
   })
 })
 

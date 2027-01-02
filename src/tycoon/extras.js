@@ -4,12 +4,13 @@
 // Which cars the player has is the story's to keep (src/story/cars.js garage.owned): have, here, is that list as a Set.
 // The themes are Tycoon's: S.mine = { themes: the ids bought, theme: the one the panel has, null: its own look }
 
-// (kind: world/home/homelayout.js FOR_SALE)
+// (kind: world/home/homelayout.js FOR_SALE; after: the one that must be bought first. Each costs about a third of what an active player earns
+// in the 5 to 10 minutes after the one before it: bun run sim)
 export const CARS = [
-  { kind: 'avant', n: 'Audi A4 Avant', d: 'V6, 193 hk', cost: 8000 },
-  { kind: 's1000rr', n: 'BMW S1000RR', d: 'Motorcykel, 210 hk', cost: 45000 },
-  { kind: 'supra', n: 'Toyota GR Supra', d: 'Rak sexa, 340 hk', cost: 250000 },
-  { kind: 'm5', n: 'BMW M5', d: 'V8-hybrid, 727 hk', cost: 1.5e6 },
+  { kind: 'avant', n: 'Audi A4 Avant', d: 'V6, 193 hk', cost: 15000 },
+  { kind: 'supra', n: 'Toyota GR Supra', d: 'Rak sexa, 340 hk', cost: 180000, after: 'avant' },
+  { kind: 'm5', n: 'BMW M5', d: 'V8-hybrid, 727 hk', cost: 1.5e6, after: 'supra' },
+  { kind: 's1000rr', n: 'BMW S1000RR', d: 'Motorcykel, 210 hk', cost: 750000, after: 'supra' },
 ]
 export const THEMES = [
   { id: 'ho', n: 'Hö', cost: 1000 },
@@ -22,12 +23,13 @@ export const THEMES = [
 const CAR = Object.fromEntries(CARS.map(c => [c.kind, c])), THEME = Object.fromEntries(THEMES.map(t => [t.id, t]))
 
 export const freshMine = () => ({ themes: [], theme: null })
-// A thing comes on offer once half its price has been earned in all, so there are never many at a time
+// The first car and a theme come on offer once half their price has been earned in all, so there are never many at a time; the next
+// car as soon as the one before it is the player's
 const near = (S, { cost }) => S.earned >= cost / 2
 // (a save can hold anything)
 export const hasTheme = (S, id) => !!THEME[id] && S.mine.themes.includes(id)
 export const themeOf = S => hasTheme(S, S.mine.theme) ? S.mine.theme : null
-export const carsShown = (S, have) => CARS.filter(c => !have.has(c.kind) && near(S, c))
+export const carsShown = (S, have) => CARS.filter(c => !have.has(c.kind) && (c.after ? have.has(c.after) : near(S, c)))
 // the ones bought, and those on offer
 export const themesShown = S => THEMES.filter(t => hasTheme(S, t.id) || near(S, t))
 export const extrasOpen = (S, have) => carsShown(S, have).length + themesShown(S).length > 0

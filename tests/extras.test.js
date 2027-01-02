@@ -7,6 +7,7 @@ import { freshGarage, give, has } from '../src/story/cars.js'
 import { newTycoon } from '../src/story/state.js'
 import { CARS, THEMES, buyCar, buyTheme, canBuyCar, canBuyTheme, carsShown, extrasOpen, hasTheme, themeOf, themesShown, wearTheme } from '../src/tycoon/extras.js'
 import { fresh, rate, restore } from '../src/tycoon/game.js'
+import { play } from '../scripts/lib/simplayer.js'
 import { FOR_SALE, OWN } from '../src/world/home/homelayout.js'
 
 const rich = (earned, money = earned) => Object.assign(fresh(), { earned, money })
@@ -16,19 +17,28 @@ describe('cars for sale', () => {
   test('all that the player doesn\'t start with and can\'t drive home from the refinery', () => {
     expect(CARS.map(c => c.kind)).toEqual(FOR_SALE); expect(freshGarage()).toEqual({ owned: OWN, chosen: 'passat' })
   })
-  test('nothing at the start; each comes at half its price earned, and stays when the money is spent', () => {
-    const have = new Set(OWN)
-    expect(extrasOpen(fresh(), have)).toBe(false)
-    for (const { kind, cost } of CARS) {
-      expect(carsShown(rich(cost / 2 - 1), have).some(c => c.kind === kind)).toBe(false)
-      const S = rich(cost, cost - 1)
-      expect(carsShown(S, have).some(c => c.kind === kind)).toBe(true); expect(buyCar(S, have, kind)).toBe(false); expect(S.money).toBe(cost - 1)
+  test('nothing at the start; the Avant first, then the Supra, then the M5 and the motorcycle', () => {
+    const have = new Set(OWN), on = S => carsShown(S, have).map(c => c.kind)
+    expect(extrasOpen(fresh(), have)).toBe(false); expect(on(rich(CARS[0].cost / 2 - 1))).toEqual([])
+    expect(on(rich(CARS[0].cost / 2))).toEqual(['avant']); expect(on(rich(1e9))).toEqual(['avant'])
+    const S = rich(1e9, CARS[0].cost - 1); expect(buyCar(S, have, 'avant')).toBe(false); expect(S.money).toBe(CARS[0].cost - 1)
+    expect(buyCar(rich(1e9), have, 'supra')).toBe(false); expect(buyCar(rich(1e9), have, 'avant')).toBe(true); expect(on(rich(1))).toEqual(['supra'])
+    expect(buyCar(rich(1e9), have, 'supra')).toBe(true); expect(on(rich(1))).toEqual(['m5', 's1000rr'])
+  })
+  // (an active player, scripts/lib/simplayer.js, who puts a third of what comes in aside for the next car)
+  test('five to ten minutes of play from one to the next', () => {
+    for (const route of ['ostbanan', 'googol']) {
+      const at = []
+      let last = 0, saved = 0, i = 0
+      play({ route, each: S => { saved += (S.earned - last) / 3; last = S.earned; if (i < 3 && saved >= CARS[i].cost) { at.push(S.t / 60); saved = 0; i++ } } })
+      expect(at.length).toBe(3)
+      at.forEach((t, k) => { const d = t - (at[k - 1] ?? 0); expect(d, `${route} ${CARS[k].kind} ${d}`).toBeGreaterThan(4.5); expect(d, `${route} ${CARS[k].kind} ${d}`).toBeLessThan(11) })
     }
   })
   test('bought once: it costs its price, earns nothing and is off the list; it is in the garage\'s catalogue, and not yet the one driven', () => {
-    const S = rich(3e5), have = new Set(OWN), story = { garage: freshGarage() }, { cost } = CARS.find(c => c.kind === 'supra')
+    const S = rich(3e5), have = new Set([...OWN, 'avant']), story = { garage: freshGarage() }, { cost } = CARS.find(c => c.kind === 'supra')
     expect(buyCar(S, have, 'supra')).toBe(true); expect(S.money).toBe(3e5 - cost); expect(rate(S)).toBe(0)
-    expect(canBuyCar(S, have, 'supra')).toBe(false); expect(carsShown(S, have).map(c => c.kind)).toEqual(['avant', 's1000rr'])
+    expect(canBuyCar(S, have, 'supra')).toBe(false); expect(carsShown(S, have).map(c => c.kind)).toEqual(['m5', 's1000rr'])
     expect(give(story, 'supra')).toBe(true); expect(give(story, 'supra')).toBe(false); expect(has(story, 'supra')).toBe(true); expect(story.garage.chosen).toBe('passat')
   })
   test('a car there is none of can\'t be bought, nor anything from prison', () => {

@@ -77,9 +77,9 @@ Old saves keep what they own, and the machines the big projects need are always 
 
 ### Privat
 
-The panel's last section holds what the player buys for themselves (`src/tycoon/extras.js`). It earns nothing, opens nothing and stands nowhere on the Tycoon map, and the simulator never buys it. Each thing comes on offer once half its price has been earned in all, so the section isn't there at first and grows slowly.
+The panel's last section holds what the player buys for themselves (`src/tycoon/extras.js`). It earns nothing, opens nothing and stands nowhere on the Tycoon map, and the simulator never buys it. A theme and the first car come on offer once half their price has been earned in all, so the section isn't there at first and grows slowly; each next car comes as soon as the one before it is bought.
 
-- **Cars:** Audi A4 Avant 8 000 €, BMW S1000RR 45 000 €, Toyota GR Supra 250 000 €, BMW M5 1.5 million €. A car bought is in the garage's catalogue at home for good.
+- **Cars:** first the Audi A4 Avant, 15 000 €; then the Toyota GR Supra, 180 000 €; then the BMW M5, 1.5 million €, and the BMW S1000RR, 750 000 €. Each is 5 to 10 minutes of active play after the one before it. A car bought is in the garage's catalogue at home for good.
 - **Colour themes for the panel:** Hö 1 000 €, Borgåfjärden 5 000 €, Strandbodarna 25 000 €, Norrsken 120 000 €, Snö (the light one) 600 000 €, Guld 5 million €. A theme is on as soon as it is bought; changing between those one has, and back to *Original*, is free.
 
 Cars and themes are kept in a new game.

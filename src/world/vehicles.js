@@ -1150,13 +1150,13 @@ export function* vehicleSteps(L, scene, infra, rail, emit, hooks) {
       },
       // one of them put down on the road at (x, z), to drive on from there: the newest when it has only just come, else the one
       // farthest from there (they are all out already). Returns its model, or null off their ways
-      place(x, z, fresh) {
+      place(x, z, fresh, { own = false, reach = PUT_REACH } = {}) {
         const v = fresh ? list.at(-1) : farthest(list, x, z)
         if (!v) return null
-        // (any of its kind's ways, out or back: a bus may change its line)
+        // (any of its kind's ways, out or back: a bus may change its line, but not with own)
         let best = null
-        paths.forEach((P, i) => { for (const [leg, Q] of [[0, P], [1, backs?.[i % backs.length]]]) { const q = Q && nearestOn(Q, x, z); if (q && (!best || q.d < best.d)) best = { ...q, leg, i } } })
-        if (!best || best.d > PUT_REACH) return null
+        paths.forEach((P, i) => { if (!own || i === v.line) for (const [leg, Q] of [[0, P], [1, backs?.[i % backs.length]]]) { const q = Q && nearestOn(Q, x, z); if (q && (!best || q.d < best.d)) best = { ...q, leg, i } } })
+        if (!best || best.d > reach) return null
         const P = bendCost(paths[best.i]), B = backs && bendCost(backs[best.i % backs.length])
         v.line = best.i; v.tp = B?.unload ? turnRound(P, B, wb) : null; v.d1 = B?.unload ? B.unload + (v.tp?.T ?? 0) : dwell
         Object.assign(v, { P, B, T: legT(P) + park, T1: B ? legT(B) + v.d1 : legT(P) + dwell })

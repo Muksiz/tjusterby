@@ -8,7 +8,7 @@ export const HOME_SCALE = 1.35
 // The kinds of vehicle the player can have, each with its place in the layout. The first (OWN) is there from the start, the next
 // (FOR_SALE) are bought for Tycoon's money (tycoon/extras.js), and the others are driven home from the refinery (story/cars.js); one at a
 // time stands on the drive
-export const OWN = ['passat'], FOR_SALE = ['avant', 's1000rr', 'supra', 'm5']
+export const OWN = ['passat'], FOR_SALE = ['avant', 'supra', 'm5', 's1000rr']
 export const CARS = [...OWN, ...FOR_SALE, 'van', 'bike', 'truck']
 // what each is called, as it stands in a sentence
 export const CAR_NAMES = { passat: 'Passaten', avant: 'A4:an', s1000rr: 'S1000RR:en', supra: 'Supran', m5: 'M5:an', van: 'skåpbilen', bike: 'cykeln', truck: 'lastbilen' }

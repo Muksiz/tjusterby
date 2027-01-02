@@ -42,13 +42,19 @@ export function createPlaceTool(ctx, { kind, not = null, a = null, from = null }
     C.forEach(([u, v], i) => { const [p, q] = C[(i + 1) % 4]; for (let k = 0; k < 12; k++) { const U = (u + (p - u) * k / 12) * w / 2, V = (v + (q - v) * k / 12) * d / 2; out.push([x + U * c - V * s, z + U * s + V * c]) } })
     return out
   }
-  // where it goes, marked: the roads its fleet drives, the fields without a tractor, or a ring round its plot
-  const ways = new Set(placing.pointsOf(kind).map(p => p[3]))
-  if (ways.size) {
-    group.add(marks = ribbon([...ways].map(P => { const pts = []; for (let s = 0; s <= P.len; s += 6) { const p = P.at(s); pts.push([p[0], p[2], p[1]]) } return pts }), 3.2, mark))
-  } else if (placing.openFields(kind, not).length) group.add(marks = ribbon(placing.openFields(kind, not).map(edgeFor), 2, mark, true))
-  const plot = placing.at(kind, 0, 0).away !== undefined ? placing.spot(kind) : null
-  if (plot) { edge = ribbon([Array.from({ length: 48 }, (_, k) => [plot.x + Math.cos(k / 24 * Math.PI) * 26, plot.z + Math.sin(k / 24 * Math.PI) * 26])], 2.4, line, true); group.add(edge); ctx.lead(plot.x, plot.z) }
+  // where it goes, marked: the fields without a tractor, or a ring round its plot (another one for the next of it, now and then: ring)
+  if (placing.openFields(kind, not).length) group.add(marks = ribbon(placing.openFields(kind, not).map(edgeFor), 2, mark, true))
+  const isPlot = placing.at(kind, 0, 0).away !== undefined
+  let plot = null
+  function ring() {
+    const p = placing.spot(kind)
+    if (plot && plot.x === p.x && plot.z === p.z) return
+    plot = p
+    if (edge) { group.remove(edge); edge.geometry.dispose() }
+    group.add(edge = ribbon([Array.from({ length: 48 }, (_, k) => [p.x + Math.cos(k / 24 * Math.PI) * 26, p.z + Math.sin(k / 24 * Math.PI) * 26])], 2.4, line, true))
+    ctx.lead(p.x, p.z)
+  }
+  if (isPlot) ring()
 
   function show(x, z) {
     // (a building faces the road beside it until the player has turned it)
@@ -74,7 +80,7 @@ export function createPlaceTool(ctx, { kind, not = null, a = null, from = null }
     if (done || !now || now.bad) return false
     const { x, z, a: turn } = now.at
     if (!on.put({ x: +x.toFixed(2), z: +z.toFixed(2), a: +turn.toFixed(3) })) return end()
-    show(x, z)
+    if (plot) { ring(); show(plot.x, plot.z) } else show(x, z)
     return true
   }
   const turn = (back = false) => { if (!now || plot) return; turned = now.at.a + (back ? -TURN : TURN); show(now.at.x, now.at.z) }

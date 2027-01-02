@@ -36,18 +36,19 @@ describe('the list of things', () => {
 
   test('numbers are kept by a move, a save and a load, and never used again', () => {
     const S = rich()
-    buy(S, 'traktor', { x: 1, z: 1 }); S.own.grav = 1
-    const t = of(S, 'grav')[0]
+    buy(S, 'traktor', { x: 1, z: 1 }); S.own.dc = 1
+    const t = of(S, 'dc')[0]
     expect(move(S, t.id, { x: 50, z: 60, a: 2 })).toBe(true)
     const T = restore(fresh(), JSON.parse(JSON.stringify(S)))
-    expect(thing(T, t.id)).toEqual({ id: t.id, kind: 'grav', x: 50, z: 60, a: 2 })
-    T.own.grav = 0; expect(of(T, 'grav')).toHaveLength(0)
-    T.own.grav = 1; expect(of(T, 'grav')[0].id).toBeGreaterThan(t.id)
+    expect(thing(T, t.id)).toEqual({ id: t.id, kind: 'dc', x: 50, z: 60, a: 2 })
+    T.own.dc = 0; expect(of(T, 'dc')).toHaveLength(0)
+    T.own.dc = 1; expect(of(T, 'dc')[0].id).toBeGreaterThan(t.id)
   })
 
   test('what has one place only, or has driven off, is not moved', () => {
     const S = rich()
     project(S, 'p_lastbil'); buy(S, 'lastbil', { x: 1, z: 2 })
+    S.own.grav = 2; S.done.p_hockey = S.done.p_hk = true
     for (const t of things(S)) expect(move(S, t.id, { x: 9, z: 9, a: 0 })).toBe(false)
   })
 

@@ -1670,12 +1670,15 @@ setInterval(() => {
   // the sea rises in Hammars (the Googol route)
   if (flooded(S) && !S.floodSeen) {
     S.floodSeen = true; note(S.paper, 'flags', 'flood'); sfx('flood'); news(S.route === 'ostbanan' ? FLOOD_BOX : FLOOD); afterChange()
-    // once the water has risen, an extra edition fills the screen over the drowned village
-    later(() => {
-      if (!S.paper.since.flags.includes('flood') || S.won || S.jailed) return
-      const ed = newEdition(true)
-      if ($('#ov').hidden) showPaper(ed)
-    }, reduce || !world ? 800 : 16000)
+    // once the water has risen, an extra edition fills the screen over the drowned village: whatever else is over the map then is let
+    // finish first, and a regular edition that had the story already is the one shown
+    const open = () => {
+      if (S.won || S.jailed) return
+      if (!$('#ov').hidden) { later(open, 1000); return }
+      const ed = S.paper.since.flags.includes('flood') ? newEdition(true) : S.paper.list.findLast(e => e.quote?.under)
+      if (ed) { placeMode.end(); showPaper(ed) }
+    }
+    later(open, reduce || !world ? 800 : 15000)
   }
   if (councilOn(S) && !wasCouncil) { wasCouncil = true; note(S.paper, 'flags', 'election'); news(ELECTION); afterChange(); later(() => extraEdition(s => s.flags.includes('election')), 6000) }
   if (blocked(S) && !boycott) { boycott = true; note(S.paper, 'flags', 'boycott'); news(BOYCOTT) }

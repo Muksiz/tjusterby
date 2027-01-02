@@ -28,7 +28,7 @@ export function createPlaceMode({ bar, start, fold, rows }) {
     if (!t) { draw(); return false }
     tool = t
     name.textContent = what.name
-    ok.textContent = t.plot ? 'Bygg här' : 'Ställ här'
+    ok.textContent = t.plot && what.kind.startsWith('p_') ? 'Bygg här' : 'Ställ här'
     bar.classList.toggle('keys', keys)
     fold(true); draw(early); mark()
     return true

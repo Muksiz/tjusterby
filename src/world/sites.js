@@ -12,7 +12,7 @@ import { airport } from './airportsite.js'
 import { hamari } from '../assets/buildings/hamari.js'
 import { HAMARI_YAW, summerBoats } from './hamari.js'
 import { part, merge, box, cyl, MAT, mesh, instanced, signMesh, twoSided, lotMesh, asphaltLot } from './kit.js'
-import { BAY, BILTEMA_LOT, DC_SPOTS, SITES, SNOW_BACK, oldAt, fromRunway, DEPOT_LOT, KREP, RINK_A, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_GRILL, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
+import { BAY, BILTEMA_LOT, DC_SPOTS, SITES, SNOW_BACK, oldAt, fromRunway, DEPOT_LOT, KREP, RINK_A, depotAt, SCHAKT_YARD, SCHAKT_HEAPS, SCHAKT_MACHINES, TIPS, schaktAt, SNIGEL_TANK, SNIGEL_PUMPS, SNIGEL_MEET, SNIGEL_YARD, SNIGEL_GRILL, SNIGEL_SHOP, SNIGEL_POSTS, SNIGEL_SIGN, snigelSolids, HAX_GARAGE, snigelAt, BUS_ST, busStAt, ROAD_UP } from './land.js'
 import { HALL_TURN } from './bathentry.js'
 import { MODELS, BIG_SIZE, CAR_SIZE } from './vehicles.js'
 import { pitLayout } from './fleet.js'
@@ -348,7 +348,7 @@ function stopSite(L, id, sp, e) {
 // with the rock crusher (p_kross) a crusher and its conveyor stand at the back. The first machine is the loader by the
 // loading spot (SCHAKT_YARD): it fills each dump truck that comes home (update, from vehicles.dumpers.loading()), and
 // the trucks park in the bays on the east side when the drivers have had enough
-const SCHAKT_MAX = 6
+const SCHAKT_MAX = 1 + SCHAKT_MACHINES.length
 // the excavators that fill the trucks (at Box and the winter round's stops): at the trucks' size, like the one the
 // low-loader carries
 const LOADER_SIZE = BIG_SIZE
@@ -393,6 +393,29 @@ function schakt(L) {
     away(on) { if (!!on !== away) { away = !!on; this.set(shown, crusher.visible) } },
     update(dt, load, emit, calm) { if (ld.g.visible && dt) arm(dt, load, emit, calm) },
   }
+}
+
+// An excavator at a tipping site (TIPS' spur sp), its bucket in the pile (infra.js dirtWorks: TIP_HEAP), on the side of it clear of the trucks,
+// which come along the spur and turn on the patch before it: out past the pile, as far from the roads as it gets. Standing still,
+// drawn as one. Or null where there is no room
+const TIP_HEAP = { r: 3.2, h: 1.7 }
+function tipDigger(L, [a, b]) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = Math.atan2(b[1] - a[1], b[0] - a[0]), D = 7.5
+  let best = null, bd = 4
+  for (const t of [.9, -.9, .5, -.5, 1.3, -1.3, 0]) {
+    const x = b[0] + Math.cos(u + t) * D, z = b[1] + Math.sin(u + t) * D, d = Math.min(L.roadD(x, z), L.laneD?.(x, z) ?? 99, L.railD?.(x, z) ?? 99, 12) + (L.isWater?.(x, z) ? -99 : 0) - Math.abs(L.height(x, z) - L.height(...b)) * 3
+    if (d > bd + .5) { bd = d; best = [x, z] }
+  }
+  if (!best || l < 1) return null
+  const ld = excavatorLoader(LOADER_SIZE), to = [b[0] - best[0], b[1] - best[1]], dig = digPose({ D, ...TIP_HEAP }, ld.scale)
+  if (dig) ld.reach(Math.atan2(-to[1], to[0]), dig.d, dig.h, dig.curl)
+  ld.lump.visible = false
+  ld.g.updateMatrixWorld(true)
+  const by = new Map(), g = new THREE.Group()
+  ld.g.traverse(o => { if (o.isMesh && o.visible) { if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o.geometry.clone().applyMatrix4(o.matrixWorld)) } })
+  for (const [m, list] of by) g.add(mesh(merge(list), m))
+  g.position.set(best[0], L.height(...best) + .1, best[1]); g.userData.at = [...best, 0]
+  return g
 }
 
 // A car park of rows of bays (Kreppelby's and the stations'): its asphalt and lines into M (a mesh whose top is walked and driven on, lotfloor.js: only
@@ -847,17 +870,6 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
       dcEmit.push(emit.add({ x: x + 13 * c + 9 * s, y: L.height(x, z) + 10.5, z: z - 13 * s + 9 * c, rate: 1.6, size: 4, grow: 12, life: 3.5, color: 0xffffff, rise: 4, drift: 1.5, alpha: .6 }))
     }
   }
-  // what has one of its kind, where the player has put it (things: S.things), or where the game has its spot: [object, kind, its own spot, how
-  // far over the ground]. A new headquarters is at home with its concrete and car park only there
-  const hand = {}
-  function stand(things = []) {
-    for (const [obj, kind, home, dy] of MOVABLE()) {
-      const t = things.find(t => t.kind === kind), [x, z, a] = t && !t.auto ? [t.x, t.z, t.a] : home
-      hand[kind] = !!t && !t.auto; obj.userData.thing = t?.id ?? null
-      obj.position.set(x, L.height(x, z) + dy, z); obj.rotation.y = a
-    }
-  }
-
   // airport
   const air = airport(L)
   yield
@@ -899,6 +911,9 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
   scene.add(footballObj)
   yield
   const yard = schakt(L), schaktObj = at(yard.group, ...SITES.schakt, SITES.schaktA); schaktObj.visible = false
+  // (and from the one after the yard's on, one at each tipping site, at work in its pile)
+  const diggers = []
+  for (const sp of Object.values(TIPS)) { yield; const d = tipDigger(L, sp); if (d) { d.visible = false; d.userData.kind = 'grav'; scene.add(d); diggers.push(d) } }
   // (the stops of the dump trucks' winter round: the snow tip's quay, the gravel pits, the snow piles in winter)
   yield
   const roundStops = Object.entries(vehicles.stops ?? {}).filter(([id]) => !id.startsWith('tip:')).map(([id, st]) => { const q = stopSite(L, id, st.sp, st.end); scene.add(q.group); return q })
@@ -1074,10 +1089,6 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
   hq.userData.kind = 'hq'
   scene.add(hq)
   let hqShown = false
-  const krepHome = KSPOTS.map(([dx, dz]) => [kx + dx, kz + dz, .35]), MOVABLE = () => [
-    [rinkObj, 'p_hockey', [...SITES.rink, RINK_A], .05], [benkkuObj, 'p_benkku', [...SITES.benkku, BENKKU_A], 0], [hq, 'p_hk', [kx + 1, kz, .35], .18],
-    ...towers.map((t, i) => [t, 'p_krep' + (i + 1), krepHome[i], .18])]
-
   const kcrane = crane()
   kcrane.scale.setScalar(1.9)
   kcrane.visible = false
@@ -1170,11 +1181,11 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
     risers, dcs, depotObj, schaktObj, stromObj, biltemaObj, benkkuObj, gupiObj, gupiLow, snigelObj, rinkObj, swimObj, footballObj, stationGroup: st.group, borgaStGroup: bst.group,
     airport: air,
     station: st,
-    // whether the player has put this kind somewhere else than its own spot
-    byHand: kind => !!hand[kind],
+    // the one place of those drawn here: [x, z, a] (index.js plotAt)
+    plots: { p_hockey: [...SITES.rink, RINK_A], p_benkku: [...SITES.benkku, BENKKU_A], p_hk: [kx + 1, kz, .35], ...Object.fromEntries(KSPOTS.map(([dx, dz], k) => ['p_krep' + (k + 1), [kx + dx, kz + dz, .35]])) },
+    yardDiggers: SCHAKT_MAX, tipDiggers: diggers.map(d => d.userData.at),
     sync(S) {
       setDC(S.things ? S.things.filter(t => t.kind === 'dc').map(t => [t.x, t.z, t.a, t.id]) : DC_SPOTS.slice(0, S.dc))
-      stand(S.things)
       const rp = S.railProgress
       rail.show(rp)
       rail.plan(S.railPlan && rp === 0)
@@ -1194,6 +1205,7 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
       salmon.on = !!S.lax && !S.damm
       damm.visible = !!S.damm
       schaktObj.visible = !!S.schakt; yard.set(Math.min(S.grav || 0, SCHAKT_MAX), S.kross)
+      diggers.forEach((d, i) => { d.visible = (S.grav || 0) > SCHAKT_MAX + i })
       rinkObj.visible = !!S.rink
       swimSteam.on = !!S.swim
       stops.forEach(s => { s.visible = !!S.busStops || !!globalThis.__biltemaA })
@@ -1205,10 +1217,8 @@ export function* buildSitesSteps(L, scene, rail, emit, vehicles) {
         if (hqShown && S.animate) { riser(hq, 2.4); risers.push(hq); emit.burst(hq.position.x, hq.position.y + 2, hq.position.z, 40, { color: 0xa88a62, size: 6, grow: 14, life: 2.4, rise: 2, speed: 14 }) }
         else hq.scale.set(1, 1, 1)
       }
-      // (the concrete and the car park at Jackarbyvägen only under what stands there)
-      const home = towers.some((_, i) => i < (S.krep || 0) && !hand['p_krep' + (i + 1)])
-      klot.visible = !!S.hq && !hand.p_hk || home
-      krepWant = S.krep || 0; klot.userData.more.visible = home
+      klot.visible = !!S.hq || (S.krep || 0) > 0
+      krepWant = S.krep || 0; klot.userData.more.visible = krepWant > 0
       if (!S.animate || krepWant < krepShown) setKrep(krepWant, false)
       W.ready = true
     },

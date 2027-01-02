@@ -1,5 +1,5 @@
 // Where what the player buys can stand (src/tycoon/placed.js keeps where it does): room on the ground for a building, a
-// field for a tractor, a road or the track for what drives on it, and the one plot of what has only one. Each answer is
+// field for a tractor, and the one plot of what has only one place, or sets out from one. Each answer is
 // { at: { x, z, a }, bad }, where it would stand with the pointer at (x, z), and why it can't (null: it can).
 // placetool.js shows it and index.js gives the map's side of it. No DOM, no three.js.
 import { KINDS, SPOTS } from '../tycoon/placed.js'
@@ -12,18 +12,18 @@ import { villageAt } from '../tycoon/villages.js'
 const STEP = 3, ROAD = 1.5, LANE = 1, RAIL = 8, GAP = 1.2
 // how much ground may be cut away or filled under it (settle.js MOST: more would leave it hanging)
 export const STEEP = 2.8
-// how near the pointer must be to a road or the track, and to a plot
-const SNAP = 60, PLOT = 70
+// how near the pointer must be to a plot
+const PLOT = 70
 export const WHY = {
   edge: 'Utanför kartan', dark: 'Inte öppet än', water: 'Vatten', road: 'Väg i vägen', rail: 'Järnväg i vägen', taken: 'Upptaget',
-  steep: 'För brant', field: 'Bara på en åker', worked: 'Åkern har redan en traktor', way: 'Bara på vägen', track: 'Bara på spåret', village: 'Ingen by i närheten',
+  steep: 'För brant', field: 'Bara på en åker', worked: 'Åkern har redan en traktor', village: 'Ingen by i närheten',
 }
 
 // the ground a thing of kind takes at (x, z) turned a, as a shape (stands.js); null for what takes none
 export const groundOf = (kind, x, z, a = 0) => KINDS[kind]?.w ? { x, z, a, w: KINDS[kind].w, d: KINDS[kind].d } : null
 
 // map: { rect, height(x, z), water(x, z), roadD, laneD, railD, dark(x, z), free(x, z, pad): nothing of the map's own, nor a tilled field, within pad,
-//   fields: () the fields a tractor can work ([{ f }], cropplan.js), ways: kind → [Path] }
+//   fields: () the fields a tractor can work ([{ f }], cropplan.js), plot(kind): [x, z, a], where its one place is (SPOTS' without it) }
 // things(): what stands now (placed.js)
 export function createPlacing({ map, things }) {
   // not: the number of the thing that is being moved, in nobody's way
@@ -59,17 +59,7 @@ export function createPlacing({ map, things }) {
   }
   // the fields a tractor can be put on now
   const openFields = (kind, not = null) => KINDS[kind].on === 'field' ? map.fields().filter(q => !map.dark(q.f.x, q.f.z) && !worked(q, not)) : []
-  // the nearest point of its kind's ways, turned as it drives (three.js: local +x ahead)
-  const points = {}
-  function pointsOf(kind) {
-    return points[kind] ??= (map.ways[kind]?.() ?? []).flatMap(P => { const out = []; for (let s = 2; s < P.len; s += 5) { const p = P.at(s), d = P.dir(s); out.push([p[0], p[2], Math.atan2(-d[1], d[0]), P, s]) } return out })
-  }
-  function way(kind, x, z) {
-    let best = null, bd = SNAP
-    for (const p of pointsOf(kind)) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd && !map.dark(p[0], p[1])) { bd = d; best = p } }
-    return best ? { at: { x: best[0], z: best[1], a: best[2] }, bad: null, way: best[3], s: best[4] } : { at: { x, z, a: 0 }, bad: KINDS[kind].on === 'rail' ? WHY.track : WHY.way }
-  }
-  const spot = kind => { const [x, z, a = 0] = SPOTS[kind][0]; return { x, z, a } }
+  const spot = kind => { const [x, z, a = 0] = map.plot?.(kind) ?? SPOTS[kind][0]; return { x, z, a } }
   // the turn that faces a building (local +z) to the road beside it, or null where there is none near
   function facing(kind, x, z) {
     const r = Math.min(KINDS[kind].w, KINDS[kind].d) / 2 + 4
@@ -81,14 +71,13 @@ export function createPlacing({ map, things }) {
     return best
   }
   return {
-    room, fieldAt, openFields, pointsOf, spot,
+    room, fieldAt, openFields, spot,
     turns: kind => KINDS[kind].on === 'ground',
     facing: (kind, x, z) => KINDS[kind].w ? facing(kind, x, z) : null,
     // a: a building's turn as the player has it; not: the thing being moved
     at(kind, x, z, { a = 0, not = null } = {}) {
       const K = KINDS[kind]
       if (K.on === 'field') return field(x, z, not)
-      if (K.on === 'road' || K.on === 'rail') return way(kind, x, z)
       if (K.on === 'plot') { const at = spot(kind); return { at, bad: null, away: Math.hypot(at.x - x, at.z - z) > PLOT } }
       return { at: { x, z, a }, bad: room(kind, x, z, a, not) }
     },

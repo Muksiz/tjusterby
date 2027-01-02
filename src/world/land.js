@@ -276,7 +276,7 @@ export const rinkPads = () => {
   return out
 }
 export const SCHAKT_CRUSHER = [-1.4, 5.9, -10.5, -7.6]
-export const SCHAKT_MACHINES = [[11.5, 6, 2.15, [0, 0, 0, 0]], [6.5, -3.5, .15, [.4, .9, 1.4, .6]], [-12, 12.5, .3, [0, 0, 0, 0]], [-5, -2.6, 2.5, [-.2, 1.5, .8, -.3]], [12.2, -7.2, 2.6, [.2, .5, .3, 0]]]
+export const SCHAKT_MACHINES = [[11.5, 6, 2.15, [0, 0, 0, 0]], [6.5, -3.5, .15, [.4, .9, 1.4, .6]], [-12, 12.5, .3, [0, 0, 0, 0]]]
 export const schaktAt = (lx, lz) => {
   const [x, z] = SITES.schakt, c = Math.cos(SITES.schaktA), s = Math.sin(SITES.schaktA)
   return [x + lx * c + lz * s, z - lx * s + lz * c]
@@ -438,9 +438,8 @@ export const SNIGEL_MEET = {
 // Snigel's yard (sites.js snigel(), its frame): asphalt lanes with grass between them. shop: its middle and size [x, z],
 // in the middle of the tankers' loop (SNIGEL_TANK.round: the trailer cuts in to about 7.5 from it), facing the forecourt
 // (+x); grass: the islands [x0, x1, z0, z1], clear of every way across the lot
-// (behind the canopy, where the shop stood; the lot's front west corner beside the raggare's way out; a strip between
-// the tankers' ways in and out along the front)
-export const SNIGEL_YARD = { shop: { c: [-27.5, .4], size: [5, 11] }, grass: [[6.6, 13, -11.5, -4.5], [-50, -45, 9, 20], [-25, -3, 14.4, 16.2]] }
+// (behind the canopy, where the shop stood; the lot's front west corner beside the raggare's way out)
+export const SNIGEL_YARD = { shop: { c: [-27.5, .4], size: [5, 11] }, grass: [[6.6, 13, -11.5, -4.5], [-50, -45, 9, 20]] }
 // The grill built on to the shop where the station stands along a street (SITES.snigelK; assets/buildings/bigsheds.js
 // snigelStation): on its front (+z) end, its long side to the street, its tables (TABLES, from its middle) by its east end.
 // Its middle from the shop's and its size [x, z]. The tankers' loop runs round the shop's other three sides, so nothing may

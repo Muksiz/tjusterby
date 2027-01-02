@@ -11,8 +11,11 @@ const C = 8, key = (i, j) => i * 65536 + j
 const PLOT = 1, BED = .4, EASE = 5, MOST = 3
 // a small road's heights: a point every STEP, evened out over EVEN either way
 const STEP = 2.5, EVEN = 6
-// (whole from ROAD[1] out from a road's edge, nothing within ROAD[0])
-const ROAD = [1, 4]
+// (whole from ROAD[1] out from a road's edge, nothing within ROAD[0]; a small road's own bed almost up to the edge)
+const ROAD = [1, 4], LANE_ROAD = [0, .8]
+// (and the last MOUTH of a small road before a bigger one runs on from that one's edge: level for LEVEL, as far as the
+// drawn ground is kept down by the bigger road, roadfloor.js, then an even slope, whatever the bank does there)
+const MOUTH = 10, LEVEL = 2.5
 
 // base(x, z): the ground; roadD(x, z): how far off a road's edge (0 on one); wet(x, z): 0 on land to 1 in water (the
 // water's bed stays as it is).
@@ -73,6 +76,17 @@ export function settleGround(base, { roadD = () => 99, wet = () => 0, water = nu
       for (let d = 1; d >= -1; d -= 2) for (let k = d > 0 ? i : i - 1; k >= 0 && k < P.length && Math.abs(S[k] - S[i]) < EVEN * 2; k += d) { const f = Math.exp(-((S[k] - S[i]) ** 2) / (2 * (EVEN / 1.6) ** 2)); a += raw[k] * f; w += f }
       return a / w
     })
+    // (from a road's edge, MOUTH out along it: level, then an even slope)
+    const out = P.map(p => roadD(p[0], p[1])), rise = y.slice()
+    for (const d of [1, -1]) for (let i = 0; i < P.length; i++) {
+      if (out[i] > .05 || !(out[i + d] > .05)) continue
+      let k = i + d
+      while (P[k + d] && out[k] > .05 && Math.abs(S[k] - S[i]) < MOUTH) k += d
+      if (out[k] <= .05 || over[k]) continue
+      const edge = S[i + d] - d * Math.min(out[i + d], Math.abs(S[i + d] - S[i])) + d * LEVEL, run = d * (S[k] - edge)
+      for (let j = i + d; j !== k; j += d) if (!over[j]) y[j] = raw[i] + (rise[k] - raw[i]) * (run > 0 ? Math.max(0, d * (S[j] - edge)) / run : 0)
+      y[i] = raw[i]
+    }
     if (water) l.spans = spans.map(([a, b]) => ({ pts: P.slice(a, b + 1), y0: y[a], y1: y[b] }))
     // (and over the motorway on a slim bridge, lifted off the ground all the way: the ground there is left as it is)
     const flies = flyoversOf(P, S, base, fast, (x, z) => roadD(x, z) < .3)
@@ -89,6 +103,7 @@ export function settleGround(base, { roadD = () => 99, wet = () => 0, water = nu
     const nat = base(x, z), list = cells.get(key(Math.floor(x / C), Math.floor(z / C)))
     if (!list?.length) return nat
     // (where several reach, each by the fourth power of its share: on a plot or a road that one, between them a blend)
+    const off = roadD(x, z), dry = 1 - Math.min(1, wet(x, z) * 2.5), plot = smooth(ROAD[0], ROAD[1], off), bed = smooth(LANE_ROAD[0], LANE_ROAD[1], off)
     let most = 0, sum = 0, all = 0
     for (let i = 0; i < list.length; i++) {
       const p = list[i]
@@ -105,13 +120,12 @@ export function settleGround(base, { roadD = () => 99, wet = () => 0, water = nu
       }
       if (out >= EASE) continue
       // (on a site laid level it alone counts, more and more over the rim of its plot, so nothing steps at its edge)
-      const w = out <= 0 ? 1 : 1 - smooth(0, EASE, out), w4 = w * w * w * w * (p.laid && out < 0 ? 10 ** (3 * smooth(0, PLOT, -out)) : 1)
+      const w = (out <= 0 ? 1 : 1 - smooth(0, EASE, out)) * (p.house ? plot : bed), w4 = w * w * w * w * (p.laid && out < 0 ? 10 ** (3 * smooth(0, PLOT, -out)) : 1)
       if (w > most) most = w
       sum += w4 * y; all += w4
     }
     if (all < 1e-9) return nat
-    const free = smooth(ROAD[0], ROAD[1], roadD(x, z)) * (1 - Math.min(1, wet(x, z) * 2.5))
-    return nat + Math.max(-MOST, Math.min(MOST, sum / all - nat)) * most * free
+    return nat + Math.max(-MOST, Math.min(MOST, sum / all - nat)) * most * dry
   }
   return {
     height, house, lane, drop,
