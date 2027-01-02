@@ -215,9 +215,8 @@ export function createAir({ light, flares, low = false, day = false, renderer = 
     // it lies on the surface; the seams', sharp lines, from how the height changes from pixel to pixel
     const near1 = smoothstep(mix(float(6), float(3), room), mix(float(34), float(12), room), far).oneMinus().mul(snow.oneMinus()).toVar(), e = 1.5 / 256
     const gx = dFdx(ub).toVar(), gy = dFdy(ub).toVar(), px1 = dFdx(p).toVar(), py1 = dFdy(p).toVar(), hx = dFdx(high).toVar(), hy = dFdy(high).toVar(), lean = vec3(0).toVar()
-    // (past where it shows, as most of the plant is, nothing of it is worked out; nor on the line up a round shell where the picture
-    // starts being laid from another side: a jump there is no relief)
-    If(near1.greaterThan(.01).and(gx.abs().add(gy.abs()).dot(vec2(1)).lessThan(.5)), () => {
+    // (past where it shows, as most of the plant is, nothing of it is worked out)
+    If(near1.greaterThan(.01), () => {
       const slope = d => texture(noise, ub.add(d)).grad(gx, gy).xyz.sub(b.xyz).dot(rough).div(e)
       const per = select(made, vec2(select(is(6), 4.3, 3.7)), mix(vec2(.61, .57), vec2(.53), lies)).toVar()
       const su = slope(vec2(e, 0)).mul(per.x).toVar(), sv = slope(vec2(0, e)).mul(per.y).toVar(), wall = select(N.x.greaterThan(N.z), vec3(0, sv, su), vec3(su, sv, 0))
