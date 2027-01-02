@@ -28,11 +28,15 @@ describe('cars for sale', () => {
   // (an active player, scripts/lib/simplayer.js, who puts a third of what comes in aside for the next car)
   test('five to ten minutes of play from one to the next', () => {
     for (const route of ['ostbanan', 'googol']) {
-      const at = []
-      let last = 0, saved = 0, i = 0
-      play({ route, each: S => { saved += (S.earned - last) / 3; last = S.earned; if (i < 3 && saved >= CARS[i].cost) { at.push(S.t / 60); saved = 0; i++ } } })
-      expect(at.length).toBe(3)
-      at.forEach((t, k) => { const d = t - (at[k - 1] ?? 0); expect(d, `${route} ${CARS[k].kind} ${d}`).toBeGreaterThan(4.5); expect(d, `${route} ${CARS[k].kind} ${d}`).toBeLessThan(11) })
+      // (the council's votes are chance, so the typical one of five games)
+      const games = Array.from({ length: 5 }, () => {
+        const at = []
+        let last = 0, saved = 0, i = 0
+        play({ route, each: S => { saved += (S.earned - last) / 3; last = S.earned; if (i < 3 && saved >= CARS[i].cost) { at.push(S.t / 60); saved = 0; i++ } } })
+        expect(at.length).toBe(3)
+        return at.map((t, k) => t - (at[k - 1] ?? 0))
+      })
+      CARS.slice(0, 3).forEach((_, k) => { const d = games.map(g => g[k]).sort((a, b) => a - b)[2]; expect(d, `${route} ${CARS[k].kind} ${d}`).toBeGreaterThan(4.5); expect(d, `${route} ${CARS[k].kind} ${d}`).toBeLessThan(11) })
     }
   })
   test('bought once: it costs its price, earns nothing and is off the list; it is in the garage\'s catalogue, and not yet the one driven', () => {

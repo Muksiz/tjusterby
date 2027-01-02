@@ -7,8 +7,8 @@
 // (kind: world/home/homelayout.js FOR_SALE; after: the one that must be bought first. Each costs about a third of what an active player earns
 // in the 5 to 10 minutes after the one before it: bun run sim)
 export const CARS = [
-  { kind: 'avant', n: 'Audi A4 Avant', d: 'V6, 193 hk', cost: 15000 },
-  { kind: 'supra', n: 'Toyota GR Supra', d: 'Rak sexa, 340 hk', cost: 180000, after: 'avant' },
+  { kind: 'avant', n: 'Audi A4 Avant', d: 'V6, 193 hk', cost: 6000 },
+  { kind: 'supra', n: 'Toyota GR Supra', d: 'Rak sexa, 340 hk', cost: 250000, after: 'avant' },
   { kind: 'm5', n: 'BMW M5', d: 'V8-hybrid, 727 hk', cost: 1.5e6, after: 'supra' },
   { kind: 's1000rr', n: 'BMW S1000RR', d: 'Motorcykel, 210 hk', cost: 750000, after: 'supra' },
 ]
