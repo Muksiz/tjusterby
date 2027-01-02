@@ -31,10 +31,10 @@ export function framed(B, art, x, y, z, ry, w, h, { color = 0x6a4a30, wide = .03
   }, { rz: tilt })
 }
 export const pinned = (B, art, x, y, z, ry, w, h, tilt = 0) => B.at(x, y, z, ry, () => { B.card(w, h, art, { z: .003 }, 'paper'); B.add(orb(.006, 1), [0xb0342b, 0x2f5a8a, 0xd9a23c][Math.abs(Math.round(x * 91)) % 3], { y: h / 2 - .012, z: .008 }) }, { rz: tilt })
-// Curtains for a window of the plan. from, to: heights (below 0: as low as the sill); tied: drawn aside; cafe: over the lower half only
+// Curtains for a window of the plan. They end over the sill (or at `drop`); tied: drawn aside; cafe: over the lower half only
 export function curtains(B, id, art, { drop = null, tied = true, cafe = false, valance = true, rail = 0x6a4a30 } = {}) {
   const o = opening(id), m = (o.a + o.b) / 2, w = o.b - o.a + .3, ry = o.at === 'z' ? (o.c > 0 ? Math.PI : 0) : (o.c > 0 ? -H : H), off = o.c > 0 ? -.2 : .2
-  const top = cafe ? o.y0 + (o.y1 - o.y0) * .52 : o.y1 + .13, low = drop ?? o.y0 - .1
+  const top = cafe ? o.y0 + (o.y1 - o.y0) * .52 : o.y1 + .13, low = drop ?? o.y0 + .03
   B.at(o.at === 'z' ? m : o.c + off, 0, o.at === 'z' ? o.c + off : m, ry, () => {
     B.add(rod([-w / 2 - .06, top, 0], [w / 2 + .06, top, 0], cafe ? .006 : .012, 8), cafe ? BRASS : rail, {}, cafe ? 'brushed' : 'wood'); for (const s of [-1, 1]) { B.add(orb(cafe ? .01 : .022, 1), cafe ? BRASS : rail, { x: s * (w / 2 + .07), y: top }, 'wood'); B.add(rod([s * (w / 2 - .02), top, 0], [s * (w / 2 - .02), top, -.09], .007, 6), IRON, {}, 'brushed') }
     const span = cafe ? w / 2 - .02 : w * .27, l = top - low, T = .5
@@ -111,7 +111,7 @@ export function chair(B, x, z, ry, color = 0xe6dfcd, { cushion: c = null, y = 0,
     B.add(pipe([[-.2, tall - .03, -.225], [-.1, tall + .02, -.245], [0, tall + .035, -.25], [.1, tall + .02, -.245], [.2, tall - .03, -.225]], .02, 14, 8), color, {}, 'wood'); if (c !== null) B.add(planar(pillow(.37, .35, .05, 7), .37, .35), 0xffffff, { y: .455 }, 'weave', { art: 'cushion' + c }); B.blob(0, 0, 0, .25, .25, .45)
   })
 }
-export function stool(B, x, z, r, h, color, top = null) { B.at(x, 0, z, 0, () => { B.add(drum(r, r * .96, .035, 24), color, { y: h - .035 }, 'wood'); for (let i = 0; i < 3; i++) { const a = i * 2.09 + .4; B.add(rod([Math.cos(a) * r * .55, h - .03, Math.sin(a) * r * .55], [Math.cos(a) * r * .95, 0, Math.sin(a) * r * .95], .016, 8, .012), color, {}, 'wood') } if (top) B.add(planar(turned([[0, .05], [r * .7, .045], [r * .98, .02], [r * .9, 0], [0, 0]], 24), r * 2, r * 2), 0xffffff, { y: h }, 'weave', { art: top }); B.blob(0, 0, 0, r * 1.2, r * 1.2, .45) }) }
+export function stool(B, x, z, r, h, color, top = null) { B.at(x, 0, z, 0, () => { B.add(drum(r, r * .96, .035, 24), color, { y: h - .035 }, 'wood'); for (let i = 0; i < 3; i++) { const a = i * 2.09 + .4; B.add(rod([Math.cos(a) * r * .55, h - .03, Math.sin(a) * r * .55], [Math.cos(a) * r * .95, 0, Math.sin(a) * r * .95], .016, 8, .012), color, {}, 'wood') } if (top) B.add(planar(turned([[0, .002], [r * .9, .002], [r * .98, .02], [r * .7, .045], [0, .05]], 24), r * 2, r * 2), 0xffffff, { y: h }, 'weave', { art: top }); B.blob(0, 0, 0, r * 1.2, r * 1.2, .45) }) }
 export function armchair(B, x, z, ry, color, { surf = 'weave', cushion: c = 3, wing = true, throwArt = null, y = 0 } = {}) {
   B.at(x, y, z, ry, () => {
     for (const a of [-1, 1]) for (const b of [-1, 1]) B.add(turned([[0, 0], [.014, 0], [.024, .1], [.02, .14], [0, .14]], 10), 0x4a3020, { x: a * .27, z: b * .26 }, 'wood')

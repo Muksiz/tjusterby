@@ -2,7 +2,7 @@
 // its beams, the masonry with its fireplace and kitchen range, the stairs, the porch, the terrace and the glass veranda.
 // Everything is read from the plan (world/cabin/cabinplan.js).
 import * as THREE from 'three/webgpu'
-import { CHIMNEY, DECK, HEARTH, HOUSE, OPENINGS, PORCH, ROOMS, STAIR, STEPS, lamp, roofAt } from '../../world/cabin/cabinplan.js'
+import { CHIMNEY, DECK, HEARTH, HOUSE, OPENINGS, PORCH, ROOMS, STAIR, STEPS, lamp, leavesOf, roofAt } from '../../world/cabin/cabinplan.js'
 import { bevel, drum, orb, pipe, ring, rod, slab, soft, turned } from '../home/pieces.js'
 import { clip } from './kit.js'
 
@@ -10,6 +10,8 @@ export const PINE = 0xc79a64, HONEY = 0xb98650, OAK = 0xa87a4c, DARK = 0x6a4a31,
 const HALF = Math.PI / 2, L = HOUSE.loft, RIDGE = HOUSE.eave + HOUSE.in * HOUSE.slope
 // under the roof's lining, on both slopes
 export const UNDER = [[0, 1, HOUSE.slope, RIDGE], [0, 1, -HOUSE.slope, RIDGE]]
+// over it, in the hollow under the roof's boards, on the southern slope (s 1) or the northern (-1): where the chimneys' outer brick begins
+const over = s => [[0, -1, -s * HOUSE.slope, -RIDGE - .12]]
 
 // ---------- sheets ----------
 // quads as a geometry: each { p: four corners, n: a normal or four, uv: four }
@@ -98,14 +100,23 @@ const WALLS = {
   vind: Object.assign([{ surf: 'rough', color: 0x94795a }], { bare: true }),
 }
 
+// Walls no room's box gives: the kitchen goes round the pantry, and the corridor is open only towards the hall.
+// { room: [the sides its box doesn't get, [{ at, c, out, a, b }]] }
+const P = ROOMS.skafferi.box
+const ODD = {
+  kok: ['ne', [{ at: 'z', c: 1.16, out: 1, a: -7, b: P[0] - .12 }, { at: 'x', c: P[0] - .12, out: -1, a: 1.16, b: P[3] + .06 }, { at: 'z', c: P[3] + .06, out: 1, a: P[0] - .12, b: -.06 }, { at: 'x', c: -.06, out: -1, a: P[3] + .06, b: 4.8 }]],
+  gang: ['', [{ at: 'z', c: 1.16, out: -1, a: 2.4, b: 4.4 }]],
+}
+
 function rooms(B) {
   for (const [id, styles] of Object.entries(WALLS)) {
-    const r = ROOMS[id], [x0, x1, z0, z1] = r.box, open = r.open ?? '', tall = r.top === undefined, y1 = tall ? 'roof' : r.top
+    const r = ROOMS[id], [x0, x1, z0, z1] = r.box, open = r.open ?? '', tall = r.top === undefined, y1 = tall ? 'roof' : r.top, [not, more] = ODD[id] ?? ['', []]
     B.in(id, () => {
       // (the big room's long inner wall goes up to where the slope takes over)
-      if (!open.includes('n')) face(B, { at: 'z', c: z0, out: 1, a: x0, b: x1, y0: r.y, y1: tall ? roofAt(z0) : y1, styles })
+      if (!(open + not).includes('n')) face(B, { at: 'z', c: z0, out: 1, a: x0, b: x1, y0: r.y, y1: tall ? roofAt(z0) : y1, styles })
       if (!open.includes('s')) face(B, { at: 'z', c: z1, out: -1, a: x0, b: x1, y0: r.y, y1: tall ? roofAt(z1) : y1, styles })
-      face(B, { at: 'x', c: x0, out: 1, a: z0, b: z1, y0: r.y, y1, styles }); face(B, { at: 'x', c: x1, out: -1, a: z0, b: z1, y0: r.y, y1, styles })
+      face(B, { at: 'x', c: x0, out: 1, a: z0, b: z1, y0: r.y, y1, styles }); if (!not.includes('e')) face(B, { at: 'x', c: x1, out: -1, a: z0, b: z1, y0: r.y, y1, styles })
+      for (const w of more) face(B, { ...w, y0: r.y, y1, styles })
     })
   }
   const flat = (id, [x0, x1, z0, z1], y, color, surf, opts) => B.in(id, () => B.add(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-HALF), color, { x: (x0 + x1) / 2, y, z: (z0 + z1) / 2 }, surf, opts))
@@ -115,23 +126,22 @@ function rooms(B) {
   flat('hall', [0, 2.46, 1.1, 4.9], 0, 0xa87a4c, 'plank'); flat('gang', [0, 4.46, -.36, 1.1], 0, 0xa87a4c, 'plank'); flat('arbetsrum', [0, 3.26, -4.9, -.36], 0, 0x8a6240, 'plank'); flat('sovrum', [3.26, 7.06, -4.9, -.36], 0, 0xd8d0bf, 'plank', { rough: .4 })
   flat('bad', [2.46, 4.46, 1.19, 4.9], 0, 0xdfe2da, 'hex'); flat('barn', [4.46, 7.06, -.36, 4.9], 0, 0xb08a5e, 'plank'); laid('veranda', [-6.3, -1.2, -8, -5], 0, 'floorCheck', 1.28, 'wood', { rough: .36, relief: .6 })
   // the loft's floor, with the stairs' hole in it
-  for (const b of [[0, 7.06, -4.9, STAIR.head - .02], [0, STAIR.x0, STAIR.head - .02, 4.9], [STAIR.x1 + .06, 7.06, STAIR.head - .02, 4.9], [STAIR.x0, STAIR.x1 + .06, STAIR.foot, 4.9]]) flat('loft', b, L, 0xc39a66, 'plank')
+  for (const b of [[0, 7.06, -4.9, STAIR.head - .02], [0, STAIR.x0, STAIR.head - .02, 4.9], [STAIR.x1, 7.06, STAIR.head - .02, 4.9], [STAIR.x0, STAIR.x1, STAIR.foot, 4.9]]) flat('loft', b, L, 0xc39a66, 'plank')
   flat('vind', [-7.06, 0, 1.1, 4.9], L, 0x8f7452, 'rough')
   // ceilings of boards on beams
   const ceil = (id, [x0, x1, z0, z1], color, beam, n = 3, y = HOUSE.ceil) => B.in(id, () => {
     B.add(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(HALF), color, { x: (x0 + x1) / 2, y, z: (z0 + z1) / 2 }, 'bead')
     for (let k = 0; k < n; k++) { const x = x0 + (x1 - x0) * (k + .5) / n; B.add(bevel(.13, .15, z1 - z0, .012), beam, { x, y: y - .14, z: (z0 + z1) / 2 }, 'log', { grain: 'z' }) }
   })
-  ceil('kok', [-7, -.06, 1.16, 4.8], 0xe9e3d2, 0x9a6f45, 5); ceil('hall', [.06, STAIR.x0, 1.16, 4.8], 0xe6dfcd, 0x9a6f45, 2); ceil('gang', [.06, 4.4, -.3, 1.16], 0xe6dfcd, 0x9a6f45, 4); ceil('arbetsrum', [.06, 3.2, -4.8, -.42], 0xc9b28a, 0x6a4a31, 3); ceil('sovrum', [3.32, 7, -4.8, -.42], 0xf0ebde, 0xe4dccb, 3)
+  ceil('kok', [-7, P[0] - .06, 1.16, 4.8], 0xe9e3d2, 0x9a6f45, 4); ceil('kok', [P[0] - .06, -.06, P[3] + .06, 4.8], 0xe9e3d2, 0x9a6f45, 1); ceil('hall', [.06, STAIR.x0, 1.16, 4.8], 0xe6dfcd, 0x9a6f45, 2); ceil('gang', [.06, 4.4, -.3, 1.16], 0xe6dfcd, 0x9a6f45, 4); ceil('arbetsrum', [.06, 3.2, -4.8, -.42], 0xc9b28a, 0x6a4a31, 3); ceil('sovrum', [3.32, 7, -4.8, -.42], 0xf0ebde, 0xe4dccb, 3)
   ceil('bad', [2.52, 4.4, 1.22, 4.8], 0xeef0ea, 0xe4dccb, 0); ceil('barn', [4.52, 7, -.3, 4.8], 0xf0ebde, 0xe4dccb, 3); ceil('skafferi', [-1.66, -.06, 1.16, 3.05], 0xe3dac2, 0x9a6f45, 0)
-  // the hall over the stairs' foot, and the edges of the hole
-  ceil('hall', [STAIR.x0, 2.46, STAIR.foot, 4.8], 0xe6dfcd, 0x9a6f45, 0)
+  // the hall over the stairs' foot and by their head, and the edges of the hole
+  ceil('hall', [STAIR.x0, 2.46, STAIR.foot, 4.8], 0xe6dfcd, 0x9a6f45, 0); ceil('hall', [STAIR.x0, 2.46, 1.16, STAIR.head - .02], 0xe6dfcd, 0x9a6f45, 0)
   B.in('hall', () => { for (const [w, d, x, z] of [[.03, STAIR.foot - STAIR.head, STAIR.x0 - .012, (STAIR.foot + STAIR.head) / 2], [STAIR.x1 - STAIR.x0 + .1, .03, (STAIR.x0 + STAIR.x1) / 2, STAIR.foot + .012], [STAIR.x1 - STAIR.x0 + .1, .03, (STAIR.x0 + STAIR.x1) / 2, STAIR.head - .03]]) B.add(bevel(w, L - HOUSE.ceil + .02, d, .004), WHITE, { x, y: HOUSE.ceil - .005, z }, 'plain'); face(B, { at: 'x', c: 2.4, out: -1, a: STAIR.head, b: 4.8, y0: 2.5, y1: L, styles: Object.assign([bead(0xe6dfcd)], { bare: true }) }) })
-  // beams across the big room, a post at the balcony, and the floor's edge there
+  // a beam across the big room, and the floor's edge at the balcony
   B.in('stuga', () => {
-    for (const z of [-3.1, -1.05]) B.add(drum(.115, .125, 7.1, 14).rotateZ(-HALF), 0xa87846, { x: -7.05, y: 3.42, z }, 'log')
-    B.add(drum(.1, .1, RIDGE - 3.5, 12), 0xa87846, { x: -3.5, y: 3.5, z: -1.05 }, 'log'); for (const s of [-1, 1]) B.add(rod([-3.5, 3.6, -1.05], [-3.5 + s * 1.5, 5.6, -1.05 + .001], .07, 10), 0xa87846, {}, 'log')
-    B.add(bevel(.16, .26, 3.5, .014), 0x9a6f45, { x: -.02, y: L - .28, z: -.78 }, 'log', { grain: 'z' })
+    B.add(drum(.115, .125, 7.1, 14).rotateZ(-HALF), 0xa87846, { x: -7.05, y: 3.42, z: -3.1 }, 'log')
+    B.add(bevel(.14, .26, 3.5, .014), 0x9a6f45, { x: -.035, y: L - .28, z: -.78 }, 'log', { grain: 'z' })
   })
 }
 
@@ -149,9 +159,9 @@ function roof(B) {
     // over it: boards, felt shingles, the eaves' white boards, a gutter
     B.at(0, RIDGE + .24, 0, 0, () => {
       B.at(0, 0, 0, 0, () => {
-        B.add(slab(x1 - x0, .05, l + .02).translate(0, 0, s * l / 2), 0x7c4a38, {}, 'shingle', { scale: 1.1 })
+        B.add(slab(x1 - x0 - .02, .05, l + .02).translate(0, 0, s * l / 2), 0x7c4a38, {}, 'shingle', { scale: 1.1 })
         B.add(slab(x1 - x0 - .06, .03, l - .04).translate(0, -.035, s * l / 2), 0xd9d2c0, {}, 'bead')
-        for (const x of [x0 + .02, x1 - .02]) { B.add(bevel(.04, .24, l + .04).translate(0, -.2, s * l / 2), WHITE, { x }, 'wood', { rough: .6 }); B.add(bevel(.09, .035, l + .06).translate(0, .045, s * l / 2), 0x3a3632, { x }, 'plain') }
+        for (const x of [x0 + .02, x1 - .02]) { B.add(bevel(.04 + s * .002, .24, l + .04).translate(0, -.2, s * l / 2), WHITE, { x }, 'wood', { rough: .6 }); B.add(bevel(.09, .035, l + .06).translate(0, .045, s * l / 2), 0x3a3632, { x }, 'plain') }
         // a little moss
         for (let k = 0; k < 26; k++) { const u = (Math.sin(k * 12.9) * .5 + .5) * (x1 - x0 - 1) + x0 + .5, v = (Math.sin(k * 7.3 + 2) * .5 + .5) * l * .94; B.add(new THREE.SphereGeometry(.05 + (k % 4) * .03, 7, 4, 0, 7, 0, 1.5), k % 3 ? 0x6d7a3c : 0x86904a, { x: u, y: .045, z: s * v, sy: .35, sx: 1.6 }, 'fur') }
       }, { rx: s * a })
@@ -189,7 +199,7 @@ function windowIn(B, o, room) {
   along(o, B, () => {
     B.in(room, () => {
       // the lining, a deep sill with a nosing, the casing
-      for (const s of [-1, 1]) B.add(bevel(.03, h, t + .06, .004), paint, { x: s * (w / 2 - .015), y: o.y0 }, 'wood', O)
+      for (const s of [-1, 1]) B.add(bevel(.03, h - .03, t + .06, .004), paint, { x: s * (w / 2 - .015), y: o.y0 }, 'wood', O)
       B.add(bevel(w, .03, t + .06, .004), paint, { y: o.y1 - .03 }, 'wood', O); B.add(bevel(w + .24, .035, t + .17, .01), paint, { y: o.y0 - .02, z: ins * .09 }, 'wood', O)
       for (const s of [-1, 1]) B.add(bevel(.095, h + .1, .024, .006), paint, { x: s * (w / 2 + .04), y: o.y0 - .02, z: inT }, 'wood', O)
       B.add(bevel(w + .26, .12, .03, .008), paint, { y: o.y1 - .005, z: inT }, 'wood', O); B.add(bevel(w + .3, .025, .05, .006), paint, { y: o.y1 + .11, z: inT }, 'wood', O)
@@ -209,7 +219,7 @@ function windowIn(B, o, room) {
     // white boards outside, a drip over them
     B.in('ute', () => {
       for (const s of [-1, 1]) B.add(bevel(.13, h + .12, .03, .006), WHITE, { x: s * (w / 2 + .055), y: o.y0 - .06, z: outT }, 'wood', { rough: .55 })
-      B.add(bevel(w + .24, .13, .032, .006), WHITE, { y: o.y0 - .13, z: outT }, 'wood', { rough: .55 }); B.add(bevel(w + .3, .17, .034, .006), WHITE, { y: o.y1 - .01, z: outT }, 'wood', { rough: .55 }); B.add(bevel(w + .4, .022, .12, .005), 0x3a3632, { y: o.y1 + .16, z: outT - ins * .03, rx: -ins * .22 }, 'plain'); B.add(bevel(w + .06, .02, .14, .005), WHITE, { y: o.y0 - .012, z: -ins * (t / 2 + .03), rx: -ins * .16 }, 'plain')
+      B.add(bevel(w + .25, .13, .032, .006), WHITE, { y: o.y0 - .13, z: outT }, 'wood', { rough: .55 }); B.add(bevel(w + .3, .17, .034, .006), WHITE, { y: o.y1 - .01, z: outT }, 'wood', { rough: .55 }); B.add(bevel(w + .4, .022, .12, .005), 0x3a3632, { y: o.y1 + .16, z: outT - ins * .03, rx: -ins * .22 }, 'plain'); B.add(bevel(w + .06, .02, .14, .005), WHITE, { y: o.y0 - .012, z: -ins * (t / 2 + .03), rx: -ins * .16 }, 'plain')
       if (o.y0 > 3) B.add(new THREE.CylinderGeometry(.001, .4, .26, 4, 1).rotateY(Math.PI / 4), WHITE, { y: o.y1 + .32, z: outT, sx: (w + .3) / .566, sz: .06 }, 'wood', { rough: .55 })
     })
   })
@@ -221,10 +231,12 @@ export function leaf(B, w, h, color, { lit = false, latch = 0x2b2b2d } = {}) {
   for (const [y, k] of [[.01, .2], [h * .42, .13], [h - .1, .11]]) B.add(bevel(w - st * 2, k, t, .005), color, { x: w / 2, y, z: 0 }, 'wood', O)
   B.add(bevel(.08, h * .42 - .2, t, .005), color, { x: w / 2, y: .21 }, 'wood', O)
   for (const s of [-1, 1]) B.add(bevel(w / 2 - st - .04, h * .42 - .2, .014, .006), color, { x: w / 2 + s * (w / 4 - st / 2 + .02), y: .21 }, 'wood', O)
-  if (lit) { B.glass(new THREE.PlaneGeometry(w - st * 2, h * .5), 0xe6efec, { x: w / 2, y: h * .7 }); B.add(bevel(.022, h * .5, .026, .004), color, { x: w / 2, y: h * .45 }, 'wood', O); for (const k of [1, 2]) B.add(bevel(w - st * 2, .022, .026, .004), color, { x: w / 2, y: h * (.45 + k * .165) }, 'wood', O) } else { B.add(bevel(.08, h * .5, t, .005), color, { x: w / 2, y: h * .44 }, 'wood', O); for (const s of [-1, 1]) B.add(bevel(w / 2 - st - .04, h * .5, .014, .006), color, { x: w / 2 + s * (w / 4 - st / 2 + .02), y: h * .44 }, 'wood', O) }
+  if (lit) { B.glass(new THREE.PlaneGeometry(w - st * 2, h * .5), 0xe6efec, { x: w / 2, y: h * .7 }); B.add(bevel(.022, h * .5, .026, .004), color, { x: w / 2, y: h * .45 }, 'wood', O); for (const k of [1, 2]) B.add(bevel(w - st * 2, .022, .026, .004), color, { x: w / 2, y: h * (.45 + k * .165) }, 'wood', O) } else { B.add(bevel(.08, h * .58 - .23, t, .005), color, { x: w / 2, y: h * .42 + .13 }, 'wood', O); for (const s of [-1, 1]) B.add(bevel(w / 2 - st - .04, h * .56 - .09, .014, .006), color, { x: w / 2 + s * (w / 4 - st / 2 + .02), y: h * .44 }, 'wood', O) }
   for (const s of [-1, 1]) { B.add(bevel(.035, .19, .006, .002), latch, { x: w - .05, y: h * .44, z: s * .021 }, 'brushed'); B.add(pipe([[w - .05, h * .49, s * .024], [w - .05, h * .49, s * .06], [w - .065, h * .49, s * .066], [w - .15, h * .487, s * .062]], .0085, 12, 8), BRASS, {}, 'brushed') }
   for (const y of [h * .14, h * .84]) B.add(drum(.011, .011, .1, 10), latch, { x: -.004, y }, 'brushed')
 }
+// the open leaves of one of the plan's doors
+export const hang = (B, room, id, color, opts) => B.in(room, () => { for (const { x, y, z, ry, w, h } of leavesOf(id)) B.at(x, y, z, ry, () => leaf(B, w, h, color, opts)) })
 const ROOM_OF = { n1: 'stuga', n2: 'stuga', v1: 'stuga', v3: 'stuga', n3: 'arbetsrum', n4: 'sovrum', o1: 'sovrum', v2: 'kok', s1: 'kok', v4: 'vind', o2: 'barn', s3: 'barn', o3: 'loft', s2: 'bad', verandadorr: 'stuga', ytterdorr: 'hall', valv: 'stuga', gangvalv: 'gang', koksdorr: 'hall', skafferidorr: 'kok', arbetsdorr: 'gang', sovdorr: 'gang', baddorr: 'gang', barndorr: 'gang', balkong: 'loft', vindsdorr: 'loft' }
 function openings(B) {
   for (const o of OPENINGS) {
@@ -232,14 +244,13 @@ function openings(B) {
     if (o.kind === 'window') { windowIn(B, o, room); continue }
     const w = o.b - o.a, h = o.y1 - o.y0, t = o.t + .07, frame = o.kind === 'arch' ? 0xa87846 : o.id === 'ytterdorr' ? WHITE : 0xe4ddcb
     along(o, B, () => B.in(room, () => {
-      for (const s of [-1, 1]) B.add(bevel(.035, h, t, .005), frame, { x: s * (w / 2 - .0175), y: o.y0 }, 'wood', { rough: .5 })
+      for (const s of [-1, 1]) B.add(bevel(.035, h - .035, t, .005), frame, { x: s * (w / 2 - .0175), y: o.y0 }, 'wood', { rough: .5 })
       B.add(bevel(w, .035, t, .005), frame, { y: o.y1 - .035 }, 'wood', { rough: .5 })
       for (const e of [-1, 1]) { const z = e * (t / 2 + .004); if (o.id === 'balkong') continue; for (const s of [-1, 1]) B.add(bevel(.1, h + .02, .022, .006), frame, { x: s * (w / 2 + .035), y: o.y0, z }, 'wood', { rough: .5 }); B.add(bevel(w + .2, .12, .026, .008), frame, { y: o.y1 - .005, z }, 'wood', { rough: .5 }) }
       if (o.y0 === 0 && o.kind !== 'arch') B.add(bevel(w - .04, .022, t + .03, .008), 0x8a623c, { y: 0 }, 'wood')
       if (o.kind === 'arch' && o.id !== 'balkong') for (const s of [-1, 1]) B.add(rod([s * (w / 2 - .02), o.y1 - .28, 0], [s * (w / 2 - .3), o.y1 - .03, 0], .035, 8), frame, {}, 'wood')
     }))
-    const leafOf = ([x, z, ry], lw, more) => B.in(room, () => B.at(x, o.y0 + .02, z, ry, () => leaf(B, lw, h - .06, ...more)))
-    if (o.kind === 'glassdoor') { const lw = w / 2 - .02; leafOf(o.hung, lw, [WHITE, { lit: true }]); leafOf(o.pair, lw, [WHITE, { lit: true }]) } else if (o.hung) leafOf(o.hung, w - .05, [o.id === 'ytterdorr' ? 0x3f6a6a : o.id === 'vindsdorr' ? 0x9a7c58 : room === 'kok' ? SAGE : 0xe4ddcb, { lit: !!o.lit }])
+    hang(B, room, o.id, o.kind === 'glassdoor' ? WHITE : o.id === 'ytterdorr' ? 0x3f6a6a : o.id === 'vindsdorr' ? 0x9a7c58 : room === 'kok' ? SAGE : 0xe4ddcb, { lit: o.kind === 'glassdoor' || !!o.lit })
   }
 }
 
@@ -282,13 +293,14 @@ function masonry(B) {
     range(B, -4.96, z1 - .06, r)
     B.add(soft(2.02, .06, .4, .02), 0x7f7c78, { x: mx, y: -.02, z: z1 + .1 }, 'granite')
   })
-  B.in('vind', () => B.add(slab(S.x1 - S.x0, 3.2, S.z1 - 1.1), 0xb5765a, { x: mx, y: L, z: (S.z1 + 1.1) / 2 }, 'brick'))
+  B.in('vind', () => B.add(clip(slab(S.x1 - S.x0, 3.2, S.z1 - 1.1).translate(mx, L, (S.z1 + 1.1) / 2), UNDER), 0xb5765a, {}, 'brick'))
   // the stack over the roof
   B.in('ute', () => {
-    B.add(slab(1.2, top - 5.6, 1.3), 0x9c4f38, { x: mx, y: 5.6, z: (S.z0 + S.z1) / 2 }, 'brick'); for (const [w, y, h] of [[1.32, top - .32, .1], [1.4, top - .22, .1], [1.3, top - .12, .12]]) B.add(bevel(w, h, w + .1, .01), 0x8f4631, { x: mx, y, z: 1.05 }, 'brick')
+    B.add(clip(slab(1.2, top - .02 - 5.6, 1.3).translate(mx, 5.6, (S.z0 + S.z1) / 2), over(1)), 0x9c4f38, {}, 'brick'); for (const [w, y, h] of [[1.32, top - .32, .1], [1.4, top - .22, .1], [1.3, top - .12, .12]]) B.add(bevel(w, h, w + .1, .01), 0x8f4631, { x: mx, y, z: 1.05 }, 'brick')
     for (const x of [-.28, .28]) B.add(drum(.12, .13, .26, 14), 0xb5684a, { x: mx + x, y: top, z: 1.05 }, 'plain', { rough: .9 }); B.add(bevel(1.3, .02, 1.4, .004), 0x3a3632, { x: mx, y: top + .42, z: 1.05 }, 'plain'); for (const s of [-1, 1]) for (const e of [-1, 1]) B.add(rod([mx + s * .58, top, 1.05 + e * .6], [mx + s * .58, top + .43, 1.05 + e * .6], .012, 6), IRON, {}, 'brushed')
-    B.add(slab(1.34, .3, 1.5), 0x3a3632, { x: mx, y: RIDGE - .72, z: 1.02 }, 'plain')
-    const c = CHIMNEY; B.add(slab(.55, 1.55, .55), 0x9c4f38, { x: c.x - .15, y: 6.05, z: c.z }, 'brick'); B.add(bevel(.68, .1, .68, .01), 0x8f4631, { x: c.x - .15, y: 7.5, z: c.z }, 'brick')
+    // (its black collar lies on the shingles)
+    B.at(mx, RIDGE + .27 - 1.05 * HOUSE.slope, 1.05, 0, () => B.add(slab(1.36, .07, 1.72), 0x3a3632, {}, 'plain'), { rx: Math.atan(HOUSE.slope) })
+    const c = CHIMNEY; B.add(clip(slab(.55, 1.88, .55).translate(c.x - .15, 5.7, c.z), over(-1)), 0x9c4f38, {}, 'brick'); B.add(bevel(.68, .1, .68, .01), 0x8f4631, { x: c.x - .15, y: 7.5, z: c.z }, 'brick')
   })
 }
 // the kitchen's iron range, its rings, doors and rail
@@ -311,7 +323,7 @@ function kakelugn(B) {
     // its brass doors stand ajar towards the bed
     B.at(x, 0, z, -2.35, () => { B.add(bevel(.34, .36, .05, .01), 0x1b1512, { y: .3, z: .385 }, 'plain'); B.glow(new THREE.PlaneGeometry(.26, .1), 0xff7a2a, { y: .37, z: .412 }, .7); for (const s of [-1, 1]) B.at(s * .17, .3, .41, s < 0 ? -.9 : .9, () => { B.add(bevel(.165, .36, .012, .004), BRASS, { x: -s * .083 }, 'brushed'); B.add(orb(.012), BRASS, { x: -s * .14, y: .18, z: .014 }, 'brushed') }) })
   })
-  B.in('loft', () => { B.add(drum(.17, .17, 3.2, 20), 0xe6e0d0, { x, y: L, z }, 'whitewash'); B.add(turned([[.17, 0], [.24, 0], [.24, .04], [.17, .06]], 20), 0x7f7c78, { x, y: L, z }, 'granite') })
+  B.in('loft', () => { B.add(clip(drum(.17, .17, 3.6, 20).translate(x, L, z), UNDER), 0xe6e0d0, {}, 'whitewash'); B.add(turned([[.17, 0], [.24, 0], [.24, .04], [.17, .06]], 20), 0x7f7c78, { x, y: L, z }, 'granite') })
 }
 
 // ---------- the stairs ----------
@@ -348,13 +360,13 @@ function outside(B) {
     // the porch's roof on turned posts, its brackets and its carved edge
     const P = PORCH, ym = 2.35, sl = .5, xm = (P.x0 + P.x1) / 2, hw = 1.42
     for (const x of [P.x0 + .08, P.x1 - .08]) { B.add(turned([[0, 0], [.06, 0], [.06, .75], [.045, .8], [.052, .86], [.038, 1.4], [.045, 1.95], [.06, 2.0], [.06, 2.4], [0, 2.4]], 16), WHITE, { x, y: P.y, z: P.z1 - .1 }, 'wood', { rough: .55 }); const s = x < xm ? 1 : -1; for (let k = 0; k < 3; k++) B.add(pipe([[x + s * .05, 1.85 + k * .06, P.z1 - .1], [x + s * (.12 + k * .02), 2.05 + k * .05, P.z1 - .1], [x + s * .42, 2.3, P.z1 - .1]], .014, 10, 6), WHITE, {}, 'wood') }
-    for (const s of [-1, 1]) B.at(xm, ym + hw * sl + .02, 5.8, 0, () => { const l = hw / Math.cos(Math.atan(sl)); B.add(slab(l, .05, 2.05).translate(s * l / 2, 0, 0), 0x7c4a38, {}, 'shingle'); B.add(slab(l - .02, .025, 2).translate(s * l / 2, -.03, 0), 0xe6dfcd, {}, 'bead'); B.add(bevel(l, .16, .03, .005).translate(s * l / 2, -.12, 1.03), WHITE, {}, 'wood') }, { rz: -s * Math.atan(sl) })
-    B.add(sheet([{ p: [[xm - hw + .1, ym + .02, 6.72], [xm + hw - .1, ym + .02, 6.72], [xm, ym + hw * sl - .04, 6.72], [xm, ym + hw * sl - .04, 6.72]], n: [0, 0, 1] }]), FALU, {}, 'bead'); B.add(bevel(2.66, .12, .1, .01), WHITE, { x: xm, y: ym - .08, z: P.z1 - .1 }, 'wood')
+    for (const s of [-1, 1]) B.at(xm, ym + hw * sl + .02, 5.8, 0, () => { const l = hw / Math.cos(Math.atan(sl)); B.add(slab(l, .05, 1.895).translate(s * l / 2, 0, .0775), 0x7c4a38, {}, 'shingle'); B.add(slab(l - .02, .025, 1.87).translate(s * l / 2, -.03, .065), 0xe6dfcd, {}, 'bead'); B.add(bevel(l, .16, .03, .005).translate(s * l / 2, -.12, 1.03), WHITE, {}, 'wood') }, { rz: -s * Math.atan(sl) })
+    for (const n of [1, -1]) B.add(sheet([{ p: [[xm - hw + .1, ym + .02, 6.72], [xm + hw - .1, ym + .02, 6.72], [xm, ym + hw * sl - .04, 6.72], [xm, ym + hw * sl - .04, 6.72]], n: [0, 0, n] }]), FALU, {}, 'bead'); B.add(bevel(2.66, .12, .1, .01), WHITE, { x: xm, y: ym - .08, z: P.z1 - .1 }, 'wood')
     for (let i = 0; i < 17; i++) B.add(new THREE.CylinderGeometry(.045, .045, .02, 10).rotateX(HALF), WHITE, { x: xm - hw + .16 + i * (hw * 2 - .32) / 16, y: ym - .1, z: P.z1 - .04 }, 'wood')
     // benches with backs at both sides
     for (const [x, s] of [[P.x0 + .05, 1], [P.x1 - .05, -1]]) { B.add(bevel(.36, .035, 1.25, .008), 0x3f6a6a, { x: x + s * .2, y: P.y + .42, z: 5.75 }, 'wood', { grain: 'z' }); for (const z of [5.2, 6.3]) B.add(bevel(.3, .42, .035, .005), 0x3f6a6a, { x: x + s * .2, y: P.y, z }, 'wood'); for (let i = 0; i < 9; i++) B.add(bevel(.02, .46, .07, .005), WHITE, { x, y: P.y + .46, z: 5.2 + i * .138 }, 'wood'); B.add(bevel(.05, .04, 1.36, .008), WHITE, { x, y: P.y + .92, z: 5.75 }, 'wood') }
-    // the terrace's rail
-    const post = (x, z) => B.add(bevel(.07, .95, .07, .008), 0xa3937c, { x, y: DECK.y, z }, 'rough'), bars = (xa, za, xb, zb) => { const l = Math.hypot(xb - xa, zb - za), n = Math.round(l / .12); post(xa, za); post(xb, zb); B.add(bevel(xa === xb ? .1 : l, .035, xa === xb ? l : .1, .008), 0xa3937c, { x: (xa + xb) / 2, y: DECK.y + .94, z: (za + zb) / 2 }, 'rough'); for (let i = 1; i < n; i++) B.add(slab(.028, .84, .028), 0xa3937c, { x: xa + (xb - xa) * i / n, y: DECK.y + .08, z: za + (zb - za) * i / n }, 'rough'); B.add(slab(xa === xb ? .03 : l, .05, xa === xb ? l : .03), 0xa3937c, { x: (xa + xb) / 2, y: DECK.y + .07, z: (za + zb) / 2 }, 'rough') }
+    // the terrace's rail (one post where two stretches meet)
+    const post = (x, z) => B.add(bevel(.07, .95, .07, .008), 0xa3937c, { x, y: DECK.y, z }, 'rough'), bars = (xa, za, xb, zb) => { const l = Math.hypot(xb - xa, zb - za), n = Math.round(l / .12); if (xa === xb) post(xa, za); else if (xa < 1) post(xa, za); post(xb, zb); B.add(bevel(xa === xb ? .1 : l, .035, xa === xb ? l : .1, .008), 0xa3937c, { x: (xa + xb) / 2, y: DECK.y + .94, z: (za + zb) / 2 }, 'rough'); for (let i = 1; i < n; i++) B.add(slab(.028, .84, .028), 0xa3937c, { x: xa + (xb - xa) * i / n, y: DECK.y + .08, z: za + (zb - za) * i / n }, 'rough'); B.add(slab(xa === xb ? .03 : l, .05, xa === xb ? l : .03), 0xa3937c, { x: (xa + xb) / 2, y: DECK.y + .07, z: (za + zb) / 2 }, 'rough') }
     bars(DECK.x1 - .04, DECK.z0 + .04, DECK.x1 - .04, -5.1); bars(DECK.x1 - .04, DECK.z0 + .04, 2.62, DECK.z0 + .04); bars(.38, DECK.z0 + .04, -1.12, DECK.z0 + .04)
   })
   veranda(B)
@@ -374,7 +386,7 @@ function veranda(B) {
         for (let i = 0; i < n; i++) {
           const x = (i + .5) * w, h = top - sill - .035, y = sill + .035, iw = w - .08
           for (const s of [-1, 1]) B.add(slab(.03, h, .035), WHITE, { x: x + s * (iw / 2 - .015), y }, 'wood', O)
-          for (const v of [y, y + h - .42, y + h - .03]) B.add(slab(iw, .03, .035), WHITE, { x, y: v }, 'wood', O)
+          for (const v of [y, y + h - .42, y + h - .03]) B.add(slab(iw, .03, .031), WHITE, { x, y: v }, 'wood', O)
           for (const v of [1, 2]) B.add(slab(.016, .4, .025), WHITE, { x: x - iw / 2 + iw * v / 3, y: y + h - .42 }, 'wood', O)
           B.add(slab(.018, h - .42, .025), WHITE, { x, y }, 'wood', O)
           B.glass(new THREE.PlaneGeometry(iw, h - .4), 0xeaf2f0, { x, y: y + (h - .4) / 2 })
@@ -389,9 +401,9 @@ function veranda(B) {
   // the east end: a bay on each side of the open door onto the terrace
   const xe = x1 + .05
   B.in('veranda', () => {
-    for (const [a, b] of [[z0 - .05, -6.95], [-6, z1]]) { const l = b - a, m = (a + b) / 2; B.add(slab(.05, sill, l), 0xe6dfcd, { x: xe, y: 0, z: m }, 'bead'); B.add(bevel(.2, .035, l, .01), WHITE, { x: xe, y: sill, z: m }, 'wood', O); for (const z of [a + .04, b - .04]) B.add(bevel(.1, top + .1, .08, .008), WHITE, { x: xe, y: 0, z }, 'wood', O); B.add(slab(.025, top - sill, .02), WHITE, { x: xe, y: sill, z: m }, 'wood', O); B.add(slab(.03, .03, l), WHITE, { x: xe, y: top - .45, z: m }, 'wood', O); B.glass(new THREE.PlaneGeometry(l, top - sill), 0xeaf2f0, { x: xe, y: (top + sill) / 2, z: m, ry: HALF }) }
+    for (const [a, b] of [[z0 - .05, -6.95], [-6, z1]]) { const l = b - a, m = (a + b) / 2; B.add(slab(.05, sill, l - .02), 0xe6dfcd, { x: xe, y: 0, z: m }, 'bead'); B.add(bevel(.2, .035, l + .01, .01), WHITE, { x: xe, y: sill, z: m }, 'wood', O); for (const z of [a + .04, b - .04]) B.add(bevel(.1, top + .1, .08, .008), WHITE, { x: xe, y: 0, z }, 'wood', O); B.add(slab(.025, top - sill, .02), WHITE, { x: xe, y: sill, z: m }, 'wood', O); B.add(slab(.03, .03, l), WHITE, { x: xe, y: top - .45, z: m }, 'wood', O); B.glass(new THREE.PlaneGeometry(l, top - sill), 0xeaf2f0, { x: xe, y: (top + sill) / 2, z: m, ry: HALF }) }
     B.add(bevel(.12, .12, z1 - z0 + .15, .01), WHITE, { x: xe, y: top, z: (z0 + z1) / 2 }, 'wood', O)
-    B.at(xe + .06, .01, -6.95, .35, () => leaf(B, .9, 2.1, WHITE, { lit: true }))
+    hang(B, 'veranda', 'terrassdorr', WHITE, { lit: true })
     // its roof seen from below, on thin rafters
     const za = -4.95, zb = z0 - .35, ya = 2.86, yb = 2.3, n = [0, -.97, -.22]
     B.add(sheet([{ p: [[x0 - .1, ya, za], [x1 + .1, ya, za], [x1 + .1, yb, zb], [x0 - .1, yb, zb]], n }]), 0xf0ebde, {}, 'bead')
