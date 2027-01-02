@@ -82,13 +82,56 @@ export function dining(S, h, rnd, story = false) {
 const GLOWJUICE = [{ ...I.orange, gloss: 230, glow: 40 }, { ...I.red, gloss: 230, glow: 30 }]
 const CLOTHGREEN = { ...I.green, tex: 90, gloss: 10 }
 function billiards(S, x, y, z, story = false) {
-  S.rbox(x, y + .5, z, 1.5, .28, 2.7, .04, I.walnut, { n: 1 }); S.box(x, y + .782, z, 1.22, .01, 2.42, CLOTHGREEN); for (const e of [-1, 1]) { S.rbox(x + e * .68, y + .77, z, .14, .06, 2.7, .02, I.walnut, { n: 1 }); S.rbox(x, y + .77, z + e * 1.28, 1.5, .06, .14, .02, I.walnut, { n: 1 }); for (const q of [-1, 1]) S.lathe(x + e * .58, y, z + q * 1.12, [[.05, 0], [.07, .1], [.05, .2], [.08, .5]], I.walnut, { seg: 12 }); for (const q of [-1, 0, 1]) S.lathe(x + e * .6, y + .787, z + q * 1.19, [[.055, .046], [0, .046]], I.black, { seg: 12 }) }
+  S.rbox(x, y + .5, z, 1.5, .28, 2.7, .04, I.walnut, { n: 1 }); S.box(x, y + .782, z, 1.22, .01, 2.42, CLOTHGREEN)
+  // (baulk line and D-semicircle on the baize)
+  S.box(x, y + .793, z + .68, 1.2, .002, .008, I.white, near)
+  for (const e of [-1, 1]) {
+    S.rbox(x + e * .68, y + .77, z, .14, .06, 2.7, .02, I.walnut, { n: 1 }); S.rbox(x, y + .77, z + e * 1.28, 1.5, .06, .14, .02, I.walnut, { n: 1 })
+    // (mother-of-pearl sight diamonds along the walnut rails)
+    for (const u of [-.88, -.44, .44, .88]) S.box(x + e * .685, y + .831, z + u, .016, .003, .016, I.paper, near)
+    for (const u of [-.32, 0, .32]) S.box(x + u, y + .831, z + e * 1.285, .016, .003, .016, I.paper, near)
+    for (const q of [-1, 1]) {
+      S.lathe(x + e * .58, y + .02, z + q * 1.12, [[.05, 0], [.07, .1], [.05, .2], [.08, .48]], I.walnut, { seg: 12 })
+      S.lathe(x + e * .58, y, z + q * 1.12, [[.056, 0], [.056, .035]], I.brass, { seg: 10, fine: true })
+    }
+    // (six pockets with brass corner/side trim plates and hanging black drop-nets)
+    for (const q of [-1, 0, 1]) {
+      const px = x + e * .6, pz = z + q * 1.19
+      S.lathe(px, y + .787, pz, [[.055, .046], [0, .046]], I.black, { seg: 12 })
+      S.ring(px, y + .835, pz, .064, .016, I.brass, { seg: 14, fine: true })
+      S.lathe(px, y + .62, pz, [[.042, 0], [.052, .12], [.058, .17]], I.black, { seg: 10, fine: true })
+    }
+  }
+  // (blue chalk cubes resting on the rails and wooden triangle rack hanging on the side)
+  S.rbox(x + .69, y + .83, z + .22, .026, .024, .026, .004, I.blue, { n: 1, fine: true })
+  S.rbox(x - .69, y + .83, z - .55, .026, .024, .026, .004, I.blue, { n: 1, turn: .4, fine: true })
+  for (const [a, b] of [[[0, 0], [-.14, -.24]], [[0, 0], [.14, -.24]], [[-.14, -.24], [.14, -.24]]]) S.bar(x + .76, y + .74 + a[1], z - .4 + a[0], x + .76, y + .74 + b[1], z - .4 + b[0], .014, I.birch, near)
   if (!story) { const ball = (u, v, p) => S.lathe(x + u, y + .82, z + v, [[0, -.028], [.02, -.02], [.028, 0], [.02, .02], [0, .028]], p, { seg: 9 }), P = [I.yellow, I.blue, I.red, I.navy, I.orange, I.forest, I.clay, I.black]; let k = 0; for (let j = 0; j < 4; j++) for (let i = 0; i <= j; i++) ball((i - j / 2) * .058, -.55 - j * .05, P[k++ % 8]); ball(.1, .7, I.white); S.bar(x - .1, y + .84, z + .85, x - .3, y + .88, z + 2.1, .018, I.birch) } S.soft(x, y, z, 2, 3.1, { k: .55, r: .4 }); S.wall(x, z, 1.5, 2.7, y, y + .8)
   S.rbox(x, y + 1.9, z, .5, .16, 1.8, .04, I.naste, { n: 1 }); S.box(x, y + 1.89, z, .4, .012, 1.7, I.lamp); for (const e of [-.7, .7]) S.bar(x, y + 2.05, z + e, x, y + 4.18, z + e, .012, I.brass); S.soft(x, y + .796, z, 1.2, 2.3, { light: .5, k: 0, r: .4 })
 }
 function piano(S, x, y, z) {
-  S.rbox(x, y + .55, z, 1.45, .32, 1.5, .1, I.black, { n: 2 }); S.rbox(x + .45, y + .55, z - .25, .9, .32, 1, .12, I.black, { n: 2 }); for (const [a, b] of [[-.5, .55], [-.5, -.55], [.6, -.2]]) S.lathe(x + a, y, z + b, [[.035, 0], [.05, .1], [.07, .55]], I.black, { seg: 10 }); S.bar(x + .1, y + .87, z + .62, x + .1, y + 1.62, z - .1, 1.4, I.black, { h: .02 }); S.box(x, y + .873, z, 1.2, .004, 1.1, I.brass)
-  S.box(x - .82, y + .68, z, .22, .05, 1.36, I.black); S.box(x - .84, y + .73, z, .16, .015, 1.24, I.paper); for (let k = 0; k < 25; k++) if (![2, 6].includes(k % 7)) S.box(x - .8, y + .742, z - .6 + k * .049, .09, .014, .022, I.black, near); S.rbox(x - 1.35, y + .42, z, .36, .1, .8, .035, I.leather, { n: 1 }); for (const e of [-1, 1]) for (const q of [-1, 1]) S.bar(x - 1.35 + e * .13, y, z + q * .33, x - 1.35 + e * .13, y + .43, z + q * .33, .04, I.black); S.rbox(x - .55, y + .88, z, .04, .3, .5, .01, I.black, { n: 1, lean: -.2 }); S.box(x - .59, y + .93, z, .006, .24, .36, I.paper)
+  S.rbox(x, y + .55, z, 1.45, .32, 1.5, .1, I.black, { n: 2 }); S.rbox(x + .45, y + .55, z - .25, .9, .32, 1, .12, I.black, { n: 2 })
+  for (const [a, b] of [[-.5, .55], [-.5, -.55], [.6, -.2]]) {
+    S.lathe(x + a, y + .04, z + b, [[.035, 0], [.05, .1], [.07, .51]], I.black, { seg: 10 })
+    S.lathe(x + a, y, z + b, [[.03, 0], [.032, .045]], I.brass, { seg: 8, fine: true })
+  }
+  // (pedal lyre with twin pillars, diagonal stay, box and 3 brass pedals)
+  S.rbox(x - .38, y + .08, z, .1, .09, .3, .015, I.black, { n: 1, fine: true })
+  for (const e of [-.09, .09]) S.bar(x - .38, y + .15, z + e, x - .38, y + .56, z + e, .022, I.black, near)
+  S.bar(x - .35, y + .15, z, x - .08, y + .56, z, .016, I.brass, near)
+  for (const e of [-.09, 0, .09]) S.bar(x - .38, y + .11, z + e, x - .53, y + .095, z + e, .022, I.brass, { h: .01, fine: true })
+  // (angled grand lid, brass prop stick, interior cast-brass harp struts & strings)
+  S.bar(x + .1, y + .87, z + .62, x + .1, y + 1.62, z - .1, 1.4, I.black, { h: .02 })
+  S.bar(x - .15, y + .87, z + .45, x - .15, y + 1.38, z + .12, .016, I.brass, near)
+  S.box(x, y + .873, z, 1.2, .004, 1.1, I.brass)
+  for (let k = 0; k < 10; k++) S.bar(x - .48, y + .882, z - .48 + k * .1, x + .54, y + .882, z - .32 + k * .055, .004, I.chrome, near)
+  for (const u of [-.35, 0, .35]) S.bar(x - .5, y + .89, z + u, x + .52, y + .89, z + u * .5, .022, I.brass, { h: .018, fine: true })
+  // (keybed, keys, fallboard lip, music desk with sheet music, and padded leather bench)
+  S.box(x - .82, y + .68, z, .22, .05, 1.36, I.black); S.box(x - .84, y + .73, z, .16, .015, 1.24, I.paper)
+  S.rbox(x - .7, y + .75, z, .04, .11, 1.32, .01, I.black, { n: 1, fine: true })
+  for (let k = 0; k < 25; k++) if (![2, 6].includes(k % 7)) S.box(x - .8, y + .742, z - .6 + k * .049, .09, .014, .022, I.black, near)
+  S.rbox(x - 1.35, y + .42, z, .36, .1, .8, .035, I.leather, { n: 1 }); for (const e of [-1, 1]) for (const q of [-1, 1]) S.bar(x - 1.35 + e * .13, y, z + q * .33, x - 1.35 + e * .13, y + .43, z + q * .33, .04, I.black)
+  S.rbox(x - .55, y + .88, z, .04, .3, .5, .01, I.black, { n: 1, lean: -.2 }); S.box(x - .59, y + .93, z, .006, .24, .36, I.paper); S.bar(x - .62, y + .91, z - .24, x - .62, y + .91, z + .24, .014, I.brass, near)
   S.soft(x, y, z, 2.2, 2, { k: .5, r: .45 }); S.wall(x, z, 1.5, 1.5, y, y + .92)
 }
 
