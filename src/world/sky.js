@@ -69,17 +69,24 @@ function starTrails(pos, col, angle, exposure, shown) {
   return lines
 }
 
+// what the environment (RoomEnvironment) lights from above and from below, over one of intensity 1
+const FILL = { sky: 0xffffff, ground: 0xb0aca4, k: 3.6 }
+
 // air: the look of the open sky (atmosphere.js) where it isn't the map's own.
+// nightFill: whether low quality gets a light of its own at night and in the twilight, `fill`, for the environment's (off there), without which
+// whatever the moon doesn't reach is black.
 // scene: the map's; lights: { hemi, sun } as index.js made them; bg: the scene's background colour (also the fog's)
 const fair = { rain: 0, cloud: 0, flash: 0 }
-export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', clouds = new THREE.Texture(), deck = new THREE.Texture(), moonMap = new THREE.Texture(), air = {} }) {
+export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', clouds = new THREE.Texture(), deck = new THREE.Texture(), moonMap = new THREE.Texture(), air = {}, nightFill = false }) {
   clouds.wrapS = deck.wrapS = THREE.RepeatWrapping
   const dome = atmosphere(clouds, deck, moonMap, bg, air)
   scene.add(dome.mesh)
   let isLow = quality === 'low'
   const moon = new THREE.DirectionalLight(0x8fb0ff, 0)
   scene.add(moon, moon.target)
-  const C_DAY = new THREE.Color(0x9dcbee), C_NIGHT = new THREE.Color(0x1d3356)
+  const fill = nightFill ? new THREE.HemisphereLight(FILL.sky, FILL.ground, 0) : null
+  if (fill) { fill.visible = isLow; scene.add(fill) }
+  const C_DAY = new THREE.Color(0x9dcbee), C_NIGHT = new THREE.Color(0x2b364e)
   const C_DUSK = new THREE.Color(0xe77868), C_DEEP = new THREE.Color(0x03050a)
   const MOONLIGHT = new THREE.Color(0x8fb0ff), BLOODLIGHT = new THREE.Color(0xff1c1a)
   // where the drawn moon is, for the water's glint and to hide the stars behind it
@@ -126,13 +133,14 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
     return { stars: pts, trails, starTex }
   })()
   return {
-    moon, stars, dome: dome.mesh, disc: dome.sun, glow: dome.glow,
+    moon, fill, stars, dome: dome.mesh, disc: dome.sun, glow: dome.glow,
     // the light the particles take (smoke and the like darken at night)
     tint,
     // These shader textures belong to the sky, independent of the supplied panoramas.
     disposeTextures() { starTex.dispose(); dome.aurora.noise.dispose() },
     setQuality(q) {
       isLow = q === 'low'
+      if (fill) fill.visible = isLow
       stars.count = isLow ? 400 : 1600
     },
     // tod: the time of day; deep: 0..1 how much darker than an ordinary night (Kreppelby's cruise); winter: 0..1 the
@@ -162,7 +170,10 @@ export function buildSky(scene, _renderer, { hemi, sun, bg, quality = 'high', cl
       hemi.color.lerp(tmp.set(0x14e8a0), green * .9 * breath).lerp(tmp.set(0xffc890), flash * .5); hemi.groundColor.lerp(tmp.set(0x0c3a34), green * .7)
       // (on low quality IBL is disabled, so boost hemisphere slightly to keep shaded faces readable)
       hemi.intensity = lerp(.95, .45, night) * (1 + red + .12 * green * breath + .45 * flash) * (1 - .8 * dn) * (isLow ? 1.15 : 1) * (1 - twilight * .32)
-      scene.environmentIntensity = isLow ? 0 : lerp(.5, .14, night) * (1 - .85 * dn) * (1 - twilight * .66) * (1 - cloud * .52) * (1 - red * .7) * (1 - green * .6)
+      const indirect = (1 - .85 * dn) * (1 - twilight * .66) * (1 - cloud * .52) * (1 - red * .7) * (1 - green * .6)
+      scene.environmentIntensity = isLow ? 0 : lerp(.5, .14, night) * indirect
+      // (in the twilight too, or dusk and dawn would be darker than midnight; ** .6: no lighter moment on the way from night to day; the day is as it was)
+      if (fill) fill.intensity = lerp(.5, .14, night ** .6) * indirect * (night + twilight) * FILL.k
       bg.copy(C_DAY)
       bg.lerp(dawn ? tmp.set(0xf5b3b0) : C_DUSK, low * .9)
       // A band of blue hour between the warm horizon and the first stars.
