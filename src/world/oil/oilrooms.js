@@ -16,7 +16,8 @@ export function shell(S, { w, d, floors, wall, band = C.naste, doors = [], blind
   // (inner: each storey's own colour on the inside of its walls; floor: a floor for each storey, or two that take turns)
   const laid = k => floor.length > 2 ? floor[k] : floor[k % 2], paintOf = k => inner[k] ?? I.wall
   const W = w / 2, D = d / 2
-  const side = (s, u0, u1, y0, y1, out, t, p, o) => { const m = (u0 + u1) / 2, l = u1 - u0, e = s === 's' || s === 'e' ? 1 : -1; if (s === 's' || s === 'n') S.box(m, y0, e * (D + out), l, y1 - y0, t, p, o); else S.box(e * (W + out), y0, m, t, y1 - y0, l, p, o) }
+  // (what is inside the outer wall ends within it at the corners, or its end would flicker through the outside of the next wall)
+  const side = (s, u0, u1, y0, y1, out, t, p, o) => { if (out <= -.3) { const end = (s === 's' || s === 'n' ? W : D) - .3; u0 = Math.max(u0, -end); u1 = Math.min(u1, end) } else if (out === -.15) { const end = (s === 's' || s === 'n' ? W : D) - .005; u0 = Math.max(u0, -end); u1 = Math.min(u1, end) } const m = (u0 + u1) / 2, l = u1 - u0, e = s === 's' || s === 'e' ? 1 : -1; if (s === 's' || s === 'n') S.box(m, y0, e * (D + out), l, y1 - y0, t, p, o); else S.box(e * (W + out), y0, m, t, y1 - y0, l, p, o) }
   const pt = (s, u, y, out = -.15) => s === 's' ? [u, y, D + out] : s === 'n' ? [u, y, -D - out] : s === 'e' ? [W + out, y, u] : [-W - out, y, u]
   S.box(0, 0, 0, w + 1.6, .15, d + 1.6, C.conc); S.floor(-W - .8, -D - .8, W + .8, D + .8, .15, { draw: false }); S.box(0, .151, 0, w - .6, .01, d - .6, laid(0))
   for (let k = 0; k < floors; k++) for (const s of ['n', 's', 'e', 'w']) {
@@ -28,7 +29,7 @@ export function shell(S, { w, d, floors, wall, band = C.naste, doors = [], blind
         if (no) { side(s, a, b, y, y + H, -.15, .3, wall); side(s, a, b, y, y + H, -.32, .04, paintOf(k)) } else {
           side(s, a, b, y, y + .85, -.15, .3, wall); side(s, a, b, y, y + .85, -.32, .04, paintOf(k)); side(s, a, b, y + .84, y + .87, -.3, .22, I.white); side(s, a, b, y + 3, y + H, -.15, .3, wall); side(s, a, b, y + 3, y + H, -.32, .04, paintOf(k))
           S.glass(pt(s, a, y + .85), pt(s, b, y + .85), pt(s, b, y + 3), pt(s, a, y + 3))
-          const n = Math.max(1, Math.round((b - a) / 1.8)); for (let i = 0; i <= n; i++) S.bar(...pt(s, a + (b - a) * i / n, y + .85), ...pt(s, a + (b - a) * i / n, y + 3), .09, C.dark); S.bar(...pt(s, a, y + 2.2), ...pt(s, b, y + 2.2), .05, C.dark, { fine: true })
+          const n = Math.max(1, Math.round((b - a) / 1.8)); for (let i = 0; i <= n; i++) { const u = a + .045 + (b - a - .09) * i / n; S.bar(...pt(s, u, y + .85), ...pt(s, u, y + 3), .09, C.dark) } S.bar(...pt(s, a, y + 2.2), ...pt(s, b, y + 2.2), .05, C.dark, { fine: true })
         }
         // (the foot of the wall inside, warm pipes under the windows, blinds let down as people left them)
         { const [ax, , az] = pt(s, a, 0, -.35), [bx, , bz] = pt(s, b, 0, -.35); skirt(S, ax, az, bx, bz, y, s === 'n' || s === 'e' ? 1 : -1, paintOf(k) === I.night ? I.black : I.white) }
@@ -55,11 +56,11 @@ export function shell(S, { w, d, floors, wall, band = C.naste, doors = [], blind
   }
   if (stairs) staircase(S, stairs.x, stairs.z, 3.4, Array.from({ length: floors }, (_, k) => at0(k)))
   // the roof: its edge, its plant
-  const top = at0(floors); S.box(0, top, 0, w, .12, d, C.conc2); for (const e of [-1, 1]) { S.box(0, top, e * (D - .15), w, .6, .3, wall); S.box(e * (W - .15), top, 0, .3, .6, d, wall); S.wall(0, e * (D - .15), w, .3, top, top + .6); S.wall(e * (W - .15), 0, .3, d, top, top + .6) } S.wall(0, 0, w, d, top - .3, top + .12)
+  const top = at0(floors); S.box(0, top, 0, w - .3, .12, d - .3, C.conc2); for (const e of [-1, 1]) { S.box(0, top, e * (D - .15), w, .6, .3, wall); S.box(e * (W - .15), top, 0, .3, .6, d, wall); S.wall(0, e * (D - .15), w, .3, top, top + .6); S.wall(e * (W - .15), 0, .3, d, top, top + .6) } S.wall(0, 0, w, d, top - .3, top + .12)
   for (const [x, z] of [[-W * .5, -D * .3], [-W * .1, D * .35], [W * .45, -D * .1]]) { S.box(x, top, z, 3.4, 1.9, 2.4, C.alu2, { solid: true }); S.post(x, z, .9, top + 1.9, top + 2.2); S.lathe(x, top + 1.9, z, [[.9, 0], [.9, .35], [.8, .35], [.8, 0]], C.steel, { seg: 14 }); S.fan(x, top + 2.1, z, .78); S.pipe([[x + 1.7, top + 1, z], [x + 4, top + 1, z], [x + 4, top, z]], .3, C.silver) }
   for (const [x, z] of [[W * .8, D * .7], [-W * .8, D * .7]]) { S.bar(x, top, z, x, top + 3.4, z, .07, C.steel); S.lamp(x, top + 3.4, z, 'warm', 1.6) }
   // lamps on its walls, at the corners
-  for (const [x, z] of [[-W - .2, -D * .6], [-W - .2, D * .6], [W + .2, -D * .7], [W + .2, D * .7]]) S.lamp(x, 3.6, z, 'warm', 1.1)
+  for (const [x, z] of [[-W - .2, -D * .6], [-W - .2, D * .6], [W + .2, -D * .7], [W + .2, D * .7]]) S.lamp(x, 3.6, z, 'warm', 1.1, { way: [Math.sign(x), 0] })
 }
 // an inner wall along x or z, of glass in frames or solid, with doorways at `doors` (metres from its start)
 export function part(S, x0, z0, x1, z1, y, { glass = false, doors = [], h = H - .4, p = I.wall } = {}) {

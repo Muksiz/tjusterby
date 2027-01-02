@@ -451,10 +451,11 @@ export function createSite({ lift = null, deep = false } = {}) {
 
     // ----- light, steam and the rest -----
     // a lamp: kind 'sodium' (orange), 'warm' (yellow), 'red' (warning), 'green' (only a ship's side light); no white ones; k: how strong; body: its fitting.
+    // way: [x, z], out from the wall it sits on: from behind that wall its ball of light isn't drawn (it would reach through it)
     // Whatever shows hangs from something: see: false only lights what is round it, a sign for one, with no ball of light in the air
-    lamp(x, y, z, kind = 'sodium', k = 1, { body = true, dark = false, see = true } = {}) {
+    lamp(x, y, z, kind = 'sodium', k = 1, { body = true, dark = false, see = true, way = null } = {}) {
       if (old && !dark) return S
-      lamps.push({ x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), kind, k, ...(see ? {} : { unseen: true }) })
+      lamps.push({ x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), kind, k, ...(see ? {} : { unseen: true }), ...(way ? { way: [DX(...way), DZ(...way)] } : {}) })
       if (body && see && kind !== 'red') S.box(x, y + .06, z, .34, .1, .34, PAINT.dark, { fine: true })
       return S
     },
