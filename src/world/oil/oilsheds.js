@@ -32,7 +32,7 @@ function hull(s, q, { gates = [], inner = I.wall, floor = I.conc, low = null }) 
   const band = tall ? [y + h - 1.9, y + h - 1] : [y + 1.3, y + 2.75]
   const face = (side, gaps, glazed) => {
     const lx = side === 'n' || side === 's', L = lx ? W : D, e = side === 's' || side === 'e' ? 1 : -1, off = (lx ? D : W) - .1, end = L - .2
-    const slab = (a, b, y0, y1, up = y1, over = null) => { const a1 = Math.max(a, -end), b1 = Math.min(b, end); if (b - a < .02 || y1 - y0 < .02) return; const put = (o, t, p, y2, y3, u = a1, v = b1) => lx ? s.box((u + v) / 2, y2, e * o, v - u, y3 - y2, t, p) : s.box(e * o, y2, (u + v) / 2, t, y3 - y2, v - u, p); const o = y0 === over ? off - .01 : off; put(o, .2, wall, y0, up, Math.max(a, .005 - L), Math.min(b, L - .005)); const cut = low ? Math.min(y1, Math.max(y0, y + 1.5)) : y0; if (low && cut > y0) put(off - .13, .06, low, y0, cut); if (y1 > cut) put(off - .13, .06, inner, cut, y1) }
+    const slab = (a, b, y0, y1, up = y1, over = null) => { const a1 = Math.max(a, -end), b1 = Math.min(b, end); if (b - a < .02 || y1 - y0 < .02) return; const put = (o, t, p, y2, y3, u = a1, v = b1) => lx ? s.box((u + v) / 2, y2, e * o, v - u, y3 - y2, t, p) : s.box(e * o, y2, (u + v) / 2, t, y3 - y2, v - u, p); const o = y0 === over ? off + .003 : off; put(o, .2, wall, y0, up, Math.max(a, .005 - L), Math.min(b, L - .005)); const cut = low ? Math.min(y1, Math.max(y0, y + 1.5)) : y0; if (low && cut > y0) put(off - .13, .06, low, y0, cut); if (y1 > cut) put(off - .13, .06, inner, cut, y1) }
     const pt = (u, v) => lx ? [u, v, e * off] : [e * off, v, u]
     // (over the glass and the gaps the wall is one piece: where two meet side by side, a dotted line shows between them)
     const strip = glazed ? band[1] : top; if (glazed) slab(-L, L, strip, top, eaves)
@@ -43,8 +43,8 @@ function hull(s, q, { gates = [], inner = I.wall, floor = I.conc, low = null }) 
         if (glazed && b - a > 1) { slab(a, b, y, band[0]); const u = Math.max(a, -end), v = Math.min(b, end); s.glass(pt(u, band[0]), pt(v, band[0]), pt(v, band[1]), pt(u, band[1])); const n = Math.max(1, Math.round((v - u) / 1.7)); for (let k = 0; k <= n; k++) { const at = u + .04 + (v - u - .08) * k / n; s.bar(...pt(at, band[0]), ...pt(at, band[1]), .08, C.dark) } } else slab(a, b, y, strip, glazed ? strip : eaves)
         if (lx) s.wall((a + b) / 2, e * off, b - a, .34, 0, top + (tall ? 1.05 : .5)); else s.wall(e * off, (a + b) / 2, .34, b - a, 0, top + (tall ? 1.05 : .5))
       }
-      // (over a gap: a centimetre further in, its ends behind the wall beside it)
-      if (g.h) { slab(b - .02, b + g.w + .02, y + g.h, strip, strip, y + g.h); s.wall(g.at, e * off, g.w, .34, y + g.h, top + (tall ? 1.05 : .5)); for (const t of [b + .04, b + g.w - .04]) s.box(t, y, e * (off - .03), .08, g.h - .08, .3, C.dark); s.box(g.at, y + g.h - .08, e * (off - .03), g.w, .08, .3, C.dark) }
+      // (over a gap: a hair further out, its top edge out of sight from the ground and its ends under ribs)
+      if (g.h) { slab(b - .02, b + g.w + .02, y + g.h, strip, strip + .02, y + g.h); if (tall) for (const t of [b - .02, b + g.w + .02]) s.box(t, y + g.h, e * (D + .04), .12, eaves - y - g.h, .08, C.alu2, near); s.wall(g.at, e * off, g.w, .34, y + g.h, top + (tall ? 1.05 : .5)); for (const t of [b + .04, b + g.w - .04]) s.box(t, y, e * (off - .03), .08, g.h - .08, .3, C.dark); s.box(g.at, y + g.h - .08, e * (off - .03), g.w, .08, .3, C.dark) }
       from = b + g.w
     }
   }
