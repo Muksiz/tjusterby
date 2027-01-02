@@ -1,7 +1,7 @@
 // The story's rules (docs/story-mode.md): the mail that comes to the player's computer, the missions and what of the map is
 // explored. A plain JSON object, kept by main.js. No DOM, no three.js (tests/story.test.js).
 import { readPace } from './parkourpace.js'
-import { STEPS, freshNaste } from './naste.js'
+import { STEPS, freshNaste, tractorsOf } from './naste.js'
 import { ENDS, STAGES } from './cult.js'
 import { freshCars, freshGarage, restoreCars, restoreGarage } from './cars.js'
 import { freshMaps, restoreMaps } from './mapsheet.js'
@@ -13,7 +13,7 @@ import { TIP } from './tipster.js'
 import { REGIONS } from './regions.js'
 import { EVENING_T, MORNING_T } from '../world/daytime.js'
 import { climateOf, freshClock, morningAfter, readClock, stepClock } from '../climate.js'
-import { DONATION, fresh, prize, restore } from '../tycoon/game.js'
+import { DONATION, NASTE_NEED, fresh, prize, restore } from '../tycoon/game.js'
 import { freshBoard, restoreBoard } from './boardrecord.js'
 
 export const SAVE = 'tjusterby-story'
@@ -50,16 +50,16 @@ export const MAILS = [
     },
   },
   {
-    // the morning after the first mission, out of the bed. The money is there when Tycoon is next seen (outing.js gift, tycoon/game.js donate)
-    id: 'gava', from: 'Familjen', address: 'familjen@naste.fi', subject: 'Grattis', when: (S, abed) => S.missions.naste.slept && !abed,
+    // the morning after the first mission, out of the bed. The money is there when Tycoon is next seen (outing.js gift, tycoon/game.js donate).
+    // {traktorer}: as many as the leader counted the night before (mailOf)
+    id: 'gava', from: 'Familjen', address: 'familjen@naste.fi', subject: 'Ditt åkeri', when: (S, abed) => S.missions.naste.slept && !abed,
     body: [
-      'Hej!',
-      'Grattis. Du knäböjde som journalist och reste dig som affärsman.',
-      `Alla som blir en av oss får en liten gåva att börja resan med. Vi har satt in ${DONATION} euro på ditt konto.`,
-      'Köp en tankbil.',
+      'God morgon!',
+      'I går hade du {traktorer}. I dag har du en familj.',
+      `Vi har satt in ${DONATION} euro på ditt konto. Det räcker till ett åkeri och en tankbil. Lasten står vi för.`,
+      'Ingen kommer att fråga var pengarna kom ifrån. Det brukade vara ditt jobb.',
       'Oleum nostrum.',
       '/Familjen',
-      'PS. Du behöver inte tacka oss.',
     ],
     again: {
       subject: 'Grattis igen',
@@ -99,7 +99,13 @@ export const MAILS = [
     ],
   },
 ]
-export const mailOf = (id, S = null) => { const m = MAILS.find(m => m.id === id); return S?.plus && m?.again ? { ...m, ...m.again } : m }
+// a mail as it is read. (A save from before the leader counted: as many tractors as the mission asks for)
+export function mailOf(id, S = null) {
+  const m = MAILS.find(m => m.id === id)
+  if (!m) return m
+  const q = S?.plus && m.again ? { ...m, ...m.again } : m
+  return { ...q, body: q.body.map(p => p.replace('{traktorer}', tractorsOf(S?.missions.naste.tractors ?? NASTE_NEED.traktor))) }
+}
 
 // at: the place on the map (world units); place: what is said of it, if anything
 export const MISSIONS = {
@@ -174,7 +180,7 @@ export function restoreStory(kept) {
     // be left some other way, has the staircase open; slept: until it was kept, coming home was the next morning; up: until it was kept, the picture was taken up there;
     // tip, open: nor had anybody to be met before the warehouse; bensa: nor had a cat to be brought home before the staircase;
     // keys: nor was the control building shut. It once blinked up there first ('blink'), and whoever had seen it finds the door open)
-    missions: { naste: STEPS.includes(o.step) ? { offered: !!(o.offered || kept.plus || kept.mails?.naste), begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult && o.cult !== 'blink' ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), tip: TIP.includes(o.tip) ? o.tip : OLD_TIP[o.tip] ?? (past(o) ? 'klader' : 'torn'), open: !!(o.open ?? past(o)), bensa: keptBensa(o.bensa) ?? (o.cult || o.done ? 'hemma' : null), keys: KEYS.includes(o.keys) ? o.keys : o.cult || o.end || o.done ? 'oppen' : OLD_KEYS[o.keys] ?? null, slept: !!(o.slept ?? o.done), home: !!o.home, side: restoreSide(o.side) } : fresh, simmaren: restoreParkour(kept.missions?.simmaren), emsalo: restoreEmsalo(kept.missions?.emsalo), datacenter: restoreBoard(kept.missions?.datacenter) },
+    missions: { naste: STEPS.includes(o.step) ? { offered: !!(o.offered || kept.plus || kept.mails?.naste), begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult && o.cult !== 'blink' ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, tractors: o.tractors >= 0 && Number.isInteger(o.tractors) ? o.tractors : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), tip: TIP.includes(o.tip) ? o.tip : OLD_TIP[o.tip] ?? (past(o) ? 'klader' : 'torn'), open: !!(o.open ?? past(o)), bensa: keptBensa(o.bensa) ?? (o.cult || o.done ? 'hemma' : null), keys: KEYS.includes(o.keys) ? o.keys : o.cult || o.end || o.done ? 'oppen' : OLD_KEYS[o.keys] ?? null, slept: !!(o.slept ?? o.done), home: !!o.home, side: restoreSide(o.side) } : fresh, simmaren: restoreParkour(kept.missions?.simmaren), emsalo: restoreEmsalo(kept.missions?.emsalo), datacenter: restoreBoard(kept.missions?.datacenter) },
   }
   // (one from before the clock ran from the start: it starts now, in the night for whoever has just done the first mission)
   story.clock = readClock(kept.clock) ?? freshClock()

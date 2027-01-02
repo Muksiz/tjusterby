@@ -500,12 +500,12 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     // the flares burn unevenly, each in its own time, and higher the more somebody presses the button
     flare.step(dt)
     mission?.update(dt, clock, eyes, camera, me, rides.on, { back: k.has('back'), outside })
-    // (up from one's knees, the head from where it was)
+    // (up from one's knees, the head from where it was; risen: behind a film, which one is on one's feet after)
     if (sitting?.held && !mission.seated) {
       const knelt = sitting.kneel, fx = eyes.x, fy = eyes.y, fz = eyes.z
       standUp()
       clearPose()
-      if (knelt && !reduce) {
+      if (knelt && !reduce && !mission.risen) {
         pose.kind = 'kneelUp'; pose.t = 0
         Object.assign(pose.from, { x: fx, y: fy, z: fz })
         Object.assign(pose.to, { x: me.x, y: me.y + BODY.eye, z: me.z })

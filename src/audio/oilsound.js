@@ -533,7 +533,7 @@ export function createOilAudio(getAudio = () => null) {
 
     // ----- 9. Subterranean Cult Choir, Abyssal Hollow & Dark Breath -----
     const cu = scape.cult
-    const kneelBoost = cu.kneeling ? (cu.kneelT >= 18.5 ? 1.24 : 1.02 - .18 * min(1, cu.kneelT / 9)) : 1
+    const kneelBoost = cu.sworn ? 1.24 : 1 - .16 * cu.hush
     glide(c, 'cu_g', g.cult.g.gain, .21 * cu.level * kneelBoost, t, cu.dark ? .12 : .5)
     if (g.cult.p) glide(c, 'cu_p', g.cult.p.pan, cu.pan, t, .28)
     glide(c, 'ab_g', g.abyss.g.gain, .17 * cu.abyss, t, .5)
@@ -554,7 +554,7 @@ export function createOilAudio(getAudio = () => null) {
         chantStep = (chantStep + 1) % CHANT_PHRASE.length
         const ph = CHANT_PHRASE[chantStep]
         chantLeft = ph.dur * rand(.92, 1.08)
-        const openBright = cu.kneeling && cu.kneelT >= 18.5 ? 1.14 : 1
+        const openBright = cu.sworn ? 1.14 : 1
         for (let i = 0; i < g.cult.voices.length; i++) {
           const v = g.cult.voices[i]
           glide(c, `cv_${i}`, v.o.frequency, v.base * ph.k, t, .42)

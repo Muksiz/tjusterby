@@ -18,8 +18,8 @@ export const STEPS = ['in', 'lager', 'tak', 'bron', 'torn']
 // how far it has gone in the control building, and how that ended (cult.js); told: that it is done has been said; tried: a
 // picture of the ship did not come out this time in there; up: has been up in the flare's tower;
 // bensa: how far with the cat who took the camera (bensa.js); keys: how far with the keys to the control building (keys.js); tip: how far it has gone with the whistleblower (tipster.js); open: the night guard has opened the warehouse;
-// home: has come home since; slept: and slept there, so it is no longer that night (state.js mustSleep, wake)
-export const freshNaste = () => ({ offered: false, begun: false, seen: false, nightfall: false, tip: 'torn', open: false, bensa: null, keys: null, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, tried: false, up: false, home: false, slept: false, side: freshSide() })
+// tractors: how many the leader counted (lineOf), which the cult's mail says again (state.js); home: has come home since; slept: and slept there, so it is no longer that night (state.js mustSleep, wake)
+export const freshNaste = () => ({ offered: false, begun: false, seen: false, nightfall: false, tip: 'torn', open: false, bensa: null, keys: null, step: 'in', photos: {}, cult: null, end: null, tractors: null, done: false, told: false, tried: false, up: false, home: false, slept: false, side: freshSide() })
 // the pictures there are to take, both needed: until then the cat lets nobody off the roof (bensa.js)
 export const PHOTOS = [{ id: 'skepp', title: 'Eagle S' }, { id: 'fat', title: 'Lager 5' }]
 
@@ -30,11 +30,17 @@ export const LINES = {
   skepp: ['', 'Du har en bild på Eagle S'],
   klart: ['', 'Du har båda bilderna. Fotouppdraget är klart'],
   mote: ['Kören', 'Oleum nostrum.'],
-  kna: ['Ledaren', 'Du kom hit för att avslöja oss.'],
-  svar: ['Ledaren', 'I dag äger flera journalister de företag de en gång granskade.'],
-  kapital: ['Ledaren', 'Vi har inflytande. Vi har kapital. Vi har tålamod.'],
+  bilder: ['Ledaren', 'Redaktören vill ha två bilder. Vi vill ha dig.'],
+  artikel: ['Ledaren', 'En artikel läses en dag. Ett åkeri kör varje dag.'],
   sagt: ['Ledaren', 'Välkommen till familjen.'],
-  kapa: ['Ledaren', 'Res dig. Porten är öppen för dig nu.'],
+}
+// the leader knows how many tractors the player has in Tycoon (game.js: twelve at most)
+const COUNT = ['inga', 'en', 'två', 'tre', 'fyra', 'fem', 'sex', 'sju', 'åtta', 'nio', 'tio', 'elva', 'tolv']
+export const tractorsOf = n => `${COUNT[n] ?? n} ${n === 1 ? 'traktor' : 'traktorer'}`
+export function lineOf(what, tractors = 0) {
+  if (what !== 'traktorer') return LINES[what]
+  const t = tractorsOf(tractors)
+  return ['Ledaren', `${t[0].toUpperCase()}${t.slice(1)}. På en journalistlön.`]
 }
 
 // the player is one of them
