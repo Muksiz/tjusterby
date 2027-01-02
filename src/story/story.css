@@ -172,7 +172,7 @@ body:has(#artdlg[open],#cardlg[open])>.hud{visibility:hidden}
 @media(prefers-reduced-motion:no-preference){.artcat[open]{animation:pauseIn .28s cubic-bezier(.2,.8,.2,1)}}
 /* (its colours, a theme for each place: ../placethemes.css) */
 #pause{
-  --pad:clamp(22px,4vw,60px);padding:0;width:min(1120px,93vw);height:min(740px,89dvh);max-width:none;max-height:none;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
+  --pad:clamp(22px,4vw,60px);padding:0;width:min(1120px,93vw);height:min(740px,89dvh);max-width:none;max-height:none;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:var(--round,8px);background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0007;overflow:hidden}
 #pause[open]{display:grid;grid-template-columns:clamp(230px,26vw,310px) 1fr}
 #pause::backdrop,.askbox::backdrop{background:rgb(0 0 0 / .19);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
@@ -185,8 +185,11 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 #pause [data-panel=devtools]{--accent:var(--fps)}
 #pause nav{display:grid;gap:6px}
 #pause .above{margin-top:auto}
+/* (on the map and at home: the picture of the theme bought in Tycoon at its foot) */
+@media(min-width:671px) and (min-height:620px){#pause[data-skin]>aside{padding-bottom:164px;background:var(--scene) 100% 100%/auto 148px no-repeat var(--side)}}
+#pause[data-skin=guld]{border-color:rgb(255 207 74 / .5)}
 #pause .above:is(:hover,:focus-visible){background:color-mix(in srgb,var(--map) 32%,var(--base))}
-#pause :is(nav button,.above){display:flex;align-items:center;gap:15px;text-align:left;min-height:54px;padding:12px 17px;border-radius:2px;color:var(--text);font-size:clamp(17px,1.55vw,21px)}
+#pause :is(nav button,.above){display:flex;align-items:center;gap:15px;text-align:left;min-height:54px;padding:12px 17px;border-radius:var(--r,2px);color:var(--text);font-size:clamp(17px,1.55vw,21px)}
 #pause aside svg,#options svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #pause aside svg{color:var(--accent,var(--map))}
 #pause nav button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 32%,var(--base))}
@@ -297,7 +300,7 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 #journal .todo[open] summary small{visibility:hidden}
 #journal .todo>div{display:grid;gap:6px;justify-items:start;padding:0 12px 14px 26px}
 #journal .todo p{font-size:16px;line-height:1.45;max-width:56ch;color:var(--text)}
-#journal .find{margin-top:4px;padding:8px 14px;border-radius:2px;font-size:15px;color:var(--text);background:color-mix(in srgb,var(--map) 24%,var(--base))}
+#journal .find{margin-top:4px;padding:8px 14px;border-radius:var(--r,2px);font-size:15px;color:var(--text);background:color-mix(in srgb,var(--map) 24%,var(--base))}
 #journal .find:hover{background:color-mix(in srgb,var(--map) 38%,var(--base))}
 #journal .steps+.find{margin:8px 0 0 26px}
 #journal .pick{padding:0;background:none;color:inherit;font:inherit;text-align:left}
@@ -326,7 +329,7 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 .choices{display:flex;gap:3px;--selected:var(--choice,var(--quality))}
 .choices label{flex:1;position:relative;cursor:pointer}
 .choices input{position:absolute;opacity:0}
-.choices span{display:block;text-align:center;padding:10px 0;color:var(--soft);font-size:15px;line-height:1.35;border-radius:2px;background:color-mix(in srgb,var(--wash) 6%,transparent)}
+.choices span{display:block;text-align:center;padding:10px 0;color:var(--soft);font-size:15px;line-height:1.35;border-radius:var(--r,2px);background:color-mix(in srgb,var(--wash) 6%,transparent)}
 .choices label:hover span{background:color-mix(in srgb,var(--wash) 15%,transparent)}
 .choices input:disabled+span{opacity:.4;background:color-mix(in srgb,var(--wash) 6%,transparent);cursor:default}
 .choices input:checked+span{background:var(--selected);color:var(--on);font-weight:500}
@@ -368,8 +371,9 @@ body:has(:is(#pause,#leave,#carbox)[open])>:is(.hud,.fps){visibility:hidden}
 #toolError:empty{display:none}
 .reset button{padding:9px 14px;background:color-mix(in srgb,var(--wash) 8%,transparent);border-radius:2px;font-size:15px}
 
-#resetStory{color:var(--sub);display:inline-flex;align-items:center;gap:9px}
-#resetStory svg{width:17px;height:17px}
+/* (aligned by their tops: an icon would move a button's baseline) */
+:is(#newGame,#resetStory){color:var(--sub);display:inline-flex;align-items:center;gap:9px;vertical-align:top}
+:is(#newGame,#resetStory) svg{width:17px;height:17px}
 #resetStory:hover{background:var(--danger);color:var(--on);box-shadow:none}
 .reset button:hover{box-shadow:inset 0 0 0 50px color-mix(in srgb,var(--wash) 9%,transparent)}
 #newGame:not([hidden])+#confirmNew+#resetStory{margin-left:8px}

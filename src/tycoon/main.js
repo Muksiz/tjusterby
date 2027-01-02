@@ -37,6 +37,7 @@ import { things, noChoice } from './placed.js'
 import { createPlaceMode } from './placemode.js'
 import { speedo } from './speedo.js'
 import { createExtras } from './extraspanel.js'
+import { refundThemes, themeOf } from './extras.js'
 import { drivetrain } from '../world/m5drive.js'
 import { OWN } from '../world/home/homelayout.js'
 import { ICONS } from './icons.js'
@@ -337,11 +338,10 @@ function structure() {
   // (what is sold no more isn't there)
   const shown = BUILD.filter(b => unlocked(S, b.id) && !stopped(S, b.id))
   $('#shopsec').hidden = !shown.length && !building
-  $('#shop').innerHTML = shown.map(b => `<button class="row" data-b="${b.id}" type="button">
-      <span class="ic">${ICONS[b.id]}</span>
-      <span class="rt"><b>${b.n}</b><span>${b.d}</span></span>
-      <span class="rc"><span class="cost${b.id === 'dc' ? ' ask' : ''}" id="c-${b.id}"></span><span class="own" id="o-${b.id}"></span></span></button>`).join('') +
-    (building ? `<div class="row locked"><span class="ic">${ICONS[building.id]}</span><span class="rt"><b>${building.n}</b><span id="nextwhen"></span></span></div>` : '')
+  $('#shop').innerHTML = shown.map(b => `<button class="tile" data-b="${b.id}" type="button"${b.d ? ` title="${b.d}"` : ''}>
+      <span class="pic">${ICONS[b.id]}<i class="own" id="n-${b.id}"></i></span>
+      <span class="tt"><b>${b.n}</b><span class="cost${b.id === 'dc' ? ' ask' : ''}" id="c-${b.id}"></span></span><span class="per" id="o-${b.id}"></span></button>`).join('') +
+    (building ? `<div class="tile locked"><span class="pic">${ICONS[building.id]}</span><span class="tt"><b>${building.n}</b></span><span class="per" id="nextwhen"></span></div>` : '')
 
 }
 // The panel ticks ten times a second. Avoid replacing unchanged text nodes and attributes.
@@ -435,7 +435,7 @@ function update() {
     const c = $(`#c-${b.id}`)
     if (!c) continue
     text(c, b.id === 'dc' ? S.permits > 0 ? `Bygglov: ${S.permits}` : S.permitT > 0 ? `Bygglov om ${Math.ceil(S.permitT)} s` : asks('dc') : eur(buildCost(S, b.id)))
-    text($(`#o-${b.id}`), `${S.own[b.id]} st · +${eur(unitRate(S, b.id))}/s`)
+    text($(`#n-${b.id}`), `${S.own[b.id]}`); text($(`#o-${b.id}`), `+${eur(unitRate(S, b.id))}/s`)
     disabled(c.closest('button'), !canBuy(S, b.id) && !(b.id === 'dc' && canMove(S, 'dc')))
   }
   const next = $('#nextwhen')
@@ -896,7 +896,7 @@ document.addEventListener('click', e => {
 // What has gone through comes in hand at once, if there is money and machines for it
 const nameOfMotion = id => id === 'dc' ? 'Bygglov för datacenter' : nameOf(id)
 const voteRoom = createVoteRoom($('#votedlg'), {
-  game: () => S, name: nameOfMotion, sfx, reduce,
+  game: () => S, skin: () => themeOf(S), name: nameOfMotion, sfx, reduce,
   // (nothing of the map is seen behind it: the frames go to the vote)
   covers: () => { if (world) world.paused = mapRests() },
   given: kind => { note(S.paper, kind); save() },
@@ -1032,7 +1032,7 @@ function restart() {
 // (params: what the story's page says as the player comes out, outing.js)
 function start(params = new URLSearchParams(location.search)) {
   for (const kind of params.get('have')?.split(',') ?? []) have.add(kind)
-  startMoney(S)
+  startMoney(S); refundThemes(S)
   // (by itself, for tools, there is no story to play)
   if (!OUT || params.get('all') === '1') S.naste = true
   // (seen from above it comes before the player's eyes: welcome)

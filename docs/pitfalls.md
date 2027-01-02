@@ -80,7 +80,13 @@ in [optimisations_tricks.md](optimisations_tricks.md).
   Even with the same ID at every corner, a GPU can give the fragment 4.999999 for 5. The integer conversion
   then picks layer 4, which put wool on the plaster walls and wicker in the lawn at home.
 - **Triangles facing in.** A hand-made mesh with its corners the wrong way round looks inside out: check that the normals
-  point away from the middle.
+  point away from the middle. The same goes for a turned profile (`lathe`) listed from the wrong end.
+- **Two surfaces in one plane.** They flicker as the camera moves. A thing that stands on, leans on or goes through another
+  needs a few millimetres between them, and a wall that two rooms share is drawn by one of them on each side, never twice.
+- **A wall is one sheet, seen from one side.** One that no room draws from this side is a hole into the next room, and it
+  throws no shadow from behind unless its material has `shadowSide: THREE.DoubleSide`.
+- **A guessed list of what can be seen.** Walls come and go when a room is missing from it. Let rays find it
+  (`tests/cabinsight.test.js`).
 - **Open ends.** `bar` in `oilkit.js` draws only a bar's long sides. One thick enough to be looked into at its end needs
   `cap: true`.
 - **Two see-through things, one behind the other.** Without a depth of their own they are laid in `renderOrder`, not by

@@ -66,7 +66,7 @@ export function furnishKitchen(B) {
     })
     curtains(B, 's1', 'curtain0', { cafe: true }); curtains(B, 'v2', 'curtain0', { tied: true })
     plant(B, herb, -4.75, 1.1, 4.72, 1.1, 3); plant(B, herb, -4.45, 1.1, 4.73, 1, 5, 0x7f9a5a, 0xe6dfcd); plant(B, herb, -3.72, 1.1, 4.72, 1.15, 7, 0x4f8a4a); put(B, 'geranium:0', -4.12, 1.1, 4.74, { s: .82 }); put(B, 'jug:0', -3.95, 1.1, 4.72, { s: .55 })
-    put(B, 'cactus:0', -6.97, .948, 2.5, { s: 1.1 }); put(B, 'cactus:1', -6.97, .948, 2.66); put(B, 'geranium:2', -6.96, .948, 3.2); put(B, 'candle:0', -6.96, .948, 2.95, { s: .8 })
+    put(B, 'cactus:0', -6.97, .965, 2.5, { s: 1.1 }); put(B, 'cactus:1', -6.97, .965, 2.66); put(B, 'geranium:2', -6.96, .965, 3.2); put(B, 'candle:0', -6.96, .965, 2.95, { s: .8 })
 
     // ---------- the refrigerator, round-shouldered, its door full of notes ----------
     { const t = boxOf('kok', 'kyl'); B.at(t.x, 0, t.z, Math.PI, () => {

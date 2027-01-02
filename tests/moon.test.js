@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { moonAt, sunAt, buildSky, MOON_LOW, MOON_RISE } from '../src/world/sky.js'
-import { DAY_T, NIGHT_T } from '../src/world/daytime.js'
+import { DAY_T, NIGHT_T, nightExposure } from '../src/world/daytime.js'
 import '../scripts/lib/canvas-stub.js'
 
 describe('the moon\'s path', () => {
@@ -45,6 +45,31 @@ describe('the night sky', () => {
     const day = apply(DAY_T)
     expect(day.disc).toBe(sky.disc)
     expect(day.glow).toBe(sky.glow)
+  })
+
+  // On Låg there is no environment: without the fill, whatever the moon didn't reach was black on the map.
+  test('on low quality the shade is lit at night too, not by day, and the light only grows towards the morning', () => {
+    const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), at = new THREE.Vector3()
+    const sky = buildSky(new THREE.Scene(), null, { hemi, sun, bg: new THREE.Color(), quality: 'low', nightFill: true })
+    const lum = c => .2126 * c.r + .7152 * c.g + .0722 * c.b
+    // what falls on the ground, and on what faces away from the sun and the moon, as it is shown
+    const lit = tod => {
+      const { night, dir } = sky.apply(tod, { at }), k = nightExposure(night), shade = (lum(hemi.color) * hemi.intensity + lum(sky.fill.color) * sky.fill.intensity) * k
+      return { shade, ground: shade + (lum(sky.moon.color) * sky.moon.intensity * .7 + lum(sun.color) * sun.intensity * dir[1]) * k }
+    }
+    const midnight = lit(NIGHT_T), day = lit(DAY_T)
+    expect(sky.fill.visible).toBe(true)
+    expect(sky.fill.intensity).toBe(0)
+    expect(midnight.shade).toBeGreaterThan(midnight.ground * .5)
+    expect(midnight.ground).toBeLessThan(day.ground * .5)
+    // (1 %: the fill, the moon and the exposure don't change at quite the same pace)
+    for (let t = NIGHT_T, most = midnight.ground; t < 1.2; t += .005) {
+      const { ground } = lit(t % 1)
+      expect(ground).toBeGreaterThan(most * .99); most = Math.max(most, ground)
+    }
+    for (let t = .5; t < NIGHT_T; t += .005) expect(lit(t).ground).toBeGreaterThan(midnight.ground * .99)
+    sky.setQuality('high')
+    expect(sky.fill.visible).toBe(false)
   })
 
   test('a blood moon paints the sky, the light and the glint red, and only by night', () => {

@@ -417,7 +417,7 @@ describe('sky live quality support', () => {
       expect(sky.stars.count).toBe(1600)
       expect(sky.stars.material.size).toBeCloseTo(3.2, 5)
       sky.apply(NIGHT_T, { at, eye })
-      expect(bg.getHex()).toBe(0x1d3356)
+      expect(bg.getHex()).toBe(0x2b364e)
       expect(scene.environmentIntensity).toBeGreaterThan(.1)
     } finally {
       globalThis.document = prevDoc

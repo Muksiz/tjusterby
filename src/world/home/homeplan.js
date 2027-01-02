@@ -589,7 +589,7 @@ export function hammockRise(hm, t, side, from, lying, out = {}) {
   return out
 }
 
-// ---------- Getting out of bed ----------
+// ---------- Getting out of bed, and into it ----------
 // Lying on the room's side of the bed, head on the pillow, looking up at the roof; and standing on the sheepskin beside it
 export const BED_EYE = { x: HOME_LAYOUT.bed.x - .4, y: HOME_LAYOUT.house.floorY + .78, z: HOME_LAYOUT.bed.z - HOME_LAYOUT.bed.d / 2 + .42, yaw: Math.PI, pitch: .75 }
 export function besideBed(out = {}) {
@@ -621,6 +621,48 @@ export function bedRise(t, from, out = {}) {
   out.yaw = from.yaw + turn * r[4]
   out.pitch = from.pitch * (1 - e) + r[5]
   out.roll = r[6]
+  return out
+}
+
+// Getting into it: a few steps round the corner if need be, sitting down on the edge with one's back to it, the legs up, and
+// back until the head is on the pillow. One sits down on the side one comes from: the room's (from the foot end too), or the
+// wall's; who stands up on the bed sits down right there.
+// [seconds, share of x to the edge, share of z to the edge, share down to sitting, share of x to the pillow, share of z to
+// the pillow, share down to lying, share of the turn to look past the feet, turn towards one's own side, share of the
+// pitch, pitch, roll]
+const BED_LIE = [
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [.5, .7, .45, .12, 0, 0, 0, .5, .3, .05, -.26, .02], // turning one's back to it, a look down at the edge
+  [1, 1, 1, 1, 0, 0, 0, .86, .85, .1, -.38, -.02], // sat on the edge
+  [1.25, 1, 1, .95, .04, .03, 0, .92, .75, .12, -.42, -.03], // the mattress gives and lifts again
+  [1.75, 1, 1, 1, .42, .34, .08, 1, .2, .25, -.34, .05], // the legs up and across
+  [2.45, 1, 1, 1, .95, .94, .93, 1, 0, .85, -.02, .02], // back on the elbows
+  [2.65, 1, 1, 1, 1, 1, 1.05, 1, 0, 1, .03, 0], // down into the pillow
+  [2.95, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0],
+]
+// (sitting on the edge: how high the eyes are, and when; how far off a step still reaches, m, and the pace beyond that, m/s)
+const BED_SIT = { y: 1.17, t: 1 }, BED_STEP = .6, BED_PACE = 2
+const _bedLie = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], _bedEdge = {}
+function bedEdge(from, out) {
+  const { bed } = HOME_LAYOUT, x0 = bed.x - bed.w / 2, x1 = bed.x + bed.w / 2
+  out.x = from.z > bed.z + bed.d / 2 ? x0 : clamp(from.x, x0, x1)
+  out.z = clamp(from.z, bed.z - .2, bed.z + .5)
+  return out
+}
+// (seconds more to sit down in, from farther off than a step)
+const bedSteps = from => { const e = bedEdge(from, _bedEdge); return Math.max(0, Math.hypot(e.x - from.x, e.z - from.z) - BED_STEP) / BED_PACE }
+export const bedLieTime = from => BED_LIE.at(-1)[0] + bedSteps(from)
+// t: seconds since one began; from: the eyes then, { x, y, z, yaw, pitch }. Ends at BED_EYE.
+export function bedLie(t, from, out = {}) {
+  const more = bedSteps(from), e = bedEdge(from, _bedEdge), down = BED_SIT.t + more
+  const r = curveAt(BED_LIE, t < down ? t * BED_SIT.t / down : t - more, _bedLie), side = e.x > BED_EYE.x ? 1 : -1
+  const sitY = HOME_LAYOUT.house.floorY + BED_SIT.y
+  out.x = from.x + (e.x - from.x) * r[1] + (BED_EYE.x - e.x) * r[4]
+  out.y = from.y + (sitY - from.y) * r[3] + (BED_EYE.y - sitY) * r[6]
+  out.z = from.z + (e.z - from.z) * r[2] + (BED_EYE.z - e.z) * r[5]
+  out.yaw = from.yaw + Math.atan2(Math.sin(BED_EYE.yaw - from.yaw), Math.cos(BED_EYE.yaw - from.yaw)) * r[7] + side * r[8]
+  out.pitch = from.pitch + (BED_EYE.pitch - from.pitch) * r[9] + r[10]
+  out.roll = side * r[11] || 0
   return out
 }
 

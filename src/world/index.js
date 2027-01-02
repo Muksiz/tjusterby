@@ -1098,7 +1098,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const moonMap = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'moon.webp')
   moonMap.colorSpace = THREE.SRGBColorSpace
   await rest()
-  const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds, deck, moonMap, quality: curQuality, air: { lift: .11 } })
+  const sky = buildSky(scene, renderer, { hemi, sun, bg, clouds, deck, moonMap, quality: curQuality, air: { lift: .11 }, nightFill: true })
   // (?bloodmoon, ?aurora and ?meteors hold a rare night on, to look at it)
   const asked = new URLSearchParams(location.search)
   const nightEvents = createNightEvents(Math.random, [['bloodmoon', 'blood'], ['aurora', 'aurora'], ['meteors', 'meteors']].filter(a => asked.has(a[0])).map(a => a[1]))
@@ -2480,7 +2480,7 @@ export async function createWorld(container, hooks, opts = {}) {
   function showBoard(to) {
     where = to
     const sc = to === 'lovisa' ? lv.scene : scene
-    sc.add(hemi, sun, sun.target, sky.moon, sky.moon.target, sky.stars, sky.dome, air)
+    sc.add(hemi, sun, sun.target, sky.moon, sky.moon.target, sky.fill, sky.stars, sky.dome, air)
     shadowLayers()
     sun.shadow.needsUpdate = true
     overlay.show(to === 'main'); lv?.overlay.show(to === 'lovisa')
@@ -3010,7 +3010,7 @@ export async function createWorld(container, hooks, opts = {}) {
     },
   }
   setView(home())
-  mainRest = createRest(scene, [hemi, sun, sun.target, sky.moon, sky.moon.target, sky.stars, sky.dome, air])
+  mainRest = createRest(scene, [hemi, sun, sun.target, sky.moon, sky.moon.target, sky.fill, sky.stars, sky.dome, air])
   // The groups whose every object stands where its geometry is (no position, turn or scale of its own: the terrain, road,
   // forest and house chunks, the sea), about 1100 objects: the walk over the scene each frame (scenewalk.js) passes them
   // by, their matrices all the identity they start as. Every 2 s each is looked at again, and one where
