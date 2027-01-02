@@ -280,7 +280,7 @@ export function createParkour(record, save, reduce = false, pay = () => 0) {
       if (missed) return 'Du missade en grön platta'
       if (ride || ahead()) return 'Surfa: håll A eller D in mot rampen och titta längs den'
       if (pads[next(at)].kind === '^') return 'Orange kastar upp dig mot rampen'
-      if (!at) return 'Håll mellanslag · W styr, men ger ingen fart'
+      if (!at) return 'Håll mellanslag och strafa: A med musen åt vänster, sedan D åt höger'
       return this.index < 6 ? 'Strafa: håll A och vrid musen åt vänster, sedan D åt höger' : ''
     },
     keep: () => ({ version: 2, checkpoint, elapsed, misses, cleared, pace: pace.keep() }),
