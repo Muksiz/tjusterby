@@ -45,9 +45,11 @@ const G = S => S.route === 'googol', O = S => S.route === 'ostbanan'
 export const PROJECTS = [
   { id: 'p_press', n: 'Hydraulisk höpress', d: 'Traktorer ger dubbelt', m: 60, when: S => S.own.traktor >= 3, fx: { mul: ['traktor', 2] } },
   { id: 'p_lastbil', n: 'Åkeri i Kullo', d: 'Låser upp lastbilar', m: 150, when: S => S.earned >= FIRST_EARNED },
-  { id: 'p_schakt', n: 'Box Schakt', d: 'Låser upp grävmaskiner', m: 200, need: { lastbil: 3 } },
+  // (between the first tankers and the excavators, so that those don't come at once)
+  { id: 'p_verkstad', n: 'Lastbilsverkstad', d: 'Lastbilar ger 25 % mer', m: 1000, need: { lastbil: 4 }, fx: { mul: ['lastbil', 1.25] } },
+  { id: 'p_schakt', n: 'Box Schakt', d: 'Låser upp grävmaskiner', m: 1000, need: { lastbil: 7 } },
   { id: 'p_turbo', n: 'Turbotraktorer', d: 'Traktorer ger dubbelt', m: 450, when: S => S.own.traktor >= 5, fx: { mul: ['traktor', 2] } },
-  { id: 'p_buss', n: 'Busstillstånd', d: 'Låser upp bussar', m: 700, vote: true, need: { grav: 1 } },
+  { id: 'p_buss', n: 'Busstillstånd', d: 'Låser upp bussar', m: 700, vote: true, need: { grav: 3 } },
   { id: 'p_kuvert', n: 'Tjockare kuvert', d: 'Varje kuvert väger hälften mer', m: 1200, when: S => S.kuvert >= 3, fx: { kuvert: 1.5 } },
   { id: 'p_diesel', n: 'Billig diesel från Sköldvik', d: 'Lastbilar ger dubbelt', m: 2200, when: S => S.own.lastbil >= 5, fx: { mul: ['lastbil', 2] } },
   { id: 'p_hockey', n: 'Sponsra hockeylaget', d: 'Alla i fullmäktige +10 % i nästa omröstning', m: 2500, when: S => settled(S), fx: { good: .1 } },
@@ -125,7 +127,7 @@ const P = Object.fromEntries(PROJECTS.map(p => [p.id, p]))
 // A step is a project, a building that opens by itself (need on it, above), or the fork (both its projects at once).
 export const SIDE_MAX = 2, DESK_EVERY = 45
 const STEPS = {
-  start: ['naste', 'p_lastbil', 'p_schakt', 'p_buss', 'dumper', 'fork'],
+  start: ['naste', 'p_lastbil', 'p_verkstad', 'p_schakt', 'p_buss', 'dumper', 'fork'],
   ostbanan: ['p_station', 'p_godstag', 'p_dubbel', 'p_snabb', 'p_air0', 'p_air1', 'p_air2', 'p_air3', 'p_air4', 'p_flyg'],
   googol: ['p_klickai', 'p_varme', 'p_lobby', 'p_kylning', 'p_val'],
 }
@@ -137,9 +139,9 @@ export const nasteDue = S => !nasteDone(S) && has(S, NASTE_NEED) && !!S.done.p_p
 const STEP_PROJECTS = new Set(Object.values(STEPS).flat().filter(id => P[id]))
 const FORKS = PROJECTS.filter(p => p.fork), FORK_NEED = { buss: 4 }
 const has = (S, need = {}) => Object.entries(need).every(([id, n]) => S.own[id] >= n)
-// (a save from before the company was for sale has its excavators already)
+// (a save from before the company was for sale has its excavators already; one past it isn't sent back for the lorry workshop either)
 export const schaktOpen = S => !!S.done.p_schakt || S.own.grav > 0 || !!S.done.p_buss
-const stepDone = (S, id) => id === 'naste' ? nasteDone(S) : id === 'fork' ? !!S.route : id === 'p_schakt' ? schaktOpen(S) : P[id] ? !!S.done[id] : unlocked(S, id)
+const stepDone = (S, id) => id === 'naste' ? nasteDone(S) : id === 'fork' ? !!S.route : id === 'p_schakt' ? schaktOpen(S) : id === 'p_verkstad' ? !!S.done[id] || schaktOpen(S) : P[id] ? !!S.done[id] : unlocked(S, id)
 const steps = S => STEPS[S.route || 'start'].filter(id => !stepDone(S, id))
 const stepNeed = id => id === 'fork' ? FORK_NEED : (P[id] || B[id]).need
 // (the first project has no building to wait for, only FIRST_EARNED earned)

@@ -5,7 +5,7 @@ import { ALL_OFF, COUNCIL, JAIL, KEEP, LOT, MOST, PERMIT_REST, advertise, bribe,
 
 const rich = (more = {}) => Object.assign(fresh(), { naste: true, money: 1e12, earned: 1e12 }, more)
 // where the bus permit waits for the council
-const bus = () => { const S = rich(); S.done.p_lastbil = S.done.p_schakt = true; S.own.lastbil = 3; S.own.grav = 1; return S }
+const bus = () => { const S = rich(); S.done.p_lastbil = S.done.p_schakt = true; S.own.lastbil = 3; S.own.grav = 3; return S }
 const googol = () => { const S = rich({ route: 'googol' }); S.done.p_googol = S.done.p_buss = true; return S }
 // (the five votes, then whether Borgåbladet finds out)
 const draws = (...v) => () => v.shift()
