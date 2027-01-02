@@ -21,12 +21,12 @@ const corners = s => { const p = faces([{ ...s, uv: [0, 0, 1, 1] }]).attributes.
 
 describe('painted on what is round', () => {
   test("a tank's number follows its shell", () => {
-    const list = plan.site.signs.filter(s => /^T-\d+$/.test(s.text)), side = Math.PI / 48
+    const list = plan.site.signs.filter(s => /^T-\d+$/.test(s.text)), side = Math.PI / 96
     expect(list.length).toBeGreaterThan(8)
     for (const s of list) {
       const t = TANKS.map(t => ({ x: X(t.x), z: Z(t.z), r: t.r * S })).find(t => Math.abs(t.x - s.x) < .01 && Math.abs(t.z + t.r - s.z) < .1), c = corners(s)
       expect(t).toBeDefined()
-      // (the shell is 48 flat pieces: how far out it is in the direction of a point, and half way between two of them)
+      // (the shell is 96 flat pieces: how far out it is in the direction of a point, and half way between two of them)
       const off = (x, z) => { const a = Math.atan2(z - t.z, x - t.x), m = (Math.floor(a / side / 2) + .5) * side * 2; return Math.hypot(x - t.x, z - t.z) * Math.cos(a - m) - t.r * Math.cos(side) }
       const row = c.filter((_, i) => i % 2 === 0), pts = row.flatMap((p, i) => i ? [p, [(p[0] + row[i - 1][0]) / 2, 0, (p[2] + row[i - 1][2]) / 2]] : [p])
       for (const [x, , z] of pts) { expect(off(x, z)).toBeGreaterThan(.026); expect(off(x, z)).toBeLessThan(.06) }

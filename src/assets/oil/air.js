@@ -215,8 +215,9 @@ export function createAir({ light, flares, low = false, day = false, renderer = 
     // it lies on the surface; the seams', sharp lines, from how the height changes from pixel to pixel
     const near1 = smoothstep(mix(float(6), float(3), room), mix(float(34), float(12), room), far).oneMinus().mul(snow.oneMinus()).toVar(), e = 1.5 / 256
     const gx = dFdx(ub).toVar(), gy = dFdy(ub).toVar(), px1 = dFdx(p).toVar(), py1 = dFdy(p).toVar(), hx = dFdx(high).toVar(), hy = dFdy(high).toVar(), lean = vec3(0).toVar()
-    // (past where it shows, as most of the plant is, nothing of it is worked out)
-    If(near1.greaterThan(.01), () => {
+    // (past where it shows, as most of the plant is, nothing of it is worked out; nor on the line up a round shell where the picture
+    // starts being laid from another side: a jump there is no relief)
+    If(near1.greaterThan(.01).and(gx.abs().add(gy.abs()).dot(vec2(1)).lessThan(.5)), () => {
       const slope = d => texture(noise, ub.add(d)).grad(gx, gy).xyz.sub(b.xyz).dot(rough).div(e)
       const per = select(made, vec2(select(is(6), 4.3, 3.7)), mix(vec2(.61, .57), vec2(.53), lies)).toVar()
       const su = slope(vec2(e, 0)).mul(per.x).toVar(), sv = slope(vec2(0, e)).mul(per.y).toVar(), wall = select(N.x.greaterThan(N.z), vec3(0, sv, su), vec3(su, sv, 0))
@@ -234,13 +235,19 @@ export function createAir({ light, flares, low = false, day = false, renderer = 
   const paints = () => { const c = varying(attribute('col', 'vec4')), a = varying(attribute('aux', 'vec4')); return { albedo: c.rgb.mul(c.rgb), gloss: c.a, glow: a.x, rust: a.y, room: a.z, tex: a.w } }
 
   // ----- steel, concrete, paint -----
-  const solid = material()
-  solid.colorNode = Fn(() => {
-    const p = positionWorld, n = worldNormal(), k = paints(), w1 = weather({ p, n, ...k, deep: !low })
+  const solid = material(), painted = normal => Fn(() => {
+    const p = positionWorld, n = normal(), k = paints(), w1 = weather({ p, n, ...k, deep: !low })
     // (a painted window that shines at night, oilkit.js PAINT.window, is dark glass by day)
     const albedo = sun ? w1.col.mul(mix(vec3(1), vec3(.05, .09, .16), smoothstep(.285, .3, k.glow).mul(smoothstep(.36, .34, k.glow)).mul(k.room.oneMinus()))) : w1.col
     return vec4(veil(shade({ p, n: w1.n ?? n, albedo, gloss: w1.gloss, glow: k.glow, room: k.room, metal: w1.metal ?? null }), p), 1)
   })()
+  solid.colorNode = painted(worldNormal)
+  // the same for a model that stands in many places (parts.js): iX, iY and iZ are its axes in the world, iAt its middle
+  const placed = material(), axes = v => attribute('iX', 'vec3').mul(v.x).add(attribute('iY', 'vec3').mul(v.y)).add(attribute('iZ', 'vec3').mul(v.z))
+  placed.positionNode = axes(attribute('position', 'vec3')).add(attribute('iAt', 'vec3'))
+  // (one stretched along an axis has its slopes turned the other way: by the square of that axis' length)
+  const less = k => attribute(k, 'vec3').div(attribute(k, 'vec3').dot(attribute(k, 'vec3')))
+  placed.colorNode = painted(() => { const v = attribute('nrm', 'vec4'); return normalize(varying(less('iX').mul(v.x).add(less('iY').mul(v.y)).add(less('iZ').mul(v.z)))) })
   // ----- the soft dark under things, and the light pools: patches laid on what is built (oilkit.js soft, fade) -----
   const soft = material(THREE.DoubleSide); soft.transparent = true; soft.depthWrite = false; soft.polygonOffset = true; soft.polygonOffsetFactor = -1; soft.polygonOffsetUnits = -2; soft.premultipliedAlpha = true; soft.blending = THREE.CustomBlending; soft.blendSrc = THREE.OneFactor; soft.blendDst = THREE.OneMinusSrcAlphaFactor
   soft.colorNode = Fn(() => {
@@ -268,8 +275,8 @@ export function createAir({ light, flares, low = false, day = false, renderer = 
   return {
     // (by day the windows out there are dark, and the houses' paint and the woods stand in the sun: land.js)
     ...(sun ? { lit: 0, paint: .62, needles: vec3(.03, .052, .022), crown: vec3(.075, .115, .032) } : {}),
-    day: sun, u, noise, haze, veil, shade, leafLight, hazeV, weather, solid, grate, soft, material, lampsAt, lampsAtV, wayAt, worldNormal, paints, fires, FLARE, low,
-    dispose() { lit.dispose(); way.dispose(); noise.dispose(); sun?.dispose(); solid.dispose(); grate.dispose(); soft.dispose() },
+    day: sun, u, noise, haze, veil, shade, leafLight, hazeV, weather, solid, placed, grate, soft, material, lampsAt, lampsAtV, wayAt, worldNormal, paints, fires, FLARE, low,
+    dispose() { lit.dispose(); way.dispose(); noise.dispose(); sun?.dispose(); solid.dispose(); placed.dispose(); grate.dispose(); soft.dispose() },
   }
 }
 // a turn about y, in a shader

@@ -73,7 +73,7 @@ export const once = fn => { let m = null; return () => m ??= createModel(fn) }
 // how a round top falls away from its middle, as a solid's `fall`: r its radius, out to `to`
 const roundTop = (r, to = r) => [0, .3, .5, .7, .82, .92].map(k => Math.min(k * r, to)).map(o => [o, r - Math.sqrt(r * r - o * o)])
 
-const TAU = Math.PI * 2
+const TAU = Math.PI * 2, ALONG = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }
 // how high a step up is taken as a stair rather than a ledge, and the walker's own size: oilwalk.js
 export const CELL = 6
 // how far under a grating's own top its edges lie, and twice that the last step of a flight up to it: they reach in over one
@@ -104,7 +104,7 @@ export function cageBars(y0, y1) {
 // deep: it lies under the ground, so the undersides of what stands low are seen too
 export function createSite({ lift = null, deep = false } = {}) {
   const L = lift && { f: lift }, up = (x, z) => L ? L.f(x, z) : 0, openings = []
-  const chunks = new Map(), decks = [], ramps = [], helixes = [], solids = [], ladders = [], lamps = [], steams = [], rails = [], spots = [], signs = [], flames = [], plants = [], fans = [], olds = [], panes = [], screens = [], people = [], socks = []
+  const chunks = new Map(), decks = [], ramps = [], helixes = [], solids = [], ladders = [], lamps = [], steams = [], rails = [], spots = [], signs = [], flames = [], plants = [], fans = [], olds = [], panes = [], screens = [], people = [], socks = [], parts = []
   let ch = null, ox = 0, oy = 0, oz = 0, q = 0, old = 0, trim = PAINT.steel
   const X = (x, z) => ox + (q === 0 ? x : q === 1 ? z : q === 2 ? -x : -z), Z = (x, z) => oz + (q === 0 ? z : q === 1 ? -x : q === 2 ? -z : x)
   const DX = (x, z) => q === 0 ? x : q === 1 ? z : q === 2 ? -x : -z, DZ = (x, z) => q === 0 ? z : q === 1 ? -x : q === 2 ? -z : x
@@ -112,7 +112,7 @@ export function createSite({ lift = null, deep = false } = {}) {
   // (from the world back into the frame that is being built in)
   const local = (wx, wz) => q === 0 ? [wx - ox, wz - oz] : q === 1 ? [oz - wz, wx - ox] : q === 2 ? [ox - wx, oz - wz] : [wz - oz, ox - wx]
   const S = {
-    chunks, decks, ramps, helixes, solids, rails, ladders, lamps, steams, spots, signs, flames, plants, fans, olds, panes, screens, people, socks,
+    chunks, decks, ramps, helixes, solids, rails, ladders, lamps, steams, spots, signs, flames, plants, fans, olds, panes, screens, people, socks, parts,
     // (near: all of it is drawn only from within so many metres: what is inside a house)
     // room: the storey of a house it is in ({ x, z, w, d, y, stairs: [x, z] }): from another storey of it none of it is drawn
     chunk(name, { near = 0, room = null } = {}) { ch = chunks.get(name); if (!ch) chunks.set(name, ch = { name, near, room, main: new Buf(L), fine: new Buf(L), grate: new Buf(L), softs: [] }); return S },
@@ -192,10 +192,18 @@ export function createSite({ lift = null, deep = false } = {}) {
         for (let i = 0; i < m.n; i++) {
           const j = i * 3, k = i * 4, a = m.pos[j], e = m.pos[j + 1], c = m.pos[j + 2], na = m.nrm[k] / 127, ne = m.nrm[k + 1] / 127, nc = m.nrm[k + 2] / 127, wx = X(x, z) + to(a, e, c, 0), wz = Z(x, z) + to(a, e, c, 2)
           p.r = m.col[k]; p.g = m.col[k + 1]; p.b = m.col[k + 2]; p.gloss = m.col[k + 3]; p.glow = m.aux[k]; p.rust = m.aux[k + 1]; p.room = m.aux[k + 2]; p.tex = m.aux[k + 3]
-          b.v(wx, h + to(a, e, c, 1) - up(wx, wz), wz, to(na, ne, nc, 0), to(na, ne, nc, 1), to(na, ne, nc, 2), p)
+          const u = to(na, ne, nc, 0), v = to(na, ne, nc, 1), w1 = to(na, ne, nc, 2), l = Math.hypot(u, v, w1) || 1
+          b.v(wx, h + to(a, e, c, 1) - up(wx, wz), wz, u / l, v / l, w1 / l, p)
         }
         for (let i = 0; i < m.m; i += 3) b.t(o + m.idx[i], o + m.idx[i + 1], o + m.idx[i + 2])
       }
+      return S
+    },
+    // a model of oilparts.js, drawn only from near: out is which way its z points, up its y (unit vectors, at right angles). k: its size,
+    // or [across, up, along]. parts: { name, m: where its x, y and z axes and its middle lie in the world, twelve numbers }
+    part(name, x, y, z, out = [0, 0, 1], up1 = [0, 1, 0], k = 1) {
+      const wx = X(x, z), wz = Z(x, z), K = Array.isArray(k) ? k : [k, k, k], side = [up1[1] * out[2] - up1[2] * out[1], up1[2] * out[0] - up1[0] * out[2], up1[0] * out[1] - up1[1] * out[0]]
+      parts.push({ name: old ? `${name}|rust` : name, m: [...[side, up1, out].flatMap((v, i) => [DX(v[0], v[2]) * K[i], v[1] * K[i], DZ(v[0], v[2]) * K[i]]), wx, y + oy + up(wx, wz), wz] })
       return S
     },
     // the soft dark there is under a table or where a wall meets the floor (light: a pool of light instead): a patch w by d
@@ -302,11 +310,17 @@ export function createSite({ lift = null, deep = false } = {}) {
       return S
     },
     // a flange where a pipe is bolted together, and a valve with its wheel. axis: the pipe's
-    flange(x, y, z, r, p, axis = 'x') { return S.lathe(x, y, z, [[r, -.09], [r * 1.5, -.09], [r * 1.5, .09], [r, .09]], p, { axis, seg: 10, fine: true, sharp: true }) },
+    // (from near with its bolts, and the valve with its spindle: oilparts.js. A valve on an upright pipe has its wheel to the side, +z)
+    flange(x, y, z, r, p, axis = 'x') {
+      const name = Object.keys(PAINT).find(k => PAINT[k] === p); if (name) S.part(`flange|${name}`, x, y, z, ALONG[axis], axis === 'y' ? [0, 0, 1] : [0, 1, 0], [r, r, 1])
+      return S.lathe(x, y, z, [[r, -.09], [r * 1.5, -.09], [r * 1.5, .09], [r, .09]], p, { axis, seg: 10, fine: true, sharp: true })
+    },
     valve(x, y, z, r, p, axis = 'x') {
+      const flat = axis === 'y', far = (a, pts, paint1, seg) => S.lathe(x, y + (flat ? 0 : a), z + (flat ? a : 0), pts, paint1, { axis: flat ? 'z' : 'y', seg, fine: true })
+      S.part('valve', x, y, z, ALONG[axis], flat ? [0, 0, 1] : [0, 1, 0], r)
       S.lathe(x, y, z, [[r, -r * 1.7], [r * 1.5, -r * 1.7], [r * 1.5, -r * 1.3], [r * 1.25, 0], [r * 1.5, r * 1.3], [r * 1.5, r * 1.7], [r, r * 1.7]], p, { axis, seg: 9, sharp: true })
-      S.cyl(x, y + r, z, r * .3, r * 2.2, PAINT.dark, { seg: 6, fine: true })
-      return S.lathe(x, y + r * 3, z, [[r * 1.3, 0], [r * 1.45, .05], [r * 1.3, .1], [r * 1.15, .05], [r * 1.3, 0]], PAINT.red, { seg: 10, fine: true })
+      far(r, [[r * .3, 0], [r * .3, r * 2.1], [0, r * 2.1]], PAINT.dark, 6)
+      return far(r * 3, [[r * 1.22, 0], [r * 1.4, 0], [r * 1.4, r * .16], [r * 1.22, r * .16], [r * 1.22, 0]], PAINT.red, 12)
     },
     ring(x, y, z, r, w, p, { seg = 16, a0 = 0, a1 = TAU, fine = false } = {}) {
       for (let k = 0; k < seg; k++) { const a = a0 + (a1 - a0) * k / seg, e = a0 + (a1 - a0) * (k + 1) / seg; S.bar(x + Math.cos(a) * r, y, z + Math.sin(a) * r, x + Math.cos(e) * r, y, z + Math.sin(e) * r, w, p, { fine }) }
@@ -455,16 +469,16 @@ export function createSite({ lift = null, deep = false } = {}) {
     lamp(x, y, z, kind = 'sodium', k = 1, { body = true, dark = false, see = true } = {}) {
       if (old && !dark) return S
       lamps.push({ x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), kind, k, ...(see ? {} : { unseen: true }) })
-      if (body && see && kind !== 'red') S.box(x, y + .06, z, .34, .1, .34, PAINT.dark, { fine: true })
+      if (body && see && kind !== 'red') { S.cyl(x, y + .06, z, .24, .09, PAINT.dark, { r1: .1, seg: 8, fine: true }); S.part('lamp', x, y, z) }
       return S
     },
     steam(x, y, z, k = 1, { rise = 2.4, size = 1.5, tint = 0 } = {}) { if (!old) steams.push({ x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), k, rise, size, tint }); return S },
     sign(text, x, y, z, w, h, a = 0, style = {}) { signs.push({ text, x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), w, h, a: a + q * Math.PI / 2, ...style }); return S },
     // something to do there: { id, label, r }
     spot(id, x, y, z, label, r = 1.5, more = {}) { spots.push({ id, x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), label, r, ...more }); return S },
-    // a pane of glass, its corners in order; a screen or a painted panel w by h, its middle at (x, y, z), turned a and leaning back by lean
+    // a pane of glass, its corners in order; a screen or a painted panel w by h (round: more { round: true }), its middle at (x, y, z), turned a and leaning back by lean
     glass(...pts) { panes.push(pts.map(([x, y, z]) => [X(x, z), y + oy + up(X(x, z), Z(x, z)), Z(x, z)])); return S },
-    screen(kind, x, y, z, w, h, a = 0, lean = 0) { screens.push({ kind, x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), w, h, a: a + q * Math.PI / 2, lean }); return S },
+    screen(kind, x, y, z, w, h, a = 0, lean = 0, more = {}) { screens.push({ ...more,  kind, x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), w, h, a: a + q * Math.PI / 2, lean }); return S },
     person(x, y, z, a, pose = 'stand') { people.push({ x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), a: a + q * Math.PI / 2, pose }); return S },
     fan(x, y, z, r) { fans.push({ x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), r, still: !!old }); return S },
     fire(x, y, z, s) { flames.push({ x: X(x, z), y: y + oy + up(X(x, z), Z(x, z)), z: Z(x, z), s }); return S },
