@@ -1,4 +1,4 @@
-// How a body moves with real momentum, after Counter-Strike's bunnyhopping and surfing (surfrun.js). The ground brakes, the air
+// How a body moves with real momentum, after Counter-Strike's bunnyhopping and surfing (parkour.js). The ground brakes, the air
 // doesn't. In the air a push sideways only counts up to LIFT along the way it is given, however fast one goes: turning with
 // the mouse towards the side one holds keeps that way square to the speed, and so adds to it. Metres and seconds; yaw as
 // in the rest of the game: 0 looks along -z, more turns left. No DOM, no three.js.

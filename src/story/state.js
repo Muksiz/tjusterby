@@ -191,21 +191,22 @@ export function payRun(S, tycoon, record) {
 }
 // and the cabin on Emsalö left by its boat, which can be done once: likewise
 export function payCabin(S, tycoon) { const sum = prize(restore(fresh(), tycoon)); S.prizes += sum; return sum }
+// (course: which layout the times were run on. Those of an older one say nothing about this one, but the run stays completed)
+const COURSE = 2
 function freshParkour() {
-  return { begun: false, out: false, best: null, run: null, done: false, paid: false }
+  return { course: COURSE, begun: false, out: false, best: null, run: null, done: false, paid: false }
 }
 function restoreParkour(k) {
   if (!k || typeof k !== 'object') return freshParkour()
-  const best = Number.isFinite(k.best) && k.best > 0 ? k.best : null
+  const ran = Number.isFinite(k.best) && k.best > 0, best = ran && k.course === COURSE ? k.best : null
   const r = k.run
-  const run = r?.version === 1 && Number.isSafeInteger(r.checkpoint) && r.checkpoint > 0 && Number.isFinite(r.elapsed) && r.elapsed > 0
-    ? { version: 1, checkpoint: r.checkpoint, elapsed: r.elapsed, misses: Number.isSafeInteger(r.misses) && r.misses > 0 ? r.misses : 0, cleared: false } : null
+  const run = r?.version === 2 && Number.isSafeInteger(r.checkpoint) && r.checkpoint > 0 && Number.isFinite(r.elapsed) && r.elapsed > 0
+    ? { version: 2, checkpoint: r.checkpoint, elapsed: r.elapsed, misses: Number.isSafeInteger(r.misses) && r.misses > 0 ? r.misses : 0 } : null
   if (run) {
     const saved = readPace(r.pace)
     if (saved) run.pace = saved
-    if (Number.isSafeInteger(r.longest) && r.longest > 0) run.longest = r.longest
   }
-  const record = { begun: !!k.begun, out: !!k.out, best, run, done: !!best, paid: k.paid === true }
+  const record = { course: COURSE, begun: !!k.begun, out: !!k.out, best, run, done: ran || k.done === true, paid: k.paid === true }
   const pace = best && readPace(k.pace)
   if (pace) record.pace = pace
   return record

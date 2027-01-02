@@ -54,7 +54,7 @@ const PEDALS = [['brake', 'KeyS', 'Broms'], ['gas', 'KeyW', 'Gas']]
 // what there is in each mode: on foot, on foot with the camera (the refinery), in the player's car, in a van, on a bike,
 // and over the map, where there is only the way to the pause menu
 const MODES = {
-  parkour: { stick: 'Spring', buttons: [['restart', 'KeyR', 'Omstart'], ['exit', 'KeyX', 'Ut'], ['crouch', 'KeyC', 'Glid'], ['jump', 'Space', 'Hoppa']] },
+  parkour: { stick: 'Spring', buttons: [['restart', 'KeyR', 'Omstart'], ['exit', 'KeyX', 'Ut'], ['jump', 'Space', 'Hoppa']] },
   walk: { stick: 'Gå', buttons: [['crouch', 'KeyC', 'Ducka'], USE, ['jump', 'Space', 'Hoppa']] },
   camera: { stick: 'Gå', buttons: [ZOOM, ['crouch', 'KeyC', 'Ducka'], USE, ['jump', 'Space', 'Hoppa']] },
   drive: { stick: 'Styr', steer: true, buttons: [RESCUE, VIEW, ['clutch', 'ShiftLeft', 'Kopp\u00adling'], ['handbrake', 'Space', 'Hand\u00adbroms'], ...PEDALS] },
