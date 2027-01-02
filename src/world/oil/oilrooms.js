@@ -104,14 +104,105 @@ export function flask(S, x, y, z, k) {
 export function bench(S, x, y, z, a, len, rnd) {
   S.at(x, y, z, a, () => {
     S.box(0, 0, 0, len, .86, 1.3, I.panel); S.box(0, .86, 0, len + .1, .05, 1.5, I.dark); S.wall(0, 0, len, 1.5, 0, .91); for (let u = -len / 2 + .4; u < len / 2; u += .8) for (const e of [-1, 1]) { S.box(u, .12, e * .66, .72, .66, .02, I.white); S.bar(u - .1, .66, e * .69, u + .1, .66, e * .69, .02, I.dark, { fine: true }) }
-    S.soft(0, 0, 0, len + .3, 1.8, { k: .5, r: .35 }); for (const e of [-1, 1]) S.box(len / 2 - .3, .912, e * .4, .34, .004, .3, I.black); S.pipe([[len / 2 - .08, .9, .4], [len / 2 - .08, 1.22, .4], [len / 2 - .28, 1.22, .4], [len / 2 - .28, 1.12, .4]], .014, I.chrome, { fine: true }); for (let u = -len / 2 + .5; u < len / 2 - .6; u += 1.1) { S.lathe(u, .91, -.12, [[.02, 0], [.02, .1], [.03, .1], [.03, .13], [0, .13]], [I.yellow, I.blue, I.red][Math.round(u * 3 + 30) % 3], { seg: 8, fine: true }); S.rbox(u + .3, .91, .12, .16, .09, .05, .01, I.white, { n: 1, fine: true }) } S.box(0, 1.79, 0, len - .5, .03, .06, I.lamp)
+    S.soft(0, 0, 0, len + .3, 1.8, { k: .5, r: .35 }); for (const e of [-1, 1]) S.box(len / 2 - .3, .912, e * .4, .34, .004, .3, I.black); S.pipe([[len / 2 - .08, .9, .4], [len / 2 - .08, 1.22, .4], [len / 2 - .28, 1.22, .4], [len / 2 - .28, 1.12, .4]], .014, I.chrome, { fine: true })
+    // (gas/water service turrets with nozzles & power outlet boxes with sockets)
+    for (let u = -len / 2 + .5; u < len / 2 - .6; u += 1.1) {
+      const col = [I.yellow, I.blue, I.red][Math.round(u * 3 + 30) % 3]
+      S.lathe(u, .91, -.12, [[.022, 0], [.022, .1], [.03, .1], [.03, .13], [0, .13]], col, { seg: 8, fine: true })
+      S.bar(u, .98, -.12, u, .96, -.19, .012, I.brass, { fine: true })
+      S.rbox(u + .3, .91, .12, .16, .09, .055, .01, I.white, { n: 1, fine: true })
+      for (const o of [-.038, .038]) S.lathe(u + .3 + o, .955, .15, [[.016, 0], [0, .003]], I.dark, { axis: 'z', seg: 8, fine: true })
+    }
+    S.box(0, 1.79, 0, len - .5, .03, .06, I.lamp)
     for (const h of [1.35, 1.75]) S.box(0, h, 0, len - .4, .03, .36, I.steel); for (const e of [-1, 0, 1]) S.bar(e * (len / 2 - .25), .9, 0, e * (len / 2 - .25), 1.8, 0, .05, I.steel)
     for (let u = -len / 2 + .3; u < len / 2 - .2; u += .17) { const k = rnd() * 24 | 0; if (rnd() < .7) flask(S, u, 1.38, rnd.range(-.1, .1), k); if (rnd() < .6) flask(S, u, 1.78, rnd.range(-.1, .1), k + 5); if (rnd() < .42) flask(S, u, .91, rnd.range(.3, .6) * (rnd() < .5 ? 1 : -1), k + 2) }
-    // (a still on its stand, a balance, a centrifuge, a screen)
-    S.bar(-len / 4, .91, .45, -len / 4, 1.9, .45, .02, I.steel); S.lathe(-len / 4 + .12, 1.05, .45, [[.03, 0], [.1, .08], [.1, .14], [.025, .22], [.025, .6]], GLASS[1], { seg: 10 }); S.pipe([[-len / 4 + .12, 1.62, .45], [-len / 4 + .5, 1.4, .45], [-len / 4 + .5, 1.05, .45]], .02, GLASS[0]); S.lathe(-len / 4 + .12, .92, .45, [[.05, 0], [.06, .1], [0, .1]], LED[0], { seg: 8 })
-    S.box(len / 5, .91, -.45, .36, .3, .34, I.white); S.box(len / 5, 1.02, -.62, .2, .1, .01, LED[1], { fine: true }); S.lathe(len / 3, .91, .42, [[.2, 0], [.22, .2], [.14, .3], [0, .32]], I.white, { seg: 14 }); S.screen('spec', len / 2 - .5, 1.18, .5, .5, .32, 0); S.box(len / 2 - .5, .91, .46, .52, .45, .04, I.dark)
+    // (complete distillation rig on a weighted retort stand: clamped boiling flask over Bunsen burner, Liebig condenser, and receiving Erlenmeyer flask)
+    const sx = -len / 4
+    S.rbox(sx + .05, .91, .45, .24, .022, .16, .006, I.dark, { n: 1, fine: true })
+    S.bar(sx, .93, .45, sx, 1.9, .45, .018, I.steel)
+    S.bar(sx, 1.48, .45, sx + .12, 1.48, .45, .014, I.dark, { fine: true }); S.ring(sx + .12, 1.48, .45, .035, .012, I.dark, { seg: 10, fine: true })
+    S.bar(sx, 1.12, .45, sx + .12, 1.12, .45, .014, I.dark, { fine: true }); S.ring(sx + .12, 1.12, .45, .07, .012, I.dark, { seg: 12, fine: true })
+    S.lathe(sx + .12, 1.07, .45, [[.03, 0], [.1, .08], [.1, .14], [.025, .22], [.025, .58]], GLASS[1], { seg: 12 })
+    S.pipe([[sx + .12, 1.62, .45], [sx + .5, 1.4, .45], [sx + .5, 1.07, .45]], .016, GLASS[0])
+    S.bar(sx + .2, 1.57, .45, sx + .42, 1.44, .45, .048, CLEAR, { fine: true })
+    flask(S, sx + .5, .91, .45, 0)
+    // (Bunsen burner under the boiling flask, with gas hose)
+    S.lathe(sx + .12, .91, .45, [[.055, 0], [.055, .018], [.016, .025], [.016, .13], [.02, .135]], I.brass, { seg: 10, fine: true })
+    S.lathe(sx + .12, 1.045, .45, [[.016, 0], [.022, .022], [0, .055]], LED[3], { seg: 8, fine: true })
+    S.pipe([[sx + .12, .93, .44], [sx + .05, .92, .2], [sx + .02, .94, -.06]], .008, I.red, { seg: 4, fine: true })
+    // (wooden test-tube rack with 6 colorful sample tubes)
+    const rx = -len / 8
+    S.rbox(rx, .91, -.45, .28, .018, .08, .004, I.birch, { n: 1, fine: true }); S.rbox(rx, 1.01, -.45, .28, .014, .08, .004, I.birch, { n: 1, fine: true })
+    for (const e of [-.12, .12]) S.bar(rx + e, .92, -.45, rx + e, 1.02, -.45, .015, I.birch, { fine: true })
+    for (let t = 0; t < 6; t++) {
+      const tx = rx - .095 + t * .038
+      S.lathe(tx, .928, -.45, [[0, 0], [.011, .01], [.011, .08 + (t % 3) * .02], [0, .08 + (t % 3) * .02]], GLASS[t % 6], { seg: 8, fine: true })
+      S.lathe(tx, 1.01, -.45, [[.011, 0], [.011, .07], [.014, .073], [.009, .073]], CLEAR, { seg: 8, fine: true })
+    }
+    // (analytical balance with glass draft-shield enclosure, stainless pan & keypad; centrifuge with hinged lid & dial; spectrometer)
+    const bx = len / 5
+    S.rbox(bx, .91, -.45, .36, .1, .34, .012, I.white, { n: 1 })
+    S.box(bx, .96, -.622, .16, .048, .008, LED[1], { fine: true }); S.box(bx + .11, .96, -.622, .05, .04, .008, I.dark, { fine: true })
+    S.lathe(bx, 1.012, -.45, [[.075, 0], [.075, .012], [0, .012]], I.chrome, { seg: 14, fine: true })
+    for (const e of [-.14, .14]) for (const q of [-.13, .13]) S.bar(bx + e, 1.01, -.45 + q, bx + e, 1.24, -.45 + q, .012, I.steel, { fine: true })
+    S.rbox(bx, 1.24, -.45, .3, .016, .28, .005, I.white, { n: 1, fine: true })
+    S.glass([bx - .14, 1.01, -.58], [bx + .14, 1.01, -.58], [bx + .14, 1.24, -.58], [bx - .14, 1.24, -.58])
+    S.lathe(len / 3, .91, .42, [[.2, 0], [.22, .2], [.2, .22], [.14, .3], [0, .32]], I.white, { seg: 16 })
+    S.lathe(len / 3, 1.11, .42, [[.224, 0], [.224, .016]], I.dark, { seg: 16, fine: true })
+    S.lathe(len / 3 + .06, 1.03, .615, [[.024, 0], [.024, .016], [0, .018]], I.dark, { axis: 'z', seg: 8, fine: true })
+    S.lathe(len / 3 - .06, 1.04, .615, [[.01, 0], [0, .006]], LED[1], { axis: 'z', seg: 6, fine: true })
+    S.screen('spec', len / 2 - .5, 1.18, .5, .5, .32, 0); S.box(len / 2 - .5, .91, .46, .52, .45, .04, I.dark)
   })
 }
-export function hood(S, x, y, z, a) { S.at(x, y, z, a, () => { S.box(0, 0, 0, 1.8, .85, .9, I.panel); S.box(0, .85, 0, 1.8, .05, .9, I.dark); S.box(0, .9, -.42, 1.8, 1.6, .06, I.white); for (const e of [-1, 1]) S.box(e * .87, .9, 0, .06, 1.6, .9, I.white); S.box(0, 2.4, 0, 1.8, .5, .9, I.white); S.box(0, 2.37, 0, 1.5, .02, .3, I.lamp); S.glass([-.84, 1.45, .43], [.84, 1.45, .43], [.84, 2.4, .43], [-.84, 2.4, .43]); S.lathe(0, 2.9, -.1, [[.2, 0], [.2, 1.3]], I.steel, { seg: 12 }); for (let k = 0; k < 6; k++) flask(S, -.6 + k * .24, .9, -.1 + (k % 3) * .1, k * 5 + 1); S.wall(0, 0, 1.8, .9, 0, 2.9) }) }
-export function microscope(S, x, y, z) { S.box(x, y, z, .2, .04, .26, I.dark); S.bar(x, y, z - .1, x, y + .32, z - .08, .05, I.white); S.bar(x, y + .3, z - .08, x, y + .24, z + .06, .07, I.white); S.bar(x, y + .4, z + .12, x, y + .12, z + .04, .045, I.dark); S.box(x, y + .11, z + .03, .15, .015, .15, I.dark) }
+export function hood(S, x, y, z, a) {
+  S.at(x, y, z, a, () => {
+    S.box(0, 0, 0, 1.8, .85, .9, I.panel); S.box(0, .85, 0, 1.8, .05, .9, I.dark); S.box(0, .9, -.42, 1.8, 1.6, .06, I.white)
+    // (internal baffled exhaust panel, service tap turrets, and horizontal retort rod)
+    S.box(0, 1.05, -.35, 1.56, 1.22, .025, I.grey, { fine: true })
+    S.bar(-.76, 1.35, -.3, .76, 1.35, -.3, .016, I.steel, { fine: true })
+    for (const [k, p] of [[0, I.yellow], [1, I.blue], [2, I.green]]) S.lathe(-.78, 1.08 + k * .14, -.16, [[.022, 0], [.022, .04], [0, .045]], p, { axis: 'x', seg: 8, fine: true })
+    for (const e of [-1, 1]) { S.box(e * .87, .9, 0, .06, 1.6, .9, I.white); S.bar(e * .84, .9, .43, e * .84, 2.4, .43, .025, I.steel, { fine: true }) }
+    S.box(0, 2.4, 0, 1.8, .5, .9, I.white); S.box(0, 2.37, 0, 1.5, .02, .3, I.lamp)
+    // (sash glass with bottom chrome handle bar & overhead airflow control strip with dial & status LEDs)
+    S.glass([-.84, 1.45, .43], [.84, 1.45, .43], [.84, 2.4, .43], [-.84, 2.4, .43])
+    S.rbox(0, 1.43, .45, 1.64, .035, .035, .008, I.chrome, { n: 1, fine: true })
+    S.rbox(.46, 2.52, .455, .64, .18, .024, .008, I.dark, { n: 1, fine: true })
+    S.lathe(.24, 2.61, .47, [[.042, 0], [0, .006]], I.paper, { axis: 'z', seg: 10, fine: true })
+    S.lathe(.38, 2.62, .47, [[.014, 0], [0, .008]], LED[1], { axis: 'z', seg: 6, fine: true })
+    S.lathe(.46, 2.62, .47, [[.014, 0], [0, .008]], LED[0], { axis: 'z', seg: 6, fine: true })
+    for (let k = 0; k < 3; k++) S.box(.56 + k * .06, 2.58, .47, .034, .055, .014, k ? I.white : I.red, { fine: true })
+    S.lathe(0, 2.9, -.1, [[.2, 0], [.2, 1.3]], I.steel, { seg: 12 })
+    for (let k = 0; k < 6; k++) flask(S, -.6 + k * .24, .9, -.1 + (k % 3) * .1, k * 5 + 1)
+    S.wall(0, 0, 1.8, .9, 0, 2.9)
+  })
+}
+export function microscope(S, x, y, z) {
+  // (weighted base with illuminator lens, C-arm with brass coarse/fine focus knobs, mechanical stage with slide & clips, 3-objective revolving turret, and binocular eyepieces)
+  S.rbox(x, y, z, .21, .048, .28, .014, I.dark, { n: 1 })
+  S.lathe(x, y + .046, z + .04, [[.032, 0], [.028, .018], [0, .02]], I.lamp, { seg: 12, fine: true })
+  S.lathe(x + .108, y + .024, z - .05, [[.016, 0], [.016, .012], [0, .014]], I.brass, { axis: 'x', seg: 8, fine: true })
+  S.bar(x, y + .04, z - .1, x, y + .3, z - .08, .05, I.white, { cap: true })
+  S.bar(x, y + .29, z - .08, x, y + .33, z + .04, .062, I.white, { cap: true })
+  for (const e of [-1, 1]) {
+    S.lathe(x + e * .045, y + .12, z - .085, [[.028, -.012], [.028, .012]], I.black, { axis: 'x', seg: 12, fine: true })
+    S.lathe(x + e * .062, y + .12, z - .085, [[.016, -.01], [.016, .01]], I.brass, { axis: 'x', seg: 10, fine: true })
+  }
+  // (mechanical stage, glass specimen slide, and chrome stage clips)
+  S.rbox(x, y + .13, z + .035, .15, .016, .15, .004, I.black, { n: 1 })
+  S.box(x, y + .147, z + .035, .075, .003, .028, CLEAR, { fine: true })
+  for (const e of [-.042, .042]) S.bar(x + e, y + .15, z - .015, x + e, y + .15, z + .035, .006, I.chrome, { fine: true })
+  // (revolving nosepiece turret with 3 color-coded objective lenses)
+  S.lathe(x, y + .24, z + .038, [[.042, 0], [.042, .022], [.028, .035]], I.dark, { seg: 12, fine: true })
+  for (const [k, p] of [[0, I.red], [1, I.yellow], [2, I.blue]]) {
+    const a = k * 2.1, ox = x + Math.sin(a) * .022, oz = z + .038 + Math.cos(a) * .022
+    S.lathe(ox, y + .19, oz, [[.009, 0], [.011, .052]], I.chrome, { seg: 8, fine: true })
+    S.lathe(ox, y + .208, oz, [[.012, 0], [.012, .008]], p, { seg: 8, fine: true })
+  }
+  // (angled binocular head and twin eyepieces)
+  S.rbox(x, y + .3, z + .045, .085, .065, .085, .014, I.white, { n: 1, fine: true })
+  for (const e of [-.024, .024]) {
+    S.bar(x + e, y + .355, z + .065, x + e * 1.15, y + .445, z + .145, .024, I.black, { cap: true, fine: true })
+    S.lathe(x + e * 1.15, y + .445, z + .145, [[.016, -.006], [.016, .012]], I.chrome, { seg: 10, fine: true })
+  }
+}
 export { C }

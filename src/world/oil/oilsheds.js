@@ -128,8 +128,51 @@ function workshop(s, q, rnd) {
   s.sign('MAX 5 TON', 2 - .57, y + 7.2, 4.6, 1.6, .36, -Math.PI / 2, WARN)
   // benches along the back, a lathe, a drill, where it is ground
   bench2(s, -14.4, y, -D + .72, 0, 5, 0); bench2(s, -8.9, y, -D + .72, 0, 5, 2); bench2(s, 12.6, y, -D + .72, 0, 4.6, 1); for (const [x, a] of [[-12.4, 0], [-6.2, 0], [5.2, 1], [13.4, 3]]) trolley(s, x, y, a ? 2.6 : -6.4, a, [I.red, I.blue][Math.abs(x | 0) % 2])
-  s.at(-1.2, y, -D + 1.4, 0, () => { s.rbox(0, 0, 0, 3.6, .55, .8, .03, I.sage, { n: 1 }); s.rbox(0, .55, 0, 3.4, .25, .5, .03, I.sage, { n: 1 }); s.rbox(-1.35, .55, 0, .9, .85, .75, .05, I.sage, { n: 2 }); s.lathe(-.85, 1.1, 0, [[0, 0], [.24, 0], [.24, .1], [.1, .12], [0, .12]], I.chrome, { axis: 'x', seg: 20 }); s.lathe(.1, 1.1, 0, [[0, -.85], [.07, -.85], [.07, .8], [0, .85]], I.steel, { axis: 'x', seg: 14 }); s.rbox(1.35, .8, 0, .5, .45, .35, .05, I.sage, { n: 1 }); s.rbox(.3, .8, .2, .5, .12, .5, .02, I.dark, { n: 1 }); s.lathe(.3, .72, .5, [[.13, 0], [.15, .02], [.13, .04]], I.chrome, { axis: 'z', seg: 16 }); for (const e of [-1.5, -1.2]) s.bar(e, 1.4, .3, e, 1.58, .34, .025, I.black, near); s.pipe([[-.4, 1.4, -.3], [-.2, 1.9, -.2], [.1, 1.6, 0]], .02, I.black); s.lathe(.1, 1.52, 0, [[.08, 0], [.03, .12], [0, .13]], I.dark, { seg: 12 }); s.soft(0, 0, 0, 4, 1.4, { k: .55, r: .3 }); s.wall(0, 0, 3.6, .8, 0, .8); s.wall(-1.35, 0, .9, .75, 0, 1.4) }); s.spot('lathe', -1.2, y, -D + 2.7, 'Titta', 1.5)
-  s.at(3, y, -D + 1.1, 0, () => { s.rbox(0, 0, 0, .7, .08, .9, .02, I.dark, { n: 1 }); s.lathe(0, .08, -.2, [[.09, 0], [.09, 2]], I.steel, { seg: 16 }); s.rbox(0, .95, .1, .6, .06, .6, .015, I.steel, { n: 1 }); s.rbox(0, 1.6, .05, .34, .5, .85, .06, I.sage, { n: 2 }); s.lathe(0, 1.3, .35, [[0, 0], [.012, 0], [.012, .15], [.05, .2], [.05, .32]], I.chrome, { seg: 10 }); for (let k = 0; k < 3; k++) { const t = k * TAU / 3; s.bar(.2, 1.75, .3, .2, 1.75 + Math.cos(t) * .22, .3 + Math.sin(t) * .22, .02, I.chrome) } s.soft(0, 0, 0, 1.1, 1.3, { k: .5, r: .25 }); s.wall(0, 0, .7, .9, 0, 2.1) })
+  // metal lathe: 3-jaw chuck, tool post, leadscrew, carriage apron handwheels, headstock gearbox levers, tailstock quill & chip tray
+  s.at(-1.2, y, -D + 1.4, 0, () => {
+    s.rbox(0, 0, 0, 3.6, .55, .8, .03, I.sage, { n: 1 }); s.rbox(0, .55, 0, 3.4, .25, .5, .03, I.sage, { n: 1 })
+    // (recessed steel chip pan with curled steel & brass shavings)
+    s.box(.2, .555, .05, 2.2, .03, .62, I.dark, near)
+    for (let k = 0; k < 12; k++) s.ring(-.45 + k * .15, .59, .06 + (k % 3 - 1) * .12, .035, .008, k % 3 ? I.chrome : I.brass, { seg: 6, fine: true })
+    // (headstock with speed-selector levers, oil sight glass, and 3-jaw stepped chuck)
+    s.rbox(-1.35, .55, 0, .9, .85, .75, .05, I.sage, { n: 2 })
+    s.box(-1.35, 1.04, .38, .48, .22, .016, I.dark, near); s.lathe(-1.55, .92, .38, [[.024, 0], [0, .008]], I.yellow, { axis: 'z', seg: 8, fine: true })
+    for (const [u, a] of [[-1.5, .18], [-1.32, -.12], [-1.14, .24]]) { s.bar(u, 1.15, .38, u + a * .22, 1.32, .45, .016, I.chrome, near); s.lathe(u + a * .22, 1.32, .45, [[0, -.024], [.024, 0], [0, .024]], u < -1.4 ? I.red : I.black, { seg: 8, fine: true }) }
+    s.lathe(-.85, 1.1, 0, [[0, 0], [.24, 0], [.24, .12], [.1, .14], [0, .14]], I.chrome, { axis: 'x', seg: 20 })
+    for (let k = 0; k < 3; k++) { const t = k * TAU / 3 + .4; s.rbox(-.72, 1.1 + Math.cos(t) * .14, Math.sin(t) * .14, .1, .065, .065, .008, I.dark, { n: 1, fine: true }) }
+    // (turned steel workpiece, longitudinal leadscrew & feed rod, and bed ways)
+    s.lathe(.1, 1.1, 0, [[0, -.85], [.07, -.85], [.07, -.1], [.048, -.08], [.048, .8], [0, .85]], I.steel, { axis: 'x', seg: 14 })
+    for (const h of [.65, .72]) s.lathe(.3, h, .29, [[0, -1.2], [.016, -1.2], [.016, 1.3], [0, 1.3]], I.chrome, { axis: 'x', seg: 8, fine: true })
+    // (tailstock with quill barrel, locking lever, and rear handwheel)
+    s.rbox(1.35, .8, 0, .5, .45, .35, .05, I.sage, { n: 1 }); s.lathe(1.06, 1.1, 0, [[.045, -.14], [.045, .14]], I.chrome, { axis: 'x', seg: 10, fine: true })
+    s.lathe(1.64, 1.1, 0, [[.12, -.02], [.14, 0], [.12, .02], [.1, 0]], I.chrome, { axis: 'x', seg: 14, fine: true }); s.bar(1.64, 1.1, -.12, 1.64, 1.1, .12, .016, I.chrome, near)
+    // (carriage apron, cross-slide, turret tool post with cutting bit, twin handwheels & gooseneck work lamp)
+    s.rbox(.3, .54, .34, .56, .34, .16, .015, I.sage, { n: 1, fine: true })
+    s.rbox(.3, .8, .2, .5, .12, .5, .02, I.dark, { n: 1 })
+    s.rbox(.25, .92, .12, .18, .18, .18, .014, I.steel, { n: 1, fine: true }); s.bar(.25, 1.06, .12, .14, 1.08, .04, .022, I.brass, { cap: true, fine: true })
+    s.lathe(.14, .72, .45, [[.11, 0], [.13, .02], [.11, .04]], I.chrome, { axis: 'z', seg: 14 }); s.bar(.14, .72, .45, .24, .72, .52, .014, I.black, near)
+    s.lathe(.46, .88, .48, [[.07, 0], [.085, .02], [.07, .04]], I.chrome, { axis: 'z', seg: 12, fine: true })
+    s.lathe(-.4, .55, -.3, [[.065, 0], [.065, .03], [.032, .04], [0, .04]], I.dark, { seg: 10, fine: true })
+    s.pipe([[-.4, .57, -.3], [-.4, 1.42, -.3], [-.2, 1.9, -.2], [.1, 1.6, 0]], .02, I.black); s.lathe(.1, 1.52, 0, [[.08, 0], [.03, .12], [0, .13]], I.dark, { seg: 12 }); s.lathe(.1, 1.522, 0, [[.068, 0], [0, .006]], I.lamp, { seg: 10, fine: true })
+    s.soft(0, 0, 0, 4, 1.4, { k: .55, r: .3 }); s.wall(0, 0, 3.6, .8, 0, .8); s.wall(-1.35, 0, .9, .75, 0, 1.4)
+  }); s.spot('lathe', -1.2, y, -D + 2.7, 'Titta', 1.5)
+  // pillar drill press: belt housing cover, chuck & twist bit, table crank, bolted drill vise with workpiece, safety shield & starter switch box
+  s.at(3, y, -D + 1.1, 0, () => {
+    s.rbox(0, 0, 0, .7, .08, .9, .02, I.dark, { n: 1 }); s.lathe(0, .08, -.2, [[.09, 0], [.09, 2]], I.steel, { seg: 16 })
+    s.rbox(0, .95, .1, .6, .06, .6, .015, I.steel, { n: 1 }); s.lathe(0, .86, -.2, [[.115, 0], [.115, .16]], I.sage, { seg: 14, fine: true }); s.bar(.11, .94, -.2, .22, .94, -.12, .018, I.chrome, near)
+    // (cast-iron drill vise clamped on the table with a steel plate inside)
+    s.rbox(0, 1.01, .28, .26, .09, .24, .01, I.blue, { n: 1, fine: true }); s.box(0, 1.07, .28, .18, .04, .05, I.steel, near); s.bar(0, 1.05, .4, 0, 1.05, .5, .014, I.chrome, near)
+    s.rbox(0, 1.6, .05, .34, .44, .85, .06, I.sage, { n: 2 }); s.rbox(0, 1.98, .05, .38, .18, .9, .05, I.dark, { n: 2, fine: true })
+    // (magnetic green/red starter switch box on left side of head)
+    s.rbox(-.2, 1.72, .28, .06, .18, .12, .01, I.dark, { n: 1, fine: true })
+    s.lathe(-.232, 1.84, .28, [[.018, 0], [0, .014]], LED[1], { axis: 'x', seg: 8, fine: true })
+    s.lathe(-.232, 1.78, .28, [[.022, 0], [0, .018]], I.red, { axis: 'x', seg: 8, fine: true })
+    // (spindle, 3-jaw chuck, twist bit, clear protective shield, and 3-spoke quill feed wheel with ball grips)
+    s.lathe(0, 1.24, .35, [[0, 0], [.009, 0], [.009, .13], [.042, .15], [.048, .24], [.05, .36]], I.chrome, { seg: 12 })
+    s.glass([-.11, 1.26, .48], [.11, 1.26, .48], [.11, 1.54, .48], [-.11, 1.54, .48]); s.bar(-.11, 1.54, .48, .11, 1.54, .48, .014, I.yellow, near)
+    for (let k = 0; k < 3; k++) { const t = k * TAU / 3; s.bar(.2, 1.75, .3, .2, 1.75 + Math.cos(t) * .22, .3 + Math.sin(t) * .22, .02, I.chrome); s.lathe(.2, 1.75 + Math.cos(t) * .23, .3 + Math.sin(t) * .23, [[0, -.022], [.022, 0], [0, .022]], I.black, { seg: 8, fine: true }) }
+    s.soft(0, 0, 0, 1.1, 1.3, { k: .5, r: .25 }); s.wall(0, 0, .7, .9, 0, 2.1)
+  })
   shelf(s, 5.6, y, -D + .7, 0, 2.4, 2.4, rnd, true, I.blue); shelf(s, 8.2, y, -D + .7, 0, 2.4, 2.4, rnd, true, I.blue)
   // oil in drums, tyres, bottles for the torch, the foreman's glass box
   for (let k = 0; k < 6; k++) drum(s, -W + .85 + k % 2 * .66, -6.6 + (k >> 1) * .68, [I.green, I.blue, I.green, I.red, I.green, I.yellow][k]); const tyre = model(buildWheel({ low: true })); for (let k = 0; k < 8; k++) s.stamp(tyre, -W + .75, y + .5 + (k >> 2) * .85, -2.9 + (k % 4) * .5, .12, { solid: false }); for (const v of [.12, .97]) for (const e of [-.25, .25]) s.bar(-W + .75 + e, y + v, -3.3, -W + .75 + e, y + v, -1, .05, I.blue); s.wall(-W + .75, -2.1, .8, 2.4, y, y + 1.7)
