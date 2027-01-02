@@ -11,6 +11,7 @@ import {
 import { lerp } from './geo.js'
 import { snowFall } from './speeds.js'
 import { roadSnowField, W as SNOW_W, ROWS as SNOW_ROWS } from './roadsnow.js'
+import { lit } from './unseen.js'
 
 const uSnow = uniform(0).setGroup(renderGroup)
 // how high over the sea the ground's snow starts and is whole: just above the water, so the low fields and the
@@ -113,7 +114,7 @@ function snowfall(n) {
   const vA = varying(uA.mul(smoothstep(uS.mul(0.04), uS.mul(0.14), positionView.z.negate())))
   const d = length(uv().sub(0.5))
   mat.colorNode = vec3(0.95, 0.97, 1.0).mul(uB)
-  mat.opacityNode = vA.mul(float(1.0).sub(smoothstep(0.25, 0.5, d)))
+  mat.opacityNode = vA.mul(float(1.0).sub(smoothstep(0.25, 0.5, d))).mul(lit()) // (none over what isn't open yet, unseen.js)
   mat.userData.noSnow = true
   mat.userData.uniforms = { uOff, uS, uT, uPx, uA, uB }
   const pts = new THREE.Sprite(mat)

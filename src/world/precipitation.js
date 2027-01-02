@@ -1,9 +1,11 @@
 // Rain and mist use world-space geometry so terrain and scenery occlude them.
+// Neither shows over the parts of the map not open yet (lit(), unseen.js).
 import * as THREE from 'three/webgpu'
 import { uniform, renderGroup, attribute, float, vec3, uv, positionGeometry, varying,
   fract, smoothstep, sin, cameraPosition, distance, max, dot } from 'three/tsl'
 import { rng, clamp } from './geo.js'
 import { mistBanks, MIST_DRIFT } from './weather.js'
+import { lit } from './unseen.js'
 
 const U = v => uniform(v).setGroup(renderGroup)
 function instances(points, shape, side = THREE.DoubleSide) {
@@ -34,7 +36,7 @@ export function rainField() {
   drops.mat.positionNode = p.xyz.add(vec3(-.14, 1, .035).mul(fall.mul(span).add(tail.mul(size).mul(14))))
     .add(right.mul(positionGeometry.x.mul(size)))
   drops.mat.colorNode = vec3(.64, .79, .96).mul(brightness)
-  drops.mat.opacityNode = varying(alpha.mul(float(1).sub(smoothstep(.88, .91, age)))).mul(uv().y.mul(-.69).add(.79))
+  drops.mat.opacityNode = varying(alpha.mul(float(1).sub(smoothstep(.88, .91, age)))).mul(uv().y.mul(-.69).add(.79)).mul(lit())
   const centre = new THREE.Vector3(), previous = new THREE.Vector3()
   let cursor = 0, n = 0, extent = 0
   function plant(i) {
@@ -98,7 +100,7 @@ export function mistField(rect, ground, morning, clear) {
   const density = max(0, float(1).sub(dot(closest, closest)))
   const fade = varying(smoothstep(30, 115, distance(p.xyz, cameraPosition)))
   mat.colorNode = vec3(.94, .81, .78)
-  mat.opacityNode = density.pow(4).mul(fade).mul(amount)
+  mat.opacityNode = density.pow(4).mul(fade).mul(amount).mul(lit())
   return {
     mesh,
     update(clock, mist, low) {
