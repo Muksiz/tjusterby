@@ -72,6 +72,21 @@ const MAKE = {
     b(BLUE, 4, 4.1, 1.6, 4.6, .5, 3.8)
     return sign(done(), 'DIESEL', 3, .8, [-2, 1.1, 1.3], { fg: '#2f6fb3' })
   },
+  // the lorry workshop: a hall with two high doors, one open on a tractor unit in for service, and tyres outside
+  p_verkstad() {
+    const K = kit(), { b, add, win, done } = K
+    slab(K, 14, 11, ASPHALT); shed(K, 0, -1.8, 12.6, 6.6, 5.4, 0x8fa3ad, TIN, 1.5)
+    // (the shut door, its lines and its windows; the open one is a dark hole with a yellow frame)
+    b(WHITE, -3.1, .3, 1.52, 4.2, 4.2, .1); for (const y of [1.3, 2.3, 3.3]) b(STEEL, -3.1, y, 1.58, 4.2, .08, .06)
+    b(DARK, 3.1, .3, 1.52, 4.2, 4.2, .1); for (const x of [.9, 5.3]) b(YELLOW, x, .3, 1.6, .2, 4.3, .2); b(YELLOW, 3.1, 4.5, 1.6, 4.6, .2, .2)
+    // (the tractor unit, its nose out)
+    b(DARK, 3.1, .55, 1.9, 1.1, .35, 4.2); b(RED, 3.1, .9, 3, 2.3, 2.4, 1.9); b(DARK, 3.1, 2.05, 3.96, 2, .9, .06); b(WHITE, 3.1, .6, 4, 2.3, .4, .12)
+    for (const u of [-1, 1]) for (const z of [1.4, 3]) add(cyl(.5, .5, .35, 14), DARK, { x: 3.1 + u * 1.05 - .175, y: .62, z, rz: -Math.PI / 2 })
+    for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(.5, .24, 8, 16), DARK, { x: -5.9, y: .35 + i * .44, z: 3.4, rx: Math.PI / 2 })
+    for (let i = 0; i < 2; i++) add(cyl(.42, .42, 1.1, 14), BLUE, { x: -4.5 + i, y: .12, z: 2.6 })
+    man(K, -.4, 3.2, BLUE); for (const u of [-3.4, 0, 3.4]) win(u, 2, 5.12, 1.6, 1.1, Math.PI)
+    return sign(done(), 'VERKSTAD', 5, .8, [-3.1, 5, 1.94], { bg: '#26302b', fg: '#f4f2ea' })
+  },
   // the silage for Sweden: a silo and white bales on a lorry-deep row
   p_ensilage() {
     const K = kit(), { add, b, done } = K

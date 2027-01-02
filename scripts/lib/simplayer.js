@@ -2,10 +2,11 @@
 // play() runs one playthrough of the rules in src/tycoon/game.js on route (ostbanan|googol), with
 // Neste's contracts taken unless contracts is false (each: called with the state every half second). Before a vote in the council it
 // buys the yeses that cost the least until the odds are goal (0: it never gives anything, and takes its chances), and returns the end state, the timeline and a few counts.
+// It also buys one at a time of what the menu's locked row asks for, when that is cheap.
 // The Googol route has no ending for now: its playthrough stops once the route has nothing left to buy (no project on
 // offer for OPEN_QUIET seconds), and openAt is when its last project was bought (0 on a playthrough that ended)
 import {
-  fresh, donate, nasteDue, tick, buy, project, BUILD, buildCost, unitRate, unlocked, visibleProjects, stopped, rate, contractStep, acceptOffer, digShort,
+  fresh, donate, nasteDue, tick, buy, project, BUILD, buildCost, unitRate, unlocked, visibleProjects, nextStep, stopped, rate, contractStep, acceptOffer, digShort,
   haulShort, jokeritStep, laxfest, gravelStep, acceptGravel, cruise, cruiseCost, lfest, albertStep, RIOT, klagStep, cleanUp, sopStep, acceptSop,
 } from '../../src/tycoon/game.js'
 import { COUNCIL, JAIL, advertise, bribe, canBribe, canDine, canMove, dine, dinnerCost, kuvertCost, kuvertWorth, needsVote, odds, priceOf, vote, voteCost } from '../../src/tycoon/votes.js'
@@ -86,6 +87,9 @@ export function play({ route = 'ostbanan', contracts = true, goal = .7, each } =
     // (and a little for the council, while it has something to vote about)
     const keep = ask && canMove(S, ask) ? Math.max(rate(S) * 40, voteCost(S, ask)) : target && target.m < rate(S) * 300 ? priceOf(S, target) : 0
     if (keep > S.money) continue
+    // what the menu's locked row asks for, as long as it is no big buy
+    const need = nextStep(S)?.need?.[0]
+    if (need && unlocked(S, need) && !stopped(S, need) && buildCost(S, need) < rate(S) * 60 && S.money - buildCost(S, need) >= keep) buy(S, need)
     for (;;) {
       const best = BUILD.filter(b => unlocked(S, b.id) && !stopped(S, b.id) && b.cost).sort((a, b) => buildCost(S, a.id) / unitRate(S, a.id) - buildCost(S, b.id) / unitRate(S, b.id))[0]
       if (!best || S.money - buildCost(S, best.id) < keep || !buy(S, best.id)) break

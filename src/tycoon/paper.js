@@ -23,6 +23,7 @@ export function note(P, kind, id) {
 const PROJ = {
   p_press: ['Ny höpress väcker grannarna', 'Den hydrauliska höpressen i Tjusterby väser dygnet runt.'],
   p_lastbil: ['Åkeri öppnar i Kullo', 'Ett nytt åkeri flyttar in i Kullo.'],
+  p_verkstad: ['Ny lastbilsverkstad', 'Åkeriets lastbilar får egen verkstad.'],
   p_turbo: ['Turbotraktorer klockan fem', 'Tjusterbys traktorer har fått turbo.'],
   p_buss: ['Busstillstånd beviljat i bastun', 'Fullmäktige beviljade busstillståndet under ett möte som enligt protokollet hölls ”på övre laven”.'],
   p_kuvert: ['Rekordförsäljning av kuvert', 'Pappershandeln i Borgå har sålt slut på bruna kuvert i storlek C4.'],

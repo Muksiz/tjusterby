@@ -1,7 +1,7 @@
 // What the Tycoon menu offers (src/tycoon/game.js visibleProjects, nextStep, unlocked): one step of the way at a time and a few
 // other projects, the next opened by what has been bought, so nothing floods the menu and no save gets stuck
 import { describe, expect, test } from 'bun:test'
-import { BUILD, PROJECTS, SIDE_MAX, DESK_EVERY, FIRST_EARNED, fresh, restore, tick, buy, project, unlocked, visibleProjects, nextStep, canProject, nasteDue } from '../src/tycoon/game.js'
+import { BUILD, PROJECTS, SIDE_MAX, DESK_EVERY, FIRST_EARNED, fresh, restore, tick, buy, project, unlocked, visibleProjects, nextStep, canProject, nasteDue, unitRate } from '../src/tycoon/game.js'
 import { play } from '../scripts/lib/simplayer.js'
 
 const past = S => Object.assign(S, { naste: true })
@@ -15,12 +15,19 @@ describe('the way through the game', () => {
     const S = rich(), open = () => BUILD.filter(b => unlocked(S, b.id)).map(b => b.id)
     expect(open()).toEqual(['traktor'])
     project(S, 'p_lastbil'); expect(open()).toEqual(['traktor', 'lastbil'])
+    for (let n = 0; n < 3; n++) buy(S, 'lastbil')
+    expect(project(S, 'p_verkstad')).toBe(false); expect(nextStep(S)).toEqual({ id: 'p_verkstad', after: null, need: ['lastbil', 4] })
+    // (the lorry workshop comes between the tankers and the excavators, and makes the tankers earn more)
+    buy(S, 'lastbil'); const before = unitRate(S, 'lastbil')
+    expect(nextStep(S)).toEqual({ id: 'p_schakt', after: 'p_verkstad', need: null })
+    expect(project(S, 'p_verkstad')).toBe(true); expect(unitRate(S, 'lastbil')).toBeGreaterThan(before)
     buy(S, 'lastbil'); buy(S, 'lastbil'); expect(project(S, 'p_schakt')).toBe(false)
-    expect(nextStep(S)).toEqual({ id: 'p_schakt', after: null, need: ['lastbil', 3] })
+    expect(nextStep(S)).toEqual({ id: 'p_schakt', after: null, need: ['lastbil', 7] })
     buy(S, 'lastbil'); expect(buy(S, 'grav')).toBe(false)
     expect(project(S, 'p_schakt')).toBe(true); expect(open()).toEqual(['traktor', 'lastbil', 'grav'])
     expect(ids(S)).not.toContain('p_buss')
-    buy(S, 'grav'); expect(project(S, 'p_buss')).toBe(true)
+    buy(S, 'grav'); expect(project(S, 'p_buss')).toBe(false); expect(nextStep(S)).toEqual({ id: 'p_buss', after: null, need: ['grav', 3] })
+    buy(S, 'grav'); buy(S, 'grav'); expect(project(S, 'p_buss')).toBe(true)
     expect(open()).not.toContain('dumper')
     buy(S, 'buss'); buy(S, 'buss'); expect(open()).toContain('dumper')
     expect(nextStep(S)).toEqual({ id: 'fork', after: null, need: ['buss', 4] })
@@ -32,7 +39,7 @@ describe('the way through the game', () => {
     const S = past(fresh())
     expect(nextStep(S)).toEqual({ id: 'p_lastbil', after: null, need: null })
     S.earned = FIRST_EARNED
-    expect(ids(S)).toContain('p_lastbil'); expect(nextStep(S)).toEqual({ id: 'p_schakt', after: 'p_lastbil', need: null })
+    expect(ids(S)).toContain('p_lastbil'); expect(nextStep(S)).toEqual({ id: 'p_verkstad', after: 'p_lastbil', need: null })
     S.route = 'ostbanan'; S.own.tag = 13
     expect(ids(S)).toContain('p_station'); expect(ids(S)).not.toContain('p_godstag')
     expect(nextStep(S)).toMatchObject({ id: 'p_godstag', after: 'p_station' })
@@ -95,6 +102,11 @@ describe('saves from before', () => {
     expect(unlocked(T, 'grav')).toBe(true); expect(unlocked(T, 'dumper')).toBe(true)
     const early = restore(fresh(), { own: { lastbil: 1, dumper: 1 }, done: { p_lastbil: true, p_buss: true } })
     expect(unlocked(early, 'dumper')).toBe(true)
+  })
+  test('that have Box Schakt already are not sent back for the lorry workshop', () => {
+    const S = restore(fresh(), { own: { lastbil: 5, grav: 2 }, done: { p_lastbil: true, p_schakt: true } })
+    expect(unlocked(S, 'grav')).toBe(true); expect(ids(S)).not.toContain('p_verkstad')
+    expect(nextStep(S)).toEqual({ id: 'p_buss', after: null, need: ['grav', 3] })
   })
 })
 

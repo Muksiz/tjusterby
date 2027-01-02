@@ -14,7 +14,7 @@ const ground = (w, d) => ({ on: 'ground', w, d }), plot = { on: 'plot' }
 export const KINDS = {
   traktor: { on: 'field' }, lastbil: plot, dumper: plot, buss: plot, tag: plot, grav: plot,
   dc: ground(40, 28),
-  p_press: ground(9, 7), p_turbo: ground(14, 10), p_kuvert: ground(14, 10), p_diesel: ground(12, 8), p_ensilage: ground(16, 10),
+  p_press: ground(9, 7), p_turbo: ground(14, 10), p_kuvert: ground(14, 10), p_diesel: ground(12, 8), p_verkstad: ground(14, 11), p_ensilage: ground(16, 10),
   p_kross: ground(14, 9), p_plog: ground(11, 8), p_kaffe: ground(6, 5), p_nattbuss: ground(9, 5), p_ville: ground(10, 7),
   p_arskort: ground(6, 5), p_kiosk: ground(7, 6), p_klickai: ground(8, 7), p_marbella: ground(22, 16), p_styrelse: ground(12, 9),
   p_lobby: ground(10, 8), p_bastu: ground(10, 8), p_val: ground(10, 4),
@@ -34,7 +34,7 @@ export const SPOTS = {
   dc: [[1054.06, 283.62, .3], [986.32, 155.9, -.2], [1057.78, 13.62, .5], [301.72, 1080.97, .1], [398.07, 1690.72, -.4], [83.13, 1437.66, .2], [2180.25, 342.94, -.1], [2616.05, 710.23, .4], [2203.44, 1203.21, -.3]],
   p_hockey: [[488.6, 284.1]], p_benkku: [[2024.1, 352, 2.09]],
   p_krep1: [[KREP[0] - 13, KREP[1] + 9, .35]], p_krep2: [[KREP[0] + 9, KREP[1] + 12, .35]], p_krep3: [[KREP[0] - 10, KREP[1] - 12, .35]], p_krep4: [[KREP[0] + 11, KREP[1] - 9, .35]],
-  p_press: [[845, 614, 2.36]], p_turbo: [[810, 560, 1.57]], p_ensilage: [[864, 579, -.78]], p_kuvert: [[1600, 151, 3.14]], p_diesel: [[537, 1306, -1.31]], p_kross: [[-88, 1326, .79]],
+  p_press: [[845, 614, 2.36]], p_turbo: [[810, 560, 1.57]], p_ensilage: [[864, 579, -.78]], p_kuvert: [[1600, 151, 3.14]], p_diesel: [[537, 1306, -1.31]], p_verkstad: [[588, 1366, -.52]], p_kross: [[-88, 1326, .79]],
   p_plog: [[532, 1284, -1.57]], p_kaffe: [[917, 540, 3.14]], p_nattbuss: [[950, 520, -1.31]], p_ville: [[968, 531, -1.04]], p_arskort: [[712, 703, -1.83]], p_kiosk: [[690, 690, .52]], p_klickai: [[827, 579, 1.83]],
   p_marbella: [[2672, -32, -1.57]], p_styrelse: [[2818, -143, -1.04]], p_lobby: [[1745, 170, 2.88]], p_bastu: [[940, 700, .26]], p_val: [[1682, 144, -2.35]],
   p_lastbil: [[570.4, 1313.3]], p_schakt: [[-132.1, 1328.2]], p_buss: [[954.3, 583.4]], p_biltema: [[1296.7, 466.2]], p_haxvag: [[1034.3, 111.8]], p_gupi: [[1525.6, 713.1]],

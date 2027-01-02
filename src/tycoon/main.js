@@ -183,6 +183,7 @@ const GUPI_MAST = 'Masten har kommit fram till Teleberget i en roddbåt från Ha
 const MSG = {
   p_press: 'Dubbla balar per traktor.',
   p_lastbil: 'Åkeriet i Kullo öppnar. Köp lastbilar!',
+  p_verkstad: 'Lastbilsverkstaden har öppnat.',
   p_schakt: 'Box Schakt är ditt.',
   p_turbo: 'Turbotraktorerna väcker hela byn klockan fem.',
   p_buss: 'Bengt skrev under busstillståndet i bastun.',
