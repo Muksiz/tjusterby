@@ -1130,6 +1130,8 @@ export async function createWorld(container, hooks, opts = {}) {
   }
   progress('Förbereder utsikten…', .95)
   await paint()
+  // (the yards as they look from afar, once all that they keep off stands)
+  if (yards) await run(yards.steps())
   snowifyScene(scene)
   // ---------- what the camera hears (world/listen.js) ----------
   await rest()

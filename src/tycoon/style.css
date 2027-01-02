@@ -110,19 +110,24 @@ h1,h2,p{margin:0}
 .act:active{transform:scale(.97)}
 .act.off{background:var(--ctl);color:var(--text);outline:1px solid var(--edge);outline-offset:-1px}
 .act.off:hover{background:var(--ctl-hi)}
-.act:disabled,.row:disabled,.tile:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.act:disabled,.row:disabled,.tile:disabled{cursor:not-allowed;transform:none}
+.row:disabled,.tile:disabled :is(.tt,.per){opacity:.5}
+:is(.tile,.proj,.fcard):disabled :is(.pic,.th){opacity:.6}
+:is(.tile,.proj,.fcard):disabled img{filter:saturate(.5) brightness(.9)}
 /* an action card that can't be used yet (too dear, or waiting) has no accent, and muted text */
 .act:disabled{opacity:1;background:var(--ctl);color:var(--mut)}
 .proj:disabled{cursor:not-allowed;background:rgb(var(--hi) / .06);color:var(--dis);border-color:var(--acc-soft)}
 .proj:disabled .pt span{color:var(--mut)}
-.proj{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:var(--ctl);color:var(--text);border:1px solid color-mix(in srgb,var(--acc) 70%,transparent);border-radius:var(--r);padding:10px 13px;margin-bottom:6px;animation:appear .4s ease-out}
-.proj.locked{opacity:.55;border-style:dashed}
+.proj{transition:transform .18s ease,box-shadow .18s ease,background .15s ease;display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:var(--ctl);color:var(--text);border:1px solid color-mix(in srgb,var(--acc) 70%,transparent);border-radius:var(--r);padding:7px 13px 7px 7px;margin-bottom:6px;animation:appear .4s ease-out}
+.proj.locked{border-style:dashed;border-color:var(--edge)}
+.proj.locked .pt{opacity:.6}
 .proj:hover:not(:disabled,.locked){background:var(--ctl-hi)}
 .proj.final{border-color:#7fbbb3;background:rgb(127 187 179 / .16)}
 .proj.final:disabled{background:rgb(127 187 179 / .08);border-color:rgb(127 187 179 / .4)}
 @keyframes appear{from{opacity:0;transform:translateY(6px)}}
+.pt{flex:1}
 .pt b{display:block;font-size:15px}
-.pt span{font-size:13px;color:var(--gtext)}
+.pt span{display:block;font-size:13px;line-height:1.35;color:var(--gtext)}
 .pc{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
 .cost{font-weight:700;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* (what the council has to vote for, with the odds, and what it has said yes to) */
@@ -133,20 +138,29 @@ h1,h2,p{margin:0}
 .row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;text-align:left;background:var(--ctl);border:1px solid var(--edge);border-radius:var(--r);padding:8px 12px 8px 8px;margin-bottom:6px;min-height:56px}
 .row:hover:not(:disabled){background:var(--ctl-hi)}
 .row.locked{opacity:.55;border-style:dashed}
-.row.locked .ic svg{filter:grayscale(1)}
-.ic{width:40px;height:40px;border-radius:var(--r);background:#e5dfcf;display:grid;place-items:center}
-.ic svg{width:30px;height:30px}
-.ic{background:color-mix(in srgb,var(--acc) 26%,#efe9da)}
 /* what there is to build: its picture with how many there are, the name and the price, and what one brings in */
 #shop{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.tile{display:flex;flex-direction:column;align-items:stretch;padding:0 0 9px;text-align:left;overflow:hidden;background:var(--ctl);border:var(--line,1px solid var(--edge));border-radius:var(--r);transition:transform .12s ease}
+.tile{display:flex;flex-direction:column;align-items:stretch;padding:0 0 9px;text-align:left;overflow:hidden;background:var(--ctl);border:var(--line,1px solid var(--edge));border-radius:var(--r);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
 .tile:hover:not(:disabled,.locked){background:var(--ctl-hi)}
 .tile:active:not(:disabled,.locked){transform:scale(.97)}
-.tile.locked{opacity:.55;border-style:dashed}
-.tile.locked .pic svg{filter:grayscale(1)}
-.pic{flex:none;position:relative;display:grid;place-items:center;height:72px;background:color-mix(in srgb,var(--acc) 26%,#efe9da)}
-.pic svg{width:60px;height:60px}
-.pic .own{position:absolute;right:7px;top:6px;min-width:24px;padding:1px 6px;border-radius:min(var(--r),6px);background:var(--panel);color:var(--text);font-style:normal;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+.tile.locked{border-style:dashed}
+.tile.locked :is(.tt,.per){opacity:.6}
+.tile.locked .pic{opacity:.6}
+.tile.locked .pic img{filter:grayscale(1) brightness(.8)}
+/* (pictures.js: the scenery and the thing over it, both larger than the tile so that they can move; a soft edge of light over them) */
+.pic{flex:none;display:block;position:relative;overflow:hidden;aspect-ratio:2;background:#8fa75a}
+.pic img{position:absolute;left:-7%;top:50%;width:114%;height:auto;translate:0 -50%;transition:transform .7s cubic-bezier(.2,.7,.2,1),filter .2s ease}
+.pic::before{content:"";position:absolute;inset:0;z-index:1;box-shadow:inset 0 1px 0 rgb(255 255 255 / .28),inset 0 -16px 16px -14px rgb(0 0 0 / .5);pointer-events:none}
+.pic::after{content:"";position:absolute;inset:-20% auto -20% 0;width:34%;z-index:1;transform:translateX(-160%) skewX(-18deg);background:linear-gradient(90deg,transparent,rgb(255 250 226 / .34),transparent);pointer-events:none}
+.lk{position:absolute;right:9px;top:8px;z-index:2;width:18px;height:18px;color:#fff;filter:drop-shadow(0 1px 2px rgb(0 0 0 / .7))}
+/* a project's picture, in its row */
+.th{flex:none;align-self:center;display:block;position:relative;overflow:hidden;width:76px;height:54px;border-radius:max(0px,min(var(--r),9px) - 1px);background:#8fa75a}
+.th img{position:absolute;left:-5%;top:50%;width:110%;height:auto;translate:0 -50%;transition:transform .5s cubic-bezier(.2,.7,.2,1),filter .2s ease}
+.th::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .16)}
+.th.both img{width:auto;height:110%}.th.both img:first-child{left:-62%}.th.both img:last-child{left:-22%;clip-path:polygon(63% 0,100% 0,100% 100%,47% 100%)}
+.proj.locked .th{opacity:.6}
+.proj.locked .th img{filter:grayscale(1) brightness(.85)}
+.pic .own{position:absolute;right:7px;top:6px;z-index:2;box-shadow:0 1px 4px rgb(0 0 0 / .35);min-width:24px;padding:1px 6px;border-radius:min(var(--r),6px);background:var(--panel);color:var(--text);font-style:normal;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
 .tt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:7px 11px 0}
 .tt b{font-size:15px;font-weight:600}
 .tt .cost{font-size:15px;color:var(--gold)}
@@ -157,6 +171,24 @@ h1,h2,p{margin:0}
 .rc{display:flex;flex-direction:column;align-items:flex-end}
 .rc .cost{color:var(--gold)}
 .own{font-size:13px;color:var(--mut);white-space:nowrap}
+
+/* pointed at, or reached with the keyboard: a card rises a little, what stands in its picture drives on while the scenery
+   goes by behind it, and a light passes over. Only transforms, and nothing runs on a card that isn't pointed at */
+@media(hover:hover){
+  :is(.tile,.fcard,.proj,.row,.theme,.act,.mission):hover:not(:disabled,.locked){transform:translateY(-2px);box-shadow:0 8px 18px rgb(0 0 0 / .34)}
+  :is(.tile,.row,.theme):hover:not(:disabled,.locked){border-color:var(--acc)}
+  :is(.tile,.fcard,.proj,.row,.theme,.act,.mission):active:not(:disabled,.locked){transform:scale(.975);box-shadow:none}
+  :is(.tile,.fcard):hover:not(:disabled,.locked) .bg{transform:translate(-3.6%,-1.6%) scale(1.035)}
+  :is(.tile,.fcard):hover:not(:disabled,.locked) .fg{transform:translate(2.2%,1.4%) scale(1.045)}
+  :is(.tile,.fcard):hover:not(:disabled,.locked) .pic::after{transform:translateX(420%) skewX(-18deg);transition:transform .8s ease-out}
+  .tile:hover:not(:disabled,.locked,[data-b=dc]) .fg{animation:rumble .34s ease-in-out infinite}
+  :is(.proj,.row):hover:not(:disabled,.locked) .th img{transform:scale(1.1)}
+  .row:hover:not(:disabled) .th.car .fg{transform:translate(4%,3%) scale(1.06)}
+}
+:is(.tile,.fcard):focus-visible .bg{transform:translate(-3.6%,-1.6%) scale(1.035)}
+:is(.tile,.fcard):focus-visible .fg{transform:translate(2.2%,1.4%) scale(1.045)}
+@keyframes rumble{50%{translate:0 calc(-50% - .7px)}}
+.row,.theme,.act,.mission{transition:transform .18s ease,box-shadow .18s ease,background .15s ease}
 
 /* 3D map */
 .mapbox{position:fixed;inset:0;z-index:0;overflow:hidden;background:var(--map)}
@@ -189,15 +221,23 @@ h1,h2,p{margin:0}
 .rate.slack{color:#ff8f6b}
 .slacksay{position:absolute;left:calc(var(--inset) + (100% - var(--inset)) / 2);top:64px;translate:-50% 0;z-index:3;margin:0;max-width:min(88%,460px);padding:9px 16px;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);box-shadow:0 6px 18px rgb(0 0 0 / .28);font-size:14px;text-align:center;color:var(--text);pointer-events:none}
 .slacksay[hidden]{display:none}
-/* Borgåbladet (main.js paperButton): down by the panel, gold and glowing while there is a number the player has not read */
-.bladb{position:absolute;left:calc(max(var(--inset), 12px) + 14px);bottom:calc(14px + env(safe-area-inset-bottom));z-index:2;width:46px;height:46px;padding:0;display:grid;place-items:center;border-radius:8px;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);background:var(--panel);color:var(--text);box-shadow:0 6px 18px rgb(0 0 0 / .28);cursor:pointer;transition:background .3s,color .3s}
-.bladb svg{width:26px;height:26px}
-.bladb:hover{background:var(--ctl-hi);color:var(--strong)}
-.bladb:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.bladb.fresh{background:#f2c14e;border-color:#ffe7a8;color:#2b2410;box-shadow:0 0 0 3px rgb(242 193 78 / .35),0 0 22px 4px rgb(242 193 78 / .65);animation:bladb 1.8s ease-in-out infinite}
-.bladb.fresh:hover{background:#ffd873}
+/* Borgåbladet (main.js paperButton): a seal with the paper's B down by the panel, in the theme the panel wears (panelthemes.css).
+   With a number the player has not read it is filled with the theme's colour, and a ring goes out from it */
+.bladb{position:absolute;left:calc(max(var(--inset), 12px) + 14px);bottom:calc(16px + env(safe-area-inset-bottom));z-index:2;width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--acc) 60%,var(--panel));background:var(--panel);color:var(--text);box-shadow:inset 0 0 0 2px var(--panel),inset 0 0 0 3px var(--edge),0 3px 10px rgb(0 0 0 / .4);font:700 20px/1 var(--serif);cursor:pointer;transition:background .3s,color .3s,transform .18s ease}
+.bladb span{translate:0 -1px;transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+/* (a finger's reach round it, and the ring) */
+.bladb::before{content:"";position:absolute;inset:-7px;border-radius:50%}
+.bladb::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--acc);opacity:0;pointer-events:none}
+.bladb:hover{transform:scale(1.1);border-color:var(--acc)}
+.bladb:hover span{transform:rotate(-10deg) scale(1.08)}
+.bladb:active{transform:scale(.95)}
+.bladb:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.bladb.fresh{background:var(--acc);color:var(--acc-ink);border-color:var(--acc-hi);box-shadow:inset 0 0 0 2px var(--acc),inset 0 0 0 3px color-mix(in srgb,var(--acc-ink) 45%,transparent),0 0 0 2.5px var(--panel),0 0 0 4px var(--acc),0 3px 10px rgb(0 0 0 / .4);animation:stamp .45s cubic-bezier(.3,1.5,.5,1)}
+.bladb.fresh:hover{background:var(--acc-hi)}
+.bladb.fresh::after{animation:bladb 2.2s ease-out infinite}
 .bladb[hidden],.game.loading .bladb,.game.walking .bladb{display:none}
-@keyframes bladb{50%{box-shadow:0 0 0 6px rgb(242 193 78 / .18),0 0 34px 10px rgb(242 193 78 / .85)}}
+@keyframes bladb{0%{opacity:.9;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.7)}}
+@keyframes stamp{0%{transform:scale(1.9) rotate(-25deg)}}
 /* (the paper's only button: the cross) */
 .bladet .close{align-self:center;flex:none;width:44px;height:44px;margin:-8px -14px -8px 0;border:0;background:none;color:var(--ink);font:400 18px/1 var(--sans)}
 .paper.bladet:focus{outline:none}
@@ -318,11 +358,10 @@ body.dbgmode #shopsec,body.dbgmode #projsec,body.dbgmode #minesec{display:none}
 /* the fork: Östbanan or Googol */
 .fnote{font-size:14px;color:var(--mut);margin-bottom:8px}
 .fork{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.fcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border-radius:var(--r);padding:10px 12px 12px;border:1px solid;color:var(--text);animation:appear .4s ease-out}
+.fcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border-radius:var(--r);padding:10px 12px 12px;border:1px solid;color:var(--text);transition:transform .18s ease,box-shadow .18s ease;animation:appear .4s ease-out}
 .fcard b{font-size:16px;line-height:1.15}
 .fcard .fd{font-size:13px;line-height:1.35}
-.fcard .fi{width:36px;height:36px;border-radius:var(--r);background:#e5dfcf;display:grid;place-items:center}
-.fcard .fi svg{width:28px;height:28px}
+.fcard .pic{align-self:stretch;margin:-10px -12px 6px;border-radius:max(0px,var(--r) - 1px) max(0px,var(--r) - 1px) 0 0}
 .fcard .fc{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:auto;padding-top:4px}
 .fcard .fa{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;margin-top:4px}
 .fcard.ostbanan{background:rgb(167 192 128 / .14);border-color:var(--ok)}
@@ -348,7 +387,7 @@ body.dbgmode #shopsec,body.dbgmode #projsec,body.dbgmode #minesec{display:none}
   .lb3.dir,.lb3.v,.lb3.part{display:none}
   .score{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fork{grid-template-columns:1fr}
-  .bladb{left:12px;bottom:auto;top:calc(var(--band) - 58px)}
+  .bladb{left:14px;bottom:auto;top:calc(var(--band) - 48px)}
   /* (the debug readout: on the map band, never under the panel) */
   .dbg{top:12px;left:12px;right:auto;bottom:auto;max-width:calc(100% - 24px);max-height:calc(var(--band) - 24px)}
   /* the follow chip goes below the debug header (an open readout covers it until folded) */

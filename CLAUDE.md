@@ -203,6 +203,7 @@ python3 scripts/vanaudio.py                # rebuild the Näste van's cabin and 
 bun scripts/moon.js <jpg>          # bake public/moon.webp from NASA's lunar colour map (docs/architecture/map.md)
 bun scripts/entryart.js [scene...] [--finish]   # take the loading screens' pictures into public/entry/ (docs/architecture.md, Loading screens); --finish: from the last ones taken
 bun scripts/garageart.js [kind...]         # take the garage catalogue's pictures of the player's vehicles into public/garage/ (after a model changes; starts look.js's browser)
+bun scripts/menuart.js [id...]             # draw the Tycoon menu's pictures of every building and project (traktor, p_press) into public/menu/ (after one of their models changes, or a project is added; all of them about 2 min)
 bun scripts/memoryart.js [id...]           # take GEM-1's memories, the board game's pictures, into public/memories/ (after a place changes; starts look.js's browser; needs FFmpeg)
 bun scripts/themescenes.js                 # draw the bought colour themes' pictures into src/tycoon/scenes/ (after changing the script)
 bun scripts/storyview.js                   # bake what the story shows of the map into public/story/ (after the map changes; starts look.js's browser)

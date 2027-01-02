@@ -1,8 +1,9 @@
-// Loading a saved game (restore in src/tycoon/game.js) and the panel's building icons (src/tycoon/icons.js): run with `bun test`.
+// Loading a saved game (restore in src/tycoon/game.js) and the panel's pictures (src/tycoon/pictures.js): run with `bun test`.
 import { describe, expect, test } from 'bun:test'
-import { fresh, restore, buildCost, BUILD } from '../src/tycoon/game.js'
+import { fresh, restore, buildCost, BUILD, PROJECTS } from '../src/tycoon/game.js'
 import { freshPaper } from '../src/tycoon/paper.js'
-import { ICONS } from '../src/tycoon/icons.js'
+import { existsSync } from 'node:fs'
+import { projPic, tilePic } from '../src/tycoon/pictures.js'
 
 const newGame = () => Object.assign(fresh(), { paper: freshPaper() })
 // a save written before the rubbish trucks existed: own has no sopbil, sop has no jobs
@@ -52,8 +53,11 @@ describe('restoring a save', () => {
   })
 })
 
-describe('building icons', () => {
-  test('every building has an icon', () => {
-    for (const b of BUILD) expect(ICONS[b.id], b.id).toStartWith('<svg')
+describe('pictures in the panel', () => {
+  const there = html => { const src = [...html.matchAll(/src="\/(menu\/[^"]+)"/g)].map(m => m[1]); expect(src.length).toBeGreaterThan(0); for (const f of src) expect(existsSync(new URL(`../public/${f}`, import.meta.url)), f).toBe(true) }
+  test('every building has its scenery and itself', () => { for (const b of BUILD) there(tilePic(b.id)) })
+  test('every project in a row has one, and so have the steps that can stand locked there', () => {
+    for (const p of PROJECTS) if (!p.fork) there(projPic(p.id))
+    for (const id of ['naste', 'fork']) there(projPic(id))
   })
 })

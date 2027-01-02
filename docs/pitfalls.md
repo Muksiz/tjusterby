@@ -82,13 +82,8 @@ in [optimisations_tricks.md](optimisations_tricks.md).
 - **Triangles facing in.** A hand-made mesh with its corners the wrong way round looks inside out: check that the normals
   point away from the middle. The same goes for a turned profile (`lathe`) listed from the wrong end.
 - **Two surfaces in one plane.** They flicker as the camera moves. A thing that stands on, leans on or goes through another
-  needs a few millimetres between them, and a wall that two rooms share is drawn by one of them on each side, never twice.
-- **Walls that meet at a corner.** A wall of several layers ends in the next wall's outside: its inner layer's end then flickers
-  through there. End the inner layers within the outer one, keep a ceiling's edge inside the wall, and start what stands on a roof
-  over the ceiling's sheet, not at its underside. Two boxes side by side in one plane show a dotted line between them: build
-  the wall in one piece there. `tests/oilcorners.test.js` looks for it with rays.
-- **A glow through its wall.** A lamp's ball of light is drawn a little nearer than it is, so from indoors it reaches through the
-  wall the lamp hangs on. Give a lamp on a wall its `way` (`S.lamp`, `oilkit.js`): it isn't drawn from behind it.
+  needs a few millimetres between them, and a wall that two rooms share is drawn by one of them on each side, never twice. A door's or window's
+  frame reaches in past the cut ends of the wall and stands out past both its faces: flush with them, the wall shows through.
 - **A wall is one sheet, seen from one side.** One that no room draws from this side is a hole into the next room, and it
   throws no shadow from behind unless its material has `shadowSide: THREE.DoubleSide`.
 - **A guessed list of what can be seen.** Walls come and go when a room is missing from it. Let rays find it
