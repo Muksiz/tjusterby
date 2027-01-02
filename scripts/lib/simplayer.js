@@ -21,6 +21,7 @@ export function play({ route = 'ostbanan', contracts = true, each } = {}) {
     if (albertStep(S)) log.push(`${fmt(S.t)} !! Albert saboterar kärnkraftverket i Lovisa`)
     // Lovisa: a crayfish party on the square before the town riots
     if (S.lang > RIOT - 25 && lfest(S)) log.push(`${fmt(S.t)}   kräftskiva i Lovisa (${S.lfests})`)
+    S.idle = 0 // (at work all the time)
     tick(S, 0.1)
     maxSusp = Math.max(maxSusp, S.susp)
     if (S.council && !electedAt) { electedAt = S.t; log.push(`${fmt(S.t)} == Kommunalvalet: fullmäktige tar över`) }
