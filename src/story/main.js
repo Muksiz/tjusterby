@@ -9,7 +9,7 @@ import '@fontsource/rubik/latin-600.css'
 import '@fontsource/rubik/latin-700.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
 import { TYCOON_SAVE, editions } from '../tycoon/bladet.js'
-import { climateOf, heldOf, readClock, seasonOf, stepClock } from '../climate.js'
+import { climateOf, heldOf, readClock, seasonOf } from '../climate.js'
 import { skyMaps } from './skymaps.js'
 import { storyTimers } from './timers.js'
 import { ambient, engineAudio, levelAudio, pauseAudio, setVolume, sfx, silenceAmbient } from '../audio/sound.js'
@@ -55,12 +55,12 @@ import { CLIMATE_ROWS, STORY_TOOLS, MAP_TOOLS, TELEPORTS, TOOLS, TRAFFIC_TOOLS, 
 import { createFps } from './fps.js'
 import { intro, skipOnce } from './intro.js'
 import { promptAt, use } from './emsalo.js'
-import { BOAT_OUT } from './drive.js'
+import { BOAT_OUT, HOLE_PARKED } from './drive.js'
 import { createNightfall } from './nightfall.js'
 import { createFilms } from './films.js'
 import { focus, frost } from './focus.js'
 import { keepPlace, takePlace } from './resume.js'
-import { MISSIONS, SAVE, allOpen, byDay, daybreak, eraseAll, lootOf, newGamePlus, newTycoon, nightAt, openOf, payCabin, payRun, readBoat, restoreStory, skipNaste, tickStory, wake } from './state.js'
+import { MISSIONS, SAVE, allOpen, byDay, eraseAll, lootOf, mustSleep, newGamePlus, newTycoon, nightAt, openOf, payCabin, payRun, readBoat, restoreStory, skipNaste, startsAt, stepHour, tickStory, wake } from './state.js'
 
 const $ = s => document.querySelector(s), params = new URLSearchParams(location.search), DEV = params.has('dev'), HELD = DEV && params.has('nobudget')
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -147,7 +147,7 @@ let skyOf = null, skyClock = null, held = heldOf(DEV ? prefs : null)
 function conditions(dt = 0) {
   const { id } = switcher, clock = id === 'home' ? S.clock : null
   // (at home the hour and the season go on, once they go round)
-  if (clock) { stepClock(clock, dt, held); daybreak(S) }
+  if (clock) stepHour(S, dt, held)
   // (the same sky as the map's: it goes on from where it was out there, and is handed back)
   // (a new S.clock is the map's word of it)
   if (clock && (skyOf?.id !== id || skyClock !== clock)) { weather.restore(clock.front); rareNight.restore(clock.rare); skyClock = clock }
@@ -205,6 +205,8 @@ function tendAhead() {
   if (!keeper.has('ute')) return buildAhead()
   keeper.peek('ute').pace(filming() ? PACE.film : pc.open || still() ? PACE.still : PACE.walking)
 }
+// (asleep: until the player's eyes open, toHammock)
+const settled = p => { if (napping) { p.nap?.(); $('#black').style.opacity = 1 } return p }
 const outward = p => text($('#veilt'), `${backTo ? 'Laddar om…' : PLACES.ute.entering} ${Math.round(p * 100)} %`)
 
 const switcher = createPlaceSwitch(PLACES, {
@@ -218,15 +220,15 @@ const switcher = createPlaceSwitch(PLACES, {
     naste = nasteWorld = swim = atlas = steps = null
     if (!keyOf[id]) keeper.clear()
     // (at home the clock has the hour, whatever a level made of it)
-    if (id === 'home') S.tod = null
+    if (id === 'home') { S.tod = null; if (S.missions.naste.done) S.missions.naste.home = true }
     // (and after a swim the bag stands by the door again, for the next one)
     if (id === 'home' && S.missions.simmaren.begun) S.missions.simmaren.out = false
     if (id !== 'ute') nightfall.drop()
     else { lock.want(false); film = walking = false; atWheel = null; await pc.turnOff(); save() }
-    if (keyOf[id]) { const p = await awake(id); if (p) return p }
+    if (keyOf[id]) { const p = await awake(id); if (p) return settled(p) }
     // (what was drawn of the house is still good while it is kept)
     if (!keeper.has('home')) forgetDrawn(renderer)
-    const made = await PLACES[id].load(), make = async o => putBack(await withSteps(await made(o), id))
+    const made = await PLACES[id].load(), make = async o => settled(putBack(await withSteps(await made(o), id)))
     atlas = PLACES[id].map ? await PLACES[id].map() : null
     const common = { el, keys, lock, zoom, renderer, quality, reduce, winter: id === 'home' && winterAtHome(), progress: t => text($('#veilt'), t), onState: hud, onLine: aside, onSound: (...a) => sfx(...a) }
     if (id === 'karnan') return make({ ...common, play: { record: S.missions.datacenter, save, sound: sfx, leave: leaveBoard, box: $('#boardbox') } })
@@ -244,7 +246,7 @@ const switcher = createPlaceSwitch(PLACES, {
     })
     naste.begin(!!backTo); save()
     nasteWorld = null
-    return make({ ...common, audio: levelAudio, onSound: null, naste, day, carView, onExit: () => {}, hooks: { from: wayIn, ready: w => nasteWorld = w, line, kneel: on => { $('#shoot').hidden = on || !hasCamera(S.missions.naste) }, camera: on => { $('#shoot').hidden = !on }, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, films, taken: () => busy || !$('#paper').hidden || !$('#note').hidden || !$('#line').hidden && !!$('#who').textContent, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: (how, ride, paint) => { naste.leave(); after = true; if (ride) take(S, ride, OIL_OUT, paint); if (S.missions.naste.done && !S.missions.naste.told && !S.plus) come = 'rise'; leaveFor('ute', how, ride) } } })
+    return make({ ...common, audio: levelAudio, onSound: null, naste, day, carView, onExit: () => {}, hooks: { from: wayIn, ready: w => nasteWorld = w, line, kneel: on => { $('#shoot').hidden = on || !hasCamera(S.missions.naste) }, camera: on => { $('#shoot').hidden = !on }, photo: (id, dark) => { shot = { id, dark } }, save, paper, meter, films, taken: () => busy || !$('#paper').hidden || !$('#note').hidden || !$('#line').hidden && !!$('#who').textContent, dust: (c, ms, k = .75) => { const f = $('#flash'); f.style.background = c; f.animate([{ opacity: reduce ? k * .5 : k }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out' }).finished.finally(() => { f.style.background = '' }) }, black: k => { $('#black').style.opacity = k }, out: (how, ride, paint) => { naste.leave(); after = true; if (ride) take(S, ride, OIL_OUT, paint); leaveFor('ute', how, ride) } } })
   },
   async prepare(p) {
     if (p.frame) return
@@ -331,6 +333,7 @@ async function go(to) {
   if (ok) switcher.place.start?.()
   backTo = null
   busy = false
+  if (napping) { napping = false; $('#black').style.opacity = 0; if (ok) openEyes() }
   if (ok && to === 'ute' && come) await land()
 }
 // The map is there, and stands still until now: the camera comes down to it, from where the film is if one plays
@@ -354,9 +357,13 @@ function outTheDoor() { S.missions.simmaren.out = false; return leaveFor('ute') 
 const goHome = () => { recall(S); return go('home') }
 // the way into the refinery ('hal', 'port': drive.js), and whether one comes out of it: that it is done is said once out
 let wayIn = 'hal', after = false
-// how the camera comes to the map seen from above: 'glide' as the game starts, on from the film's last scene, 'rise' out of the refinery as the first mission
-// is done (outing.js); null: it is just there
+// how the camera comes to the map seen from above: 'glide' as the game starts, on from the film's last scene (outing.js); null: it is just there
 let come = null
+// The eyes open, out of the black
+const openEyes = () => $('#black').animate([{ opacity: 1 }, { opacity: .55, offset: .4 }, { opacity: .8, offset: .55 }, { opacity: 0 }], { duration: reduce ? 1 : 4200, easing: 'ease-in-out' })
+// The first mission chosen in Tycoon's menu: the player wakes up in the hammock at home, the car on the drive, and its mail comes as they get up (state.js MAILS)
+let napping = false
+function toHammock() { if (busy) return setTimeout(toHammock, 100); recall(S); save(); stoodAt = null; napping = true; go('home') }
 // in the bed at home: the eyes close, and it is the next morning (state.js wake)
 async function sleep() {
   if (busy) return
@@ -365,7 +372,7 @@ async function sleep() {
   await shut.finished
   wake(S); save()
   await wait(1200)
-  black.animate([{ opacity: 1 }, { opacity: .55, offset: .4 }, { opacity: .8, offset: .55 }, { opacity: 0 }], { duration: reduce ? 1 : 4200, easing: 'ease-in-out' })
+  openEyes()
   shut.cancel(); keys.clear(); busy = false
 }
 const OVER = 'Välkommen till familjen · Uppdraget är klart'
@@ -471,11 +478,12 @@ function heardOutside(m) {
   if (m.boat) S.boat = readBoat(m.boat) ?? S.boat
   // (the clipboard in the garage out there)
   if (m.fleet && !busy && !still() && !dialogUp()) { switcher.place.hands(true); openFleet(); return }
-  if (m.clock) { S.clock = readClock(m.clock) ?? S.clock; daybreak(S) }
+  if (m.clock) { S.clock = readClock(m.clock) ?? S.clock }
   // (Tycoon's menu asks for the first mission: tycoon/game.js nasteDue)
   if (m.offered && !S.missions.naste.offered) { S.missions.naste.offered = true; save() }
   if (m.tod !== undefined) S.tod = m.tod
   if (m.seen && !S.missions.naste.seen) { S.missions.naste.seen = true; save() }
+  if (m.mission) return toHammock()
   // (played again from an ending: a new game)
   if (m.again) return startOver()
   if (m.seen && !S.missions.naste.nightfall && !S.missions.naste.done) nightfall.ready()
@@ -605,8 +613,8 @@ setInterval(() => {
   timers.step(dt * 1000)
   if ((todoIn -= dt) <= 0) { todoIn = swim ? .1 : .4; drawTodo() }
   if (switcher.id === 'home' && !document.hidden) {
-    const came = tickStory(S, dt, switcher.place.state().sitting === 'bed')
-    if (came.length) { save(); pc.arrived(); switcher.place.refreshScreen?.(); if (S.t > 2) sfx('mail') }
+    const came = tickStory(S, dt, ['bed', 'hammock'].includes(switcher.place.state().sitting))
+    if (came.length) { save(); pc.arrived(); switcher.place.refreshScreen?.(); sfx('mail') }
   }
   if (pc.open || p.frame) return
   lookRound()
@@ -652,7 +660,8 @@ function openPause(tab = 'map') {
   if (!place.frame) lock.want(false)
   hold()
   pausedAt = performance.now()
-  menu.show(switcher.id, switcher.id === 'home' || switcher.id === 'ute' && walking ? 'above' : switcher.id === 'ute' ? 'below' : null, tab)
+  // (no Tycoon view in the night after the first mission: state.js mustSleep)
+  menu.show(switcher.id, mustSleep(S) ? null : switcher.id === 'home' || switcher.id === 'ute' && walking ? 'above' : switcher.id === 'ute' ? 'below' : null, tab)
 }
 // the scene, its sounds and its effects stop (the frame loop and the timers look at still()), and go on
 function hold() {
@@ -878,8 +887,11 @@ async function boot() {
   if (DEV || import.meta.env.DEV) window.__story = api
   // (a mission left half way is taken up again from the computer)
   // (the texts drawn on the computer's screen wait for their letters)
-  const at = backTo ? backTo.place : DEV && Object.hasOwn(PLACES, params.get('place')) ? params.get('place') : 'ute'
-  if (at === 'ute' && !backTo) come = 'glide'
+  let at = backTo ? backTo.place : DEV && Object.hasOwn(PLACES, params.get('place')) ? params.get('place') : 'ute'
+  if (at === 'ute' && !backTo) {
+    const from = startsAt(S)
+    if (from === 'ute') come = 'glide'; else if (from === 'hal') { outAt = 'hal'; place(S, S.garage.chosen, HOLE_PARKED) } else at = 'home'
+  }
   await Promise.all([go(at), document.fonts.load('600 20px Rubik').catch(() => {})])
   switcher.place?.refreshScreen?.()
 }

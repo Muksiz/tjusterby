@@ -67,7 +67,7 @@ import { buildPlacesSteps, buildRefinerySteps, buildSigns, buildCones } from './
 import { planRocks, placeSigns, onMarket, CATHEDRAL_HILL } from './props.js'
 import { buildOldPorvooGroup } from '../assets/buildings/oldporvoo.js'
 import { buildPorvooBridges } from '../assets/buildings/porvoobridges.js'
-import { greenSite, growFree } from './refinerygreen.js'
+import { greenSite, growFree, inGlade } from './refinerygreen.js'
 import { YARD_UP } from './refinerypaving.js'
 import { planRefinery, levelRefinery, closeRefineryRoad, clipLanes } from './refinery.js'
 import { buildOverlay } from './overlay.js'
@@ -817,7 +817,7 @@ export async function createWorld(container, hooks, opts = {}) {
   boulders.add(...rockShapes(rocks))
   // (the trees in Hammars go down with it, and are gone once the sea is in; whole-map LOD 2 super-chunks pre-built for rect S)
   const localTrees = (ci, cj) => plantChunk(ci, cj, { kindAt, roadD: treeRoadD, water, houses: green, rect: S })
-    .filter(t => boulders.free(t.x, t.z, .8) && !(flood?.done && flood.wet(t.x, t.z)) && !onTended(L.tended, t.x, t.z, 2))
+    .filter(t => boulders.free(t.x, t.z, .8) && !inGlade(t.x, t.z) && !(flood?.done && flood.wet(t.x, t.z)) && !onTended(L.tended, t.x, t.z, 2))
   const forest = await run(forestSteps(scene, { yAt: drawnY, rect: S, low: curQuality === 'low', worker: chunkPool, stream, plant: localTrees, unseen: unseen.all }))
   // standing grass and grain round the camera (world/plants.js), off the roads, the railway and everything built; none
   // where Hammars has sunk. ?noplants: none at all (to measure what they cost)

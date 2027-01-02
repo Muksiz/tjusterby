@@ -12,19 +12,19 @@ import { freshEmsalo, restoreEmsalo } from './emsalo.js'
 import { TIP } from './tipster.js'
 import { REGIONS } from './regions.js'
 import { EVENING_T, MORNING_T } from '../world/daytime.js'
-import { climateOf, freshClock, morningAfter, readClock } from '../climate.js'
+import { climateOf, freshClock, morningAfter, readClock, stepClock } from '../climate.js'
 import { DONATION, fresh, prize, restore } from '../tycoon/game.js'
 import { freshBoard, restoreBoard } from './boardrecord.js'
 
 export const SAVE = 'tjusterby-story'
-export const TIP_AT = 14 // seconds at home before the first mission's mail comes
+const CABIN_AT = 42 // seconds at home before the cabin's mail comes
 
-// Each mail: when(S, abed) it comes (abed: the player lies in the bed at home); from, address, subject, body (paragraphs); mission: the mission it gives;
+// Each mail: when(S, abed) it comes (abed: the player lies in the bed or the hammock at home); from, address, subject, body (paragraphs); mission: the mission it gives;
 // again: what it says instead in a game after the first (S.plus)
 export const MAILS = [
   {
-    // (what it says of 1975 is true: docs/story-mode.md has the sources)
-    id: 'naste', from: 'Redaktören', address: 'redaktoren@borgabladet.fi', subject: 'Hot tip', when: S => S.missions.naste.offered && S.t >= TIP_AT,
+    // (the moment the player is out of the hammock, where Tycoon's card puts them. What it says of 1975 is true: docs/story-mode.md has the sources)
+    id: 'naste', from: 'Redaktören', address: 'redaktoren@borgabladet.fi', subject: 'Hot tip', when: (S, abed) => S.missions.naste.offered && !S.missions.naste.done && !abed,
     body: [
       'Hej!',
       'Har du hört talas om arsenikskandalen 1975? Näste höll på att lasta 690 tunnor arsenikavfall ombord på sin tanker i Sköldvik. Lasten skulle dumpas i Sydatlanten. En hamnarbetare tipsade pressen, det blev rabalder och regeringen ingrep.',
@@ -50,8 +50,8 @@ export const MAILS = [
     },
   },
   {
-    // the first time at home after the first mission. The money is there already (tycoon/game.js donate)
-    id: 'gava', from: 'Familjen', address: 'familjen@naste.fi', subject: 'Grattis', when: (S, abed) => S.missions.naste.done && !abed,
+    // the morning after the first mission, out of the bed. The money is there when Tycoon is next seen (outing.js gift, tycoon/game.js donate)
+    id: 'gava', from: 'Familjen', address: 'familjen@naste.fi', subject: 'Grattis', when: (S, abed) => S.missions.naste.slept && !abed,
     body: [
       'Hej!',
       'Grattis. Du knäböjde som journalist och reste dig som affärsman.',
@@ -76,7 +76,7 @@ export const MAILS = [
   },
   {
     // the next time at home once the player has been out again after that mail (S.started): the way to the third level. Nobody has to go
-    id: 'stugan', from: 'Familjen', address: 'familjen@naste.fi', subject: 'Låna vår stuga', mission: 'emsalo', when: (S, abed) => S.started && S.t >= 3 * TIP_AT && !abed,
+    id: 'stugan', from: 'Familjen', address: 'familjen@naste.fi', subject: 'Låna vår stuga', mission: 'emsalo', when: (S, abed) => S.started && S.t >= CABIN_AT && !abed,
     body: [
       'Hej!',
       'Vi har en stuga på Emsalö. Den står tom just nu, och du ser ut att behöva vila.',
@@ -118,11 +118,20 @@ export const MISSIONS = {
 export const told = ({ missions: { naste: M } }) => M.offered || M.begun || M.done
 // The player wakes up in the bed at home the morning after, and after the first mission that night is over
 export function wake(S) { if (S.missions.naste.done) S.missions.naste.slept = true; S.clock = morningAfter(S.clock); S.tod = null }
-// That night is over too once the clock has come round to the day by itself
-export function daybreak(S) { const M = S.missions.naste; if (M.done && !M.slept && S.clock.tod > MORNING_T && S.clock.tod < EVENING_T) M.slept = true }
+// The night after the first mission lasts until the player has slept. Until then there is no Tycoon view and no way home but the road
+export const mustSleep = ({ missions: { naste: M } }) => M.done && !M.slept
+// dt seconds on the clock, at home; held: as stepClock's (climate.js). In that night the hour stands still, but for what developer mode holds
+export function stepHour(S, dt, held) {
+  const { tod } = S.clock
+  stepClock(S.clock, dt, held)
+  if (mustSleep(S) && !held?.time) S.clock.tod = tod
+}
+// Where the game starts: 'ute', over the map in the Tycoon view; in that night 'hal', on foot by the hole in the fence with the
+// car beside them, or 'home' for whoever had come that far
+export const startsAt = S => !mustSleep(S) ? 'ute' : S.missions.naste.home ? 'home' : 'hal'
 // the first mission as if it had been done and slept on, for whoever tests the game (developer mode, devtools.js STORY_TOOLS)
 export function skipNaste(S) {
-  Object.assign(S.missions.naste, { offered: true, begun: true, seen: true, nightfall: true, tip: 'klader', open: true, bensa: 'hemma', keys: 'oppen', step: STEPS.at(-1), cult: STAGES.at(-1), end: 'kna', done: true, told: true, tried: true, up: true })
+  Object.assign(S.missions.naste, { offered: true, begun: true, seen: true, nightfall: true, tip: 'klader', open: true, bensa: 'hemma', keys: 'oppen', step: STEPS.at(-1), cult: STAGES.at(-1), end: 'kna', done: true, home: true, told: true, tried: true, up: true })
   S.mails.naste = { read: true }
   wake(S)
 }
@@ -165,11 +174,12 @@ export function restoreStory(kept) {
     // be left some other way, has the staircase open; slept: until it was kept, coming home was the next morning; up: until it was kept, the picture was taken up there;
     // tip, open: nor had anybody to be met before the warehouse; bensa: nor had a cat to be brought home before the staircase;
     // keys: nor was the control building shut. It once blinked up there first ('blink'), and whoever had seen it finds the door open)
-    missions: { naste: STEPS.includes(o.step) ? { offered: !!(o.offered || kept.plus || kept.mails?.naste), begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult && o.cult !== 'blink' ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), tip: TIP.includes(o.tip) ? o.tip : OLD_TIP[o.tip] ?? (past(o) ? 'klader' : 'torn'), open: !!(o.open ?? past(o)), bensa: keptBensa(o.bensa) ?? (o.cult || o.done ? 'hemma' : null), keys: KEYS.includes(o.keys) ? o.keys : o.cult || o.end || o.done ? 'oppen' : OLD_KEYS[o.keys] ?? null, slept: !!(o.slept ?? o.done), side: restoreSide(o.side) } : fresh, simmaren: restoreParkour(kept.missions?.simmaren), emsalo: restoreEmsalo(kept.missions?.emsalo), datacenter: restoreBoard(kept.missions?.datacenter) },
+    missions: { naste: STEPS.includes(o.step) ? { offered: !!(o.offered || kept.plus || kept.mails?.naste), begun: !!o.begun, seen: !!o.seen, nightfall: !!o.nightfall, step: o.step, photos: { ...o.photos }, cult: STAGES.includes(o.cult) ? o.cult : o.cult && o.cult !== 'blink' ? 'mote' : null, end: ENDS.includes(o.end) ? o.end : null, done: !!o.done, told: !!o.told, tried: !!o.tried, up: !!(o.up ?? o.photos?.skepp), tip: TIP.includes(o.tip) ? o.tip : OLD_TIP[o.tip] ?? (past(o) ? 'klader' : 'torn'), open: !!(o.open ?? past(o)), bensa: keptBensa(o.bensa) ?? (o.cult || o.done ? 'hemma' : null), keys: KEYS.includes(o.keys) ? o.keys : o.cult || o.end || o.done ? 'oppen' : OLD_KEYS[o.keys] ?? null, slept: !!(o.slept ?? o.done), home: !!o.home, side: restoreSide(o.side) } : fresh, simmaren: restoreParkour(kept.missions?.simmaren), emsalo: restoreEmsalo(kept.missions?.emsalo), datacenter: restoreBoard(kept.missions?.datacenter) },
   }
   // (one from before the clock ran from the start: it starts now, in the night for whoever has just done the first mission)
   story.clock = readClock(kept.clock) ?? freshClock()
-  if (!kept.clock && story.missions.naste.done && !story.missions.naste.slept) nightAt(story)
+  // (and one from when that night passed on the clock too has had its morning)
+  if (mustSleep(story)) { if (!kept.clock) nightAt(story); else if (story.clock.tod > MORNING_T && story.clock.tod < EVENING_T) story.missions.naste.slept = true }
   return story
 }
 
@@ -212,7 +222,7 @@ function restoreParkour(k) {
   return record
 }
 
-// dt seconds at home (abed: in bed): the mails that came meanwhile
+// dt seconds at home (abed: in bed or the hammock): the mails that came meanwhile
 export function tickStory(S, dt, abed = false) {
   S.t += dt
   const came = MAILS.filter(m => !S.mails[m.id] && m.when(S, abed))

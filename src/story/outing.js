@@ -5,7 +5,7 @@
 
 import { climateOf } from '../climate.js'
 import { carsOut } from './cars.js'
-import { allOpen, openOf, told } from './state.js'
+import { allOpen, mustSleep, openOf, told } from './state.js'
 
 // how long the map may be silent before it is given up, ms: as it is built, and as a kept one is woken
 const QUIET = 180e3, WAKE = 60e3
@@ -13,7 +13,7 @@ const QUIET = 180e3, WAKE = 60e3
 // what the frame is told of how the player comes out: at, drive, kept, come: as openOuting's
 // (come: the sky is clear on the way there, and its weather begins after that)
 export function outingQuery({ S, at, drive = null, kept = null, come = null, dev }) {
-  const q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, nightfall: +S.missions.naste.nightfall, job: +(S.missions.naste.done || !S.missions.simmaren.out), called: +told(S), all: +allOpen(S), gift: +(S.missions.naste.done && !S.plus), swim: +S.missions.simmaren.out, cabin: !S.mails.stugan?.read && !S.missions.emsalo.begun ? '' : S.missions.emsalo.done ? 'oppen' : 'hit', prizes: S.prizes, have: S.garage.owned.join(','), ...(S.boat && { boat: JSON.stringify(S.boat) }), clock: JSON.stringify(come ? { tod: S.clock.tod, year: S.clock.year } : S.clock), mine: S.garage.chosen, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
+  const q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, nightfall: +S.missions.naste.nightfall, job: +(S.missions.naste.done || !S.missions.simmaren.out), called: +told(S), all: +allOpen(S), gift: +(S.missions.naste.slept && !S.plus), night: +mustSleep(S), swim: +S.missions.simmaren.out, cabin: !S.mails.stugan?.read && !S.missions.emsalo.begun ? '' : S.missions.emsalo.done ? 'oppen' : 'hit', prizes: S.prizes, have: S.garage.owned.join(','), ...(S.boat && { boat: JSON.stringify(S.boat) }), clock: JSON.stringify(come ? { tod: S.clock.tod, year: S.clock.year } : S.clock), mine: S.garage.chosen, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
   if (dev) q.set('dev', '')
   if (come) q.set('come', come)
   if (kept) q.set('kept', JSON.stringify(kept))
@@ -25,7 +25,7 @@ export const outingKey = (S, dev) => JSON.stringify([!!dev, dev ? null : openOf(
 // The map's frame, and its world being built. box: where it goes; S: the story; at: where one comes out (drive.js START); drive:
 // the car driven off from home, or null; progress(0..1); tell(message); kept: where the player was, if the page was loaded
 // again (outside.js keep; resume.js); come: how the camera comes to the map seen from above, once land() says so: 'glide' as the
-// game starts, 'rise' after the first mission (tycoon/main.js land), or null; ahead: nobody is going there yet.
+// game starts (tycoon/main.js land), or null; ahead: nobody is going there yet.
 // Returns { place, ready: a promise of the place once it is built }
 export function createFrame({ box, S, at, drive = null, kept = null, come = null, dev, progress = () => {}, tell = () => {}, ahead = false }) {
   const el = document.createElement('iframe'), q = outingQuery({ S, at, drive, kept, come, dev })

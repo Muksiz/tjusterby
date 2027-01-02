@@ -32,13 +32,3 @@ export function lensAt(s, aspect) {
   if (small <= 1 || small > 1.5) return LENS
   return Math.atan(Math.tan(LENS * Math.PI / 360) * (small + (1 - small) * ease((s - TAKEOVER) / (REST - TAKEOVER)))) * 360 / Math.PI
 }
-
-// Back from the first mission: up from where the player came out of the refinery ({ x, z }), over the trees and home to where the map begins, in RISE
-// seconds
-export const RISE = 7.5, RISE_MENU_AT = RISE - .9
-export function riseAt(s, me, end) {
-  const k = ease(s / RISE), v = between({ ...end, x: me.x, z: me.z, dist: 150, phi: 1.05 }, end, k)
-  // (higher in the middle of the way than at either end of it)
-  v.dist *= 1 + .9 * Math.sin(Math.PI * k) ** 2
-  return v
-}
