@@ -1,15 +1,15 @@
 // Where the player is, shown on the map seen from above (src/world/youmark.js) and on the simple map (src/story/places.js):
-// always in sight, clear of the panel, and at the right place; and the way out from home by car (src/story/drive.js)
+// only while the place is in view, clear of the panel, and at the right place; and the way out from home by car (src/story/drive.js)
 import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import { markAt } from '../src/world/youmark.js'
 import { freeRect } from '../src/world/view.js'
 import { PLACES } from '../src/story/places.js'
 import { HOME_SLOTS } from '../src/story/cars.js'
-import { OIL_PARKED, START, homeAt } from '../src/story/drive.js'
-import { MISSIONS, freshStory, levelsDone } from '../src/story/state.js'
+import { START, homeAt } from '../src/story/drive.js'
+import { MISSIONS } from '../src/story/state.js'
 import { RECT } from '../src/story/regions.js'
-import { homeEntryAt, playerHomeSolids } from '../src/world/playerhome.js'
+import { PLAYER_HOME, garageAt, homeEntryAt, homeLocalToWorld, playerHomeSolids } from '../src/world/playerhome.js'
 import { solidGrid } from '../src/world/walk.js'
 
 // what stands out on the map as the game begins: only the vehicle the player has chosen
@@ -19,23 +19,15 @@ const W = 1200, H = 800
 
 describe('the marker on the map from above', () => {
   const free = freeRect(W, H)
-  test('it stands on the place while that is in the picture', () => {
-    expect(markAt({ x: 0, y: 0 }, W, H, free)).toEqual({ x: 600, y: 400, off: false })
-    expect(markAt({ x: .5, y: .5 }, W, H, free)).toEqual({ x: 900, y: 200, off: false })
+  test('it stands on the place while that is in view', () => {
+    expect(markAt({ x: 0, y: 0 }, W, H, free)).toEqual({ x: 600, y: 400 })
+    expect(markAt({ x: .5, y: .5 }, W, H, free)).toEqual({ x: 900, y: 200 })
   })
-  test('out of the picture it waits at the edge on the side the place is', () => {
-    const right = markAt({ x: 5, y: 0 }, W, H, free), up = markAt({ x: 0, y: 9 }, W, H, free)
-    expect(right.off && up.off).toBe(true)
-    expect(right.x).toBeGreaterThan(W - 60); expect(right.y).toBeCloseTo(400); expect(up.y).toBeLessThan(60); expect(up.x).toBeCloseTo(600)
-    // (behind the camera things project mirrored)
-    expect(markAt({ x: 5, y: 0 }, W, H, free, true).x).toBeLessThan(60)
-  })
-  test('it is always inside the part no panel covers', () => {
-    const open = freeRect(W, H, { left: 400 })
-    for (let x = -4; x <= 4; x += .5) for (let y = -4; y <= 4; y += .5) for (const behind of [false, true]) {
-      const m = markAt({ x, y }, W, H, open, behind)
-      expect(m.x).toBeGreaterThan(400); expect(m.x).toBeLessThan(W); expect(m.y).toBeGreaterThan(0); expect(m.y).toBeLessThan(H)
-    }
+  test('out of the picture, behind the camera or under the panel there is none', () => {
+    for (const p of [{ x: 1.01, y: 0 }, { x: 0, y: 9 }, { x: -2, y: -2 }]) expect(markAt(p, W, H, free)).toBeNull()
+    expect(markAt({ x: 0, y: 0 }, W, H, free, true)).toBeNull()
+    expect(markAt({ x: -.5, y: 0 }, W, H, freeRect(W, H, { left: 400 }))).toBeNull()
+    expect(markAt({ x: 0, y: 0 }, W, H, freeRect(W, H, { left: 400 }))).toEqual({ x: 600, y: 400 })
   })
 })
 
@@ -138,34 +130,51 @@ describe('out on the map (src/story/outside.js)', () => {
     } finally { t.done() }
   })
   test('while the clock runs the map keeps the hour itself, and the page is told where it has got to', async () => {
-    const t = await out('hem', { done: '1', clock: '0.1,30', levels: 'raffinaderi' }); t.world.clock = () => ({ tod: .2, year: 90 })
+    const t = await out('hem', { done: '1', clock: '{"tod":0.1,"year":30}' }); t.world.clock = () => ({ tod: .2, year: 90 })
     try {
       expect(t.world.guest.tod).toBeNull(); t.step(null); expect(t.said.at(-1)).toEqual({ ute: true, clock: { tod: .2, year: 90 }, seen: false })
-      t.world.guest.travel('refinery'); expect(t.said.at(-1)).toMatchObject({ go: 'raffinaderi', clock: { tod: .2, year: 90 } })
+      t.world.guest.go('raffinaderi', 'port'); expect(t.said.at(-1)).toMatchObject({ go: 'raffinaderi', clock: { tod: .2, year: 90 } })
     } finally { t.done() }
     const before = await out('hem'); try { expect(before.world.guest.tod).toBe(.34) } finally { before.done() }
   })
-  test('pressed on the map, a level is travelled to once its mission is completed, and the car waits by it', async () => {
-    const S = freshStory(); expect(levelsDone(S)).toEqual([])
-    const before = await out('hem', { levels: levelsDone(S).join(',') })
+  test('up to the map from inside the house, back into first person is back inside, until the player has been out there', async () => {
+    const t = await out('inne', { cars: JSON.stringify(OUT), done: '1' })
     try {
-      expect(before.world.guest.travels('refinery')).toBe(false)
-      before.world.guest.travel('refinery'); expect(before.said.some(m => m.go)).toBe(false)
-    } finally { before.done() }
-    S.missions.naste.done = true; expect(levelsDone(S)).toEqual(['raffinaderi'])
-    const params = { done: '1', levels: levelsDone(S).join(','), cars: JSON.stringify(OUT) }
-    // (from home, off the wheel far away, and on foot from a car at the bottom of the sea)
-    for (const start of [() => {}, t => { t.step('drive', 700, 900); t.step(null) }, t => { t.step('walk', 300, 300); t.step(null); t.world.stand = { passat: { x: 1, z: 2, h: 0, board: 'main', sunk: true } } }]) {
-      const t = await out('hem', params)
-      try {
-        start(t); const { guest } = t.world
-        for (const kind of ['swim', 'depot', 'toString']) { expect(guest.travels(kind), kind).toBe(false); guest.travel(kind) }
-        t.world.filming = true; guest.travel('refinery'); expect(t.said.some(m => m.go)).toBe(false)
-        t.world.filming = false; expect(guest.travels('refinery')).toBe(true)
-        // (pressed twice, one goes once)
-        guest.travel('refinery'); guest.travel('refinery')
-        expect(t.said.filter(m => m.go)).toEqual([expect.objectContaining({ go: 'raffinaderi', by: 'port', cars: { passat: OIL_PARKED } })])
-      } finally { t.done() }
+      t.step(null); expect(t.asked).toEqual([])
+      const { x, z } = PLAYER_HOME.house; expect(t.o.you()).toEqual({ x, z, board: 'main' })
+      t.world.filming = true; t.o.back(); expect(t.said.some(m => m.go)).toBe(false); t.world.filming = false
+      t.o.back(); expect(t.said.filter(m => m.go)).toEqual([expect.objectContaining({ go: 'home', by: 'inne' })]); expect(t.asked).toEqual([])
+    } finally { t.done() }
+    const u = await out('inne', CARS)
+    try { u.step('walk', 710, 905); u.step(null); u.asked.length = 0; u.o.back(); expect(u.asked).toEqual([['walk', 710, 905, 2]]) } finally { u.done() }
+  })
+  // in the garage, before what hangs on its wall, looking at it
+  const at = (id, back = .7) => {
+    const { u, v } = PLAYER_HOME[id], [x, z] = homeLocalToWorld(u - back, v), [px, pz] = homeLocalToWorld(u, v)
+    return [x, z, Math.atan2(x - px, z - pz)]
+  }
+  test('in the garage one sees the button, while the vehicle is away, and the clipboard, when looking at them', () => {
+    const solids = solidGrid(playerHomeSolids())
+    for (const id of ['recall', 'fleet']) {
+      const [x, z, yaw] = at(id)
+      expect(solids.hit(x, z, .3)).toBeFalsy(); expect(homeEntryAt(x, z).near && homeEntryAt(x, z).enter).toBe(false)
+      expect(garageAt(x, z, yaw)).toBe(id); expect(garageAt(x, z, yaw + Math.PI)).toBeNull()
     }
+    expect(garageAt(...at('recall'), () => false)).not.toBe('recall')
+    // (not through the wall from outside, nor from the far side of the garage)
+    const [x, z, yaw] = at('fleet', -.9); expect(garageAt(x, z, yaw)).toBeNull(); expect(garageAt(...at('fleet', 3))).toBeNull()
+  })
+  test('the button out there brings the vehicle home, and the clipboard puts another in its place; one on loan stays', async () => {
+    const loan = { x: 300, z: 300, h: 0, board: 'main' }, t = await out('grind', { mine: 'passat', cars: JSON.stringify({ passat: { x: 1, z: 2, h: 0, board: 'main', sunk: true }, bike: loan }) }), { guest } = t.world
+    try {
+      expect(guest.placeAt(...at('recall'))).toEqual({ id: 'recall', near: true, enter: false }); expect(guest.prompt('recall')).toBe('Hämta Passaten')
+      guest.go('recall'); expect(t.world.stand).toEqual({ passat: HOME_SLOTS.passat, bike: loan })
+      expect(guest.placeAt(...at('recall'))?.id).not.toBe('recall')
+      guest.go('fleet'); expect(t.said.at(-1)).toEqual({ ute: true, fleet: true })
+      t.o.setCar('supra'); expect(t.world.stand).toEqual({ passat: null, supra: HOME_SLOTS.supra, bike: loan }); expect(guest.prompt('recall')).toContain('Supra')
+      t.o.setCar('nonsense'); expect(t.world.stand.supra).toBeTruthy()
+      // (none of it leaves the map)
+      expect(t.said.some(m => m.go)).toBe(false)
+    } finally { t.done() }
   })
 })

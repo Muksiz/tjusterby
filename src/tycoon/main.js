@@ -66,7 +66,7 @@ const OUT = new URLSearchParams(location.search).get('story') === 'ute'
 // Until the story's page says so (land) everything stands still at the first picture of it, with the panel away
 let arriving = OUT ? new URLSearchParams(location.search).get('come') : null
 // (the hour, the season and the weather go round by themselves, from where the story's clock is)
-const CLOCK = OUT ? (([tod, year]) => readClock({ tod: +tod, year: +year }))((new URLSearchParams(location.search).get('clock') ?? 'x').split(',')) : null
+const CLOCK = OUT ? (() => { try { return readClock(JSON.parse(new URLSearchParams(location.search).get('clock'))) } catch { return null } })() : null
 // (the regions of the map that are open, story/regions.js: the rest is black. null: nothing is, as in developer mode)
 const OPEN = OUT ? window.frameElement?.dataset.open?.split(',') ?? null : null
 let outside = null, outing = null, outsideLocked = false
@@ -836,8 +836,7 @@ async function boot() {
     const { createWorld } = await worldCode
     world = await createWorld($('#mapbox'), {
       dark: OPEN && darkness(OPEN), tripText,
-      // (a level one can travel to says so)
-      tip: (kind, h) => { const t = tip(kind, h); return t && world?.guest?.travels(kind) ? `${t}<i>Klicka för att åka hit</i>` : t },
+      tip,
       onFollow: followChip,
       onWalk: walkUI,
       onMouseLock: ({ wanted, locked }) => {
@@ -1648,7 +1647,7 @@ function rest(on, esc) {
 // The player comes out on the map, as params say (outside.js)
 async function comeOut(params) {
   outing?.dispose()
-  outing = outside.goOutside(world, params, () => !!heldNow().time)
+  outing = outside.goOutside(world, params, () => !!heldNow().time, sfx)
   if (asked) outing.call()
   await outing.ready
   if (arriving) hover()
@@ -1730,6 +1729,9 @@ if (OUT) {
     if (e.data?.story === 'tool') { devTool(e.data.id); return }
     if (e.data?.story === 'land') { land(e.data.s); return }
     if (e.data?.story === 'back') { outing?.back(); return }
+    // (the page has the garage's clipboard up over the map: the mouse is its own. And what was chosen there)
+    if (e.data?.story === 'hands') { world?.storyRest(e.data.on, e.data.esc); return }
+    if (e.data?.story === 'car') { outing?.setCar(e.data.kind, e.data.paint); return }
     if (e.data?.story === 'pace') { pace = e.data.ms; return }
     if (e.data?.story === 'again') { again(new URLSearchParams(e.data.q)).catch(err => { console.error(err); return false }).then(woken => outside.tellParent({ woken })); return }
     if (!['pause', 'wake'].includes(e.data?.story)) return

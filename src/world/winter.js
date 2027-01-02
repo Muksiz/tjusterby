@@ -175,11 +175,12 @@ export function buildWinter(scene, { water, boats, quality, reduce, roads = fals
     // how hard it snows now, 0..1 (speeds.js snowFall: showers that come and go; the cars slow down in them)
     get fall() { return k * fall },
     setQuality(q) { if (flakes) flakes.count = q === 'high' ? 5000 : 1000 },
-    // k eases towards on/off; returns it for the lighting
-    update(dt, camera, dist, pxScale, night, override = null) {
+    // k eases towards on/off; returns it for the lighting. at: how long the weather has run (weather.js time), which the
+    // showers go by; without it they go by a time of their own
+    update(dt, camera, dist, pxScale, night, override = null, at = null) {
       // Light autumn and manual flurries are visible in any season. Only winter has ice, snow on roads and winter speeds.
       t += dt
-      fall = override ?? snowFall(t)
+      fall = override ?? snowFall(at ?? t)
       k = reduce ? +on : Math.max(0, Math.min(1, k + (on ? dt : -dt) / 2.5))
       uSnow.value = k
       uRoadOn.value = roads ? roadShare : 0

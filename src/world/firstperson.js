@@ -1194,7 +1194,7 @@ export function createFirstPerson(o) {
     get body() {
       if (!on || mode === 'leave') return null
       const b = mode === 'drive' || mode === 'crash' ? car : me
-      body.x = b.x; body.y = b.y; body.z = b.z; body.h = b.h ?? 0; body.v = b.v ?? 0; body.driving = mode === 'drive'
+      body.x = b.x; body.y = b.y; body.z = b.z; body.h = b.h ?? 0; body.yaw = b.yaw ?? 0; body.v = b.v ?? 0; body.driving = mode === 'drive'
       return body
     },
     shift,

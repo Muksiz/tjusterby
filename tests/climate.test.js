@@ -1,7 +1,9 @@
 import { describe, test, expect } from 'bun:test'
-import { HOLDS, LEVELS, PINNED, RUNNING, climateOf, freshClock, heldOf, stepClock, worldClimate } from '../src/climate.js'
+import { HOLDS, LEVELS, PINNED, RUNNING, climateOf, freshClock, heldOf, readClock, stepClock, worldClimate } from '../src/climate.js'
 import { CYCLE, DAY_T, MORNING_T, NIGHT_T, SEASONS, SEASON_DAYS, TIME_MODES } from '../src/world/daytime.js'
 import { daylight } from '../src/world/sky.js'
+import { createNightEvents } from '../src/world/nightevents.js'
+import { rng } from '../src/world/geo.js'
 import { WEATHER_MODES, createWeather } from '../src/world/weather.js'
 
 describe('the climate', () => {
@@ -52,5 +54,32 @@ describe('the climate', () => {
       if (c.weather) expect(WEATHER_MODES).toContain(c.weather)
     }
     for (const id of ['home', 'ute', ...Object.keys(LEVELS)]) expect(climateOf(id).tod).toBeNumber()
+  })
+  test('the weather goes on through the door: the same showers, mist, thunder and snow as on the side one came from', () => {
+    // (one sky that never changes hands, and one handed on every five minutes, through a save, to a weather that has run on its own)
+    for (const season of ['summer', 'autumn', 'winter', 'spring']) {
+      const one = createWeather(rng(7)), roll = rng(7), clock = freshClock()
+      let other = createWeather(roll), rained = 0
+      for (let i = 0; i < 6000; i++) {
+        stepClock(clock, .5)
+        one.update(.5, clock.tod, season); other.update(.5, clock.tod, season)
+        for (const k of ['rain', 'cloud', 'wet', 'mist', 'flash', 'snow', 'time']) expect(other[k], k).toBe(one[k])
+        rained = Math.max(rained, one.rain)
+        if (i % 600) continue
+        other.keep(clock.front = {})
+        const kept = readClock(JSON.parse(JSON.stringify(clock)))
+        const next = createWeather(roll); next.restore(kept.front); other = next
+      }
+      expect(rained > .9).toBe(season !== 'winter')
+    }
+  })
+  test('so does a rare night, and a broken save has neither', () => {
+    const a = createNightEvents(() => 0), b = createNightEvents(() => .999)
+    for (let i = 0; i < 100; i++) a(.1, 1)
+    const { rare } = readClock(JSON.parse(JSON.stringify({ ...freshClock(), rare: a.keep() })))
+    b.restore(rare); expect(b(.1, 1)).toEqual({ blood: 1, aurora: 0, meteors: 0 })
+    for (const front of [7, {}, { time: 1, t: null, duration: 3 }, { time: 1, t: 1, duration: -3 }]) expect(readClock({ tod: .2, year: 3, front })).toEqual({ tod: .2, year: 3 })
+    expect(readClock({ tod: .2, year: 3, rare: { tonight: 'x', since: -1 } }).rare).toEqual({ tonight: null, since: null, was: false })
+    expect(readClock({ tod: 2, year: 3 })).toBeNull()
   })
 })

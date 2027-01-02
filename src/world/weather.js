@@ -6,8 +6,16 @@ export const WEATHER_MODES = ['clear', 'partly', 'overcast', 'mist', 'rain', 'st
 
 const flashAt = age => age < 0 || age > 1 ? 0 : Math.exp(-age * 7) * smooth(0, .04, age)
 
+// The forecast as it can be handed on (climate.js): the house and the map each have a weather of their own, and the one the
+// player comes to goes on from the other's. What of it is to be used of a kept one (a save can hold anything), or null
+export function readFront(f) {
+  if (!f || typeof f !== 'object' || ![f.time, f.t, f.duration].every(Number.isFinite) || f.duration < 0) return null
+  return { season: typeof f.season === 'string' ? f.season : null, time: f.time, t: f.t, duration: f.duration, strike: Number.isFinite(f.strike) ? f.strike : null, flurry: !!f.flurry, dawn: !!f.dawn, foggy: !!f.foggy }
+}
+
 export function createWeather(random = Math.random) {
-  const state = { mode: 'auto', cloud: 0, rain: 0, wet: 0, flash: 0, thunder: 0, mist: 0, morning: 0, snow: null, update, setMode }
+  // (time: seconds it has run, which the winter's snow showers go by: speeds.js snowFall)
+  const state = { mode: 'auto', time: 0, cloud: 0, rain: 0, wet: 0, flash: 0, thunder: 0, mist: 0, morning: 0, snow: null, update, setMode, keep, restore }
   let previousSeason, flurry = false, t = 0, duration = 0, strike = Infinity, dawn = false, foggy = false
   // Manual weather pauses the forecast. Null lets the season control snowfall.
   let boltAge = -1, interval = 0
@@ -17,6 +25,19 @@ export function createWeather(random = Math.random) {
     state.flash = 0
     if (mode === 'storm') boltAge = -1
     if (mode === 'mist') state.morning++
+  }
+  // the forecast, written into out; and on from one kept (readFront's), if there is one
+  function keep(out = {}) {
+    out.season = previousSeason ?? null; out.time = state.time
+    out.t = t; out.duration = duration; out.strike = strike === Infinity ? null : strike
+    out.flurry = flurry; out.dawn = dawn; out.foggy = foggy
+    return out
+  }
+  function restore(front) {
+    if (!front) return
+    previousSeason = front.season ?? undefined; state.time = front.time
+    t = front.t; duration = front.duration; strike = front.strike ?? Infinity
+    flurry = front.flurry; dawn = front.dawn; foggy = front.foggy
   }
   function manual(dt, reduce) {
     const mode = state.mode, storm = mode === 'storm', rain = storm || mode === 'rain'
@@ -35,6 +56,7 @@ export function createWeather(random = Math.random) {
     }
   }
   function update(dt, tod, season, reduce = false) {
+    state.time += dt
     state.snow = state.mode === 'auto' ? null : +(state.mode === 'snow')
     if (state.mode !== 'auto') return manual(dt, reduce)
     const spring = season === 'spring', autumn = season === 'autumn'

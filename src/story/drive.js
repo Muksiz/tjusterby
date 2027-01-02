@@ -21,9 +21,11 @@ const { hypot, PI } = Math
 
 export const START_T = climateOf('ute').tod
 // where one stands coming out: before the house (hem: seen from above first, the map as Tycoon has it; grind: on foot at once),
+// in the house (inne: seen from above, and back into first person is back inside),
 // outside the hole or before the main gate. (Or at the wheel of a car: cars.js)
 export const START = {
   hem: playerHomeFront(),
+  inne: { x: PLAYER_HOME.house.x, z: PLAYER_HOME.house.z, yaw: 0 },
   grind: playerHomeFront(),
   hal: { x: HOLE.x, z: HOLE.z + 4.5, yaw: PI },
   port: oilExitPose(),
@@ -31,14 +33,6 @@ export const START = {
   bat: { ...BOAT_OUT, yaw: PI / 2 },
   // (the hall's place is known once the map is loaded)
   get simhall() { return bathExitPose() },
-}
-
-// ---------- straight there from the map ----------
-// What is pressed on the map seen from above to travel to a level, once its mission is completed (state.js levelsDone), by its kind there
-// (world/index.js pick): { id: the level, by: which of its ways in, parked(cars, kind): where the one driven waits meanwhile, cars: those there are out }. Only the refinery:
-// the other levels aren't finished, and one gets to them by oneself. When one is, it needs only its line here
-export const TRAVEL = {
-  refinery: { id: 'raffinaderi', by: 'port', parked: oilParked },
 }
 
 // ---------- by the hole ----------
