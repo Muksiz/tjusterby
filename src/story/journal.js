@@ -6,14 +6,16 @@ import { isHome } from './bensa.js'
 import { emsaloDone } from './emsalo.js'
 import { hasKeys, isOpen } from './keys.js'
 import { INSIDE, metThem } from './naste.js'
-import { MISSIONS, told } from './state.js'
+import { MISSIONS } from './state.js'
 import { met } from './tipster.js'
 
 const missionIn = level => Object.keys(MISSIONS).find(id => MISSIONS[id].world === level)
 const HOLE = 'Ta dig in genom hålet i staketet'
-// the first mission outside its level, once it has been told of (state.js told). (No word of the drive: the GPS and the map show where it is)
+// the first mission outside its level, from its mail on, or once the player has been in there. (No word of the drive: the GPS and the map show where it is)
 function wayToNaste(S) {
-  const M = S.missions.naste, items = [{ text: HOLE, done: M.done }]
+  const M = S.missions.naste, mail = S.mails.naste, known = M.begun || M.done || !!mail?.read
+  const items = mail ? [{ text: 'Öppna e-posten', done: known }] : []
+  if (known) items.push({ text: HOLE, done: M.done })
   if (M.done) items.push({ text: 'Åk hem och sov', done: M.slept })
   return items
 }
@@ -45,7 +47,7 @@ const FEW = 12
 export function journalOf(S, level = null, room = null) {
   const list = level ? activitiesOf(level, S).filter(a => a.kind !== 'other') : [], mission = missionIn(level)
   if (!list.length) return [
-    [told(S), 'naste', wayToNaste], [MISSIONS.simmaren.when(S), 'simmaren', wayToHall], [S.mails.stugan, 'emsalo', wayToCabin], [S.missions.datacenter.begun, 'datacenter', wayToCore],
+    [S.mails.naste || S.missions.naste.begun || S.missions.naste.done, 'naste', wayToNaste], [MISSIONS.simmaren.when(S), 'simmaren', wayToHall], [S.mails.stugan, 'emsalo', wayToCabin], [S.missions.datacenter.begun, 'datacenter', wayToCore],
   ].filter(([on]) => on).map(([, id, way]) => ({ id, title: MISSIONS[id].title, items: way(S), at: null, groups: [] }))
   const now = list.find(a => a.kind === 'main'), names = Object.values(KINDS)
   const rest = list.filter(a => a.kind !== 'main'), groups = names.map(title => ({ title, all: rest.filter(a => KINDS[a.kind] === title) })).filter(g => g.all.length)

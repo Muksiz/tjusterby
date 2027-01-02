@@ -171,6 +171,14 @@ test('out again on the same map: the clock and the boat as they are by now, and 
   expect(old.placeAt(START.hal.x, START.hal.z)).toBeNull()
 })
 
+test('the night after the first mission: the map keeps the hour it was told until the player has slept, unless the hour is held', () => {
+  let guest = null, held = false
+  const W = { setClock() {}, setBoat() {}, boat: () => null, prepareCars: () => null, setCars() {}, cars: () => ({}), enterWalk: () => true, host(make) { guest = make({ scene: { add() {}, remove() {} }, emit: { add: () => ({}), remove() {} }, ground: () => 0, board: () => 'main' }) } }
+  const hour = night => { goOutside(W, new URLSearchParams({ at: 'hal', clock: '{"tod":0.85,"year":10}', night }), () => held); return guest.tod }
+  expect(hour('0')).toBeNull(); expect(hour('1')).toBe(.85)
+  held = true; expect(hour('1')).toBeNull()
+})
+
 test("the car's GPS goes with the time out it was made for", () => {
   const had = globalThis.ResizeObserver, make = document.createElement, watched = new Set(), box = new Set()
   globalThis.ResizeObserver = class { observe(o) { watched.add(o); this.o = o } disconnect() { watched.delete(this.o) } }

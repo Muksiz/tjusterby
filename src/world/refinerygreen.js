@@ -100,6 +100,10 @@ export function growFree(x, z, r) {
   if (inOld(x, z)) return r > 1 ? roomInOld(x, z, r) : paveAt(x, z) > .3
   return paveAt(x, z) > .2 + r * .5 && rackDist(x, z) > (r > 1 ? r * .5 : -9)
 }
+// before the hole in the fence by the abandoned corner (oil/oilstory.js HOLE_ON_MAP) no trees stand, down to the gravel road that
+// ends there, and wider towards it, so that it is seen from there. (Grass does)
+const GLADE = { x: 858, z0: 1736, z1: 1759, w0: 4, w1: 8 }
+export const inGlade = (x, z) => z > GLADE.z0 && z < GLADE.z1 && Math.abs(x - GLADE.x) < GLADE.w0 + (GLADE.w1 - GLADE.w0) * (z - GLADE.z0) / (GLADE.z1 - GLADE.z0)
 // the ground picture's kinds (idx, its frame G) on the site and WILD round it: meadow, with forest on the hills and in
 // patches, in place of the industrial ground the map has there
 export const WILD = 45

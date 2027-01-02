@@ -17,7 +17,7 @@ const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise:
 // what the page tells its parent
 export const tellParent = m => { if (parent !== window) parent.postMessage({ ute: true, ...m }, location.origin) }
 
-// world: createWorld()'s, just built; params: tod (clock: it runs by itself there instead, tycoon/main.js, and the page is told of it), at (START), seen, job, done, nightfall, swim, cars (cars.js carsOut), mine (the kind that is the player's: another is on loan, until it has come to Tjusterby), cabin (createOuting's), boat (where the one from the cabin lies, or none), drive (one of CARS: at its wheel), kept (keep()'s, when the page was loaded again: the
+// world: createWorld()'s, just built; params: tod (clock: it runs by itself there instead, tycoon/main.js, and the page is told of it), at (START), seen, job, done, nightfall, night (the one after the first mission, state.js mustSleep: the clock stands still at the hour it has), swim, cars (cars.js carsOut), mine (the kind that is the player's: another is on loan, until it has come to Tjusterby), cabin (createOuting's), boat (where the one from the cabin lies, or none), drive (one of CARS: at its wheel), kept (keep()'s, when the page was loaded again: the
 // player goes on from there, once ready is done)
 // held(): whether developer mode holds the hour (climate.js): the world has it then too; sound(name): a sound effect
 export function goOutside(world, params, held = () => false, sound = () => {}) {
@@ -33,7 +33,8 @@ export function goOutside(world, params, held = () => false, sound = () => {}) {
   try { boat = kept?.boat ?? JSON.parse(params.get('boat')) } catch { /* none */ }
   const running = params.has('clock')
   // (a map that was here before goes on from the clock the player has had at home)
-  if (running) { let clock = null; try { clock = readClock(JSON.parse(params.get('clock'))) } catch { /* its own goes on */ } if (clock) world.setClock?.(clock) }
+  let still = null
+  if (running) { let clock = null; try { clock = readClock(JSON.parse(params.get('clock'))) } catch { /* its own goes on */ } if (clock) { world.setClock?.(clock); if (params.get('night') === '1') still = clock.tod } }
   // (come up from inside the house: the way back down is in there, until the player has been out here)
   let inside = kept ? !!kept.inside : start === START.inne
   const above = start === START.hem || start === START.inne
@@ -63,7 +64,7 @@ export function goOutside(world, params, held = () => false, sound = () => {}) {
     function arrive(kind) { mine = kind; world.setCars({ [kind]: world.cars()[kind] }); tellParent({ arrived: kind }) }
     return guest = {
       // (null: the world's own clock runs)
-      get tod() { return running || held() ? null : out.tod },
+      get tod() { return held() ? null : running ? still : out.tod },
       solids: () => out.solids,
       // (in the garage at home: what hangs on its wall. yaw: the way the walker looks)
       placeAt: (x, z, yaw) => gone ? null : onWall(x, z, yaw) ?? out.placeAt(x, z),
@@ -87,7 +88,6 @@ export function goOutside(world, params, held = () => false, sound = () => {}) {
       },
       // another vehicle on the drive, chosen on the clipboard
       change(kind, paint) { swap(kind, paint); sound('doorShut') },
-      setOff() { const wait = world.readyFor('main'); if (wait) wait.then(setOff); else setOff() },
       update(dt, fp) {
         const body = fp.body
         if (body) { inside = false; me.x = body.x; me.z = body.z; me.board = board(); me.drive = fp.mode === 'walk' ? null : fp.mode === 'boat' ? 'bat' : fp.carKind }
@@ -113,12 +113,6 @@ export function goOutside(world, params, held = () => false, sound = () => {}) {
     // (what it is like there: one of the two)
     function hour() { return running ? { clock: world.clock() } : { tod: out.tod } }
     function leave(id, by, cars) { tellParent({ go: id, by, ...hour(), seen: out.seen, cars, boat: world.boat() }) }
-    // From the map straight into the player's own car, wherever it stands (on the drive at home, if it lies in the sea or is left in Lovisa)
-    function setOff() {
-      const at = world.cars()[mine]
-      if (!at || at.sunk || at.board === 'lovisa') world.setCars({ ...world.cars(), [mine]: HOME_SLOTS[mine] })
-      me.drive = mine; down()
-    }
     function down() { if (!(me.drive === 'bat' ? world.takeBoat() : me.drive ? world.driveCar(me.drive) : world.enterWalk(me.x, me.z, me.yaw))) guest.go('home') }
     function tell(fp) {
       const s = fp.state(), yaw = s.mode === 'drive' ? walkerYaw(s.car.h) : s.me?.yaw ?? 0
@@ -149,7 +143,7 @@ export function goOutside(world, params, held = () => false, sound = () => {}) {
     begin()
   }
   return {
-    you: () => guest.you(), back: () => guest.back(), setOff: () => guest.setOff(),
+    you: () => guest.you(), back: () => guest.back(),
     // the vehicle chosen on the clipboard in the garage
     setCar: (kind, paint) => { if (CARS.includes(kind)) guest.change(kind, paint) },
     // the first mission has been told of: the way leads there from now on

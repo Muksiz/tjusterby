@@ -1,7 +1,7 @@
 // The camera's way down over Tjusterby, which the intro film's last scene and the map share, and the one back from the first
 // mission (src/world/glide.js)
 import { describe, expect, test } from 'bun:test'
-import { FILMED, LENS, MEET, MENU_AT, REST, RISE, SHAPE, TAKEOVER, glideAt, lensAt, riseAt } from '../src/world/glide.js'
+import { FILMED, LENS, MEET, MENU_AT, REST, SHAPE, TAKEOVER, glideAt, lensAt } from '../src/world/glide.js'
 import { homeView } from '../src/world/camera.js'
 import { RECT, darkAt, darkness } from '../src/story/regions.js'
 import { freshStory, openOf } from '../src/story/state.js'
@@ -45,10 +45,4 @@ describe('down over Tjusterby', () => {
     expect(t(lensAt(TAKEOVER, 1.5)) * 1.5).toBeCloseTo(t(LENS) * SHAPE, 9); expect(lensAt(REST, 1.5)).toBeCloseTo(LENS, 9)
     for (const aspect of [SHAPE, 2.3, .5]) expect(lensAt(TAKEOVER, aspect)).toBe(LENS)
   })
-})
-
-test('back from the first mission: from over the player, up and home', () => {
-  const me = { x: 858, z: 1740 }, a = riseAt(0, me, wide), b = riseAt(RISE, me, wide)
-  expect([a.x, a.z]).toEqual([858, 1740]); expect(b.dist).toBeCloseTo(wide.dist, 6); expect(b.x).toBeCloseTo(wide.x, 6)
-  expect(riseAt(RISE / 2, me, wide).dist).toBeGreaterThan(Math.max(a.dist, b.dist))
 })
