@@ -221,7 +221,8 @@ describe('the main map\'s junctions', () => {
 
   test("a truck's sides stay on the asphalt through them", () => {
     const inTri = (p, [a, b, c]) => { const s = (u, v) => (v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0]); const d1 = s(a, b), d2 = s(b, c), d3 = s(c, a); return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)) }
-    const J = junctions.map(nd => ({ nd, tris: nodeTriangles(L.net.shapes[nd.id]), segs: segsAt(N, nd.id) }))
+    // (its roads, and those they run on into past the next node, which may be nearer than the samples reach)
+    const J = junctions.map(nd => ({ nd, tris: nodeTriangles(L.net.shapes[nd.id]), segs: [...new Set(segsAt(N, nd.id).flatMap(s => [s, ...segsAt(N, s.a), ...segsAt(N, s.b)]))] }))
     // (on a junction's asphalt, or within .75 of one of its roads' edges)
     const on = (j, p) => j.tris.some(t => inTri(p, t)) || j.segs.some(s => nearestOn(s.pts, p).d <= (s.w ?? TYPES[s.type].w) / 2 + .75)
     const all = [], walk = v => { if (v?.at && v.len != null) { all.push(v); if (v.hem) all.push(v.hem) } else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') for (const k in v) walk(v[k]) }

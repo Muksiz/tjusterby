@@ -18,8 +18,8 @@ export const STEPS = ['in', 'lager', 'tak', 'bron', 'torn']
 // how far it has gone in the control building, and how that ended (cult.js); told: that it is done has been said; tried: a
 // picture of the ship did not come out this time in there; up: has been up in the flare's tower;
 // bensa: how far with the cat who took the camera (bensa.js); keys: how far with the keys to the control building (keys.js); tip: how far it has gone with the whistleblower (tipster.js); open: the night guard has opened the warehouse;
-// slept: has slept at home since, or the clock has come round to the day, so it is no longer that night (state.js wake, daybreak)
-export const freshNaste = () => ({ offered: false, begun: false, seen: false, nightfall: false, tip: 'torn', open: false, bensa: null, keys: null, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, tried: false, up: false, slept: false, side: freshSide() })
+// home: has come home since; slept: and slept there, so it is no longer that night (state.js mustSleep, wake)
+export const freshNaste = () => ({ offered: false, begun: false, seen: false, nightfall: false, tip: 'torn', open: false, bensa: null, keys: null, step: 'in', photos: {}, cult: null, end: null, done: false, told: false, tried: false, up: false, home: false, slept: false, side: freshSide() })
 // the pictures there are to take, both needed: until then the cat lets nobody off the roof (bensa.js)
 export const PHOTOS = [{ id: 'skepp', title: 'Eagle S' }, { id: 'fat', title: 'Lager 5' }]
 
