@@ -19,6 +19,14 @@ import '@fontsource/rubik/latin-700.css'
 import '@fontsource/rubik/latin-800.css'
 import '@fontsource/rubik/latin-500-italic.css'
 import '@fontsource/alfa-slab-one/latin-400.css'
+import '@fontsource/source-serif-4/latin-400.css'
+import '@fontsource/source-serif-4/latin-400-italic.css'
+import '@fontsource/source-serif-4/latin-600.css'
+import '@fontsource/source-serif-4/latin-700.css'
+import '@fontsource/libre-franklin/latin-400.css'
+import '@fontsource/libre-franklin/latin-500.css'
+import '@fontsource/libre-franklin/latin-600.css'
+import '@fontsource/libre-franklin/latin-800.css'
 import '../entry.css'
 import '../placethemes.css'
 import './bladet.css'
@@ -1440,9 +1448,12 @@ function paperButton() {
 function showPaper(ed = null) {
   const all = editions(S), i = Math.max(0, all.findIndex(q => q.no === ed?.no)), at = all[i]
   if (!at) return
-  const nav = (id, to, t) => `<button class="btn ghost" id="${id}" type="button"${all[to] ? ` data-no="${all[to].no}"` : ' disabled'}>${t}</button>`
+  const nav = (id, to, say, t) => all[to] ? `<button id="${id}" type="button" data-no="${all[to].no}" aria-label="${say}, nr ${all[to].no}">${t(all[to].no)}</button>` : '<i></i>'
   paperOpen = true; S.paper.read = Math.max(S.paper.read, at.no); paperButton()
-  $('#ov').innerHTML = `<div class="paper bladet" role="dialog" aria-modal="true" aria-labelledby="ph">${paperPage(at, `<div class="bladnav">${nav('polder', i + 1, '‹ Äldre')}<button class="btn" id="pclose" type="button">Stäng</button>${nav('pnewer', i - 1, 'Nyare ›')}</div>`)}</div>`
+  $('#ov').innerHTML = `<div class="paper bladet" role="dialog" aria-modal="true" aria-labelledby="ph">${paperPage(at, {
+    close: '<button class="close" id="pclose" type="button" aria-label="Stäng">✕</button>',
+    nav: `<div class="bladnav">${nav('polder', i + 1, 'Äldre', n => `‹ Nr ${n}`)}${nav('pnewer', i - 1, 'Nyare', n => `Nr ${n} ›`)}</div>`,
+  })}</div>`
   $('#ov').hidden = false; $('#ov').scrollTop = 0
   $('#pclose').focus({ preventScroll: true })
 }
@@ -1545,7 +1556,7 @@ setInterval(() => {
     const open = () => {
       if (S.won || S.jailed) return
       if (!$('#ov').hidden || $('#votedlg').open) { later(open, 1000); return }
-      const ed = S.paper.since.flags.includes('flood') ? newEdition(true) : S.paper.list.findLast(e => e.quote?.under)
+      const ed = S.paper.since.flags.includes('flood') ? newEdition(true) : S.paper.list.findLast(e => e.flood)
       if (ed) { placeMode.end(); showPaper(ed) }
     }
     later(open, reduce || !world ? 800 : 15000)

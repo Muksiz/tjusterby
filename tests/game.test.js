@@ -2,7 +2,7 @@
 // An example to copy: import the module, set up a state with fresh(), act, and check the result.
 import { describe, expect, test } from 'bun:test'
 import { BUILD, PROJECTS, stopped, DONATION, fresh, donate, startMoney, tick, buy, buildCost, project, rate, income, IDLE, prize, restore, visibleProjects } from '../src/tycoon/game.js'
-import { freshPaper, note, publish } from '../src/tycoon/paper.js'
+import { ITEMS, freshPaper, note, publish } from '../src/tycoon/paper.js'
 
 test('only so many of a vehicle are ever sold: then it is gone from the shop, until one is lost', () => {
   for (const b of BUILD) {
@@ -84,9 +84,23 @@ describe('Borgåbladet', () => {
     const ed = publish(S, P)
     expect(ed.no).toBe(1)
     expect(ed.head).toBeTruthy()
-    expect(ed.letters.length).toBe(2)
+    expect(ed.letters.length).toBe(1)
     expect(P.since.buy).toEqual({})
     expect(P.list).toHaveLength(1)
+  })
+
+  test('a full edition keeps to three short news items, and the ad the player paid for is one of them', () => {
+    const S = fresh(), P = freshPaper()
+    for (const id of ['p_press', 'p_turbo', 'p_buss', 'p_diesel', 'p_hockey']) note(P, 'proj', id)
+    note(P, 'annons'); note(P, 'kuvert'); note(P, 'dinner')
+    const { head, items } = publish(S, P), heads = items.map(x => x.h)
+    expect(items).toHaveLength(ITEMS)
+    expect(heads).toContain('Helsidesannons'); expect(heads).not.toContain(head)
+  })
+  test('the number about Hammars sinking has a letter from under the water, and can be found again', () => {
+    const S = fresh(), P = freshPaper()
+    publish(S, P); note(P, 'flags', 'flood'); publish(S, P, true); publish(S, P)
+    expect(P.list.map(ed => ed.flood)).toEqual([false, true, false]); expect(P.list[1].letters[0].s).toBe('Hammarsbo')
   })
 
   test('the same game gives the same paper', () => {

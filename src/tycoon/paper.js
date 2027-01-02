@@ -1,11 +1,11 @@
 // Borgåbladet: the newspaper. Every few minutes an edition is put together from what happened since the
-// last one (P.since) and the state of the game: a headline, short news, letters from the villagers, a word
-// from a councillor and an ad. No DOM here; main.js records the events, publishes and draws the paper.
+// last one (P.since) and the state of the game: a headline, up to three short news items and a letter from a
+// villager. No DOM here; main.js records the events, publishes and draws the paper.
 import { flooded } from './game.js'
-import { POLITICIANS } from './votes.js'
 
 export const EVERY = 240, FIRST_AT = 150 // seconds of play between editions
 const KEEP = 8 // editions kept for leafing back
+export const ITEMS = 3 // short news in an edition
 
 const emptySince = () => ({ buy: {}, proj: [], flags: [], kuvert: 0, dinner: 0, annons: 0, gods: 0 })
 export const freshPaper = () => ({ no: 0, next: FIRST_AT, read: 0, list: [], used: [], secret: false, since: emptySince() })
@@ -95,8 +95,6 @@ const FLAGS = {
   trial: ['Åklagaren läser Borgåbladet', 'Efter Borgåbladets avslöjande har åklagaren inlett en förundersökning om kuverten. ”Ett avslöjande till, så har jag allt jag behöver”, säger hon till Borgåbladet.'],
   expose: ['AVSLÖJAT: Kuverten i stadshuset', 'Borgåbladet kan i dag visa hur bruna kuvert har bytt ägare i stadshusets korridorer. Kvittona finns. Fullmäktige vill inte kommentera.'],
 }
-// your own ad, in place of the usual ones
-const OWN_AD = { h: 'Tjusterby Hö', t: 'Ärlig handel sedan i förrgår.' }
 const FIRST = {
   lastbil: ['Första lastbilen på E18', 'En lastbil från Kullo kör nu mellan Sköldvik och Borgå.'],
   grav: ['Grävmaskinen har kommit', 'Box Schakt har köpt sin första grävmaskin.'],
@@ -154,6 +152,8 @@ const LETTERS = [
   { id: 'l_damm', when: S => !!S.done.p_damm, t: 'Googols damm har tagit laxen från Borgå å.', s: 'Arg, Saxby' },
   { id: 'l_telaviv', when: () => true, t: 'Hälsningar från Tel Aviv!', s: 'Turist, Tel Aviv' },
 ]
+// the extra edition when Hammars sinks has a letter from under the water
+const BLUBB = { t: 'Blubb blubb blubb.', s: 'Hammarsbo' }
 // About one edition in seven gets a letter in Finnish from Alpertti.
 const ALPERTTI = { id: 'l_alpertti', t: 'Löysin ötökät.', s: 'Alpertti' }
 // a short news item that turns up a little more often than Alpertti
@@ -164,51 +164,6 @@ export const SECRET_NO = 3
 export const SECRET = { h: 'Spelare fann hemligt slut efter otaliga försök', t: 'En Borgåbo har spelat samma spel om och om igen i tre veckor. ”Först vann jag. Sedan förlorade jag. Och då hände det något.” Vad som hände vill spelaren inte berätta.' }
 // a Dane looking for his son, a little less often
 const DANSKEN = { h: 'Dansk man söker sin son', t: 'En man från Danmark har letat efter sin vuxne son från Kullo till Sköldvik. ”Han er ikke til nogen nytte, men han er min”, säger fadern.' }
-
-const QUOTES = {
-  nöjd: [
-    'Jag har aldrig sett Tjusterby så välmående.',
-    'Samarbetet med näringslivet fungerar utmärkt.',
-    'Kuvert? Vilka kuvert? Jag har inga kuvert.',
-    'Fullmäktige står enat bakom utvecklingen.',
-    'Vi ska ge Tjusterby allt det vill ha.',
-  ],
-  avvaktande: [
-    'Vi följer utvecklingen noga.',
-    'Jag har inget att säga just nu, men jag är öppen för förslag.',
-    'Frågan bereds.',
-    'Vi har inte fattat något beslut än.',
-  ],
-  sur: [
-    'Jag har inte fått hummer på tre veckor.',
-    'Jag har slutat svara i telefon.',
-  ],
-}
-const PRE_QUOTES = {
-  nöjd: ['Tjusterbys företagare är en tillgång för kommunen.', 'Jag har fått ett brev. Det var tjockt.'],
-  avvaktande: ['Fullmäktige har inga synpunkter på höhandeln.', 'Vi lyssnar på byborna.'],
-}
-
-const ADS = [
-  { when: S => !S.route, h: 'Borgå Kuvert & Papper', t: 'Bruna kuvert i alla storlekar.' },
-  { when: S => !!S.done.p_lastbil, h: 'Kullo Åkeri', t: 'Vi kör när det behövs.' },
-  { when: S => !!S.done.p_hockey, h: 'Hinthaaran Junnut', t: 'Säsongskort 40 €.' },
-  { when: S => S.route === 'googol', h: 'Googol söker staketvakter', t: 'Erfarenhet av staket meriterar.' },
-  { when: S => S.route === 'ostbanan', h: 'Östbanan', t: 'Helsingfors på 23 minuter.' },
-  { when: S => S.route === 'ostbanan' && S.own.tag >= 4, h: 'Neste', t: 'Vi kör på allt.' },
-  { when: S => !!S.done.p_kiosk, h: 'Hökiosken', t: 'Äkta Tjusterbyhö i presentförpackning.' },
-  { when: S => S.held > 0, h: 'Wärdshuset i Borgå', t: 'Hummer varje dag.' },
-  { when: S => S.held > 0, h: 'Korvkiosken vid skolan', t: 'Grillkorv 2 €.' },
-  { when: flooded, h: 'Hammars Båtuthyrning', t: 'Nu med hemleverans.' },
-  { when: S => !!S.done.p_gupi, h: 'Radio Gupi 104,2', t: 'Your local gupi dealer. Dansband dygnet runt från Teleberget.' },
-  { when: S => !!S.done.p_gupi && flooded(S), h: 'Radio Gupi 104,2', t: 'Fortfarande i luften.' },
-  { when: () => true, h: 'Snäckvikens skidskola', t: 'Öppet året runt.' },
-  { when: () => true, h: 'Säljes', t: 'Ko, lite använd. Ring Kullbert.' },
-]
-const WEATHER = [
-  'Mulet, 9 grader.', 'Sol över Borgå, dimma över Tjusterby.',
-  'Blåsigt.', 'Snö i Snäckviken.', 'Regn på eftermiddagen.', 'Klart och kallt.',
-]
 
 // ---------- an edition ----------
 function rng(seed) {
@@ -239,8 +194,11 @@ export function publish(S, P, extra = false) {
   // Jyrki: about one edition in five; the Dane about one in seven
   if (r() < .2) items.push({ ...JYRKI })
   if (r() < .15) items.push({ ...DANSKEN })
-  if (!extra && !P.secret && P.no + 1 >= SECRET_NO) { P.secret = true; items.push({ ...SECRET }) }
-  const add = (h, t) => { if (items.length < 5) items.push({ h, t }) }
+  // what has to be in, however much else has happened: the secret, and the ad the player has paid for
+  const must = []
+  if (!extra && !P.secret && P.no + 1 >= SECRET_NO) { P.secret = true; must.push({ ...SECRET }) }
+  if (s.annons) must.push({ h: 'Helsidesannons', t: 'Tjusterby Hö har köpt en hel sida i Borgåbladet.' })
+  const add = (h, t) => items.push({ h, t })
   // everything bought, in one line: "4 tåg och 2 bussar"
   const bought = Object.entries(s.buy).filter(([k, n]) => NOUN[k] && !(FIRST[k] && S.own[k] === n))
   if (bought.length === 1) { const [k, n] = bought[0]; add(`${count(n, NOUN[k][2])} ${NOUN[k][n === 1 ? 0 : 1]} till`, `Nu finns det ${amount(k, S.own[k])} i Tjusterby.`) }
@@ -248,34 +206,18 @@ export function publish(S, P, extra = false) {
   if (s.kuvert) add(s.kuvert === 1 ? 'Kuvert i stadshuset' : `${count(s.kuvert)} kuvert i stadshuset`, s.kuvert === 1 ? 'Ett brunt kuvert har setts byta ägare, uppger källor.' : 'Bruna kuvert byter ägare i korridorerna, uppger källor.')
   if (s.dinner) add('Hummer på Wärdshuset', `Fullmäktige har ätit hummer ${s.dinner === 1 ? 'en gång' : `${s.dinner} gånger`} sedan förra numret.`)
   if (s.gods) add(s.gods === 1 ? 'Pendeltåg blev godståg' : `${count(s.gods)} godsuppdrag för Neste`, 'Pendlarna fick vänta medan tågen körde åt raffinaderiet.')
-  if (s.annons) add('Helsidesannons', 'Tjusterby Hö har köpt en hel sida i Borgåbladet.')
 
-  // letters: the villagers', not the latest ones again
-  const pool = LETTERS.filter(l => l.when(S))
-  const fresh = pool.filter(l => !P.used.includes(l.id))
-  const letters = []
-  for (const src of [fresh, pool]) while (letters.length < 2 && src.some(l => !letters.includes(l))) {
-    const l = pick(src.filter(l => !letters.includes(l))); letters.push(l)
-  }
-  P.used = [...letters.map(l => l.id), ...P.used].slice(0, 10)
-  if (r() < .15) letters[0] = ALPERTTI
-
-  // a word from a councillor, in turn
-  const i = P.no % POLITICIANS.length
-  let quote
-  if (s.flags.includes('flood')) quote = { who: 'Hammarsbo', role: 'under ytan', mood: 'sur', text: 'Blubb blubb blubb.', under: true }
-  // (pleased with an envelope or more, sour when theirs have been in the paper)
-  else if (S.held) { const m = S.inf[i] >= .8 ? 'nöjd' : S.exposed ? 'sur' : 'avvaktande'; quote = { who: POLITICIANS[i], mood: m, text: pick(QUOTES[m]) } }
-  else { const m = s.kuvert ? 'nöjd' : 'avvaktande'; quote = { who: POLITICIANS[i], mood: m, text: pick(PRE_QUOTES[m]) } }
-
-  const ad = s.annons ? OWN_AD : pick(ADS.filter(a => a.when(S)))
-  const poll = S.held ? `Senaste omröstningen i fullmäktige: ${S.last}–${POLITICIANS.length - S.last}` : null
+  // a letter: a villager's, not one of the latest again
+  const pool = LETTERS.filter(l => l.when(S)), fresh = pool.filter(l => !P.used.includes(l.id)), flood = s.flags.includes('flood')
+  let letter = pick(fresh.length ? fresh : pool)
+  P.used = [letter.id, ...P.used].slice(0, 10)
+  if (r() < .15) letter = ALPERTTI
+  if (flood) letter = BLUBB
 
   P.no++
   const ed = {
-    no: P.no, extra, head, text, items, poll, quote, ad,
-    letters: letters.map((l, j) => ({ t: l.t, s: l.s, reply: j === 0 && S.held ? 'Fullmäktige har inte svarat.' : null })),
-    weather: flooded(S) && r() < .5 ? 'Högvatten i Hammars.' : pick(WEATHER),
+    no: P.no, extra, head, text, flood, items: [...items.slice(0, ITEMS - must.length), ...must],
+    letters: [{ t: letter.t, s: letter.s }],
   }
   P.list = [...P.list, ed].slice(-KEEP)
   P.since = emptySince()

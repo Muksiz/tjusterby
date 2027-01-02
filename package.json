@@ -31,7 +31,9 @@
   "dependencies": {
     "@fontsource/alfa-slab-one": "^6.0.1",
     "@fontsource/caveat": "^6.0.1",
+    "@fontsource/libre-franklin": "^6.0.3",
     "@fontsource/rubik": "^6.0.0",
+    "@fontsource/source-serif-4": "^6.0.3",
     "three": "^0.188.0"
   }
 }
