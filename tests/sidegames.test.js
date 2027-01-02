@@ -1,4 +1,4 @@
-// The three additional refinery minigames: Backprovet, Lunchbiljard and Truckkörkortet.
+// The three additional refinery minigames: Backprovet, Lunchbiljard (its rules: pool.test.js) and Truckkörkortet.
 // Tests pure rules (story/sidegames.js), refinery geometry & reachability (world/oil/oilside2.js),
 // and full headless playthroughs through createSideWorld (story/sideworld.js + sideworld2.js).
 import '../scripts/lib/canvas-stub.js'
@@ -7,7 +7,7 @@ import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { activitiesOf } from '../src/story/activities.js'
 import { freshSide, restoreSide, sideOf } from '../src/story/side.js'
-import { BACKERS, CONE_PENALTY, FORK_TIMES, POOL_BALLS, POOL_SCORES, backTable, createBackprov, createForklift, createPool, forkTable, poolTable } from '../src/story/sidegames.js'
+import { BACKERS, CONE_PENALTY, FORK_TIMES, backTable, createBackprov, createForklift, forkTable } from '../src/story/sidegames.js'
 import { createSideWorld } from '../src/story/sideworld.js'
 import { freshStory } from '../src/story/state.js'
 import { cultGround } from '../src/world/oil/oilcult.js'
@@ -44,7 +44,6 @@ describe('state and activities', () => {
 
   test('leaderboards rank player scores in the right direction', () => {
     expect(backTable(BACKERS[0].time - 1)[0].you).toBe(true)
-    expect(poolTable(POOL_SCORES[0].shots - 1)[0].you).toBe(true)
     expect(forkTable(FORK_TIMES[0].time - 1)[0].you).toBe(true)
   })
 })
@@ -126,63 +125,6 @@ describe('Backprovet', () => {
     // Verify a real drivable truck exists in the truck park right next to Backprovet
     const rides = createRides({ env, indoors: indoorsAt, racks: [STORY_RACK] })
     expect(rides.list.some(r => r.kind === 'truck' && Math.hypot(r.x - BACK_START.x, r.z - BACK_START.z) < 40)).toBe(true)
-  })
-})
-
-describe('Lunchbiljard', () => {
-  test('racks 7 balls, breaks cleanly, and gives deterministic results across 30, 60 and 144 fps', () => {
-    const snapshots = []
-    for (const fps of [30, 60, 144]) {
-      const events = []
-      const G = createPool(w => events.push(w))
-      G.start()
-      expect(G.balls).toHaveLength(POOL_BALLS)
-      expect(G.left).toBe(6)
-      G.steer(1.3, .04)
-      G.shoot()
-      for (let k = 0; k < fps * 14 && G.phase === 'rullar'; k++) G.step(1 / fps)
-      expect(G.phase).toBe('sikta')
-      expect(events).toContain('kula')
-      snapshots.push(G.balls.map(b => [Math.round(b.x * 1e3), Math.round(b.z * 1e3), b.down]))
-    }
-    expect(snapshots[0]).toEqual(snapshots[1])
-    expect(snapshots[1]).toEqual(snapshots[2])
-  })
-
-  test('scratching adds a penalty stroke and respawns the cue ball cleanly', () => {
-    const events = []
-    const G = createPool(w => events.push(w))
-    G.start()
-    // Aim straight into the top-right corner pocket
-    const [px, pz] = POOL_TABLE.pockets[1]
-    const cue = G.balls[0]
-    cue.x = px - .18; cue.z = pz + .18
-    G.aim = Math.atan2(pz - cue.z, px - cue.x)
-    G.power = .6
-    G.shoot()
-    for (let k = 0; k < 600 && G.phase === 'rullar'; k++) G.step(1 / 60)
-    expect(events).toContain('vit')
-    expect(G.shots).toBe(2) // 1 stroke + 1 scratch penalty
-    expect(G.balls[0].down).toBe(false)
-    expect(G.phase).toBe('sikta')
-  })
-
-  test('clearing all 6 object balls finishes and emits klar with total shots', () => {
-    let finished = 0
-    const G = createPool((w, s) => { if (w === 'klar') finished = s })
-    G.start()
-    // Sink balls 1..5 first, then line up ball 6 straight into a corner pocket
-    for (let i = 1; i < 6; i++) G.balls[i].down = true
-    const [px, pz] = POOL_TABLE.pockets[0]
-    G.balls[6].x = px + .14; G.balls[6].z = pz + .14
-    G.balls[0].x = px + .34; G.balls[0].z = pz + .34
-    G.aim = Math.atan2(pz - G.balls[0].z, px - G.balls[0].x)
-    G.power = .55
-    G.shoot()
-    for (let k = 0; k < 900 && G.playing; k++) G.step(1 / 60)
-    expect(G.playing).toBe(false)
-    expect(G.left).toBe(0)
-    expect(finished).toBe(1)
   })
 })
 
@@ -270,15 +212,22 @@ describe('played in sideworld', () => {
     // Lunchbiljard start -> aim -> shoot -> quit
     stand(spot('biljard'))
     expect(w.use(spot('biljard'))).toBe(true)
-    expect(w.busy?.prompt).toContain('Stöt')
+    expect(w.busy?.prompt).toContain('Håll in')
     expect(w.busy.prompt).toContain('X Avsluta')
     go(.4, { f: 0, s: .5 })
-    w.press()
-    go(.4)
-    expect(meters.at(-1)?.text).toContain('Lunchbiljard')
+    // (drawn back and given up with X, one still plays; held and let go of it is struck)
+    expect(w.clicks).toBe(true)
+    w.press(); go(.5); expect(meters.at(-1).k).toBeGreaterThan(.2); w.quit(); go(.05); expect(meters.at(-1).k).toBe(0)
+    expect(w.busy).not.toBe(null)
+    w.press(); go(.5); w.drop(); w.letGo(); expect(heard).not.toContain('poolHit')
+    w.press(); go(.9); w.letGo()
     expect(heard).toContain('poolHit')
+    // (the eyes stay by the table, under its lamp, all the while)
+    for (let k = 0; k < 40; k++) { go(.1); expect(eyes.y - me.y).toBeLessThan(1.86); expect(Math.hypot(eyes.x - POOL_TABLE.x, eyes.z - POOL_TABLE.z)).toBeLessThan(3) }
+    expect(meters.at(-1)?.text).toContain('1 slag')
     expect(w.quit()).toBe(true)
     expect(w.busy).toBe(null)
+    expect(w.lens).toBeFalsy()
 
     // Truckkörkortet start -> drive -> horn/lift -> quit
     stand(spot('truckprov'))

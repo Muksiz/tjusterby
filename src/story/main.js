@@ -671,7 +671,7 @@ function openPause(tab = 'map') {
 }
 // the scene, its sounds and its effects stop (the frame loop and the timers look at still()), and go on
 function hold() {
-  keys.clear(); zoom.drop()
+  keys.clear(); zoom.drop(); switcher.place.drop?.()
   if (switcher.place.frame) switcher.place.rest(true)
   pauseAudio(true)
   // Let the loading veil finish fading even if Esc arrives on the first playable frame.
@@ -769,7 +769,7 @@ addEventListener('keydown', e => {
   if (menuKey(e) && !typing(e)) { e.preventDefault(); if (!e.repeat && !(swim && menuKey(e) === 'map')) openPause(menuKey(e)); return }
   if (keys.legs(e, typing(e)) || keys.down(e, typing(e))) e.preventDefault()
 })
-addEventListener('keyup', e => { if (e.code === 'KeyZ') zoom.hold(false); keys.up(e) })
+addEventListener('keyup', e => { if (e.code === 'KeyZ') zoom.hold(false); if (e.code === 'KeyE') switcher.place?.letGo?.(); keys.up(e) })
 addEventListener('blur', () => keys.clear())
 // (the view isn't turned blind behind the veil, nor by the jump some browsers tell of as the mouse is captured)
 let caughtAt = -1e9

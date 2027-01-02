@@ -233,7 +233,8 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   const clearPose = () => { pose.kind = null; pose.t = 0; pose.kicked = false }
   const captured = () => !!lock?.locked
   const view = { pitch: 0, yaw: 0, roll: 0 }
-  const onDown = e => { if (e.button === 0 && !captured()) drag = { x: e.clientX, y: e.clientY } }, onUp = () => { drag = null }
+  // (the button also throws and strikes, in the minigames played with it: held, and let go of)
+  const onDown = e => { if (e.button !== 0) return; if (!captured()) drag = { x: e.clientX, y: e.clientY }; else if (mission?.clicks) mission.press() }, onUp = e => { if (e.button === 0) { if (!drag) mission?.letGo?.(); drag = null } }, onBlur = () => { drag = null; mission?.drop?.() }
   const onMove = e => {
     let dx, dy
     if (captured()) { dx = e.movementX || 0; dy = e.movementY || 0 } else if (drag && e.buttons) { dx = e.clientX - drag.x; dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY } else return
@@ -241,7 +242,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
     unlooked = 0; me.yaw -= dx * LOOK * zoom.turn; me.pitch = clamp(me.pitch - dy * LOOK * zoom.turn, -PITCH_MAX, PITCH_MAX)
   }
   el.addEventListener('pointerdown', onDown)
-  const listens = [['pointerup', onUp], ['pointermove', onMove], ['blur', onUp]]
+  const listens = [['pointerup', onUp], ['pointermove', onMove], ['blur', onBlur]]
   for (const [k, f] of listens) addEventListener(k, f)
 
   // (a mission's own come before the rest, but have to be looked at)
@@ -361,7 +362,7 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   }
   function say(force = false) {
     const b = mission?.busy
-    if (b) { const key = `busy|${b.prompt}`; if (!force && key === hintKey) return; hintKey = key; onState?.({ sitting: null, exit: EXIT, prompt: b.prompt, promptId: 'sida' }); return }
+    if (b) { const key = `busy|${b.prompt}|${b.keys ?? ''}`; if (!force && key === hintKey) return; hintKey = key; onState?.({ sitting: null, exit: EXIT, prompt: b.prompt, keys: b.keys, promptId: 'sida' }); return }
     // (getting up is by E, as sitting down was, and nothing says so; out of a ride is by F alone, so that is told)
     const on = rides.on || sitting, s = on ? null : nearSpot(), l = on ? null : ladder(), ride = on ? null : rideNear(s)
     const key = `${sitting?.id ?? ''}|${rides.on ? 1 : 0}|${s?.id ?? ''}${s?.n ?? ''}|${l?.end ?? ''}|${ride?.kind ?? ''}`
@@ -610,11 +611,11 @@ export async function buildOilWorld({ el, keys, lock = null, zoom = NO_ZOOM, ren
   for (const s of site.spots) if (s.sit) s.at = s.seat ? [s.x + s.sit[0], s.y + s.sit[1], s.z + s.sit[2]] : [s.x + (s.sit[0] - 10.7), s.y + 1.25, s.z + (s.sit[2] + 1.1)]
   say(true)
   return {
-    scene, get fov() { return outside ? CHASE_FOV : mission?.bowling ? 36 : OIL_FOV }, zoomed: OIL_ZOOMED, update, interact, getInOut, toggleView, recover,
+    scene, get fov() { return outside ? CHASE_FOV : mission?.lens || OIL_FOV }, zoomed: OIL_ZOOMED, update, interact, getInOut, toggleView, recover,
     playSound: emit, audioLevels: () => oilAudio.levels(),
     // what stands over the view of the van seen from outside (from inside it is on the dash): { speed, gear }, or null
     get speedo() { const q = rides.on; if (!outside || !q) return null; const n = Math.round(Math.abs(q.v) * 3.6); return { speed: String(n), gear: gearOf(q) } },
-    quitGame: () => mission?.quit(), standUp, leave() {},
+    quitGame: () => mission?.quit(), letGo: () => mission?.letGo?.(), drop: () => mission?.drop?.(), standUp, leave() {},
     setQuality(q) { fineFar = q === 'low' ? 75 : 135; rigSeen = q === 'low' ? 1 : .5 },
     setBudget(b) { fineFar = b.shadowSize < 4096 || low ? 75 : 135 },
     get sitting() { return sitting?.id ?? null },

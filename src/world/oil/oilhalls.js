@@ -87,6 +87,9 @@ function billiards(S, x, y, z, story = false) {
   S.box(x, y + .793, z + .68, 1.2, .002, .008, I.white, near)
   for (const e of [-1, 1]) {
     S.rbox(x + e * .68, y + .77, z, .14, .06, 2.7, .02, I.walnut, { n: 1 }); S.rbox(x, y + .77, z + e * 1.28, 1.5, .06, .14, .02, I.walnut, { n: 1 })
+    // (the cushions, in the same cloth, with a gap at each pocket)
+    for (const q of [-1, 1]) S.rbox(x + e * .627, y + .788, z + q * .595, .042, .046, 1.03, .008, CLOTHGREEN, { n: 1 })
+    S.rbox(x, y + .788, z + e * 1.227, 1.05, .046, .042, .008, CLOTHGREEN, { n: 1 })
     // (mother-of-pearl sight diamonds along the walnut rails)
     for (const u of [-.88, -.44, .44, .88]) S.box(x + e * .685, y + .831, z + u, .016, .003, .016, I.paper, near)
     for (const u of [-.32, 0, .32]) S.box(x + u, y + .831, z + e * 1.285, .016, .003, .016, I.paper, near)

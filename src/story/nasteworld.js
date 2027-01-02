@@ -170,8 +170,8 @@ export function createNasteWorld(M, hooks) {
     },
     // what the cat in the van turns its wheel by
     paws: (dt, q, s) => bensa.paws(dt, q, s),
-    // in the drum under the pipe, or bowling: the player's hands and eyes are the game's
-    get bowling() { return side.bowling },
+    // in the drum under the pipe, bowling or at the pool table: the player's hands and eyes are the game's
+    get lens() { return side.lens }, get clicks() { return side.clicks }, letGo: () => side.letGo(), drop: () => side.drop(),
     get tub() { return side.tub },
     get liftState() { return side.liftState },
     control: (dt, input, eyes, view) => side.control(dt, input, eyes, view), get busy() { return side.busy }, press: () => side.press(), quit: () => side.quit(),
