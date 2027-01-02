@@ -385,7 +385,7 @@ export function streetWays(L, kit, P) {
 export function turned(P) {
   const n = P.n, Q = new Path(Array.from({ length: n }, (_, i) => [P.x[n - 1 - i], P.z[n - 1 - i]]), null)
   for (let i = 0; i < n; i++) Q.y[i] = P.y[n - 1 - i]
-  Q.ids = [...P.ids].reverse(); Q.lane = [...P.lane].reverse(); Q.laneAt = s => P.laneAt(P.len - s); Q.e18 = P.e18
+  Q.ids = [...P.ids].reverse(); Q.lane = [...P.lane].reverse(); Q.laneAt = s => P.laneAt(P.len - s)
   return Q
 }
 

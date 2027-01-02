@@ -124,9 +124,9 @@ const FX = {
   golden() { const t = now();[1568, 2093, 2637, 3136, 4186].forEach((f, i) => tone(f, { t: t + i * .06, d: .5, vol: .07 })) },
   // lobster dinner: glasses clink
   dinner() { const t = now(); tone(2900, { t, d: .6, vol: .07 }); tone(3480, { t: t + .12, d: .7, vol: .06 }) },
-  // sausage party: the grill sizzles
+  // the Laxfest: the grill sizzles
   party() { noise({ type: 'highpass', f: 3500, a: .1, d: 1.6, vol: .05 }) },
-  // tractors honk at the blockade
+  // the riots in Lovisa: horns from every street
   honk() {
     const t = now(), l = lowpass(1400)
     for (let i = 0; i < 3; i++) { tone(330, { type: 'square', t: t + i * .32, d: .2, vol: .07, out: l }); tone(415, { type: 'square', t: t + i * .32, d: .2, vol: .05, out: l }) }

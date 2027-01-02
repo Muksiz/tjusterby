@@ -10,7 +10,7 @@ import { excavatorStatic } from '../assets/vehicles/excavator.js'
 import { dataCentre } from '../assets/buildings/dataCentre.js'
 import { rink } from '../assets/buildings/rink.js'
 import { benkku } from '../assets/buildings/benkku.js'
-import { hayHq, towerModel } from '../assets/buildings/tower.js'
+import { towerModel } from '../assets/buildings/tower.js'
 import { MODELS } from './vehicles.js'
 
 const DRAWN = new Set(UPGRADES)
@@ -26,9 +26,7 @@ export function modelOf(kind) {
   if (kind === 'dc') return dataCentre('googol')
   if (kind === 'p_hockey') return rink()
   if (kind === 'p_benkku') return benkku().group
-  if (kind === 'p_hk') return hayHq()
   if (kind.startsWith('p_krep') && KINDS[kind].w) return scaled(towerModel(+kind.slice(-1) - 1), .6)
-  if (kind === 'tag') return MODELS.tagCar('lok', true)
   if (MODELS[kind]) return MODELS[kind](0)
   return new THREE.Group()
 }
@@ -39,7 +37,7 @@ export function createPlacedThings(scene, { beds, kept, grown, height, emit, sno
   const group = new THREE.Group()
   group.name = 'placed things'
   scene.add(group)
-  let digs = null, digIds = []
+  let digs = null
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0)
   const same = (g, t) => g.x === t.x && g.z === t.z && g.a === t.a
   const boxOf = g => { const r = Math.hypot(g.w, g.d) / 2 + 12; return [g.x - r, g.z - r, g.x + r, g.z + r] }
@@ -74,13 +72,12 @@ export function createPlacedThings(scene, { beds, kept, grown, height, emit, sno
       group.add(digs)
       snow()
     }
-    digIds = list.slice(0, DIG_MAX).map(t => t.id)
     for (const im of digs.children) {
       list.slice(0, DIG_MAX).forEach((t, i) => im.setMatrixAt(i, _m.compose(_p.set(t.x, height(t.x, t.z), t.z), _q.setFromAxisAngle(UP, t.a), _s)))
-      im.count = digIds.length; im.instanceMatrix.needsUpdate = true
+      im.count = Math.min(list.length, DIG_MAX); im.instanceMatrix.needsUpdate = true
       if (im.count) { im.computeBoundingSphere(); im.computeBoundingBox() }
     }
-    digs.visible = digIds.length > 0
+    digs.visible = list.length > 0
     digs.userData.solids = list.slice(0, DIG_MAX).map(t => ({ x: t.x, z: t.z, w: 6, d: 4, a: t.a }))
   }
   return {
@@ -95,11 +92,9 @@ export function createPlacedThings(scene, { beds, kept, grown, height, emit, sno
         const fresh = !o
         if (fresh) {
           o = upgrade(t.kind)
-          Object.assign(o.userData, { kind: 'thing', thing: t.id, id: t.kind })
+          Object.assign(o.userData, { kind: 'thing', id: t.kind })
           if (t.kind === 'p_marbella') o.userData.solids = [] // (a green is walked on)
           shown.set(t.id, o); group.add(o)
-          // (a grill smokes, and its guests hop: update)
-          if (t.kind === 'grill') o.userData.smokes = emit.add({ x: t.x, y: height(t.x, t.z) + o.userData.smoke, z: t.z, rate: 5, size: .5, grow: 2.6, life: 3, color: 0xcfcfcf, rise: 2, drift: .6, alpha: .5 })
         }
         if (fresh || !same(o.userData.at, t)) {
           o.userData.at = { x: t.x, z: t.z, a: t.a }
@@ -108,15 +103,10 @@ export function createPlacedThings(scene, { beds, kept, grown, height, emit, sno
         }
         if (fresh) snow()
       }
-      for (const [id, o] of shown) if (!on.has(id)) { group.remove(o); shown.delete(id); if (o.userData.smokes) emit.remove(o.userData.smokes); o.traverse(m => m.geometry?.dispose()) }
+      for (const [id, o] of shown) if (!on.has(id)) { group.remove(o); shown.delete(id); o.traverse(m => m.geometry?.dispose()) }
       dig(things.filter(t => t.kind === 'grav' && !t.auto))
-    },
-    update(t, still) {
-      if (!still) for (const o of shown.values()) if (o.userData.smokes) o.userData.guests.forEach((g, i) => { g.position.y = Math.max(0, Math.sin(t * 5 + i)) * .12 })
     },
     // the ground under them was drawn again: they stand on it as it is now
     get objects() { return digs?.visible ? [...shown.values(), digs] : [...shown.values()] },
-    // the number of the excavator hit (a raycast's instanceId)
-    digAt: i => digIds[i] ?? null,
   }
 }
