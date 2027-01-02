@@ -57,7 +57,6 @@ import { plant } from '../src/assets/lovisa/plant.js'
 import { crane } from '../src/assets/machines/crane.js'
 import { sailboat, HULLS } from '../src/assets/nature/sailboat.js'
 import { person } from '../src/assets/people/person.js'
-import { envelope } from '../src/assets/people/envelope.js'
 import { dieFace } from '../src/assets/tabletop/die.js'
 import { rng } from '../src/world/geo.js'
 import { createAir } from '../src/assets/oil/air.js'
@@ -479,7 +478,7 @@ describe('full-scene WorldStandardMaterial audit across asset families', () => {
       MODELS.dragbil(), MODELS.lavett(), MODELS.digger(), MODELS.ville(), MODELS.tagCar('lok', true), MODELS.tagCar('dv12', true),
       raggCar('yank', rng(3)), raggCar('volvo', rng(3)),
       cathedral(), dataCentre(0), pitch(), rink(), towerModel(),
-      fort(), plant(), crane(), sailboat(HULLS[0]), person(0, true), envelope(),
+      fort(), plant(), crane(), sailboat(HULLS[0]), person(0, true),
     ]
     expect(dieFace(1).isWorldStandardMaterial).toBe(true)
     let checked = 0

@@ -67,7 +67,7 @@ export function* buildPlacesSteps(scene, { sites }, yAt, { manorAt = null, lotTo
   g.marketObj.position.y = marketFloor(yAt)
   // (Kungsporten's stores can be clicked and named: index.js pick)
   g.kungsObj = sites?.kungsporten ? put(kungsportenStores({ ground: ROAD_UP }), sites.kungsporten) : null
-  // Tjusterby manor (world/towns.js placeManor), where the police come for the player and the envelopes leave from
+  // Tjusterby manor (world/towns.js placeManor), where the police come for the player
   yield
   g.manorObj = manorAt ? put(manor(), [manorAt[0], manorAt[1], -.04]) : null
   // Borgå's sights (sights.js), each clicked and named by its id

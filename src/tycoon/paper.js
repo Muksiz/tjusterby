@@ -1,8 +1,8 @@
 // Borgåbladet: the newspaper. Every few minutes an edition is put together from what happened since the
 // last one (P.since) and the state of the game: a headline, short news, letters from the villagers, a word
 // from a councillor and an ad. No DOM here; main.js records the events, publishes and draws the paper.
-import { moodClass } from './bladet.js'
-import { POLITICIANS, councilOn, moodAvg, flooded, SUSP_DIG, SUSP_CLOSE } from './game.js'
+import { flooded } from './game.js'
+import { POLITICIANS } from './votes.js'
 
 export const EVERY = 240, FIRST_AT = 150 // seconds of play between editions
 const KEEP = 8 // editions kept for leafing back
@@ -49,7 +49,7 @@ const PROJ = {
   p_krep2: ['Jackarby Trade Center invigt', 'Två skyskrapor till står klara.'],
   p_krep3: ['Kreppelby Heights klart', 'Lägenheterna i Kreppelby Heights såldes slut på en dag.'],
   p_krep4: ['KREPPELBY ÄR EN METROPOL', 'Burj Kreppelby är Nordens högsta hus.'],
-  p_googol: ['Googol kommer till Tjusterby', 'Teknikjätten ska bygga datacenter i Tjusterby, och fullmäktige ska godkänna vart och ett.'],
+  p_googol: ['Googol kommer till Tjusterby', 'Teknikjätten ska bygga datacenter i Tjusterby, några åt gången, och fullmäktige röstar om bygglov.'],
   p_pendel: ['Pendeltåg var tionde minut', 'Helsingforsarna har upptäckt Tjusterby.'],
   p_arskort: ['Fullmäktige åker gratis i första klass', 'Hela fullmäktige har fått årskort på Östbanan.'],
   p_station: ['Tjusterby C invigd', 'Byn har fått en egen järnvägsstation.'],
@@ -73,8 +73,9 @@ const PROJ = {
   p_val: ['Bengt omvald med 104 procent', 'Valnämnden kallar resultatet ”ovanligt men inte olagligt”.'],
 }
 const FLAGS = {
-  election: ['Kommunalvalet avgjort', 'Valdeltagandet i Tjusterby var elva procent.'],
-  boycott: ['Fullmäktige bojkottar hökungen', 'Ingen i stadshuset svarar i telefon.'],
+  nej: ['Fullmäktige säger nej', 'Hökungens förslag föll i fullmäktige. Det lär komma tillbaka.'],
+  oddsen: ['Skräll i fullmäktige', 'Ingen i stadshuset trodde att förslaget skulle gå igenom. ”Jag tryckte på fel knapp”, säger en ledamot.'],
+  alla: ['Enhälligt i fullmäktige', 'Alla fem ledamöter röstade ja.'],
   haxbroke: ['Haxvägen åt upp en dumper', 'En dumper bröt axeln i en grop på Haxvägen och fick bärgas till skroten. ”Vägen åt upp den”, säger föraren.'],
   laxfest: ['Laxfest i Saxby', 'Laxen har kommit tillbaka till Borgå å tack vare fisktrappan i Strömsberg, och Saxby firade med grillad lax vid forsen. ”Jag har inte sett så här mycket lax sedan sjuttiotalet”, säger en äldre Saxbybo.'],
   cruise: ['Nattcruising i Kreppelby', 'Fenor, krom och vita däcksidor: i natt gled gamla amerikanare längs Jackarbyvägen förbi Kreppelbys torn, med dansbandsmusik på högsta volym. Halva Tjusterby stod i vägkanten med termos.'],
@@ -88,18 +89,12 @@ const FLAGS = {
   klag: ['Lovisaborna klagar på soporna', 'Från sophamnen i Valkom kommer lukt, måsar och råttor, och ingen svarar när man ringer och klagar. ”Jag har ringt varje dag”, skriver en läsare.'],
   ville: ['Tjusterbybo på styrelsemöte i Gupittaa', 'En taxichaufför från Tjusterby har setts i Gupittaa med en portfölj under armen. ”Jag hälsade bara på några gamla vänner i styrelsen”, säger Ville, 61.'],
   villekrasch: ['Dödsolycka efter vansinnesomkörning', 'En silverfärgad taxi gick om i full fart och mötte en personbil, som hamnade i diket. Två personer i bilen omkom. Taxichauffören, Ville, 61, klev ur utan en skråma. Polisen utreder.'],
-  dig: ['Borgåbladet granskar kuverten', 'Vår reporter Nina Nyfiken har börjat ställa frågor i stadshuset.'],
   flood: ['Hammars sjönk', 'Datacentren har värmt upp klimatet och havet har stigit, men bara i Hammars. Byn ligger nu på tre meters djup.'],
   // the same flood on Östbanan, where Box Schakt dug it (publish swaps it in)
   floodBox: ['Box Schakt grävde ner Hammars', 'Box Schakts expanderande gruvverksamhet har orsakat höjningar i havsnivån, men bara i Hammars. Byn ligger nu på tre meters djup.'],
   trial: ['Åklagaren läser Borgåbladet', 'Efter Borgåbladets avslöjande har åklagaren inlett en förundersökning om kuverten. ”Ett avslöjande till, så har jag allt jag behöver”, säger hon till Borgåbladet.'],
   expose: ['AVSLÖJAT: Kuverten i stadshuset', 'Borgåbladet kan i dag visa hur bruna kuvert har bytt ägare i stadshusets korridorer. Kvittona finns. Fullmäktige vill inte kommentera.'],
 }
-// what the reporter lets slip while she digs, by how close she is
-const DIGGING = [
-  ['Nina Nyfiken gräver vidare', 'Vår reporter har setts i stadshusets papperskorgar.'],
-  ['Nina Nyfiken nära genombrott', '”Jag saknar bara ett kvitto”, säger vår reporter.'],
-]
 // your own ad, in place of the usual ones
 const OWN_AD = { h: 'Tjusterby Hö', t: 'Ärlig handel sedan i förrgår.' }
 const FIRST = {
@@ -124,7 +119,7 @@ const QUIET = [
   { when: S => S.route === 'ostbanan', h: 'Tågen går som de ska', t: S => `${S.own.tag} tåg rullar genom Tjusterby.` },
   { when: flooded, h: 'Hammars fortfarande under vatten', t: () => 'Havet står kvar i Hammars.' },
   { when: S => S.route === 'googol', h: 'Surret tilltar', t: S => `${S.own.dc} datacenter surrar.` },
-  { when: S => councilOn(S), h: 'Stadshuset tyst', t: S => `Fullmäktiges humör ligger på ${Math.round(moodAvg(S))} procent enligt Borgåbladets mätning.` },
+  { when: S => S.held > 0, h: 'Stadshuset tyst', t: () => 'Fullmäktige har inte röstat om något sedan förra numret.' },
   { when: () => true, h: 'Ingenting hände', t: () => 'Borgåbladet har granskat veckan noga och kan konstatera att ingenting hände.' },
 ]
 
@@ -147,9 +142,9 @@ const LETTERS = [
   { id: 'l_alg', when: S => S.own.dc >= 3, t: 'Surret från datacentren hörs ända till Haiko.', s: 'Haikobo' },
   { id: 'l_wifi', when: S => S.own.dc >= 10, t: 'Mitt wifi har aldrig varit snabbare.', s: 'Svettig, Tjusterby' },
   { id: 'l_abborre', when: S => !!S.done.p_kylning, t: 'Abborren jag fick i går var redan varm.', s: 'Fiskare, Borgåfjärden' },
-  { id: 'l_svar', when: S => councilOn(S), t: 'Jag ringde mitt fullmäktigeombud om tågen.', s: 'Väljare, Tjusterby' },
+  { id: 'l_svar', when: S => S.held > 0, t: 'Jag ringde mitt fullmäktigeombud om tågen.', s: 'Väljare, Tjusterby' },
   { id: 'l_hummer', when: S => S.dinner >= 1, t: 'Varför äter fullmäktige hummer på Wärdshuset varje vecka?', s: 'Korvätare, Blinkon' },
-  { id: 'l_rost', when: S => councilOn(S), t: 'Jag röstade i valet. Nu undrar jag var min röst tog vägen.', s: 'Väljare, Tolkis' },
+  { id: 'l_rost', when: S => S.held > 0, t: 'Jag röstade i valet. Nu undrar jag var min röst tog vägen.', s: 'Väljare, Tolkis' },
   { id: 'l_hav', when: flooded, t: 'Jag har alltid velat bo vid havet.', s: 'Blöt, Hammars' },
   { id: 'l_varfor', when: flooded, t: 'Havet har stigit tre meter i Hammars och noll centimeter i Gammelbacka.', s: 'Simmande, Hammars' },
   { id: 'l_snack', when: () => true, t: 'Det är vinter i Snäckviken igen.', s: 'Frusen, Snäckviken' },
@@ -186,9 +181,7 @@ const QUOTES = {
   ],
   sur: [
     'Jag har inte fått hummer på tre veckor.',
-    'Fullmäktige godkänner ingenting förrän respekten är återställd.',
     'Jag har slutat svara i telefon.',
-    'Byborna skriver till mig varje dag nu.',
   ],
 }
 const PRE_QUOTES = {
@@ -204,8 +197,8 @@ const ADS = [
   { when: S => S.route === 'ostbanan', h: 'Östbanan', t: 'Helsingfors på 23 minuter.' },
   { when: S => S.route === 'ostbanan' && S.own.tag >= 4, h: 'Neste', t: 'Vi kör på allt.' },
   { when: S => !!S.done.p_kiosk, h: 'Hökiosken', t: 'Äkta Tjusterbyhö i presentförpackning.' },
-  { when: S => councilOn(S), h: 'Wärdshuset i Borgå', t: 'Hummer varje dag.' },
-  { when: S => councilOn(S), h: 'Korvkiosken vid skolan', t: 'Grillkorv 2 €.' },
+  { when: S => S.held > 0, h: 'Wärdshuset i Borgå', t: 'Hummer varje dag.' },
+  { when: S => S.held > 0, h: 'Korvkiosken vid skolan', t: 'Grillkorv 2 €.' },
   { when: flooded, h: 'Hammars Båtuthyrning', t: 'Nu med hemleverans.' },
   { when: S => !!S.done.p_gupi, h: 'Radio Gupi 104,2', t: 'Your local gupi dealer. Dansband dygnet runt från Teleberget.' },
   { when: S => !!S.done.p_gupi && flooded(S), h: 'Radio Gupi 104,2', t: 'Fortfarande i luften.' },
@@ -254,7 +247,6 @@ export function publish(S, P, extra = false) {
   else if (bought.length) add('Nytt sedan förra numret', `${list(bought.map(([k, n]) => amount(k, n)))}.`.replace(/^./, c => c.toUpperCase()))
   if (s.kuvert) add(s.kuvert === 1 ? 'Kuvert i stadshuset' : `${count(s.kuvert)} kuvert i stadshuset`, s.kuvert === 1 ? 'Ett brunt kuvert har setts byta ägare, uppger källor.' : 'Bruna kuvert byter ägare i korridorerna, uppger källor.')
   if (s.dinner) add('Hummer på Wärdshuset', `Fullmäktige har ätit hummer ${s.dinner === 1 ? 'en gång' : `${s.dinner} gånger`} sedan förra numret.`)
-  if (S.susp >= SUSP_DIG && !s.flags.includes('dig') && !s.flags.includes('expose')) add(...DIGGING[S.susp >= SUSP_CLOSE ? 1 : 0])
   if (s.gods) add(s.gods === 1 ? 'Pendeltåg blev godståg' : `${count(s.gods)} godsuppdrag för Neste`, 'Pendlarna fick vänta medan tågen körde åt raffinaderiet.')
   if (s.annons) add('Helsidesannons', 'Tjusterby Hö har köpt en hel sida i Borgåbladet.')
 
@@ -272,17 +264,17 @@ export function publish(S, P, extra = false) {
   const i = P.no % POLITICIANS.length
   let quote
   if (s.flags.includes('flood')) quote = { who: 'Hammarsbo', role: 'under ytan', mood: 'sur', text: 'Blubb blubb blubb.', under: true }
-  else if (councilOn(S)) { const m = moodClass(S.cm[i]); quote = { who: POLITICIANS[i], mood: m, text: pick(QUOTES[m]) } }
+  // (pleased with an envelope or more, sour when theirs have been in the paper)
+  else if (S.held) { const m = S.inf[i] >= .8 ? 'nöjd' : S.exposed ? 'sur' : 'avvaktande'; quote = { who: POLITICIANS[i], mood: m, text: pick(QUOTES[m]) } }
   else { const m = s.kuvert ? 'nöjd' : 'avvaktande'; quote = { who: POLITICIANS[i], mood: m, text: pick(PRE_QUOTES[m]) } }
 
   const ad = s.annons ? OWN_AD : pick(ADS.filter(a => a.when(S)))
-  const poll = councilOn(S) ? `Fullmäktiges humör: ${Math.round(moodAvg(S))} %` : null
+  const poll = S.held ? `Senaste omröstningen i fullmäktige: ${S.last}–${POLITICIANS.length - S.last}` : null
 
   P.no++
   const ed = {
     no: P.no, extra, head, text, items, poll, quote, ad,
-    // after the election the council answers no one; once is enough to say so
-    letters: letters.map((l, j) => ({ t: l.t, s: l.s, reply: j === 0 && councilOn(S) ? 'Fullmäktige har inte svarat.' : null })),
+    letters: letters.map((l, j) => ({ t: l.t, s: l.s, reply: j === 0 && S.held ? 'Fullmäktige har inte svarat.' : null })),
     weather: flooded(S) && r() < .5 ? 'Högvatten i Hammars.' : pick(WEATHER),
   }
   P.list = [...P.list, ed].slice(-KEEP)

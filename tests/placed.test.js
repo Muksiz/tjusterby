@@ -1,9 +1,9 @@
 // Where everything bought stands (src/tycoon/placed.js): the list in the save, by hand and by itself, and taken away
 import { describe, expect, test } from 'bun:test'
-import { BUILD, PROJECTS, fresh, restore, buy, project, unlocked, nextStep, incomeFactor, tick } from '../src/tycoon/game.js'
+import { BUILD, PROJECTS, fresh, restore, buy, project, unlocked, nextStep, tick } from '../src/tycoon/game.js'
 import { KINDS, SPOTS, things, put, noChoice } from '../src/tycoon/placed.js'
 
-const rich = () => Object.assign(fresh(), { naste: true, money: 1e12, earned: 1e12, infl: 1e6 })
+const rich = () => Object.assign(fresh(), { naste: true, money: 1e12, earned: 1e12 })
 const of = (S, kind) => things(S).filter(t => t.kind === kind)
 
 describe('the list of things', () => {
@@ -33,7 +33,7 @@ describe('the list of things', () => {
     const calm = [{ id: 2, kind: 'grill', x: 5, z: 5, a: 0, t: 9 }, { id: 3, kind: 'dunge', x: 9, z: 9, a: 0 }, { id: 4, kind: 'lekplats', x: 40, z: 9, a: 0 }]
     const S = restore(fresh(), { fest: 3, villageT: .5, blockade: true, villages: { kullo: { a: 80, block: 60, rest: 0, grills: 1 } }, own: { traktor: 1 }, things: [{ id: 1, kind: 'traktor', x: 10, z: 20, a: 1 }, ...calm], thingN: 4 })
     expect(things(S)).toEqual([{ id: 1, kind: 'traktor', x: 10, z: 20, a: 1 }])
-    expect(incomeFactor(S)).toBe(1); tick(S, 1); expect(S.money).toBeGreaterThan(fresh().money)
+    tick(S, 1); expect(S.money).toBeGreaterThan(fresh().money)
   })
 
   test('more of a kind than there are spots: the rest stand nowhere, and one placed by hand still does', () => {

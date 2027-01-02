@@ -1,0 +1,137 @@
+/* The council chamber (voteroom.js): the whole window, a dark hall with the light on whoever is voting. Green is yes and red is no
+   in every theme of the panel. Nothing is blurred (style.css SURFACES) */
+.votedlg{--yes:#8fce5f;--nope:#ff6a55;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;color:#f9f5e6;
+  background:radial-gradient(90% 70% at 50% 0,#3a2c1e 0,#17120e 55%,#0a0807 100%);font:16px/1.35 Rubik,system-ui,sans-serif}
+.votedlg::backdrop{background:#0a0807}
+.votedlg[open]{animation:hallin .3s ease-out}
+@keyframes hallin{from{opacity:0}}
+.votedlg button{font:inherit;color:inherit;border:0;cursor:pointer}
+.vr{position:relative;box-sizing:border-box;height:100%;overflow:auto;max-width:1120px;margin:auto;padding:16px 24px 22px;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px}
+.vtop{align-self:stretch;display:flex;justify-content:space-between;align-items:center;min-height:36px}
+.vmoney{color:#dbbc7f;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.vx{width:36px;height:36px;border-radius:50%;background:rgb(255 255 255 / .08)}
+.vx:hover{background:rgb(255 255 255 / .18)}
+.vr header{text-align:center}
+.vr header p{color:#b8a78f;font-size:15px}
+.vr h2{font:400 clamp(26px,4.4vw,46px)/1.05 "Alfa Slab One",Georgia,serif;text-wrap:balance}
+/* the odds */
+.vgauge{position:relative;width:250px;text-align:center}
+.vgauge svg{display:block;width:100%;overflow:visible}
+.arc{fill:none;stroke-width:13;opacity:.38;transition:opacity .4s}
+.arc.no{stroke:var(--nope)}.arc.yes{stroke:var(--yes)}
+.won .arc.yes,.lost .arc.no{opacity:1}
+.needle{transform-origin:100px 100px;transform:rotate(-90deg);transition:transform .7s cubic-bezier(.3,1.7,.5,1);fill:#f9f5e6}
+.vodds{display:block;margin-top:2px;font-size:44px;font-weight:700;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.vtally{display:flex;justify-content:center;align-items:center;gap:7px;margin-top:10px;font-size:24px;font-variant-numeric:tabular-nums}
+.vtally i{width:22px;height:9px;border-radius:5px;background:rgb(255 255 255 / .13);transition:background .15s}
+.vtally i:nth-of-type(3){box-shadow:0 0 0 2px rgb(255 255 255 / .35)}
+.vtally .y{background:var(--yes)}.vtally .n{background:var(--nope)}
+.ja{color:var(--yes)}.nej{color:var(--nope)}
+.vtally b{min-width:1.2em}
+/* the councillors */
+.bench{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;width:100%}
+.seat{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 10px;border-radius:10px;background:linear-gradient(#4a3220,#2c1d12);border-top:3px solid #7a5836;text-align:center;transition:transform .35s cubic-bezier(.3,1.5,.5,1),opacity .35s,box-shadow .2s}
+.lamp{width:16px;height:16px;border-radius:50%;background:#1b120b;box-shadow:inset 0 0 0 2px #6a4c2f}
+.pf{position:relative;width:min(118px,100%);aspect-ratio:1;border-radius:50%;background:#20303a}
+.pf svg{width:100%;height:100%;border-radius:50%;display:block}
+.who b{display:block;font-size:15px;font-weight:600}
+.who span{display:block;font-size:13px;color:#cdb89c}
+.who{flex:1}
+.ch{display:flex;align-items:center;gap:8px;width:100%}
+.ch strong{font-size:18px;min-width:3em;text-align:right;font-variant-numeric:tabular-nums}
+.ch .bar{flex:1;height:8px;border-radius:4px;background:rgb(0 0 0 / .4);overflow:hidden}
+.ch i{display:block;height:100%;background:var(--yes);transition:width .5s cubic-bezier(.3,1.5,.5,1)}
+.env{display:grid;grid-template-columns:1fr auto;align-items:center;width:100%;height:58px;box-sizing:border-box;padding:6px 10px;border-radius:6px;text-align:left;font-size:14px;line-height:1.2}
+button.env{background:#e4b45c;color:#2b1d05;transition:transform .12s,background .15s}
+button.env .price{grid-row:2;white-space:nowrap}
+button.env .plus{grid-column:2;grid-row:1/3;font-weight:700;font-size:16px}
+button.env:hover:not(:disabled){background:#f1c878;transform:translateY(-2px)}
+button.env:active:not(:disabled){transform:scale(.96)}
+.votedlg button:disabled{opacity:.4;cursor:not-allowed}
+.votedlg button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.got .pf{animation:got .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes got{30%{transform:scale(1.13) rotate(-3deg)}}
+.fly{position:absolute;left:50%;top:100%;width:46px;height:30px;margin-left:-23px;border-radius:3px;background:linear-gradient(160deg,transparent 49%,#8a6420 50% 53%,transparent 54%) 0 0/50% 55% no-repeat,linear-gradient(200deg,transparent 49%,#8a6420 50% 53%,transparent 54%) 100% 0/50% 55% no-repeat,#e4b45c;pointer-events:none;animation:fly .55s ease-in forwards}
+@keyframes fly{from{transform:translateY(90px) rotate(14deg)}60%{opacity:1}to{transform:translateY(-34px) scale(.4) rotate(-8deg);opacity:0}}
+/* the expressions */
+.seat :is(.happy,.smile,.sad,.angry,.thinkb,.thinkm,.sweat){display:none}
+.seat[data-mood=think] :is(.thinkb,.thinkm,.sweat),.seat[data-mood=yes] :is(.happy,.smile),.seat[data-mood=no] :is(.sad,.angry){display:inline}
+.seat[data-mood=think] :is(.calmb,.calmm),.seat[data-mood=yes] :is(.eyes,.calmm),.seat[data-mood=no] :is(.calmb,.calmm){display:none}
+/* the vote */
+.voting{cursor:pointer}
+.voting .seat{opacity:.5}
+.voting .seat:is(.on,[data-mood=yes],[data-mood=no]){opacity:1}
+.seat.on{transform:scale(1.07);z-index:1;box-shadow:0 0 0 2px #f9f5e6,0 0 60px rgb(255 224 160 / .35)}
+[data-tension='1'] .seat.on{transform:scale(1.11)}
+[data-tension='2'] .seat.on{transform:scale(1.17);box-shadow:0 0 0 3px #ffd76a,0 0 90px rgb(255 215 106 / .55)}
+[data-tension='2'] .seat:not(.on){opacity:.25}
+.seat.on .eyes{animation:look .9s ease-in-out infinite alternate}
+@keyframes look{from{transform:translateX(-3px)}to{transform:translateX(3px)}}
+.seat.on .sweat{animation:drip 1s ease-in infinite}
+@keyframes drip{to{transform:translateY(16px);opacity:0}}
+[data-tension='2'] .seat.on .pf{animation:shiver .12s linear infinite}
+@keyframes shiver{50%{transform:translate(1px,-1px)}}
+.lit-yes .lamp{background:var(--yes);box-shadow:0 0 18px 4px var(--yes)}
+.lit-no .lamp{background:var(--nope);box-shadow:0 0 18px 4px var(--nope)}
+.seat[data-mood=yes]{border-color:var(--yes)}.seat[data-mood=no]{border-color:var(--nope)}
+.say{position:absolute;left:50%;bottom:-4px;translate:-50% 0;padding:1px 12px;border-radius:5px;font:400 22px "Alfa Slab One",Georgia,serif;color:#0e1210;display:none}
+.seat[data-mood=yes] .say{display:block;background:var(--yes)}.seat[data-mood=no] .say{display:block;background:var(--nope)}
+.cast .say{animation:slam .28s cubic-bezier(.2,1.4,.5,1)}
+@keyframes slam{from{transform:scale(3);opacity:0}}
+/* what comes of it */
+.vstamp{position:absolute;left:50%;top:30%;translate:-50% -50%;rotate:-7deg;display:none;text-align:center;pointer-events:none;padding:8px 30px;border:7px solid;border-radius:14px;background:rgb(10 8 7 / .82);white-space:nowrap}
+.vstamp.on{display:block;animation:stamp .42s cubic-bezier(.2,1.5,.5,1)}
+.vstamp b{display:block;font:400 clamp(36px,8vw,92px)/1 "Alfa Slab One",Georgia,serif}
+.vstamp span{display:block;font-size:clamp(16px,2.4vw,26px);font-weight:600}
+.vstamp span:empty{display:none}
+.vstamp.yes{color:var(--yes)}.vstamp.no{color:var(--nope)}
+.gold .vstamp{color:#ffd76a}
+.vstamp.away{animation:away .5s ease-in .5s forwards}
+@keyframes stamp{from{transform:scale(4);opacity:0}}
+@keyframes away{to{transform:translateY(-40px);opacity:0}}
+.won .vr{animation:shake .4s}.lost .vr{animation:sink .6s}
+@keyframes shake{20%{transform:translate(-7px,4px)}45%{transform:translate(6px,-4px)}70%{transform:translate(-3px,2px)}}
+@keyframes sink{35%{transform:translateY(9px)}}
+.vpaper{position:absolute;left:50%;top:50%;translate:-50% -50%;width:min(560px,90vw);box-sizing:border-box;padding:18px 24px 24px;background:#fbfaf6;color:#16221d;text-align:center;display:none;rotate:4deg;box-shadow:0 30px 80px #000;pointer-events:none}
+.vpaper.on{display:block;animation:press .7s cubic-bezier(.2,1,.3,1)}
+.vpaper i{display:block;font:400 30px "Alfa Slab One",Georgia,serif;border-bottom:3px double #16221d;padding-bottom:8px;margin-bottom:12px}
+.vpaper b{font:400 clamp(24px,5vw,38px)/1.08 "Alfa Slab One",Georgia,serif}
+@keyframes press{from{transform:rotate(-540deg) scale(.1)}}
+.vflash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.vflash.on{animation:flash .42s ease-out}
+@keyframes flash{from{opacity:.55}}
+.vfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* the buttons */
+.vrisk,.vsay{min-height:1.4em;margin:0;text-align:center}
+.vrisk{font-size:14px;color:#cdb89c}
+.vrisk.hot{color:var(--nope);font-weight:600}
+.vsay{font-size:18px;font-weight:600}
+.vgo{display:flex;gap:12px;align-items:stretch}
+.vgo button{min-height:62px;padding:8px 24px;border-radius:8px;transition:transform .12s,background .15s}
+.vgo button b,.vgo button span{display:block;line-height:1.2}
+.vgo span:empty{display:none}
+.vdine{background:#6b2c22}
+.vdine:hover:not(:disabled){background:#873a2d}
+.vvote{min-width:220px;background:var(--yes);color:#0e1210!important}
+.vvote b{font:400 26px/1.1 "Alfa Slab One",Georgia,serif}
+.vvote:hover:not(:disabled){background:#a9e07c}
+.vgo button:active:not(:disabled){transform:scale(.96)}
+.vgo.done .vdine{display:none}
+@media (min-width:821px) and (max-height:800px){.vr{gap:7px;padding-block:8px 12px}.vgauge{width:180px}.vodds{font-size:34px}.pf{width:86px}.vtop{margin-bottom:-36px;z-index:1}}
+/* a phone: the five under one another */
+@media (max-width:820px){
+  .vr{padding:10px 12px calc(12px + env(safe-area-inset-bottom));gap:8px;justify-content:flex-start}
+  .vgauge{width:150px}.vodds{font-size:32px}.vtally{font-size:20px;margin-top:5px}
+  .vtop{margin-bottom:-8px}
+  .bench{grid-template-columns:1fr;gap:6px}
+  .seat{display:grid;grid-template-columns:54px minmax(0,1fr) 124px;gap:2px 10px;padding:6px 10px;text-align:left;border-top:0;border-left:4px solid #7a5836}
+  .seat .pf{width:54px;grid-row:1/3}.lamp{position:absolute;left:54px;top:6px;z-index:1;width:12px;height:12px}
+  .seat .env{grid-column:3;grid-row:1/3}.ch{grid-column:2}
+  .who b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who span{font-size:12px}
+  .ch strong{font-size:15px}
+  button.env .price{grid-column:1/3}button.env .plus{grid-row:1;font-size:15px}
+  .say{font-size:14px;padding:0 7px}
+  .seat.on,[data-tension] .seat.on{transform:scale(1.02)}
+  .vgo{align-self:stretch}.vgo button{flex:1;padding-inline:10px;min-width:0}
+  .vrisk:empty,.vsay:empty{display:none}
+}

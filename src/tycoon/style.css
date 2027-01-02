@@ -82,38 +82,8 @@ h1,h2,p{margin:0}
 .bank{position:sticky;top:0;z-index:2;background:color-mix(in srgb,rgb(var(--hi)) 8%,var(--panel));border:1px solid var(--edge);border-radius:var(--r);padding:14px 16px;transition:padding .18s ease,background .18s ease,box-shadow .18s ease}
 .panel.scrolled .bank{background:color-mix(in srgb,rgb(var(--hi)) 10%,var(--panel));box-shadow:0 10px 24px rgb(0 0 0 / .28);padding:10px 14px}
 .panel.scrolled .money{font-size:clamp(22px,2.2vw,26px)}
-.panel.scrolled .pills{margin-top:6px;gap:5px}
-.panel.scrolled .pill{padding:3px 9px 3px 6px;font-size:12px}
-.panel.scrolled .pill svg{width:15px;height:15px}
 .money{font:600 clamp(28px,3.2vw,36px)/1.1 Rubik,sans-serif;letter-spacing:-.02em;color:var(--strong);white-space:nowrap;font-variant-numeric:tabular-nums}
 .rate{color:var(--gold);font-weight:600;margin-top:2px}
-.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.pill{display:inline-flex;align-items:center;gap:6px;background:rgb(var(--hi) / .07);border-radius:var(--r);padding:5px 12px 5px 8px;font-size:14px;white-space:nowrap}
-.pill[hidden],.act[hidden]{display:none}
-.faces{display:inline-flex;gap:1px}
-.faces svg{width:17px;height:17px;display:block}
-#moodbar{background:var(--ok)}
-#suspbar{background:#ffb347}
-#suspbar.hot{background:var(--red)}
-.council{margin-top:10px}
-.council[hidden]{display:none}
-.cnote{font-size:13px;color:var(--mut);margin:0 0 6px}
-.cm{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:5px 6px 5px 4px;border-radius:var(--r);background:rgb(var(--hi) / .05);margin-bottom:4px}
-.cm.no{background:rgba(255,90,69,.12)}
-.cface svg{width:24px;height:24px;display:block}
-.cn{min-width:0;line-height:1.2}
-.cn b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cn span{font-size:12px;color:var(--mut)}
-.cv{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:12px;font-weight:700}
-.cv .bar{width:48px;height:5px}
-.cv .bar i{background:var(--ok)}
-.cm.no .cv b{color:var(--not)}
-.kbtn{background:var(--env);color:#2b1d05;border:0;border-radius:var(--r);padding:5px 9px;font-size:13px;font-weight:700;line-height:1.15;min-width:66px}
-.kbtn span{display:block;font-size:11px;font-weight:500}
-.kbtn:hover{background:color-mix(in srgb,var(--env) 80%,#fff)}
-.kbtn:disabled{opacity:.45;cursor:not-allowed}
-#moodbar.hot{background:var(--red)}
-.pill svg{width:18px;height:18px}
 .bar{width:60px;height:7px;border-radius:4px;background:rgb(var(--hi) / .15);overflow:hidden}
 .bar i{display:block;height:100%;background:#ffb347;transition:width .4s}
 .bar i.hot{background:var(--red)}
@@ -142,7 +112,6 @@ h1,h2,p{margin:0}
 .act:disabled{opacity:1;background:var(--ctl);color:var(--mut)}
 .proj:disabled{cursor:not-allowed;background:rgb(var(--hi) / .06);color:var(--dis);border-color:var(--acc-soft)}
 .proj:disabled .pt span{color:var(--mut)}
-.proj:disabled .cost.infl{color:var(--goldsoft)}
 .proj{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:var(--ctl);color:var(--text);border:1px solid color-mix(in srgb,var(--acc) 70%,transparent);border-radius:var(--r);padding:10px 13px;margin-bottom:6px;animation:appear .4s ease-out}
 .proj.locked{opacity:.55;border-style:dashed}
 .proj:hover:not(:disabled,.locked){background:var(--ctl-hi)}
@@ -153,7 +122,9 @@ h1,h2,p{margin:0}
 .pt span{font-size:13px;color:var(--gtext)}
 .pc{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
 .cost{font-weight:700;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.cost.infl{font-size:13px;color:var(--envt,var(--env))}
+/* (what the council has to vote for, with the odds, and what it has said yes to) */
+.cost.ask{font-size:13px;color:var(--envt,var(--env))}
+.cost.won{color:var(--ok)}
 .cost.dig{font-size:13px;color:var(--mut)}
 .cost.dig.short{color:var(--red)}
 .row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;text-align:left;background:var(--ctl);border:1px solid var(--edge);border-radius:var(--r);padding:8px 12px 8px 8px;margin-bottom:6px;min-height:56px}
@@ -183,7 +154,6 @@ h1,h2,p{margin:0}
 .lb3.sea{font:italic 500 17px Rubik,sans-serif;color:#e3f4f8;text-shadow:0 1px 3px rgba(0,40,60,.6)}
 .lb3.dir{font:600 13px Rubik,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 .pop3{position:absolute;left:0;top:0;translate:-50% -100%;font:700 16px Rubik,sans-serif;color:#fff7d6;white-space:nowrap;text-shadow:0 0 3px #16221d,0 1px 2px #16221d,0 0 8px rgba(22,34,29,.6);will-change:transform,opacity}
-.pop3.infl{color:#f3d38a}
 /* what the pointer is over, what is followed and the train home, in the pause menu's look (its colours: ../placethemes.css,
    .placehud), with no blur behind them */
 .tip3,.follow,.travel{border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);box-shadow:0 6px 18px rgb(0 0 0 / .28)}
@@ -339,11 +309,7 @@ body.dbgmode #shopsec,body.dbgmode #projsec,body.dbgmode #minesec{display:none}
 .fcard.ostbanan .fa{background:var(--ok);color:var(--acc-ink)}
 .fcard.googol{background:rgb(138 150 162 / .14);border-color:#8a96a2}
 .fcard.googol .fa{background:#4b5a66;color:#fff}
-.fcard.armed{box-shadow:0 0 0 3px var(--focus)}
-.fcard.armed .fa{background:var(--red)}
 .fcard:disabled{opacity:.55;cursor:not-allowed}
-.dcnote{margin-top:8px;font-size:13px;color:var(--mut);background:rgb(var(--hi) / .05);border-radius:var(--r);padding:7px 10px}
-.dcnote[hidden]{display:none}
 
 /* phone: the map fills the screen and its top band (--band) stays clear; the ledger is a sheet from the band down
    that scrolls on its own, over the rest of the map, and the boxes over the map keep to the band */
