@@ -41,6 +41,7 @@ import { NIGHT_MATS, MAT, clipUnderLots, updateLotClips } from '../../../src/wor
 import { windowMats } from '../../../src/assets/buildings/house.js'
 import { surfaceSteps } from '../../../src/world/surface.js'
 import { AIR } from '../../../src/world/data.js'
+import { finish } from '../../../src/world/slices.js'
 import { buildAurora } from './aurora.js'
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
@@ -129,6 +130,7 @@ export async function createFilmWorld(container, { quality = 'high', onProgress 
   const plot = { u0: -AIR.len / 2 - 10, u1: AIR.len / 2 + 10, v0: -82, v1: 22, local: runwayLocal, at: fromRunway }
   buildAirForest(Object.assign(Object.create(L), { haulD: () => 99, inField: () => false, keepOut: () => true, builtUp: () => false, nearSite: () => false, riverD: () => 99 }), scene, plot, [plotPoly(plot)])
   const yards = createYards(scene, { houses: X.houses, all, yAt: height, low, stream, free: (x, z) => L.roadD(x, z) > .6 && L.laneD(x, z) > .35 && notHouses.free(x, z, .5) && !water(x, z) })
+  finish(yards.steps())
   const emit = buildParticles(scene)
   emit.setQuality(quality)
   const smoke = buildChimneySmoke(emit, houses.smokers)
