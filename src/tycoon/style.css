@@ -196,6 +196,10 @@ h1,h2,p{margin:0}
 /* the GPS in the car (story/gps.js): a piece of the map, in the corner across from the speedometer */
 .gps{position:absolute;left:calc(22px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));z-index:2;width:clamp(150px,17vw,250px);aspect-ratio:4/3;border-radius:12px;box-shadow:0 0 0 2px rgb(8 14 11 / .75),0 4px 16px rgb(0 0 0 / .45);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
 .gps.on{opacity:1;visibility:visible}
+/* the income while nobody looks after the business (main.js slackStep), and the words as it slackens */
+.rate.slack{color:#ff8f6b}
+.slacksay{position:absolute;left:calc(var(--inset) + (100% - var(--inset)) / 2);top:64px;translate:-50% 0;z-index:3;margin:0;max-width:min(88%,460px);padding:9px 16px;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);border-radius:8px;background:var(--panel);box-shadow:0 6px 18px rgb(0 0 0 / .28);font-size:14px;text-align:center;color:var(--text);pointer-events:none}
+.slacksay[hidden]{display:none}
 /* Borgåbladet (main.js paperButton): down by the panel, gold and glowing while there is a number the player has not read */
 .bladb{position:absolute;left:calc(max(var(--inset), 12px) + 14px);bottom:calc(14px + env(safe-area-inset-bottom));z-index:2;width:46px;height:46px;padding:0;display:grid;place-items:center;border-radius:8px;border:1px solid color-mix(in srgb,var(--wash) 20%,transparent);background:var(--panel);color:var(--text);box-shadow:0 6px 18px rgb(0 0 0 / .28);cursor:pointer;transition:background .3s,color .3s}
 .bladb svg{width:26px;height:26px}

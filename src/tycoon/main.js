@@ -25,7 +25,7 @@ import './bladet.css'
 import './style.css'
 import {
   BUILD, PROJECTS, POLITICIANS, fresh, restore, donate, startMoney, nasteDue, DONATION, collect, tick, buy, project, bribe, canBribe, dinner,
-  buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, incomeFactor,
+  buildCost, dcInfl, projInfl, kuvertCost, kuvertGain, dinnerCost, unlocked, stopped, canBuy, unitRate, rate, income, idleFactor, incomeFactor,
   visibleProjects, nextStep, FIRST_EARNED, canProject, lobbyRate, councilOn, blocked, moodFx, MOOD_DINNER,
   COUNCIL, moodAvg, yesCount, votesYes, projSrc, adCost, canAd, advertise, exposeDue, SUSP_DIG, SUSP_CLOSE, SUSP_AD,
   MOOD_YES, EXPOSE_MOOD, devFill, EXPOSE_JAIL, flooded, krepBuilt, gupiOnAir,
@@ -429,10 +429,10 @@ function update() {
     $('#kbar').style.width = `${o.left / KLAG_OFFER * 100}%`
     disabled($('#kyes'), S.money < o.cost)
   }
-  const r = rate(S)
+  const r = income(S), slack = idleFactor(S)
   text($('#money'), eurFloor(S.money - ticking))
   askNaste()
-  text($('#rate'), `${eur(r)} per sekund`)
+  text($('#rate'), `${eur(r)} per sekund${slack < 1 ? ` (${slack * 100} %)` : ''}`); $('#rate').classList.toggle('slack', slack < 1)
   const council = councilOn(S)
   hidden($('#moodp'), !council)
   hidden($('#inflp'), !kuvertOn())
@@ -505,6 +505,7 @@ function update() {
   if (!S.won && S.susp >= SUSP_CLOSE) warn.push(`Borgåbladet har nästan hela historien om kuverten. ${S.ads ? 'Håll inne med kuverten!' : 'Köp en annons innan de publicerar!'}`)
   if (!S.won && S.exposed >= EXPOSE_JAIL - 1 && S.susp >= SUSP_DIG) warn.push('Åklagaren läser Borgåbladet. Ett avslöjande till, och du hamnar i fängelse.')
   if (loss >= 5) warn.push(`Fullmäktige drar ut på dina tillstånd. Det kostar ${loss} % av inkomsten.`)
+  if (slack < 1 && !S.won) warn.unshift(`Ingen sköter bygget. Inkomsten är nere på ${slack * 100} % tills du är igång här igen.`)
   hidden($('#warn'), !warn.length)
   text($('#warn'), warn.join(' '))
   for (const b of BUILD) {
@@ -1495,6 +1496,25 @@ $('#ov').addEventListener('click', e => {
   else if (e.target.dataset.no) showPaper({ no: +e.target.dataset.no })
 })
 
+// ---------- nobody at work ----------
+// Anything done in Tycoon, the mouse over its map too, keeps the business going (S.idle, game.js IDLE); on foot and in a car nothing does
+const busy = () => { if (!$('.game').classList.contains('walking')) S.idle = 0 }
+for (const on of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(on, busy, { capture: true, passive: true })
+let slackWas = idleFactor(S), slackTimer = 0
+// told over the map as it slackens, in first person too
+function slackStep() {
+  const k = idleFactor(S)
+  if (k === slackWas) return
+  const less = k < slackWas
+  slackWas = k
+  const el = $('#slacksay')
+  delays.cancel(slackTimer)
+  if (!less || S.won) { el.hidden = true; return }
+  el.textContent = k > .2 ? 'Ingen sköter bygget. Inkomsten är halverad tills du är tillbaka i Tycoon.' : `Bygget står nästan still. Inkomsten är nere på ${k * 100} % tills du är tillbaka i Tycoon.`
+  el.hidden = false; slackTimer = later(() => { el.hidden = true }, 9000)
+  news(el.textContent)
+}
+
 // ---------- Borgåbladet ----------
 let paperOpen = false // an edition is over the map
 function newEdition(extra) {
@@ -1548,7 +1568,7 @@ setInterval(() => {
   // (debug mode: no bad ending, game.js S.noEnd)
   S.noEnd = debugOn(DEV, prefs)
   const exposed = exposeDue(S), adOn = S.adT > 0
-  tick(S, dt)
+  tick(S, dt); slackStep()
   if (adOn && !S.adT) news('Annonsen i Borgåbladet är glömd.')
   if (DEV) devFill(S)
   // Jokerit's dump trucks: Pedro sabotages one, and the club is gone
