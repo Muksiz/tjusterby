@@ -7,7 +7,7 @@ import { rng } from '../../src/world/geo.js'
 import { PAINT as C, paint } from '../../src/world/oil/oilkit.js'
 import { X, Z, S, lift, FLARE_AT, SHIP_AT, SEA, fromHarbour } from '../../src/world/oil/oilplan.js'
 import { PAD } from '../../src/assets/oil/land.js'
-import { supraCar } from '../../src/assets/vehicles/supra.js'
+import { passatCar } from '../../src/assets/vehicles/passat.js'
 import { fox } from './fox.js'
 import { shift } from './crew.js'
 import { fittings } from './vessels.js'
@@ -224,7 +224,7 @@ export function verge(scene, air) {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(86, 63).rotateX(-Math.PI / 2), dirt)
   ground.position.set(0, 4.018, 471.5)
   scene.add(ground)
-  const car = supraCar(), den = fox()
+  const car = passatCar(), den = fox()
   car.rotation.y = -Math.atan(slope)
   car.position.set(park[0], 4.02, park[1])
   den.position.set(13, 4.02, 449)

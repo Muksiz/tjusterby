@@ -1,7 +1,7 @@
 # Nightfall
 
-An 87.9-second teaser for *Välkommen till familjen*. When the player gets back in the Supra after seeing the men at the
-fence, [nightfall.js](../../src/story/nightfall.js) plays `public/films/nightfall.mp4` once. Esc skips the film.
+An 87.9-second teaser for *Välkommen till familjen*. When the player gets back in the silver Volkswagen Passat Variant
+after seeing the men at the fence, [nightfall.js](../../src/story/nightfall.js) plays `public/films/nightfall.mp4` once. Esc skips the film.
 Without the file, the [story](../../docs/story-mode.md) goes straight to the car at night.
 
 ## Render and review
@@ -27,11 +27,11 @@ The 38 shots start with the first note. The quiet passage plays intact through t
 At 26.61 seconds the first kick brings up the main gate. From there the cuts follow a 94 BPM grid.
 The flare and the lighting run independently of the beat. The edit skips four repeated bars, crossing from beat 8 to beat 24 with 75 ms of overlap
 just before the kick. At 77.67 seconds the instrumental lift takes us above the stacks. The last five
-beats fade out with the return to the Supra.
+beats fade out with the return to the Passat.
 
 | Time | Picture |
 | ---: | --- |
-| 0:00 | Rise from the Supra at the end of the gravel road |
+| 0:00 | Rise from the Passat at the end of the gravel road |
 | 0:03.15 | The three smokers finish their break and walk back through the fence |
 | 0:07.31 | Daylight over Sköldvik |
 | 0:10.16 | Process and tank displays, a lab sample, a presentation and the director on the phone |
