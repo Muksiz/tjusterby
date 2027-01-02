@@ -1,32 +1,17 @@
-// What the player has put down on the map (src/tycoon/placed.js S.things), drawn: the upgrades' places and the excavators
-// that stand on the ground themselves. The ground is levelled under all of it, the sites' own buildings (sites.js) too, and
+// What the player has put down on the map (src/tycoon/placed.js S.things), drawn: the upgrades' places. The ground is levelled under all of it, the sites' own buildings (sites.js) too, and
 // nothing grows there (lay). models: one of each kind for the ghost too (placetool.js). index.js
 import * as THREE from 'three/webgpu'
-import { KINDS } from '../tycoon/placed.js'
 import { groundOf } from './placing.js'
-import { merge } from './kit.js'
-import { UPGRADES, upgrade, diggings } from '../assets/buildings/upgrades.js'
-import { excavatorStatic } from '../assets/vehicles/excavator.js'
+import { UPGRADES, upgrade } from '../assets/buildings/upgrades.js'
 import { dataCentre } from '../assets/buildings/dataCentre.js'
-import { rink } from '../assets/buildings/rink.js'
-import { benkku } from '../assets/buildings/benkku.js'
-import { towerModel } from '../assets/buildings/tower.js'
 import { MODELS } from './vehicles.js'
 
 const DRAWN = new Set(UPGRADES)
-// (the excavators, each with its own diggings, drawn together: a draw call for each of their materials)
-const DIG_MAX = 64
-const digger = () => { const g = excavatorStatic(.15, .9, 1, -.5); g.position.set(-1, .15, 0); const all = new THREE.Group(); all.add(g, diggings()); return all }
-const scaled = (o, k) => { o.scale.setScalar(k); const g = new THREE.Group(); g.add(o); return g }
 
 // a fresh one of kind, for the ghost: its own materials are not touched, as it is thrown away
 export function modelOf(kind) {
   if (DRAWN.has(kind)) return upgrade(kind)
-  if (kind === 'grav') return digger()
   if (kind === 'dc') return dataCentre('googol')
-  if (kind === 'p_hockey') return rink()
-  if (kind === 'p_benkku') return benkku().group
-  if (kind.startsWith('p_krep') && KINDS[kind].w) return scaled(towerModel(+kind.slice(-1) - 1), .6)
   if (MODELS[kind]) return MODELS[kind](0)
   return new THREE.Group()
 }
@@ -37,8 +22,6 @@ export function createPlacedThings(scene, { beds, kept, grown, height, emit, sno
   const group = new THREE.Group()
   group.name = 'placed things'
   scene.add(group)
-  let digs = null
-  const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0)
   const same = (g, t) => g.x === t.x && g.z === t.z && g.a === t.a
   const boxOf = g => { const r = Math.hypot(g.w, g.d) / 2 + 12; return [g.x - r, g.z - r, g.x + r, g.z + r] }
 
@@ -59,26 +42,6 @@ export function createPlacedThings(scene, { beds, kept, grown, height, emit, sno
     for (const [id, g] of laid) if (!ids.has(id)) { beds.drop(g); kept.delete(g); laid.delete(id); boxes.push(boxOf(g)) }
     if (!quiet) for (const b of boxes) grown(b)
     return boxes.length > 0
-  }
-  function dig(list) {
-    if (!digs) {
-      if (!list.length) return
-      const by = new Map(), d = digger()
-      d.updateMatrixWorld(true)
-      d.traverse(o => { if (o.isMesh) { if (!by.has(o.material)) by.set(o.material, { geos: [], shadow: false }); const e = by.get(o.material); e.geos.push(o.geometry.clone().applyMatrix4(o.matrixWorld)); e.shadow ||= o.castShadow } })
-      digs = new THREE.Group()
-      for (const [mat, { geos, shadow }] of by) { const im = new THREE.InstancedMesh(merge(geos), mat, DIG_MAX); im.castShadow = shadow; im.receiveShadow = true; digs.add(im) }
-      digs.userData.kind = 'grav'
-      group.add(digs)
-      snow()
-    }
-    for (const im of digs.children) {
-      list.slice(0, DIG_MAX).forEach((t, i) => im.setMatrixAt(i, _m.compose(_p.set(t.x, height(t.x, t.z), t.z), _q.setFromAxisAngle(UP, t.a), _s)))
-      im.count = Math.min(list.length, DIG_MAX); im.instanceMatrix.needsUpdate = true
-      if (im.count) { im.computeBoundingSphere(); im.computeBoundingBox() }
-    }
-    digs.visible = list.length > 0
-    digs.userData.solids = list.slice(0, DIG_MAX).map(t => ({ x: t.x, z: t.z, w: 6, d: 4, a: t.a }))
   }
   return {
     group, lay,
@@ -104,9 +67,8 @@ export function createPlacedThings(scene, { beds, kept, grown, height, emit, sno
         if (fresh) snow()
       }
       for (const [id, o] of shown) if (!on.has(id)) { group.remove(o); shown.delete(id); o.traverse(m => m.geometry?.dispose()) }
-      dig(things.filter(t => t.kind === 'grav' && !t.auto))
     },
     // the ground under them was drawn again: they stand on it as it is now
-    get objects() { return digs?.visible ? [...shown.values(), digs] : [...shown.values()] },
+    get objects() { return [...shown.values()] },
   }
 }

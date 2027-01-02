@@ -21,6 +21,27 @@ const TEAL = 0x1f7f86, PLATE = 0xc6cdd0, PLATE2 = 0xdfe3e2, BLUE = 0x8fa6b2
 const DIGGER = .8, TRACKS = 2.6 // (how far out its tracks reach)
 
 // ---------- parts ----------
+// what of a merged mesh's parts (geos, over the yard's ground) is in a walker's or a car's way: a box round each that stands
+// at least 1.2 high from near the ground, turned as it lies (firstperson.js meshFootprints, which would take the whole mesh,
+// the whole yard, for one)
+function inTheWay(geos) {
+  const out = []
+  for (const g of geos) {
+    g.computeBoundingBox()
+    const b = g.boundingBox, P = g.attributes.position
+    if (b.max.y - b.min.y < 1.2 || b.min.y > 2.2 || b.max.y < .35) continue
+    let best = null
+    for (let k = 0; k < 18; k++) {
+      const a = k * Math.PI / 36, c = Math.cos(a), s = Math.sin(a)
+      let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), u = x * c - z * s, v = x * s + z * c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v) }
+      const w = u1 - u0, d = v1 - v0, u = (u0 + u1) / 2, v = (v0 + v1) / 2
+      if (!best || w * d < best.w * best.d - 1e-3) best = { x: u * c + v * s, z: v * c - u * s, w, d, a }
+    }
+    if (Math.max(best.w, best.d) >= .5) out.push(best)
+  }
+  return out
+}
 // a yard's own list of parts: solid (smooth), rough (flat-shaded stone), glass, lamp, and what stands apart (signs, machines)
 function yardKit(id) {
   const y = YARDS.find(o => o.id === id), { x0, x1, z0, z1 } = yardBox(y), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2
@@ -37,10 +58,11 @@ function yardKit(id) {
     const g = new THREE.Group(), inn = new THREE.Group()
     inn.position.set(-cx, 0, -cz)
     if (lot.length) inn.add(mesh(merge(lot), MAT.lot, { shadow: false }))
-    if (solid.length) inn.add(mesh(merge(solid)))
-    if (rough.length) inn.add(mesh(merge(rough), MAT.vcFlat))
-    if (glass.length) inn.add(mesh(merge(glass), MAT.glass, { shadow: false }))
-    if (lamp.length) inn.add(mesh(merge(lamp), MAT.lamp, { shadow: false }))
+    const put = (geos, mat, o, ways = []) => { const m = mesh(merge(geos), mat, o); m.userData.solids = ways; inn.add(m) }
+    if (solid.length) put(solid, undefined, undefined, inTheWay(solid))
+    if (rough.length) put(rough, MAT.vcFlat, undefined, inTheWay(rough))
+    if (glass.length) put(glass, MAT.glass, { shadow: false })
+    if (lamp.length) put(lamp, MAT.lamp, { shadow: false })
     inn.add(own); g.add(inn)
     if (cars.length) g.userData.cars = cars.map(c => ({ ...c, x: c.x - cx, z: c.z - cz }))
     if (solids.length) g.userData.solids = solids.map(s => ({ ...s, x: s.x - cx, z: s.z - cz }))
@@ -534,8 +556,9 @@ function parkering({ w, d }) {
   const g = new THREE.Group(); g.add(mesh(merge(solid)), mesh(merge([part(box(w, 1.7, d), ASPHALT, { y: -1.5 })]), MAT.lot, { shadow: false })); g.userData.cars = cars
   return g
 }
+// the yards' models, by their ids
+export const YARD_MODELS = { norrsken, krossus, krossus2, asfalt, hamn, kiviaines, elstation, dansholmen, langmalm }
 if (CITY === 'b') {
-  Object.assign(MODELS, { hamn, kiviaines, elstation, dansholmen })
+  Object.assign(MODELS, YARD_MODELS)
   for (const [id, o] of LOTS) if (o.type === 'burgare') MODELS[id] = () => burgare(o); else if (o.type === 'parkering') MODELS[id] = () => parkering(o)
 }
-if (CITY === 'b') Object.assign(MODELS, { norrsken, krossus, krossus2, asfalt, langmalm })

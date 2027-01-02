@@ -1,6 +1,5 @@
-// Borgåbladet as it is read: an edition (paper.js) as a page. The player reads it on the computer at home (story/computer.js)
-// out of the Tycoon save, as the map is not loaded there; the map shows only the extra edition when Hammars goes under
-// (main.js). No DOM here: strings. The look is bladet.css.
+// Borgåbladet as it is read: an edition (paper.js) as a page. The player reads it over the map (main.js showPaper), or on
+// the computer at home (story/computer.js) out of the Tycoon save, as the map is not loaded there. No DOM here: strings. The look is bladet.css.
 
 // where the Tycoon game is saved (main.js writes it; '-dev' after it in developer mode)
 export const TYCOON_SAVE = 'tjusterby-story-idle'

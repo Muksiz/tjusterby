@@ -1,7 +1,7 @@
 // What stands on the map for each of the Tycoon menu's upgrades that isn't a building itself (src/tycoon/game.js PROJECTS: a
 // hay press, a coffee cart, a sauna): one small place each, by its project's id, put down by the player
 // (src/world/placedthings.js). Each stands on y = 0 on a slab of its own, its front to +z, within its size in
-// src/tycoon/placed.js KINDS: a mesh, its glass and a sign at most. And diggings: what an excavator put down works at.
+// src/tycoon/placed.js KINDS: a mesh, its glass and a sign at most.
 import * as THREE from 'three/webgpu'
 import { ball, box, cone, cyl, gable, part, signMesh } from '../../world/kit.js'
 import { rod } from '../nature/hull.js'
@@ -204,11 +204,3 @@ const MAKE = {
 }
 export const UPGRADES = Object.keys(MAKE)
 export const upgrade = id => MAKE[id]()
-
-// what an excavator put down works at: a pit's dark earth and the heap beside it (drawn instanced with it, so one shape)
-export function diggings() {
-  const { b, add, done } = kit()
-  add(cyl(6, 6.2, SUNK + .1, 18), 0x8a7350, { y: -SUNK }); add(cyl(2.6, 2.6, .05, 14), 0x54422c, { x: 4.2, y: .1, z: -.4, sz: .9 })
-  add(cone(2.1, 1.7, 9), 0x9c8258, { x: 1, z: 4.2 }); add(cone(1.4, 1.1, 8), 0x8a7350, { x: -1.1, z: 4.6 }); b(0x77736b, -3.4, .05, 3.6, .9, .6, .7, { ry: .5 })
-  return done()
-}

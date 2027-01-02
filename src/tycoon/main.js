@@ -42,7 +42,7 @@ import { OWN } from '../world/home/homelayout.js'
 import { ICONS } from './icons.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish } from './paper.js'
-import { TYCOON_SAVE, paperPage } from './bladet.js'
+import { TYCOON_SAVE, editions, paperPage } from './bladet.js'
 import { eur, nf0 } from './euro.js'
 import { darkness } from '../story/regions.js'
 import { storyTimers } from '../story/timers.js'
@@ -1019,6 +1019,7 @@ function restart() {
   placeMode.end()
   world?.travel('main', true)
   S = newGame(); airState = null; sig = ''; dumpWas = 'work'; laxWas = false; jailing = false
+  paperButton()
   riotWas = false; gupiWaiting = false; lovisaSeen = false; newsRead = null
   if (cruiseMusic > 0) { cruiseMusic = 0; followChip(null) }
   $('#travelError').hidden = true
@@ -1395,6 +1396,7 @@ $('#ov').addEventListener('click', e => {
   if (e.target.id === 'secret') showSecret()
   if (e.target.id === 'stay') $('#ov').hidden = true
   if (e.target.id === 'pclose') closePaper()
+  else if (e.target.dataset.no) showPaper({ no: +e.target.dataset.no })
 })
 
 // ---------- Borgåbladet ----------
@@ -1402,20 +1404,30 @@ let paperOpen = false // an edition is over the map
 function newEdition(extra) {
   if (S.won || S.jailed) return
   const ed = publish(S, S.paper, extra)
-  sfx('paper')
+  sfx('edition'); paperButton()
   news(`Borgåbladet${extra ? ', extranummer' : ` nr ${ed.no}`}: ”${ed.head}”`)
   save()
   return ed
 }
 // an extra edition, unless a regular one has carried the story already
 function extraEdition(pending) { if (pending(S.paper.since)) newEdition(true) }
-// the edition that is news in itself, over the map (the others are read on the computer at home)
-function showPaper(ed) {
-  paperOpen = true
-  $('#ov').innerHTML = `<div class="paper bladet" role="dialog" aria-modal="true" aria-labelledby="ph">${paperPage(ed, '<button class="btn" id="pclose" type="button">Stäng</button>')}</div>`
-  $('#ov').hidden = false
+// the newspaper's button over the map, once there is a number: it glows till the last one is read (S.paper.read: its number)
+function paperButton() {
+  const b = $('#bladb'), fresh = S.paper.no > S.paper.read, say = fresh ? 'Nytt nummer av Borgåbladet' : 'Borgåbladet'
+  hidden(b, !editions(S).length); b.classList.toggle('fresh', fresh); b.title = say; b.setAttribute('aria-label', say)
+}
+// an edition over the map, the newest one when none is given, with the older ones behind it (they are on the computer at home too)
+function showPaper(ed = null) {
+  const all = editions(S), i = Math.max(0, all.findIndex(q => q.no === ed?.no)), at = all[i]
+  if (!at) return
+  const nav = (id, to, t) => `<button class="btn ghost" id="${id}" type="button"${all[to] ? ` data-no="${all[to].no}"` : ' disabled'}>${t}</button>`
+  paperOpen = true; S.paper.read = Math.max(S.paper.read, at.no); paperButton()
+  $('#ov').innerHTML = `<div class="paper bladet" role="dialog" aria-modal="true" aria-labelledby="ph">${paperPage(at, `<div class="bladnav">${nav('polder', i + 1, '‹ Äldre')}<button class="btn" id="pclose" type="button">Stäng</button>${nav('pnewer', i - 1, 'Nyare ›')}</div>`)}</div>`
+  $('#ov').hidden = false; $('#ov').scrollTop = 0
   $('#pclose').focus({ preventScroll: true })
 }
+$('#bladb').addEventListener('click', () => { if (!paperOpen && $('#ov').hidden) showPaper() })
+paperButton()
 function closePaper() { paperOpen = false; $('#ov').hidden = true }
 
 // ---------- loops ----------
@@ -1508,12 +1520,15 @@ setInterval(() => {
   // the sea rises in Hammars (the Googol route)
   if (flooded(S) && !S.floodSeen) {
     S.floodSeen = true; note(S.paper, 'flags', 'flood'); sfx('flood'); news(S.route === 'ostbanan' ? FLOOD_BOX : FLOOD); afterChange()
-    // once the water has risen, an extra edition fills the screen over the drowned village
-    later(() => {
-      if (!S.paper.since.flags.includes('flood') || S.won || S.jailed) return
-      const ed = newEdition(true)
-      if ($('#ov').hidden) showPaper(ed)
-    }, reduce || !world ? 800 : 16000)
+    // once the water has risen, an extra edition fills the screen over the drowned village: whatever else is over the map then is let
+    // finish first, and a regular edition that had the story already is the one shown
+    const open = () => {
+      if (S.won || S.jailed) return
+      if (!$('#ov').hidden || $('#votedlg').open) { later(open, 1000); return }
+      const ed = S.paper.since.flags.includes('flood') ? newEdition(true) : S.paper.list.findLast(e => e.quote?.under)
+      if (ed) { placeMode.end(); showPaper(ed) }
+    }
+    later(open, reduce || !world ? 800 : 15000)
   }
   if (!S.won && !S.jailed && S.t >= S.paper.next) newEdition(false)
   update(); drawWorld()

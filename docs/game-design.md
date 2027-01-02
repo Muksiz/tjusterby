@@ -56,10 +56,11 @@ An overview of how Tjusterby Tycoon currently plays. The game is in active devel
 
 What is picked in the menu comes in hand, as a ghost that follows the pointer: green where it can stand, red with one word why where it can't (water, a road, the railway, too steep, taken, not yet opened). A click puts it down, and only then is it paid for (`src/tycoon/placed.js`, `src/world/placing.js`). Another one of the same comes in hand while there is money for it. R turns it, Escape or a right click lets go of it. A second click on its row puts it somewhere at random where there is room (`world.scatter`) and lets go of it. By touch a tap moves it and *Ställ här* puts it down.
 
-- **Buildings** stand wherever there is room on dry ground: data centres, excavators, the rink, Kreppelby's towers, the Benkku statue, and a small building for every upgrade that used to be only a line in the menu (the press, the coffee cart, the lobbyist's office). They face the nearest road until they are turned. The ground is levelled under them and the trees there go.
+- **Buildings** stand wherever there is room on dry ground: data centres, and a small building for every upgrade that used to be only a line in the menu (the press, the coffee cart, the lobbyist's office). They face the nearest road until they are turned. The ground is levelled under them and the trees there go.
 - **Tractors** go on a field with room for another; those are outlined.
-- **Lorries, dump trucks and buses** go on a road their kind drives (marked), and drive on from there. The map draws only so many of each (`MAP_CAP`); past that, the one farthest off is moved to where the new one was put.
-- **What has only one place** (the haulage yard, Box Schakt, the bus station, Biltema, Radio Gupi, the railway, the airport and the like) is built at once by the click in the menu (`placed.js noChoice`), and so are trains, which all go on the one railway.
+- **What has only one place** (the haulage yard, Box Schakt, the bus station, Biltema, Radio Gupi, the rink, the Benkku statue, Kreppelby's towers, the railway, the airport and the like) is built at once by the click in the menu (`placed.js noChoice`).
+- **What drives** is bought the same way, and sets out from its home (`plotAt`, `setOut` in `world/index.js`): lorries from the haulage yard, dump trucks from Box Schakt, buses from Borgå's depot, trains from a station. The map draws only so many of each (`MAP_CAP`).
+- **Excavators** stand in Box Schakt's yard first, then one at each tipping site (`sites.js tipDiggers`). More than that are only counted.
 
 What stands stays there: nothing can be moved. Where something stands does not change what it earns. Saves from before this, and purchases made when the map can't be used (it failed to load, Lovisa is on show), stand where the game has always put them. What is bought for Lovisa is not put down by hand.
 
@@ -77,9 +78,9 @@ Old saves keep what they own, and the machines the big projects need are always 
 
 ### Leksaker
 
-The panel's last section holds what the player buys for themselves (`src/tycoon/extras.js`). It earns nothing, opens nothing and stands nowhere on the Tycoon map, and the simulator never buys it. Each thing comes on offer once half its price has been earned in all, so the section isn't there at first and grows slowly.
+The panel's last section holds what the player buys for themselves (`src/tycoon/extras.js`). It earns nothing, opens nothing and stands nowhere on the Tycoon map, and the simulator never buys it. A theme and the first car come on offer once half their price has been earned in all, so the section isn't there at first and grows slowly; each next car comes as soon as the one before it is bought.
 
-- **Cars:** Audi A4 Avant 8 000 €, BMW S1000RR 45 000 €, Toyota GR Supra 250 000 €, BMW M5 1.5 million €. A car bought is in the garage's catalogue at home for good.
+- **Cars:** first the Audi A4 Avant, 15 000 €; then the Toyota GR Supra, 180 000 €; then the BMW M5, 1.5 million €, and the BMW S1000RR, 750 000 €. Each is 5 to 10 minutes of active play after the one before it. A car bought is in the garage's catalogue at home for good.
 - **Colour themes for the panel:** Hö 1 000 €, Borgåfjärden 5 000 €, Strandbodarna 25 000 €, Norrsken 120 000 €, Snö (the light one) 600 000 €, Guld 5 million €. A theme is on as soon as it is bought; changing between those one has, and back to *Original*, is free.
 
 Cars and themes are kept in a new game.
@@ -105,7 +106,7 @@ A big project (`vote` in `PROJECTS`) and the permits for Googol's data centres n
 
 ## Borgåbladet
 
-- **Borgåbladet (`src/tycoon/paper.js`).** Publishes regular editions on a timer and extra editions for major events (the fork, exposés, disasters). Each issue pulls from what happened since the last one (`note(P, kind, id)`): a lead headline, short news, two villager letters, a councillor quote, a poll, an ad and the weather. The last eight are read on the computer at home, under *Borgåbladet*.
+- **Borgåbladet (`src/tycoon/paper.js`).** Publishes regular editions on a timer and extra editions for major events (the fork, exposés, disasters). Each issue pulls from what happened since the last one (`note(P, kind, id)`): a lead headline, short news, two villager letters, a councillor quote, a poll, an ad and the weather. A button by the panel, down to the left, opens it over the map, the newest first. When a number comes out it chimes, and the button turns gold and glows until that number has been read (`S.paper.read`). The last eight are kept, and are on the computer at home too, under *Borgåbladet*.
 
 ## Fleets, events and side quests
 

@@ -119,6 +119,8 @@ const FX = {
   kuvert() { const t = now(); for (let i = 0; i < 4; i++) noise({ f: 3200 + Math.random() * 1500, q: 1.5, t: t + i * .06, d: .07, vol: .09 }); tone(220, { t: t + .28, d: .08, vol: .1 }) },
   // the newspaper lands on the doormat
   paper() { const t = now(); noise({ type: 'lowpass', f: 1800, to: 300, d: .22, vol: .3, t }); noise({ f: 4000, q: 1, d: .12, vol: .06, t: t + .02 }) },
+  // a new number of the newspaper is out: it lands, and a little bell
+  edition() { FX.paper(); const t = now() + .16;[[1175, 0], [1568, .16], [2349, .16]].forEach(([f, w], i) => tone(f, { t: t + w, d: i === 2 ? .9 : .75, vol: i === 2 ? .035 : .1 })) },
   // the presses stop: the exposé
   expose() { FX.paper(); const t = now() + .15, l = lowpass(900);[98, 117, 147].forEach(f => tone(f, { type: 'sawtooth', t, a: .02, d: 1.4, vol: .09, out: l })) },
   golden() { const t = now();[1568, 2093, 2637, 3136, 4186].forEach((f, i) => tone(f, { t: t + i * .06, d: .5, vol: .07 })) },

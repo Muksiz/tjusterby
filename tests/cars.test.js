@@ -107,7 +107,7 @@ describe("Näste's vehicles", () => {
     for (const garage of [undefined, null, 7, { owned: 'van' }, { owned: ['x'], chosen: 'x' }, { owned: [], chosen: 'van' }, { owned: ['passat'], chosen: 'supra' }]) expect(restoreStory({ ...freshStory(), garage }).garage).toEqual({ owned: ['passat'], chosen: 'passat' })
   })
   test('whoever had the Supra, the Avant and the S1000RR from when one began with them keeps them, and the one they drove', () => {
-    expect(restoreStory({ ...freshStory(), garage: { owned: ['supra', 'avant', 's1000rr', 'van'], chosen: 'supra' } }).garage).toEqual({ owned: ['passat', 'avant', 's1000rr', 'supra', 'van'], chosen: 'supra' })
+    expect(restoreStory({ ...freshStory(), garage: { owned: ['supra', 'avant', 's1000rr', 'van'], chosen: 'supra' } }).garage).toEqual({ owned: ['passat', 'avant', 'supra', 's1000rr', 'van'], chosen: 'supra' })
   })
   test('Tjusterby is round the player\'s house, on the main map, far from the refinery', () => {
     expect(inTown(HOME_SLOTS.van)).toBe(true); expect(inTown(OIL_OUT)).toBe(false); expect(inTown({ ...HOME_SLOTS.van, board: 'lovisa' })).toBe(false)

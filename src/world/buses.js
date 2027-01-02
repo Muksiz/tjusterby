@@ -5,30 +5,30 @@
 import { slicePolyline, Path, sampleCurve, smooth } from './geo.js'
 import { SITES, BAY, BUS_ST, BUS_STOP, busStAt, busStopOn, oldAt } from './land.js'
 import { radiusAt, roundCorners } from './corners.js'
-import { ROADS, E18, KREPPELBY } from './data.js'
+import { E18, KREPPELBY } from './data.js'
 import { pointOn } from './ways.js'
 import { streetWays } from './fleet.js'
 import { finish } from './slices.js'
 
-// the old board's edges (geo.js BOARD there), to tell which end of one of its roads leaves it
-const OLD_BOARD = { x0: -80, x1: 1120, z0: -80, z1: 880 }
-const oldEdge = line => {
-  const d = p => Math.min(p[0] - OLD_BOARD.x0, OLD_BOARD.x1 - p[0], p[1] - OLD_BOARD.z0, OLD_BOARD.z1 - p[1])
-  return d(line[0]) < d(line.at(-1)) ? line[0] : line.at(-1)
-}
-// the E18's west and east ends on the board (towards Helsingfors and Kotka)
-const e18W = () => E18[0][0] < E18.at(-1)[0] ? E18[0] : E18.at(-1), e18E = () => E18[0][0] < E18.at(-1)[0] ? E18.at(-1) : E18[0]
-// The lines, as the board runs them (world/infra.js LINES): each its name and where on the board it leaves (its road's
-// end at the board's edge), and whether it stops in Tjusterby
+// the E18's west end on the old board (towards Helsingfors)
+const e18W = () => E18[0][0] < E18.at(-1)[0] ? E18[0] : E18.at(-1)
+// The lines: Borgå's own (https://www.porvoo.fi, winter 2026-2027; 848 is HSL's), with their numbers, each as far as the map goes. no: its
+// number, on the buses' displays; name: where it goes; at: where on the map it turns round, a point on a street from which the
+// streets lead on and back another way, or edge: near which end of a street at the map's edge it leaves (e18: on the motorway,
+// west); tjusterby: it stops in the bays there; calls: points beside which it stops in its lane, by the railway stations of Borgå
+// and Kreppelby (Tjusterby's is by the bays), a shelter at each (L.stops.kerbs).
+// In the order the player's buses take them
 export const LINES = [
-  ['Hagalund', () => oldEdge(ROADS.r10), true],
-  ['Helsingfors', e18W],
-  ['Mäntsälä', () => oldEdge(ROADS.r6)],
-  ['Pellinge', () => oldEdge(ROADS.r3)],
-  ['Kotka', e18E],
-  ['Emsalö', () => oldEdge(ROADS.r7)],
-  ['Box', () => oldEdge(ROADS.r0)],
-  ['Seitlax', () => oldEdge(ROADS.r18)],
+  { no: '2H', name: 'Hindhår', at: [283, 318], tjusterby: true },
+  { no: '1', name: 'Tolkis', at: [1329, 1022] },
+  { no: '3', name: 'Kungsporten', at: [1314, 283], calls: [[1396, 153]] },
+  { no: '16', name: 'Lappträsk', edge: [3182, 50], calls: [[2815, 42]] },
+  { no: '848', name: 'Helsingfors', edge: [-227, 1577], e18: true },
+  { no: 'S3', name: 'Tirmo', edge: [3182, 1492] },
+  { no: '1E', name: 'Emsalö', edge: [1630, 2500] },
+  { no: '18', name: 'Monby', edge: [1145, -227] },
+  { no: '10', name: 'Mörskom', edge: [1816, -227] },
+  { no: 'S1', name: 'Sondby', at: [2811, 2079] },
 ]
 
 // the streets' ends at the map's edge (the traffic graph's roads, ends 'edge'), those the trucks may take: [{ id, p }]
@@ -65,6 +65,8 @@ export function placeStop(P, byId) {
   return busStopOn(q.id, road, pointOn(r, s))
 }
 
+const CALL = 25 // how near one of its calls a line must pass to stop there
+
 // The routes (infra.routes): buss and bussHem (a way out and home for each line), ville ({ out, back }) and cruise.
 // L: the land; kit: infra.js routeKit; P: the planner; stop: L.stops.busA
 export function busRoutes(...of) { return finish(busRoutesSteps(...of)) }
@@ -79,7 +81,10 @@ export function* busRoutesSteps(L, kit, P, stop) {
   const span = BAY.L + BAY.T + 6
   const viaStop = (from, to) => {
     if (!stop) return null
+    // (and on past it: no way in or out that turns back in the road there)
     let best = null
+    const bar = { id: stop.id, s: P.snap(...stop.Q).s }
+    P.bars.push(bar)
     for (const dir of [1, -1]) {
       const a = stop.at(-dir * span), b = stop.at(dir * span), [qx, qz] = stop.Q
       const lane = p => { const u = dir * ((p[0] - qx) * stop.t[0] + (p[1] - qz) * stop.t[1]); return 1.3 + (BAY.LANE - 1.3) * (1 - smooth(BAY.L - 2, BAY.L + BAY.T - 1, Math.abs(u - BAY.AT))) }
@@ -88,6 +93,7 @@ export function* busRoutesSteps(L, kit, P, stop) {
       const len = w1.len + w2.len
       if (!best || len < best.len) best = { len, pieces: [...w1.pieces, [stop.id, a, b, lane], ...w2.pieces], at: stop.at(dir * BAY.AT) }
     }
+    P.bars.splice(P.bars.indexOf(bar), 1)
     return best
   }
 
@@ -110,37 +116,54 @@ export function* busRoutesSteps(L, kit, P, stop) {
       return r
     }
     yield
-    const edges = pickEdges(edgeEnds(P), LINES.map(([, at]) => oldAt(...at())))
-    // (the two that leave by the E18: on it, where they can get onto it)
-    LINES.forEach(([, at], i) => {
-      const e = at === e18W || at === e18E ? motorwayEnd(P, oldAt(...at())) : null
-      if (e && streets(outRoad, e) && streets(e, inRoad)) edges[i] = e
-    })
+    const off = LINES.filter(l => l.edge), edges = new Map(pickEdges(edgeEnds(P), off.map(l => l.edge)).map((e, i) => [off[i], e]))
+    // (the one that leaves by the E18: on it, where it can get onto it)
+    for (const l of off) if (l.e18) { const e = motorwayEnd(P, oldAt(...e18W())); if (e && streets(outRoad, e) && streets(e, inRoad)) edges.set(l, e) }
+    // (f with no way back the way a bus came: pieces, its way to where it turns round on the map, T)
+    const onward = (pieces, T, f) => {
+      const last = pieces.at(-1), from = last && P.snap(...last[1])
+      if (!from || from.id !== T.id) return null
+      const bar = { id: T.id, s: T.s + (from.s < T.s ? -1 : 1) }
+      P.bars.push(bar)
+      try { return f() } finally { P.bars.splice(P.bars.indexOf(bar), 1) }
+    }
     const ringBlink = Q => Q.ids.forEach((id, i) => { if (id === 'ring' && Q.ids[i + 1] !== 'ring') Q.blink.push([Q.s[i] - 6, Q.s[i] + 2, 1]) })
     routes.buss = []; routes.bussHem = []
-    for (const [i, [name, , stops]] of LINES.entries()) {
+    const kerbs = (L.stops ??= {}).kerbs = []
+    for (const l of LINES) {
       yield
-      const edge = edges[i]
-      if (!edge) continue
+      const T = l.at && P.snap(...l.at), far = T?.p ?? edges.get(l)
+      if (!far) continue
+      // (its stops: the bays in Tjusterby, and in its lane beside the railway stations it calls at)
+      const withStops = (pieces, bay) => {
+        const Q = route(pieces), by = (l.calls ?? []).map(at => {
+          let b = null, bd = CALL
+          for (let i = 0; i < Q.n; i++) { const d = Math.hypot(Q.x[i] - at[0], Q.z[i] - at[1]); if (d < bd) { bd = d; b = i } }
+          return b == null ? null : Object.assign([Q.x[b], Q.z[b]], { kerb: true })
+        })
+        return busWays(Q, [bay, ...by].filter(Boolean))
+      }
       // (out by whichever of the two ways out of the lot turns on to the street the way the line goes)
       const outBy = (start, from) => {
-        const there = stops ? viaStop(from, edge) : null, out = there?.pieces ?? cat(streets(from, edge))
-        return out && { Q: busWays(route([start, ...out]), there ? [there.at] : []), from }
+        const there = l.tjusterby ? viaStop(from, far) : null, out = there?.pieces ?? cat(streets(from, far))
+        return out && { Q: withStops([start, ...out], there?.at), from, out }
       }
-      // (home by whichever of the two ways into it the line comes from)
+      const ways = [outBy(lot(BUS_ST.outt), outRoad), outBy(lotE, outRoadE)].filter(Boolean)
+      if (!ways.length) continue
+      // (right out of the ordinary way out, left out of the other)
+      const best = ways.reduce((a, b) => tightest(b.Q) > tightest(a.Q) + .5 ? b : a)
+      yield
+      // (home by whichever of the two ways into it the line comes from; on from where it turns round, not back)
       const homeBy = (to, lps) => {
-        const back = stops ? viaStop(edge, to) : null, home = back?.pieces ?? cat(streets(edge, to))
-        return home && { Q: busWays(route([...home, lot(lps)]), back ? [back.at] : []), to }
+        const find = () => { const back = l.tjusterby ? viaStop(far, to) : null, home = back?.pieces ?? cat(streets(far, to)); return home && { home, bay: back?.at } }
+        const h = T ? onward(best.out, T, find) : find()
+        return h && { Q: withStops([...h.home, lot(lps)], h.bay), to }
       }
       const homes = [homeBy(inRoad, BUS_ST.inn), homeBy(inRoadE, BUS_ST.inE)].filter(Boolean)
-      yield
-      const ways = [outBy(lot(BUS_ST.outt), outRoad), outBy(lotE, outRoadE)].filter(Boolean)
-      // (right out of the ordinary way out, left out of the other)
-      if (!ways.length || !homes.length) continue
+      if (!homes.length) continue
       const came = homes.reduce((a, b) => tightest(b.Q, true) > tightest(a.Q, true) + .5 ? b : a)
-      const best = ways.reduce((a, b) => tightest(b.Q) > tightest(a.Q) + .5 ? b : a)
-      const Q = Object.assign(best.Q, { edgeOut: true, line: name })
-      const B = Object.assign(came.Q, { edgeIn: true, line: name })
+      const Q = Object.assign(best.Q, { edgeOut: !T, no: l.no })
+      const B = Object.assign(came.Q, { edgeIn: !T, no: l.no })
       // (indicators off each roundabout, out of the station and into it; giving way on the way out and in; two at a
       // time at the platform, as on the board)
       const lotOut = Q.s[Q.ids.lastIndexOf('lot')], lotIn = B.s[B.ids.indexOf('lot')]
@@ -148,9 +171,10 @@ export function* busRoutesSteps(L, kit, P, stop) {
       Q.blink.push([lotOut - 16, lotOut + 3, best.from === outRoad ? 1 : -1]); B.blink.push([lotIn - 30, lotIn + 8, came.to === inRoad ? -1 : 1])
       Q.giveWay = [[lotOut - 5, ...best.from]]; B.giveWay = [[lotIn - 1, ...came.to]]
       B.zone = B.len - 14; B.zoneRoom = 2; Q.zoneEnd = 12
-      Q.goal = `Linje ${name}, av kartan`; Q.goalBack = 'Borgå busstation'; Q.routeId = `BUS:${name}`
-      B.goal = 'Borgå busstation'; B.routeId = `BUS:${name}:hem`
+      Q.goal = `Linje ${l.no}, ${l.name}`; Q.goalBack = 'Borgå busstation'; Q.routeId = `BUS:${l.no}`
+      B.goal = `Linje ${l.no}, Borgå busstation`; B.routeId = `BUS:${l.no}:hem`
       routes.buss.push(Q); routes.bussHem.push(B)
+      if (l.calls) for (const W of [Q, B]) for (const s of W.stops) { const k = shelterBy(L, W, s); if (k) kerbs.push(k) }
     }
   }
 
@@ -169,6 +193,13 @@ export function* busRoutesSteps(L, kit, P, stop) {
   yield
   routes.cruise = cruiseOn(L, P, KREPPELBY)
   return routes
+}
+
+// where a shelter stands beside way Q at s, on its right, clear of the road: { x, z, a }, or null where there is no room
+const shelterBy = (L, Q, s) => {
+  const [dx, dz] = Q.dir(s), [x, , z] = Q.at(s)
+  for (let o = 3; o < 12; o += .25) { const p = [x - dz * o, z + dx * o]; if (L.roadD(...p) > 2) return { x: p[0], z: p[1], a: Math.atan2(dz, -dx) } }
+  return null
 }
 
 // the cruise's loop on the street nearest (x, z): reach units of it either way, or as much as it has

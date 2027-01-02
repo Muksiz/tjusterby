@@ -227,9 +227,10 @@ export function routeKit(L, out) {
   const BUS_DWELL = 5, BUS_SLOW = 26, BUS_V = kmh(VEHICLE_MAX.buss)
   const busWays = (P, at) => {
     const near = q => { let bi = 0, bd = 1e9; for (let i = 0; i < P.n; i++) { const d = Math.hypot(P.x[i] - q[0], P.z[i] - q[1]); if (d < bd) { bd = d; bi = i } } return P.s[bi] }
-    const ss = at.map(near), span = BAY.L + BAY.T
-    P.blink = ss.flatMap(s => [[s - span - 6, s - .3, 1], [s + .01, s + span - 4, -1]])
-    P.pull = ss.map(s => [s, s + span - 4])
+    // (kerb: a stop in the lane itself, no bay to turn into and out of)
+    const list = at.map(q => ({ s: near(q), kerb: !!q.kerb })).sort((a, b) => a.s - b.s), ss = list.map(q => q.s), bays = list.filter(q => !q.kerb).map(q => q.s), span = BAY.L + BAY.T
+    P.blink = bays.flatMap(s => [[s - span - 6, s - .3, 1], [s + .01, s + span - 4, -1]])
+    P.pull = bays.map(s => [s, s + span - 4])
     // the clock: slower near each stop and in a car park (k times as long a unit, easing over BUS_SLOW), and standing at it;
     // and no faster than the street's limit lets it (speeds.js: whichever is slower)
     const limit = L.speedLimit, own = new Set(['ring', 'lot', 'loopin', 'loopout', 'field'])

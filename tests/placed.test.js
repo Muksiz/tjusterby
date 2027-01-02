@@ -45,19 +45,21 @@ describe('the list of things', () => {
 
   test('numbers are kept by a save and a load, and never used again', () => {
     const S = rich()
-    buy(S, 'traktor', { x: 1, z: 1 }); S.own.grav = 1
-    const t = of(S, 'grav')[0]
+    buy(S, 'traktor', { x: 1, z: 1 }); S.own.dc = 1
+    const t = of(S, 'dc')[0]
     const T = restore(fresh(), JSON.parse(JSON.stringify(S)))
-    expect(of(T, 'grav')).toEqual([t])
-    T.own.grav = 0; expect(of(T, 'grav')).toHaveLength(0)
-    T.own.grav = 1; expect(of(T, 'grav')[0].id).toBeGreaterThan(t.id)
+    expect(of(T, 'dc')).toEqual([t])
+    T.own.dc = 0; expect(of(T, 'dc')).toHaveLength(0)
+    T.own.dc = 1; expect(of(T, 'dc')[0].id).toBeGreaterThan(t.id)
   })
 
   test('what has one place only is put there, with nothing to choose; the rest is the player\'s to place', () => {
     const S = rich()
     project(S, 'p_lastbil')
     expect(things(S)[0]).toMatchObject({ x: SPOTS.p_lastbil[0][0], z: SPOTS.p_lastbil[0][1] })
-    expect(['p_lastbil', 'p_ostbanan', 'tag'].every(noChoice)).toBe(true); expect(['traktor', 'lastbil', 'grav', 'p_press', 'sopbil'].some(noChoice)).toBe(false)
+    // (its own place, or where it drives from: the depot, Box Schakt and the tipping sites, a station)
+    expect(['p_lastbil', 'p_ostbanan', 'p_hockey', 'p_benkku', 'p_krep1', 'lastbil', 'dumper', 'grav', 'buss', 'tag'].every(noChoice)).toBe(true)
+    expect(['traktor', 'dc', 'p_press', 'sopbil'].some(noChoice)).toBe(false)
   })
 
   test('everything sold on this map has a kind, and a spot for when the player has not placed it', () => {

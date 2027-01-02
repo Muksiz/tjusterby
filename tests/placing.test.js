@@ -6,18 +6,17 @@ import { mainMap, mainBoard, restoreMap } from '../scripts/lib/mainmap.js'
 import { createPlacing, WHY, STEEP } from '../src/world/placing.js'
 import { KINDS } from '../src/tycoon/placed.js'
 import { tendedFields } from '../src/world/cropplan.js'
-import { Path, rng } from '../src/world/geo.js'
+import { rng } from '../src/world/geo.js'
 
 afterAll(restoreMap)
 
 // flat, open ground with a road along z = 0 (4 to each side), a track along z = -100, a house and two fields
 const field = (x, z) => ({ f: { x, z, w: 40, d: 30, a: .3 } }), FIELDS = [field(-100, 100), field(100, 100)]
-const way = new Path([[-150, 0, 0], [150, 0, 0]], null)
 const world = (over = {}, list = []) => createPlacing({
   things: () => list,
   map: {
     rect: { x0: -200, z0: -200, x1: 200, z1: 200 }, height: () => 1, water: () => false, dark: () => false, roadD: (x, z) => Math.abs(z) - 4, laneD: () => 99, railD: (x, z) => Math.abs(z + 100),
-    free: (x, z, pad) => Math.hypot(x - 50, z - 50) > 6 + pad, fields: () => FIELDS, ways: { lastbil: () => [way], tag: () => [] }, ...over,
+    free: (x, z, pad) => Math.hypot(x - 50, z - 50) > 6 + pad, fields: () => FIELDS, ...over,
   },
 })
 
@@ -55,20 +54,15 @@ describe('what is not a building', () => {
     expect(P.at('traktor', 100, 100).bad).toBeNull()
     expect(P.openFields('traktor')).toEqual([FIELDS[1]]); expect(P.openFields('dc')).toEqual([])
   })
-  test('a lorry goes to the nearest road it drives, and no further than one can point', () => {
-    const P = world(), q = P.at('lastbil', 20, 30)
-    expect(q.bad).toBeNull(); expect(q.at.z).toBeCloseTo(0); expect(Math.abs(q.at.x - 20)).toBeLessThan(3)
-    expect(P.at('lastbil', 20, 150).bad).toBe(WHY.way)
-  })
   test('at random: always somewhere it can stand, not always the same place, and nowhere when there is none', () => {
-    const rnd = rng(4), list = [{ id: 1, kind: 'dc', x: 0, z: 60, a: 0 }], P = world({ ways: { lastbil: () => [way], tag: () => [way] } }, list), seen = new Set()
-    for (const kind of ['p_kross', 'dc', 'traktor', 'lastbil']) for (let i = 0; i < 30; i++) {
+    const rnd = rng(4), list = [{ id: 1, kind: 'dc', x: 0, z: 60, a: 0 }], P = world({}, list), seen = new Set()
+    for (const kind of ['p_kross', 'dc', 'traktor']) for (let i = 0; i < 30; i++) {
       const at = P.somewhere(kind, rnd)
       expect([kind, P.at(kind, at.x, at.z, { a: at.a }).bad]).toEqual([kind, null]); seen.add(kind + at.x)
     }
-    expect(seen.size).toBeGreaterThan(60)
-    expect(P.somewhere('tag', rnd).z).toBe(0); expect(P.somewhere('p_lastbil', rnd)).toBeNull()
-    const dark = world({ dark: () => true }); for (const kind of ['p_kross', 'traktor', 'lastbil']) expect(dark.somewhere(kind, rnd)).toBeNull()
+    expect(seen.size).toBeGreaterThan(50)
+    expect(P.somewhere('p_lastbil', rnd)).toBeNull()
+    const dark = world({ dark: () => true }); for (const kind of ['p_kross', 'traktor']) expect(dark.somewhere(kind, rnd)).toBeNull()
   })
 })
 

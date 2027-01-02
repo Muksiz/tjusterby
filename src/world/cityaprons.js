@@ -13,7 +13,9 @@ import { gateLots, yardGround, onYard, yardAt, yardBox, YARDS } from './industry
 import { CITY, ASSA, KGUPI, lotXZ, STATION, OUTLINE, inPoly, inSouth } from './citydraft.js'
 import { finish } from './slices.js'
 
-const IN = .8, TOP = .2, KERB = 0xb9b6ad, ASPHALT = 0x6d6e70
+// (ON: a way in meets the road just under its surface and runs in under its edge, IN; COVER: over the road there, only a strip of asphalt
+// over its edge line, from and to so far in from the edge; DASH: and the broken line over that)
+const ON = -.02, COVER = .018, LINE = [.14, .78], DASH = .024, IN = .8, TOP = .2, KERB = 0xb9b6ad, ASPHALT = 0x6d6e70
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t) }
 // each lot's own gates: [across its front, half as wide as the throat]
 const GATES = { depa: [[7, 3.6]] }
@@ -109,7 +111,7 @@ export function planAprons(L, N, lotY, places, lanes = []) {
     const gx = D(q[0] + 1, q[1]) - D(q[0] - 1, q[1]), gz = D(q[0], q[1] + 1) - D(q[0], q[1] - 1), l = Math.hypot(gx, gz) || 1
     return { q, f: [-gx / l, -gz / l] }
   }
-  const wayTo = (p, f, to, u, half) => { const e = edgeBy(to), bend = bendRoad(p, f, e.q, e.f, half); return { u, half, bend, lane: false, y: roadY(...e.q) + .05, t: bend.reduce((s, q, i) => i ? s + Math.hypot(q.x - bend[i - 1].x, q.z - bend[i - 1].z) : 0, 0) } }
+  const wayTo = (p, f, to, u, half) => { const e = edgeBy(to), bend = bendRoad(p, f, e.q, e.f, half); return { u, half, bend, lane: false, y: roadY(...e.q) + ON, t: bend.reduce((s, q, i) => i ? s + Math.hypot(q.x - bend[i - 1].x, q.z - bend[i - 1].z) : 0, 0) } }
   for (const s of lots) {
     const f = [Math.sin(s.a), Math.cos(s.a)], r = [Math.cos(s.a), -Math.sin(s.a)], F = [s.x + f[0] * s.d / 2, s.z + f[1] * s.d / 2]
     const at = (u, t) => [F[0] + r[0] * u + f[0] * t, F[1] + r[1] * u + f[1] * t], gates = []
@@ -135,7 +137,7 @@ export function planAprons(L, N, lotY, places, lanes = []) {
     for (const g of gates) {
       if (g.bend) continue
       g.R = Math.max(.5, Math.min(inPoly(s.x, s.z, OUTLINE) || inSouth(s.x, s.z) ? 1.4 : 3, g.t - .2)); g.n = 14
-      g.cols = Array.from({ length: g.n + 1 }, (_, i) => { const k = i / g.n * 2 - 1, v = g.u + k * (g.half + g.R), q = reach(at(v, 0), f, s.far); const t = q && Math.abs(q.t - g.t) < 6 ? q.t : g.t; return { k, v, t, y: g.lane ? g.y : roadY(...at(v, t)) + .05 } })
+      g.cols = Array.from({ length: g.n + 1 }, (_, i) => { const k = i / g.n * 2 - 1, v = g.u + k * (g.half + g.R), q = reach(at(v, 0), f, s.far); const t = q && Math.abs(q.t - g.t) < 6 ? q.t : g.t; return { k, v, t, y: g.lane ? g.y : roadY(...at(v, t)) + ON } })
       g.side = (k, t, T) => { const w = t > T - g.R ? g.R - Math.sqrt(Math.max(0, g.R * g.R - (t - T + g.R) ** 2)) : 0; return g.u + k * (g.half + w) }
     }
     out.push(lot)
@@ -162,7 +164,7 @@ export function planAprons(L, N, lotY, places, lanes = []) {
       if (off > SIDE) continue
       const k = off <= 0 ? 1 : smooth(1 - off / SIDE) * Math.min(1, Math.max(0, L.roadD(x, z)) / 1.5)
       // (as drawn: each strip along it at its own slope, where the road runs past at a slant)
-      if (g.bend?.road) end = roadY(x, z) + .05
+      if (g.bend?.road) end = roadY(x, z) + ON
       else if (!g.bend) { const q = Math.max(0, Math.min(g.n, ((u - g.u) / (g.half + g.R) + 1) / 2 * g.n)), i = Math.min(g.n - 1, Math.floor(q)), a = g.cols[i], b = g.cols[i + 1]; T = a.t + (b.t - a.t) * (q - i); end = a.y + (b.y - a.y) * (q - i) }
       y += (o.top + (end - o.top) * smooth(t / T) - (g.lane ? BELOW - (BELOW - .12) * smooth(t / g.t) : BELOW) - y) * k
     }
@@ -217,9 +219,11 @@ export function planAprons(L, N, lotY, places, lanes = []) {
 export function drawAprons(...of) { return finish(drawApronsSteps(...of)) }
 // (the same a piece at a time: slices.js)
 export function* drawApronsSteps(scene, plan, later = null) {
-  const pos = [], loose = [], P = [], D = []
-  // (deep: a way in's own reaches down into the ground, its skirt)
-  const kerb = (a, b, w = .22, deep = .5, color = KERB) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]); if (l > .02) P.push(part(box(l + .05, deep, w), color, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 + .11 - deep, z: (a[2] + b[2]) / 2, ry: -Math.atan2(b[2] - a[2], b[0] - a[0]) })) }
+  const pos = [], loose = [], over = [], P = [], D = []
+  // (a strip over the edge line, along points at the road's edge: [[x, z] and the way in over the road there, [fx, fz]])
+  const cover = (edge, f) => { for (let i = 1; i < edge.length; i++) { const [a, d, b, c] = [edge[i - 1], edge[i]].flatMap(p => LINE.map(t => { const x = p[0] + f[0] * t, z = p[1] + f[1] * t; return [x, plan.roadY(x, z) + COVER, z] })); over.push(...a, ...d, ...c, ...a, ...c, ...b) } }
+  // (deep: a way in's own reaches down into the ground, its skirt; sunk: lower, down to the road where it ends there)
+  const kerb = (a, b, w = .22, deep = .5, color = KERB, sunk = 0) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]); if (l > .02) P.push(part(box(l + .05, deep, w), color, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 + .11 - sunk - deep, z: (a[2] + b[2]) / 2, ry: -Math.atan2(b[2] - a[2], b[0] - a[0]) })) }
   for (const o of plan.list) {
     if ((o.s.later ?? null) !== later) continue
     yield
@@ -227,21 +231,23 @@ export function* drawApronsSteps(scene, plan, later = null) {
     for (const g of o.gates) {
       if (g.bend) {
         // (each side of it up to the road's own height where it comes out: the road may slope past it)
-        const edge = g.bend.map((q, i) => [-1, 1].map(s => { const x = q.x - q.dz * q.half * s, z = q.z + q.dx * q.half * s, top = topAt(q.x, q.z), end = g.bend.road ? plan.roadY(x, z) + .05 : g.y; return [x, top + (end - top) * smooth(q.t) + (i ? 0 : .004), z] }))
+        const edge = g.bend.map((q, i) => [-1, 1].map(s => { const x = q.x - q.dz * q.half * s, z = q.z + q.dx * q.half * s, top = topAt(q.x, q.z), end = g.bend.road ? plan.roadY(x, z) + ON : g.y; return [x, top + (end - top) * smooth(q.t) + (i ? 0 : .004), z] }))
         const to = g.bend.gravel ? loose : pos
-        for (let i = 1; i < edge.length; i++) { const [a, b] = edge[i - 1], [d, c] = edge[i]; to.push(...a, ...d, ...c, ...a, ...c, ...b); if (i < edge.length - 1) for (const s of [0, 1]) kerb(edge[i - 1][s].map((v, k) => k === 1 && g.bend.gravel ? v - .12 : v), edge[i][s].map((v, k) => k === 1 && g.bend.gravel ? v - .12 : v), .18, 1.5, g.bend.gravel ? 0x9b968a : KERB) }
+        for (let i = 1; i < edge.length; i++) { const [a, b] = edge[i - 1], [d, c] = edge[i]; to.push(...a, ...d, ...c, ...a, ...c, ...b); if (i < edge.length - 1) for (const s of [0, 1]) kerb(edge[i - 1][s].map((v, k) => k === 1 && g.bend.gravel ? v - .12 : v), edge[i][s].map((v, k) => k === 1 && g.bend.gravel ? v - .12 : v), .18, 1.5, g.bend.gravel ? 0x9b968a : KERB, g.bend.road ? Math.max(0, .1 - (edge.length - 3 - i) * .05) : 0) }
         // (the road's edge line, broken across the mouth, as below)
-        if (g.bend.road) { const q = g.bend.at(-2), w = 2 * q.half - 1.5, n = Math.max(1, Math.round(w / 1.7)); for (let i = 0; i <= n; i++) { const v = w * (i / n - .5), x = q.x - q.dz * v + q.dx * .44, z = q.z + q.dx * v + q.dz * .44; D.push(part(box(.95, .03, .2), 0xf2f0e8, { x, y: plan.roadY(x, z) + .11, z, ry: -Math.atan2(q.dx, -q.dz) })) } }
+        if (g.bend.road) { const e = g.bend.at(-2); cover(Array.from({ length: 9 }, (_, i) => { const v = e.half * (i / 4 - 1); return [e.x - e.dz * v, e.z + e.dx * v] }), [e.dx, e.dz]) }
+        if (g.bend.road) { const q = g.bend.at(-2), w = 2 * q.half - 1.5, n = Math.max(1, Math.round(w / 1.7)); for (let i = 0; i <= n; i++) { const v = w * (i / n - .5), x = q.x - q.dz * v + q.dx * .44, z = q.z + q.dx * v + q.dz * .44; D.push(part(box(.95, .008, .2), 0xf2f0e8, { x, y: plan.roadY(x, z) + DASH, z, ry: -Math.atan2(q.dx, -q.dz) })) } }
         continue
       }
       const M = 10, row = g.cols.map(c => Array.from({ length: M + 2 }, (_, j) => {
-        const t = j <= M ? j ? c.t * j / M : -.25 : c.t + (g.lane ? .5 : IN), [x, z] = o.at(j <= M ? g.side(c.k, t, c.t) : c.v, t), edge = o.at(c.v, c.t), ye = g.lane ? g.y : plan.roadY(...edge) + .05
+        const t = j <= M ? j ? c.t * j / M : -.25 : c.t + (g.lane ? .5 : IN), [x, z] = o.at(j <= M ? g.side(c.k, t, c.t) : c.v, t), edge = o.at(c.v, c.t), ye = g.lane ? g.y : plan.roadY(...edge) + ON
         return [x, topAt(x, z) + (ye - topAt(x, z)) * (j > M ? 1 : smooth(j / M)) + (j === 0 ? .004 : 0), z]
       }))
       for (let i = 1; i < row.length; i++) for (let j = 1; j < M + 2; j++) { const a = row[i - 1][j - 1], b = row[i][j - 1], c = row[i][j], d = row[i - 1][j]; (g.gravel ? loose : pos).push(...a, ...d, ...c, ...a, ...c, ...b) }
-      if (!o.big) for (const e of [0, g.n]) for (let j = 1; j <= M; j++) kerb(row[e][j - 1].map((v, i) => i === 1 && g.gravel ? v - .12 : v), row[e][j].map((v, i) => i === 1 && g.gravel ? v - .12 : v), .22, 1.8, g.gravel ? 0x9b968a : KERB)
+      if (!o.big) for (const e of [0, g.n]) for (let j = 1; j <= M; j++) kerb(row[e][j - 1].map((v, i) => i === 1 && g.gravel ? v - .12 : v), row[e][j].map((v, i) => i === 1 && g.gravel ? v - .12 : v), .22, 1.8, g.gravel ? 0x9b968a : KERB, j === M ? .1 : j === M - 1 ? .05 : 0)
       // (the road's edge line, broken across the mouth)
-      if (!g.lane && !g.gravel) for (const w = g.cols.at(-1).v - g.cols[0].v - 1.5, nd = Math.max(1, Math.round(w / 1.7)), v0 = g.cols[0].v + .75, q = { i: 0 }; q.i <= nd; q.i++) { const v = v0 + w * q.i / nd, c = g.cols.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a), i = g.cols.indexOf(c), n = g.cols[Math.min(g.n, i + 1)], m = g.cols[Math.max(0, i - 1)], [x, z] = o.at(v, c.t + .44), A = o.at(m.v, m.t), B = o.at(n.v, n.t); D.push(part(box(.95, .03, .2), 0xf2f0e8, { x, y: plan.roadY(x, z) + .11, z, ry: -Math.atan2(B[1] - A[1], B[0] - A[0]) })) }
+      if (!g.lane && !g.gravel) cover(g.cols.map(c => o.at(c.v, c.t)), o.f)
+      if (!g.lane && !g.gravel) for (const w = g.cols.at(-1).v - g.cols[0].v - 1.5, nd = Math.max(1, Math.round(w / 1.7)), v0 = g.cols[0].v + .75, q = { i: 0 }; q.i <= nd; q.i++) { const v = v0 + w * q.i / nd, c = g.cols.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a), i = g.cols.indexOf(c), n = g.cols[Math.min(g.n, i + 1)], m = g.cols[Math.max(0, i - 1)], [x, z] = o.at(v, c.t + .44), A = o.at(m.v, m.t), B = o.at(n.v, n.t); D.push(part(box(.95, .008, .2), 0xf2f0e8, { x, y: plan.roadY(x, z) + DASH, z, ry: -Math.atan2(B[1] - A[1], B[0] - A[0]) })) }
     }
     if (o.s.open) continue
     // (the kerb round the lot, but across its ways in)
@@ -256,11 +262,12 @@ export function* drawApronsSteps(scene, plan, later = null) {
   if (!later) for (let i = 1; i < plan.mouth.length; i++) { const [a, b] = plan.mouth[i - 1], [c, d] = plan.mouth[i], n = 6, L = (p, q, t) => p.map((v, k) => v + (q[k] - v) * t); for (let j = 0; j < n; j++) { const e = L(a, b, j / n), f = L(a, b, (j + 1) / n), g = L(c, d, j / n), h = L(c, d, (j + 1) / n); pos.push(...e, ...f, ...g, ...f, ...h, ...g) } }
   if (!later) { const e = plan.mouth; for (const k of [0, 1]) for (let i = 12; i < e.length - 9; i++) kerb(e[i][k], e[i + 1][k]) }
   // (each triangle turned face up)
-  for (const list of [pos, loose]) for (let i = 0; i < list.length; i += 9) { const [ax, , az, bx, , bz, cx, , cz] = list.slice(i, i + 9); if ((bx - ax) * (cz - az) - (bz - az) * (cx - ax) > 0) for (let k = 0; k < 3; k++) { const t = list[i + 3 + k]; list[i + 3 + k] = list[i + 6 + k]; list[i + 6 + k] = t } }
+  for (const list of [pos, loose, over]) for (let i = 0; i < list.length; i += 9) { const [ax, , az, bx, , bz, cx, , cz] = list.slice(i, i + 9); if ((bx - ax) * (cz - az) - (bz - az) * (cx - ax) > 0) for (let k = 0; k < 3; k++) { const t = list[i + 3 + k]; list[i + 3 + k] = list[i + 6 + k]; list[i + 6 + k] = t } }
   const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); m.computeVertexNormals()
   const g = new THREE.Group(); g.name = 'aprons'
-  // (over the road's paint: its edge line stops at the mouth)
-  const top = asphaltLot(standardMat({ vertexColors: true, roughness: .72, metalness: .05, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10 }))
+  // (the strip over the road's paint: its edge line stops at the mouth)
+  const tar = (factor, units) => asphaltLot(standardMat({ vertexColors: true, roughness: .72, metalness: .05, polygonOffset: true, polygonOffsetFactor: factor, polygonOffsetUnits: units })), top = tar(-1, -1)
+  if (over.length) { const l = new THREE.BufferGeometry(); l.setAttribute('position', new THREE.Float32BufferAttribute(over, 3)); l.computeVertexNormals(); g.add(mesh(merge([part(l, ASPHALT)]), tar(-10, -10), { shadow: false })) }
   g.add(mesh(merge([part(m, ASPHALT)]), top, { shadow: false }), mesh(merge(P)))
   if (loose.length) { const l = new THREE.BufferGeometry(); l.setAttribute('position', new THREE.Float32BufferAttribute(loose, 3)); l.computeVertexNormals(); g.add(mesh(merge([part(l, 0x9b968a)]), top, { shadow: false })) }
   g.add(mesh(merge(D), standardMat({ vertexColors: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -14, polygonOffsetUnits: -14 }), { shadow: false }))
