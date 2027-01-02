@@ -95,7 +95,7 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
     rain: { level: 0, roof: 0, thunder: 0 },
     truck: { level: 0, pan: 0, speed: 0, braking: false, idling: false },
     room: { kind: 'none' }, // no tone of its own: only the control room's relays
-    cult: { level: 0, pan: 0, abyss: 0, dark: false, kneeling: false, kneelT: 0, bow: 0, power: 1, under: false, passage: false },
+    cult: { level: 0, pan: 0, abyss: 0, dark: false, kneeling: false, hush: 0, sworn: false, bow: 0, power: 1, under: false, passage: false },
     bike: { speed: 0, pedaling: false, surface: 'asphalt' },
     tub: { active: false, speed: 0, swing: 0, air: false },
     lift: { moving: false, dir: 0, level: 0, pan: 0, inside: false },
@@ -296,7 +296,8 @@ export function createOilListener({ steams = [], hasBurner = true, day = false }
     scape.cult.abyss = cAbyss
     scape.cult.dark = cDark
     scape.cult.kneeling = cKneel
-    scape.cult.kneelT = cultState?.knelt ?? 0
+    scape.cult.hush = cultState?.speaking ? cultState.hush : 0
+    scape.cult.sworn = !!cultState?.sworn
     scape.cult.bow = cultState?.bow ?? 0
     scape.cult.power = cultState?.power ?? 1
     scape.cult.under = isUnder

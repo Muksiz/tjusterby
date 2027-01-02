@@ -12,13 +12,13 @@ import { createMapCam, MAX } from '../src/story/mapcam.js'
 import { journalOf } from '../src/story/journal.js'
 import { SAVE, eraseAll, MAILS, MISSIONS, allOpen, freshStory, byDay, inbox, lootOf, mailOf, missionsOf, mustSleep, newGamePlus, newTycoon, nightAt, openOf, payCabin, readMail, restoreStory, skipNaste, startsAt, stepHour, tickStory, unread, wake } from '../src/story/state.js'
 import { outingQuery } from '../src/story/outing.js'
-import { LINES, STEPS, createNaste, freshNaste, nasteGoal } from '../src/story/naste.js'
+import { LINES, lineOf, STEPS, createNaste, freshNaste, nasteGoal } from '../src/story/naste.js'
 import { FADE, HOLE as MAP_HOLE, OIL_PARKED, SMOKERS, START, START_T, HOLE_PARKED, createOuting, inHole, waitsByHole } from '../src/story/drive.js'
 import { landView } from '../src/story/view.js'
 import { GATE_AT, ground, storyGround } from '../src/world/oil/oilground.js'
 import { buildPlan, noVansAt } from '../src/world/oil/oilplan.js'
 import { HALL, KNEEL, PASSAGE, PIT, PLACES, cultGround, kept as clampUnder } from '../src/world/oil/oilcult.js'
-import { ALONE, BACK, FLASHES, GAP, KNEELING, RELIT, createCult } from '../src/story/cult.js'
+import { ALONE, BACK, FLASHES, GAP, KNEELING, OFFER, RELIT, createCult } from '../src/story/cult.js'
 import { CONTROL } from '../src/world/oil/oilground.js'
 import { BRIDGE, DRUMS, FLARE_TOWER, HOLE, HOLE_SPAWN, STORE, STORY_RACK, inStore, isAcross, onShip, shipShot } from '../src/world/oil/oilstory.js'
 import { FENCE, GATE, fenceRuns } from '../src/world/refineryplan.js'
@@ -76,6 +76,8 @@ describe('the mail', () => {
     expect(tickStory(S, 1)).toEqual([]); naste.done = true; expect(tickStory(S, 60)).toEqual([]); wake(S)
     expect(tickStory(S, 1, true)).toEqual([]); expect(tickStory(S, .1).map(m => m.id)).toEqual(['gava']); expect(tickStory(S, .1)).toEqual([])
     const [m] = inbox(S); expect(m.id).toBe('gava'); expect(m.body.join(' ')).toContain(`${DONATION} euro`)
+    // (as many tractors as the leader counted, also over a save; one from before he did has as many as the mission asks for)
+    expect(m.body[1]).toContain(' fyra traktorer.'); naste.tractors = 1; expect(inbox(restoreStory(JSON.parse(JSON.stringify(S))))[0].body[1]).toContain(' en traktor.')
   })
   test('every mission a mail gives exists', () => { for (const m of MAILS) if (m.mission) expect(MISSIONS[m.mission]).toBeDefined() })
 })
@@ -482,8 +484,8 @@ describe('under the control building', () => {
   test('the staircase is open once the logbook is read, also for whoever goes up again without having knelt', () => {
     const { C, said, kept, run } = (() => { const kept = { ...freshNaste(), keys: 'oppen' }; return { kept, ...begin(kept) } })()
     run(1, up); expect(said).toEqual([]); expect(C.open).toBe(false); C.read()
-    run(.1, up); expect(C.open).toBe(true); run(.1, stairs); run(.1, floor); expect(said).toEqual(['boken', 'tomt', 'trappan', 'mote'])
-    run(.1, stairs); run(5, out); expect(C.open).toBe(true); expect(kept).toMatchObject({ cult: 'mote', end: null }); run(.1, floor); expect(C.may).toBe(true)
+    run(.1, up); expect(C.open).toBe(true); run(.1, stairs); run(.1, floor); expect(said).toEqual(['boken', 'tomt', 'trappan', 'mote', 'traktorer'])
+    run(.1, stairs); run(5, out); expect(C.open).toBe(true); expect(kept).toMatchObject({ cult: 'mote', end: null }); run(OFFER.over + .2, floor); expect(C.may).toBe(true)
     C.read(); expect(kept.cult).toBe('mote')
   })
   test('eight of them, apart from each other and within the hall', () => {
@@ -491,12 +493,23 @@ describe('under the control building', () => {
     for (const [i, a] of PLACES.entries()) { expect(Math.hypot(a.x - HALL.x, a.z - HALL.z)).toBeLessThan(HALL.r - .5); for (const b of PLACES.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.2) }
     const o = clampUnder(HALL.x + 40, HALL.z); expect(o.x - HALL.x).toBeLessThan(HALL.r); expect(clampUnder(HALL.x + 5, PASSAGE.z0 + 3).x).toBeLessThan(PASSAGE.x + PASSAGE.half)
   })
-  test('kneeling: only at the meeting; the leader has his say, and then one is up again, one of them, with the staircase there for good', () => {
+  test('the leader speaks from when one comes in, and is heard out before one kneels; whoever goes before that hears it from the start', () => {
+    const d = down(), talk = ['traktorer', 'bilder', 'artikel'], from = d.said.indexOf('traktorer'); expect(d.C.hush).toBeLessThan(.05)
+    d.run(5, floor); expect(d.said.slice(from)).toEqual(talk.slice(0, 2)); expect(d.C.may).toBe(false); expect(d.C.kneel()).toBe(false); expect(d.C.power).toBeLessThan(.8)
+    d.run(3, out); expect(d.C.speaking).toBe(false); expect(d.C.power).toBeGreaterThan(.95); d.run(OFFER.over + .2, floor)
+    expect(d.said.slice(from)).toEqual([...talk.slice(0, 2), ...talk]); expect(d.C.may).toBe(true)
+    // (heard out, it is not said again)
+    d.run(3, out); d.run(OFFER.over, floor); expect(d.said.slice(from)).toHaveLength(5); expect(d.C.may).toBe(true)
+  })
+  test('the leader counts the tractors the player has', () => {
+    expect([0, 1, 4, 12, 13].map(n => lineOf('traktorer', n)[1].split('.')[0])).toEqual(['Inga traktorer', 'En traktor', 'Fyra traktorer', 'Tolv traktorer', '13 traktorer'])
+    expect(lineOf('sagt')).toBe(LINES.sagt); expect(lineOf('upp')).toBeUndefined()
+  })
+  test('kneeling: only at the meeting; one is made welcome, and then one is up again, one of them, with the staircase there for good', () => {
     const kept = freshNaste(), q = begin(kept); expect(q.C.may).toBe(false); expect(q.C.kneel()).toBe(false)
-    const d = down(), me = { ...KNEEL, yaw: Math.PI }; expect(d.C.may).toBe(true); expect(d.C.kneel()).toBe(true); expect(d.C.kneel()).toBe(false); expect(d.C.flash(me)).toBe(false)
-    d.run(KNEELING.up - .5, me); expect(d.C.kneeling).toBe(true); expect(d.kept.end).toBeNull()
-    d.run(.7, me); expect(d.said.slice(-7)).toEqual(['kna', 'svar', 'kapital', 'sagt', 'film', 'kapa', 'upp']); expect(d.kept.end).toBe('kna'); expect(d.C.kneeling).toBe(false); expect(d.C.black).toBe(0)
-    for (const what of d.said.slice(-7, -1).filter(s => s !== 'film')) expect(LINES[what]).toHaveLength(2)
+    const d = down(), me = { ...KNEEL, yaw: Math.PI }; d.run(OFFER.over, me); expect(d.C.may).toBe(true); expect(d.C.kneel()).toBe(true); expect(d.C.kneel()).toBe(false); expect(d.C.flash(me)).toBe(false)
+    d.run(KNEELING.film - .3, me); expect(d.C.kneeling).toBe(true); expect(d.kept.end).toBeNull()
+    d.run(.7, me); expect(d.said.slice(-7)).toEqual(['traktorer', 'bilder', 'artikel', 'kna', 'sagt', 'film', 'upp']); expect(d.kept.end).toBe('kna'); expect(d.C.kneeling).toBe(false); expect(d.C.black).toBe(0)
     // (nothing more comes of it, nor of a picture; and the way up is open now and on every visit after)
     const n = d.said.length; d.run(5, me); expect(d.C.flash(me)).toBe(false); d.run(5, out); expect(d.said).toHaveLength(n); expect(d.C.open).toBe(true); expect(d.C.may).toBe(false)
     expect(begin(restoreStory({ ...freshStory(), missions: { naste: d.kept } }).missions.naste).C.open).toBe(true)
@@ -515,9 +528,9 @@ describe('under the control building', () => {
     expect(was).toBeLessThan(1); run(.6, BACK); expect(said.at(-1)).toBe('ljus'); expect(C.black).toBeGreaterThan(.8); expect(C.dark).toBe(false)
     C.figures.forEach((f, i) => expect(f).toMatchObject({ x: PLACES[i].x, z: PLACES[i].z, y: PLACES[i].y })); for (const p of PLACES) expect(Math.hypot(p.x - BACK.x, p.z - BACK.z)).toBeGreaterThan(1.2)
     // (and one may kneel, or take another)
-    run(RELIT + 2, BACK); expect(C.black).toBe(0); expect(C.power).toBeGreaterThan(.95); expect(kept.end).toBeNull(); expect(C.may).toBe(true); expect(C.flash(BACK)).toBe(true)
+    run(RELIT + .6, BACK); expect(C.black).toBe(0); expect(C.power).toBeGreaterThan(.85); expect(said.filter(e => e === 'traktorer')).toHaveLength(2); run(OFFER.over, BACK); expect(kept.end).toBeNull(); expect(C.may).toBe(true); expect(C.flash(BACK)).toBe(true)
   })
-  test('whoever stands still in the dark is flashed at all the same', () => { const { C, said, run } = down(); C.flash(floor); run((ALONE + .2) * FLASHES.length, floor); expect(said.filter(e => e === 'flash')).toHaveLength(FLASHES.length - 1); expect(said.at(-1)).toBe('ljus') })
+  test('whoever stands still in the dark is flashed at all the same', () => { const { C, said, run } = down(); C.flash(floor); run((ALONE + .2) * FLASHES.length, floor); expect(said.filter(e => e === 'flash')).toHaveLength(FLASHES.length - 1); expect(said).toContain('ljus') })
 })
 
 test('the car at home stands on the drive, clear of the garage and the fence, and stops the walker only when there', () => {

@@ -13,7 +13,7 @@ import { I } from '../world/oil/oilfurniture.js'
 import { SPAWN } from '../world/oil/oilplan.js'
 import { LIFT } from '../world/oil/oilside.js'
 import { CRUDE_STAIRS } from '../world/oil/oilcrude.js'
-import { BACK, KNEELING, createCult } from './cult.js'
+import { BACK, KNEELING, OFFER, createCult } from './cult.js'
 import { createSideWorld } from './sideworld.js'
 import { hasCamera, hasPhotos } from './bensa.js'
 import { createBensaWorld } from './bensaworld.js'
@@ -22,7 +22,7 @@ import { createReel } from './reel.js'
 import { createTipWorld } from './tipworld.js'
 import { createCamcorders } from './camcorders.js'
 import { buildCult } from './cultworld.js'
-import { LINES } from './naste.js'
+import { LINES, lineOf } from './naste.js'
 
 const GAZE = 2.4 // (s before the film)
 const SLAM = .3, SWING = 3, WIDE = 1.75 // (seconds to slam, and to open for the night guard; how far open they stand)
@@ -61,7 +61,7 @@ const lid = s => { const [x0, z0, x1, z1] = PIT, x = (x0 + x1) / 2, z = (z0 + z1
 
 // M: createNaste()'s; hooks: from: the way in, 'hal' (the hole) or 'port' (the main gate); line([who, text]) said, kneel(on) the
 // player kneels, or is on their feet again, photo(id or null) one taken, camera(on) whether the player has it: the cat may have, out(what, ride) out by one of the two, ride: at the wheel or in the saddle of that kind of Näste's; black(0..1): how dark it is before
-// the eyes; save(); films: what shows the refinery's films (films.js); taken(): somebody speaks, or there is a paper before the eyes;
+// the eyes; save(); films: what shows the refinery's films (films.js); tractors(): how many the player has in Tycoon; taken(): somebody speaks, or there is a paper before the eyes;
 // day: it is by day, after the mission, and the arsenic is gone: no picture is one to keep any more
 export function createNasteWorld(M, hooks) {
   let ctx = null, leaves = [], gates = [], stairs = null, swung = 0, against = 9, freed = 0, floor = null, under = null, blackWas = 0, flashStep = 0
@@ -74,11 +74,14 @@ export function createNasteWorld(M, hooks) {
     mork() { flashStep = 0; ctx.sound('blowOut') },
     flash() { flashStep++; ctx.sound('nearer', flashStep) },
     ljus() { flashStep = 0; moved = BACK; ctx.sound('relight') },
-    kna() { hooks.kneel(true); circle.near(0, 1) }, film() { circle.start() }, upp() { hooks.kneel(false) }, sagt() { ctx.sound('cultSworn') },
+    kna() { hooks.kneel(true) }, film() { circle.start() }, upp() { hooks.kneel(false) }, sagt() { ctx.sound('cultSworn') },
   }
-  // (the film about them all, once one has been made welcome)
-  const circle = createReel(hooks.films, 'under')
-  const cult = createCult(M.kept, what => { happens[what]?.(); if (LINES[what]) hooks.line(LINES[what], what === 'kna' ? 3 : what === 'mote' ? 6 : 4.4); hooks.save() }, () => circle.busy)
+  // (the film about them all, once one has been made welcome; risen: it was shown, and one is on one's feet as it ends)
+  let risen = false
+  const circle = createReel(hooks.films, 'under', shown => { risen = shown })
+  // (how long the leader's words stay, if not as long as others': until the next, or the film)
+  const STAYS = { mote: 6, bilder: OFFER.says[2][0] - OFFER.says[1][0], sagt: KNEELING.film - KNEELING.sworn }
+  const cult = createCult(M.kept, what => { happens[what]?.(); if (what === 'traktorer') M.kept.tractors = hooks.tractors?.() ?? 0; const l = lineOf(what, M.kept.tractors ?? 0); if (l) hooks.line(l, STAYS[what] ?? 4.4); hooks.save() }, () => circle.busy)
   // the whistleblower, the changing room and the night guard; and what else there is to do here
   const tip = createTipWorld(M, hooks)
   // the cat with the camera
@@ -173,7 +176,7 @@ export function createNasteWorld(M, hooks) {
     get liftState() { return side.liftState },
     control: (dt, input, eyes, view) => side.control(dt, input, eyes, view), get busy() { return side.busy }, press: () => side.press(), quit: () => side.quit(),
     // (on one's knees there is no getting up)
-    get seated() { return cult.kneeling },
+    get seated() { return cult.kneeling }, get risen() { return risen },
     get under() { return eye.y < UNDER - 1.5 }, below: o => o === under.group || o === under.abyss || o.name === 'footsteps',
     get chant() { return !cult.open || cult.dark || eye.y > .5 ? 0 : eye.y > UNDER ? .12 : Math.max(.2, Math.min(1, 1.25 - Math.hypot(eye.x - HALL.x, eye.z - HALL.z) / 34)) },
     cult,
@@ -206,6 +209,8 @@ export function createNasteWorld(M, hooks) {
       // (the film under the control building has the same player)
       cams.step(dt, me, !circle.busy && !cult.kneeling && !this.under)
       cult.update(dt, feet, !!hooks.taken?.())
+      // (fetched while the leader speaks, and let go of if one leaves without having knelt)
+      if (!circle.busy) circle.near(cult.speaking ? 0 : 9, 1)
       // (the film begins in the kneeling one's own view: the eyes are drawn back to the leader before it)
       if (cult.kneeling && cult.knelt > KNEELING.film - GAZE && cult.knelt <= KNEELING.film) { const k = Math.min(1, dt * 4); me.yaw += Math.atan2(Math.sin(Math.PI - me.yaw), Math.cos(Math.PI - me.yaw)) * k; me.pitch += (KNEEL.pitch - me.pitch) * k }
       if (moved) { Object.assign(me, moved, { pitch: 0 }); moved = null }

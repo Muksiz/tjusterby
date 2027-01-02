@@ -5,7 +5,7 @@ import '../scripts/lib/canvas-stub.js'
 import { describe, expect, test } from 'bun:test'
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import { KNEELING, createCult } from '../src/story/cult.js'
+import { KNEELING, OFFER, createCult } from '../src/story/cult.js'
 import { journalOf } from '../src/story/journal.js'
 import { KEYS_LINES, SAYS, THANKS, createKeys, isOpen, keysAt, keysGoal } from '../src/story/keys.js'
 import { logbook } from '../src/story/keysworld.js'
@@ -50,7 +50,7 @@ describe('the rules', () => {
   })
   test('and from there it goes on to the end, pictures or not', () => {
     const S = freshStory(), M = createNaste(S.missions.naste), k = M.kept, { K } = make(k), C = createCult(k); M.begin(); K.take(); K.unlock(); C.read(); C.update(.1, { ...BOOK_AT, x: BOOK_AT.x + 9, yaw: 0 }); expect(k.cult).toBe('tomt')
-    const goals = [nasteGoal(k)]; for (let t = 0; t < .2; t += .1) C.update(.1, { ...KNEEL, yaw: PI }); goals.push(nasteGoal(k)); expect(M.free).toBe(false); C.kneel(); for (let t = 0; t < KNEELING.up + 1; t += .1) C.update(.1, { ...KNEEL, yaw: PI })
+    const goals = [nasteGoal(k)]; for (let t = 0; t < OFFER.over + .3; t += .1) C.update(.1, { ...KNEEL, yaw: PI }); goals.push(nasteGoal(k)); expect(M.free).toBe(false); C.kneel(); for (let t = 0; t < KNEELING.film + 1; t += .1) C.update(.1, { ...KNEEL, yaw: PI })
     goals.push(nasteGoal(k)); expect(new Set(goals).size).toBe(3); expect(goals[2]).toContain('huvudporten'); expect(M.leave()).toBe(true); expect(S.missions.naste.done).toBe(true)
     expect(activitiesOf('raffinaderi', S)[0]).toMatchObject({ done: true, text: 'Redaktören får inga bilder' })
   })
@@ -87,10 +87,10 @@ describe('the films', () => {
   const rig = state => { const log = []; let end; const R = createReel({ state: () => state, play: n => { log.push(n); return new Promise((yes, no) => { end = { yes, no } }) }, drop: () => log.push('slapp') }, 'under', s => log.push(s)); return { R, log, end: how => end[how](new Error('x')), run(s) { for (let t = 0; t < s; t += .05) R.step(.05) } } }, soon = () => new Promise(r => setTimeout(r, 0))
   test('one that is there is shown once, however it ends', async () => { for (const how of ['yes', 'no']) { const r = rig('finns'); r.run(1); expect(r.log).toEqual([]); r.R.start(); r.run(1); await soon(); expect(r.R.busy).toBe(true); r.end(how); await soon(); expect([r.R.busy, r.log]).toEqual([false, ['under', how === 'yes']]); r.run(1); expect(r.log).toHaveLength(2) } })
   test('one that is missing, or never comes, is passed', () => { const a = rig('saknas'); a.R.start(); a.run(.05); expect([a.R.busy, a.log]).toEqual([false, ['slapp', false]]); const b = rig('hamtas'); b.R.start(); b.run(PATIENCE - .5); expect(b.R.busy).toBe(true); b.run(1); expect(b.R.busy).toBe(false); const c = createReel(null, 'under'); c.near(0, 1); c.start(); c.step(.1); expect(c.busy).toBe(false) })
-  test('the last one comes when one is welcome, and the leader waits for it to be over', () => {
+  test('the last one comes when one is welcome, and as it ends the player is up', () => {
     let on = false; const said = [], M = home({ keys: 'oppen', cult: 'mote' }), C = createCult(M, w => { said.push(w); if (w === 'film') on = true }, () => on), run = s => { for (let t = 0; t < s; t += .05) C.update(.05, { ...KNEEL, yaw: PI }) }
-    expect(C.kneel()).toBe(true); run(KNEELING.up + 9); expect(said.slice(-2)).toEqual(['sagt', 'film']); expect(M.end).toBe(null)
-    on = false; run(KNEELING.up - KNEELING.film + .2); expect(said.slice(-3)).toEqual(['film', 'kapa', 'upp']); expect(said.filter(s => s === 'film')).toHaveLength(1); expect(M.end).toBe('kna')
+    run(OFFER.over + .2); expect(C.kneel()).toBe(true); run(KNEELING.film + 9); expect(said.slice(-2)).toEqual(['sagt', 'film']); expect(M.end).toBe(null)
+    on = false; run(.05); expect(said.slice(-2)).toEqual(['film', 'upp']); expect(said.filter(s => s === 'film')).toHaveLength(1); expect(M.end).toBe('kna')
   })
   test('each has its place in the book', () => { for (const n of ['tidsresan', 'under']) expect([REELS[n].file.endsWith('.mp4'), REELS[n].leaf.text.length > 0]).toEqual([true, true]) })
 })
@@ -104,7 +104,7 @@ describe('in the refinery', () => {
   }, 60000)
   test('told of, found, unlocked and in: played through the world, without a film', async () => {
     const S = freshStory(), kept = Object.assign(S.missions.naste, home({ tip: 'klader', open: true })), said = [], papers = [], M = createNaste(kept); let reading = false
-    const w = createNasteWorld(M, { line: l => said.push(l), photo() {}, out() {}, save() {}, black() {}, kneel() {}, paper: p => { papers.push(p); reading = true }, taken: () => reading, films: { state: () => 'saknas', drop() {}, play: async () => { throw new Error('not there') } } })
+    const w = createNasteWorld(M, { line: l => said.push(l), photo() {}, out() {}, save() {}, black() {}, kneel() {}, tractors: () => 4, paper: p => { papers.push(p); reading = true }, taken: () => reading, films: { state: () => 'saknas', drop() {}, play: async () => { throw new Error('not there') } } })
     const scene = new THREE.Scene(), air = { solid: new THREE.MeshBasicMaterial(), glow: new THREE.MeshBasicMaterial(), material: () => new THREE.MeshBasicMaterial(), u: { px: uniform(.001), time: uniform(0) } }
     const walk = oilWalk(env, { shut: (...a) => w.shut(...a) }), spots = site.spots.length
     M.begin(); w.start({ scene, air, site, rides: { list: [], clear() {}, on: null }, way: { walk, site }, reduce: false, sound() {} })
@@ -129,10 +129,10 @@ describe('in the refinery', () => {
     // up to the book, and down again; the floor is there till one turns from it
     const up = find(walk, { x: UNLOCKS.x, y: .15, z: UNLOCKS.z }, next()); expect(up.there).toBe(true); Object.assign(me, up.points.at(-1), { yaw: PI / 2 }); go(.1); use('loggbok'); go(1); expect([papers.length, kept.cult]).toEqual([1, 'boken'])
     me.yaw = -PI / 2; go(1); expect(kept.cult).toBe('boken'); reading = false; go(.1); expect(kept.cult).toBe('tomt')
-    const down = find(walk, me, next()); expect(down.there).toBe(true); Object.assign(me, down.points.at(-1)); go(.2); expect(w.use(spot('kna'))).toMatchObject({ kneel: true, pitch: KNEEL.pitch })
+    const down = find(walk, me, next()); expect(down.there).toBe(true); Object.assign(me, down.points.at(-1)); go(.2); expect(w.off(spot('kna'))).toBe(true); expect(said.at(-1)).toEqual(['Ledaren', 'Fyra traktorer. På en journalistlön.']); go(OFFER.over); expect(w.off(spot('kna'))).toBe(false); expect(w.use(spot('kna'))).toMatchObject({ kneel: true, pitch: KNEEL.pitch })
     // (one may look about on one's knees, but the film begins looking up at the leader)
-    Object.assign(me, { yaw: 1, pitch: -.4 }); go(KNEELING.film - 3); expect([me.yaw, me.pitch]).toEqual([1, -.4]); go(2.9); expect(Math.cos(me.yaw - PI)).toBeGreaterThan(.999); expect(me.pitch).toBeCloseTo(KNEEL.pitch, 1)
-    go(KNEELING.up - KNEELING.film + 1.2); expect(kept.end).toBe('kna')
+    Object.assign(me, { yaw: 1, pitch: -.4 }); go(KNEELING.film - 2.6); expect([me.yaw, me.pitch]).toEqual([1, -.4]); go(2.5); expect(Math.cos(me.yaw - PI)).toBeGreaterThan(.999); expect(me.pitch).toBeCloseTo(KNEEL.pitch, 1)
+    go(.4); expect(kept.end).toBe('kna'); expect(w.risen).toBe(false)
     expect(find(walk, me, next()).there).toBe(true); w.dispose(); site.spots.length = spots
   }, 120000)
   test('the door is the only way in: shut, nothing outside leads to a floor in there, not even the roof', () => {
