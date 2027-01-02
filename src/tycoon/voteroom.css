@@ -74,7 +74,7 @@ button.env:active:not(:disabled){transform:scale(.96)}
 .lit-yes .lamp{background:var(--yes);box-shadow:0 0 18px 4px var(--yes)}
 .lit-no .lamp{background:var(--nope);box-shadow:0 0 18px 4px var(--nope)}
 .seat[data-mood=yes]{border-color:var(--yes)}.seat[data-mood=no]{border-color:var(--nope)}
-.say{position:absolute;left:50%;bottom:-13px;translate:-50% 0;padding:1px 12px;border-radius:5px;font:400 22px "Alfa Slab One",Georgia,serif;color:#0e1210;display:none}
+.say{position:absolute;left:50%;bottom:-4px;translate:-50% 0;padding:1px 12px;border-radius:5px;font:400 22px "Alfa Slab One",Georgia,serif;color:#0e1210;display:none}
 .seat[data-mood=yes] .say{display:block;background:var(--yes)}.seat[data-mood=no] .say{display:block;background:var(--nope)}
 .cast .say{animation:slam .28s cubic-bezier(.2,1.4,.5,1)}
 @keyframes slam{from{transform:scale(3);opacity:0}}

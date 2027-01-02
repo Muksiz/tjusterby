@@ -896,6 +896,8 @@ document.addEventListener('click', e => {
 const nameOfMotion = id => id === 'dc' ? 'Bygglov för datacenter' : nameOf(id)
 const voteRoom = createVoteRoom($('#votedlg'), {
   game: () => S, name: nameOfMotion, sfx, reduce,
+  // (nothing of the map is seen behind it: the frames go to the vote)
+  covers: () => { if (world) world.paused = mapRests() },
   given: kind => { note(S.paper, kind); save() },
   // (kept before it is shown, so a reload changes nothing; told once it has been)
   voted: () => save(),
@@ -914,6 +916,7 @@ const voteRoom = createVoteRoom($('#votedlg'), {
   build: id => { if (id === 'dc') { if (canBuy(S, 'dc')) pick('dc', true) } else if (canProject(S, PROJECTS.find(p => p.id === id))) pick(id, false) },
   ready: id => id === 'dc' ? canBuy(S, 'dc') : canProject(S, PROJECTS.find(p => p.id === id)),
 })
+const mapRests = () => paused || $('#votedlg').open
 function askCouncil(id) { placeMode.end(); voteRoom.open(id) }
 $('#gods').addEventListener('click', e => {
   if (e.target.id === 'gyes' && acceptOffer(S)) {
@@ -1517,7 +1520,7 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
 
 function rest(on, esc) {
   if (on !== paused) { paused = on; last = performance.now(); pauseAudio(on); touchUI() }
-  if (world) { world.paused = on; world.storyRest(on, esc) }
+  if (world) { world.paused = mapRests(); world.storyRest(on, esc) }
   setVols()
   if (on) save()
 }

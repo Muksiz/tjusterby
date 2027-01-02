@@ -13,8 +13,8 @@ const pct = v => `${Math.round(v * 100)} %`
 const THINK = { plain: 1100, close: 2100, last: 3800, over: 320 }
 
 // game(): Tycoon's save. name(id): what the motion is called. given(kind): 'kuvert' or 'dinner' was given. voted(): a vote has been held
-// (save it). shown(id, o): its outcome, as votes.js vote gives it, has been seen. ready(id), build(id): what went through can be built now; build it
-export function createVoteRoom(dlg, { game, name, sfx, reduce, given, voted, shown, ready, build }) {
+// (save it). covers(): the chamber has opened or closed over the map. shown(id, o): its outcome, as votes.js vote gives it, has been seen. ready(id), build(id): what went through can be built now; build it
+export function createVoteRoom(dlg, { covers, game, name, sfx, reduce, given, voted, shown, ready, build }) {
   dlg.innerHTML = `<div class="vr">
       <div class="vtop"><b class="vmoney"></b><button class="vx" type="button" aria-label="Stäng">✕</button></div>
       <header><p>Fullmäktige röstar om</p><h2 id="voteh"></h2></header>
@@ -71,7 +71,7 @@ export function createVoteRoom(dlg, { game, name, sfx, reduce, given, voted, sho
     id = motionId; won = false; oddsNow = 0; reset()
     put($('#voteh'), name(id)); $('.vgo').classList.remove('done')
     gauge(odds(game(), id)); draw()
-    dlg.showModal(); go.focus({ preventScroll: true }); sfx('page')
+    dlg.showModal(); go.focus({ preventScroll: true }); sfx('page'); covers()
     clearInterval(timer); timer = setInterval(draw, 200)
   }
   function close() { clearInterval(timer); cancelAnimationFrame(spin); if (dlg.open) dlg.close() }
@@ -174,7 +174,7 @@ export function createVoteRoom(dlg, { game, name, sfx, reduce, given, voted, sho
   })
   dlg.addEventListener('cancel', e => { if (playing) { e.preventDefault(); fast = true; wake?.() } })
   // (Esc a second time closes a dialog whatever it says)
-  dlg.addEventListener('close', () => { clearInterval(timer); fast = true; wake?.() })
+  dlg.addEventListener('close', () => { clearInterval(timer); fast = true; wake?.(); covers() })
   return { open, close }
 }
 
