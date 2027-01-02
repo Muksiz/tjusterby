@@ -96,7 +96,8 @@ export function createPlaceTool(ctx, kind, on) {
     el.removeEventListener('pointermove', onMove); el.removeEventListener('pointerdown', onDown); el.removeEventListener('pointerup', onUp)
     removeEventListener('keydown', onKey, true)
     scene.remove(group)
-    // (the ghost's shapes may be the models' own, shared: only its lines are let go)
+    // (the ghost's shapes may be the models' own, shared: only its lines are let go, and what was made for it alone)
+    ghost.userData.letGo?.()
     edge?.geometry.dispose(); marks?.geometry.dispose()
     for (const m of mats) m.dispose()
     el.style.cursor = ''
