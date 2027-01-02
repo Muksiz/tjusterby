@@ -20,7 +20,7 @@ import { waySteps } from '../src/world/footway.js'
 import { BY_OWNER, OWNER } from '../src/world/oil/oilbensa.js'
 import { KNEEL, cultGround } from '../src/world/oil/oilcult.js'
 import { CONTROL } from '../src/world/oil/oilground.js'
-import { BOOK_AT, CONTROL_DOOR, OFFICE, UNLOCKS } from '../src/world/oil/oilkeys.js'
+import { BOOK_AT, CONTROL_DOOR, OFFICE, OFFICE_DOOR, UNLOCKS } from '../src/world/oil/oilkeys.js'
 import { buildPlan, indoorsAt, whereAt } from '../src/world/oil/oilplan.js'
 import { reach } from '../src/world/oil/oilreach.js'
 import { HOLE_SPAWN, STORE, barred } from '../src/world/oil/oilstory.js'
@@ -140,4 +140,24 @@ describe('in the refinery', () => {
     const shut = { ...env, push(x, z, y, p, ...more) { env.push(x, z, y, p, ...more); if (y < CONTROL_DOOR.h) barred(p, CONTROL_DOOR, CONTROL_DOOR.from, CONTROL_DOOR.to, CONTROL_DOOR.w / 2, BODY.r); return p } }
     expect(floors(reach(env, { from, area }))).toEqual([true, true, true]); expect(floors(reach(shut, { from, area }))).toEqual([false, false, false])
   }, 60000)
+})
+
+describe("the old office's openings", () => {
+  // the upright and level faces of its mesh, each as its plane (axis, side and where along it), its extent and its colour
+  const faces = [], { pos, nrm, col, idx, m } = site.chunks.get('gamlakontoret').main
+  for (let i = 0; i < m; i += 3) {
+    const v = [0, 1, 2].map(k => idx[i + k]), axis = [0, 1, 2].find(a => Math.abs(nrm[v[0] * 4 + a]) > 126); if (axis === undefined) continue
+    const ends = [0, 1, 2].map(a => { const q = v.map(k => pos[k * 3 + a]); return [Math.min(...q), Math.max(...q)] }); if (ends[axis][1] - ends[axis][0] > 1e-3) continue
+    faces.push({ axis, side: Math.sign(nrm[v[0] * 4 + axis]), at: ends[axis][0], ends, hue: col.slice(v[0] * 4, v[0] * 4 + 3).join() })
+  }
+  // those round an opening with its middle at (x, z) that lie in one plane with a face of another colour: they flicker through one another
+  const fights = (x, z, rx, rz) => {
+    const near = faces.filter(f => f.ends[0][1] > x - rx && f.ends[0][0] < x + rx && f.ends[2][1] > z - rz && f.ends[2][0] < z + rz), out = []
+    for (const [i, a] of near.entries()) for (const b of near.slice(i + 1)) if (a.axis === b.axis && a.side === b.side && a.hue !== b.hue && Math.abs(a.at - b.at) < .002 && [0, 1, 2].every(k => k === a.axis || Math.min(a.ends[k][1], b.ends[k][1]) - Math.max(a.ends[k][0], b.ends[k][0]) > .004)) out.push([a, b])
+    expect(near.length).toBeGreaterThan(50); return out
+  }
+  test('no wall shows through the frame of its door or its windows', () => {
+    expect(fights(OFFICE_DOOR.x, OFFICE_DOOR.z, .7, .12)).toEqual([])
+    const { x, z, w, d } = OFFICE; for (const [u, v, ru, rv] of [[x - 2.4, z - d / 2 + .09, .8, .12], [x + w / 2 - .09, z, .12, .8], [x - w / 2 + .09, z + .6, .12, .8]]) expect(fights(u, v, ru, rv)).toEqual([])
+  })
 })
