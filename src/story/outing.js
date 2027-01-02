@@ -5,14 +5,15 @@
 
 import { climateOf } from '../climate.js'
 import { carsOut } from './cars.js'
-import { allOpen, levelsDone, mustSleep, openOf, told } from './state.js'
+import { allOpen, mustSleep, openOf, told } from './state.js'
 
 // how long the map may be silent before it is given up, ms: as it is built, and as a kept one is woken
 const QUIET = 180e3, WAKE = 60e3
 
 // what the frame is told of how the player comes out: at, drive, kept, come: as openOuting's
+// (come: the sky is clear on the way there, and its weather begins after that)
 export function outingQuery({ S, at, drive = null, kept = null, come = null, dev }) {
-  const q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, nightfall: +S.missions.naste.nightfall, job: +(S.missions.naste.done || !S.missions.simmaren.out), called: +told(S), all: +allOpen(S), gift: +(S.missions.naste.slept && !S.plus), night: +mustSleep(S), swim: +S.missions.simmaren.out, cabin: !S.mails.stugan?.read && !S.missions.emsalo.begun ? '' : S.missions.emsalo.done ? 'oppen' : 'hit', levels: levelsDone(S).join(','), prizes: S.prizes, have: S.garage.owned.join(','), ...(S.boat && { boat: JSON.stringify(S.boat) }), clock: `${S.clock.tod},${S.clock.year}`, mine: S.garage.chosen, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
+  const q = new URLSearchParams({ story: 'ute', tod: climateOf('ute', S.tod).tod, at, seen: +(S.missions.naste.seen && !S.missions.naste.done), done: +S.missions.naste.done, nightfall: +S.missions.naste.nightfall, job: +(S.missions.naste.done || !S.missions.simmaren.out), called: +told(S), all: +allOpen(S), gift: +(S.missions.naste.slept && !S.plus), night: +mustSleep(S), swim: +S.missions.simmaren.out, cabin: !S.mails.stugan?.read && !S.missions.emsalo.begun ? '' : S.missions.emsalo.done ? 'oppen' : 'hit', prizes: S.prizes, have: S.garage.owned.join(','), ...(S.boat && { boat: JSON.stringify(S.boat) }), clock: JSON.stringify(come ? { tod: S.clock.tod, year: S.clock.year } : S.clock), mine: S.garage.chosen, cars: JSON.stringify(carsOut(S, drive)), ...(drive && { drive }) })
   if (dev) q.set('dev', '')
   if (come) q.set('come', come)
   if (kept) q.set('kept', JSON.stringify(kept))
@@ -63,6 +64,9 @@ export function createFrame({ box, S, at, drive = null, kept = null, come = null
     get built() { return built },
     // how much of a frame the building may take, ms (ahead; Infinity: all of it)
     pace(ms) { if (!built) post({ story: 'pace', ms }) },
+    // the mouse given to the page while it has a panel up over the map (on), and back; and the vehicle chosen in that (cars.js)
+    hands(on, esc = 0) { post({ story: 'hands', on, esc }) },
+    setCar(kind, paint) { post({ story: 'car', kind, paint }) },
     // the player has gone home: it stands still, unseen and unheard, and the keys are the page's again
     sleep() { asleep = true; place.rest(true); seen(false); el.blur(); window.focus() },
     // the player comes out again, as openOuting's at and drive say. Whether the map could be used

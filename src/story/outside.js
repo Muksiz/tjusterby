@@ -7,18 +7,20 @@ import { workerSmoker } from '../assets/people/smoker.js'
 import { WORKER_MOUTH as MOUTH } from '../assets/people/worker.js'
 import { part, merge, mesh } from '../world/kit.js'
 import { walkerYaw } from '../world/walk.js'
-import { CAR, CARS, HOME_SLOTS, inTown } from './cars.js'
-import { BOAT_MOORED, HOLE, SMOKERS, START, START_T, TRAVEL, createOuting, oilParked, waitsByHole } from './drive.js'
+import { CAR, CARS, CAR_NAMES, HOME_SLOTS, atHome, inTown } from './cars.js'
+import { garageAt } from '../world/playerhome.js'
+import { readClock } from '../climate.js'
+import { BOAT_MOORED, HOLE, SMOKERS, START, START_T, createOuting, oilParked, waitsByHole } from './drive.js'
 
 export { HOLE }
 const SMOKE = { rate: 1.1, size: .3, grow: .8, life: 2.6, color: 0xc4c9cf, rise: .4, drift: .2, spread: .04, alpha: .5 }
 // what the page tells its parent
 export const tellParent = m => { if (parent !== window) parent.postMessage({ ute: true, ...m }, location.origin) }
 
-// world: createWorld()'s, just built; params: tod (clock: it runs by itself there instead, tycoon/main.js, and the page is told of it), at (START), seen, job, done, nightfall, night (the one after the first mission, state.js mustSleep: the clock stands still at the hour it has), swim, levels (those with their mission completed: one can travel to them from the map), cars (cars.js carsOut), mine (the kind that is the player's: another is on loan, until it has come to Tjusterby), cabin (createOuting's), boat (where the one from the cabin lies, or none), drive (one of CARS: at its wheel), kept (keep()'s, when the page was loaded again: the
+// world: createWorld()'s, just built; params: tod (clock: it runs by itself there instead, tycoon/main.js, and the page is told of it), at (START), seen, job, done, nightfall, night (the one after the first mission, state.js mustSleep: the clock stands still at the hour it has), swim, cars (cars.js carsOut), mine (the kind that is the player's: another is on loan, until it has come to Tjusterby), cabin (createOuting's), boat (where the one from the cabin lies, or none), drive (one of CARS: at its wheel), kept (keep()'s, when the page was loaded again: the
 // player goes on from there, once ready is done)
-// held(): whether developer mode holds the hour (climate.js): the world has it then too
-export function goOutside(world, params, held = () => false) {
+// held(): whether developer mode holds the hour (climate.js): the world has it then too; sound(name): a sound effect
+export function goOutside(world, params, held = () => false, sound = () => {}) {
   let kept = null
   try { kept = JSON.parse(params.get('kept')) } catch { /* as if there were none */ }
   const num = +(kept?.tod ?? params.get('tod')), start = START[params.get('at')] ?? START.hem
@@ -32,13 +34,15 @@ export function goOutside(world, params, held = () => false) {
   const running = params.has('clock')
   // (a map that was here before goes on from the clock the player has had at home)
   let still = null
-  if (running) { const [tod, year] = params.get('clock').split(',').map(Number); world.setClock?.({ tod, year }); if (params.get('night') === '1') still = tod }
-  const levels = (params.get('levels') ?? '').split(',')
+  if (running) { let clock = null; try { clock = readClock(JSON.parse(params.get('clock'))) } catch { /* its own goes on */ } if (clock) { world.setClock?.(clock); if (params.get('night') === '1') still = clock.tod } }
+  // (come up from inside the house: the way back down is in there, until the player has been out here)
+  let inside = kept ? !!kept.inside : start === START.inne
+  const above = start === START.hem || start === START.inne
   let guest = null, gone = false, told = 0, was = null
   // (seen from above first, the player stands before the house already: that is where first person begins)
   const me = { x: start.x, z: start.z, board: 'main', yaw: start.yaw, drive: null, ...kept?.me }
   // where the GPS leads when no mission does: home for whoever comes out of a level with it done, else nowhere
-  const homeward = kept ? kept.homeward ? HOME_SLOTS[mine] : null : params.get('done') === '1' && start !== START.hem && start !== START.grind ? HOME_SLOTS[mine] : null
+  const homeward = kept ? kept.homeward ? HOME_SLOTS[mine] : null : params.get('done') === '1' && !above && start !== START.grind ? HOME_SLOTS[mine] : null
   let gps = null, men = null
   world.host(({ scene, emit, ground, board, map }) => {
     // (at the wheel on the main map only, not on the way to Lovisa past its edge)
@@ -62,43 +66,49 @@ export function goOutside(world, params, held = () => false) {
       // (null: the world's own clock runs)
       get tod() { return held() ? null : running ? still : out.tod },
       solids: () => out.solids,
-      placeAt: (x, z) => gone ? null : out.placeAt(x, z),
+      // (in the garage at home: what hangs on its wall. yaw: the way the walker looks)
+      placeAt: (x, z, yaw) => gone ? null : onWall(x, z, yaw) ?? out.placeAt(x, z),
       driveAt: (x, z, h) => gone ? null : out.driveAt(x, z, h),
-      prompt: () => 'Gå in',
+      prompt: id => id === 'recall' ? `Hämta ${CAR_NAMES[mine]}` : id === 'fleet' ? 'Byt fordon' : 'Gå in',
       // (by: the way into the refinery. Driven in by the gate, the car is left in the car park before it)
-      go(id, by) { if (gone) return; gone = true; const cars = { ...world.cars() }; if (by === 'port' && me.drive) cars[me.drive] = oilParked(besides(me.drive), me.drive); leave(id, by, cars) },
-      // straight to a level from the map seen from above, by what is pressed there (its kind: drive.js TRAVEL): whether one can, and
-      // off. The car comes along, wherever it was
-      travels: kind => !gone && levels.includes(TRAVEL[kind]?.id),
-      travel(kind) {
-        // (an ending goes on: it is not cut short)
-        if (!guest.travels(kind) || world.filming) return
-        gone = true
-        const { id, by, parked } = TRAVEL[kind], along = CARS.includes(me.drive) ? me.drive : mine
-        leave(id, by, { ...world.cars(), [along]: parked(besides(along), along) })
-      },
+      go(id, by) { if (gone) return; if (id === 'recall') return callHome(); if (id === 'fleet') { sound('paper'); return tellParent({ fleet: true }) } gone = true; const cars = { ...world.cars() }; if (by === 'port' && me.drive) cars[me.drive] = oilParked(besides(me.drive), me.drive); leave(id, by, cars) },
       // where the player is, for the marker on the map
       you() {
         const c = me.drive && !world.walking ? world.cars()[me.drive] : null
         return { x: (c ?? me).x, z: (c ?? me).z, board: (c ?? me).board }
       },
-      // pressed, or chosen in the pause menu: on foot or at the wheel where one was, before the house for whoever came straight
-      // out of it (home if that can't be)
+      // pressed, or chosen in the pause menu: on foot or at the wheel where one was, inside the house for whoever came straight
+      // up from there (home if that can't be)
       back() {
         // (an ending goes on: it is not cut short)
         if (world.filming) return
+        if (inside) return guest.go('home', 'inne')
         const wait = world.readyFor(guest.you().board)
         if (wait) wait.then(down); else down()
       },
+      // another vehicle on the drive, chosen on the clipboard
+      change(kind, paint) { swap(kind, paint); sound('doorShut') },
       update(dt, fp) {
         const body = fp.body
-        if (body) { me.x = body.x; me.z = body.z; me.board = board(); me.drive = fp.mode === 'walk' ? null : fp.mode === 'boat' ? 'bat' : fp.carKind }
+        if (body) { inside = false; me.x = body.x; me.z = body.z; me.board = board(); me.drive = fp.mode === 'walk' ? null : fp.mode === 'boat' ? 'bat' : fp.carKind }
         if (me.drive && me.drive !== mine && CARS.includes(me.drive) && me.board === 'main' && inTown(me)) arrive(me.drive)
         for (const e of out.step(dt, body, fp.mode)) happen(e)
         men.turn(dt, body)
         navigate(dt, fp.driven)
         if ((told -= dt) < 0) { told = .2; tell(fp) }
       },
+    }
+    // the button and the clipboard on the garage's wall, as at home: the button only while the player's vehicle is away
+    function away() { const at = world.cars()[mine]; return !at || !!at.sunk || !atHome(mine, at) }
+    function onWall(x, z, yaw) { const id = garageAt(x, z, yaw, away); return id && { id, near: true, enter: false } }
+    function callHome() { swap(mine, world.cars()[mine]?.paint); sound('doorShut') }
+    // kind on the drive, and the one before it gone from wherever it stood (cars.js choose). One on loan stays
+    function swap(kind, paint) {
+      const stand = { ...world.cars(), [mine]: null, [kind]: { ...HOME_SLOTS[kind], ...kind === 'truck' && { paint: paint ?? 0 } } }
+      mine = kind; me.drive = null
+      const load = world.prepareCars([kind]), put = () => { if (!gone && mine === kind) world.setCars(stand) }
+      if (load) return load.then(put, err => console.error(err))
+      put()
     }
     // (what it is like there: one of the two)
     function hour() { return running ? { clock: world.clock() } : { tod: out.tod } }
@@ -121,7 +131,7 @@ export function goOutside(world, params, held = () => false) {
     if (params.get('come')) return
     if (wheel) world.driveCar(wheel, true)
     else if (start === START.bat && world.takeBoat(true)) return
-    else if (start !== START.hem) world.enterWalk(start.x, start.z, start.yaw, true)
+    else if (!above) world.enterWalk(start.x, start.z, start.yaw, true)
   }
   // (Näste's own have to be loaded before they can stand there)
   const there = async () => {
@@ -134,10 +144,12 @@ export function goOutside(world, params, held = () => false) {
   }
   return {
     you: () => guest.you(), back: () => guest.back(),
+    // the vehicle chosen on the clipboard in the garage
+    setCar: (kind, paint) => { if (CARS.includes(kind)) guest.change(kind, paint) },
     // the first mission has been told of: the way leads there from now on
     call: () => out.call(),
     // where the player is and what it is like there, for a page loaded again (JSON)
-    keep: () => ({ tod: out.tod, seen: out.seen, cars: world.cars(), mine, boat: world.boat(), me, homeward: !!homeward, swum, at: world.keep() }),
+    keep: () => ({ tod: out.tod, seen: out.seen, cars: world.cars(), mine, boat: world.boat(), me, homeward: !!homeward, inside, swum, at: world.keep() }),
     // the player has come out anew, and another one of these takes over
     dispose() { gone = true; men.dispose(); gps?.dispose() },
     // done when the player is where they were, or where one comes out if that can't be

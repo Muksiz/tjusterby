@@ -1097,7 +1097,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const weather = createWeather(), air = new THREE.Group(), drawWeather = precipitation(air)
   // (the morning mist keeps off the game's places, Kullo åkeri's lot too: weather.js mistBanks)
   const mistClear = placeCircles(places.game, places.rooms)
-  weather.setMode(opts.weather)
+  weather.setMode(opts.weather); weather.restore(opts.clock?.front); nightEvents.restore(opts.clock?.rare)
   scene.add(air)
   const surface = (x, z) => Math.max(waterY(x, z), drawnY(x, z))
   let season = seasonAt(seasonMode, yearT)
@@ -1108,13 +1108,15 @@ export async function createWorld(container, hooks, opts = {}) {
   winterK = +winter.on
   // (Borgå torg dresses for the season: market.js, marketplan.js)
   landmarks.marketObj.setSeason(season)
-  function changeSeason() {
+  // (now: at once, without the change being seen)
+  function changeSeason(now = false) {
     const next = seasonAt(seasonMode, yearT)
     if (season === next) return
     season = next
     landmarks.marketObj.setSeason(next)
-    winter.set(next === 'winter')
-    lv?.winter.set(next === 'winter')
+    winter.set(next === 'winter', now)
+    lv?.winter.set(next === 'winter', now)
+    if (now) { autumn.value = +(next === 'autumn'); spring.value = +(next === 'spring') }
   }
   progress('Förbereder utsikten…', .95)
   await paint()
@@ -1497,10 +1499,7 @@ export async function createWorld(container, hooks, opts = {}) {
       if (did) { const p = h.obj.position; overlay.pop({ x: p.x, y: p.y + 5, z: p.z }, did === 'station' ? 'Till busstationen' : 'Hem till depån'); return }
     }
     if (h.kind === 'mås') startFollow(h.obj)
-    // (the player's own house: home; and to a level whose mission is completed, by what stands for it here. Nobody travels anywhere
-    // else by clicking on the map: the marker for where the player is, youmark.js, is the way back down)
-    else if (h.kind === 'playerHome') guest?.go('home')
-    else if (guest?.travels(h.kind)) guest.travel(h.kind)
+    // (nobody travels anywhere by clicking on the map: the marker for where the player is, youmark.js, is the way back down)
     else if (NO_CLICK.has(h.kind)) return
     else if (followNow().includes(h.obj)) startFollow(h.obj)
     else if (h.kind === 'thing' || h.kind === 'grav') return
@@ -1519,7 +1518,7 @@ export async function createWorld(container, hooks, opts = {}) {
   let dev = false
   addEventListener('keydown', e => { if (dev && (e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) vehicles.showBoxes() })
   const NO_CARS = [], MURK = new THREE.Color(0x1d5560)
-  const NO_CLICK = new Set(['refinery', 'swim', 'borgaSt', 'lovisaSt']), pressable = h => !!h && (!NO_CLICK.has(h.kind) || !!guest?.travels(h.kind))
+  const NO_CLICK = new Set(['playerHome', 'refinery', 'swim', 'borgaSt', 'lovisaSt']), pressable = h => !!h && !NO_CLICK.has(h.kind)
   function updateHover() {
     if (!mouse) return
     if (fp.active) { if (el.style.cursor) el.style.cursor = ''; overlay.tip(null); return }
@@ -1742,8 +1741,8 @@ export async function createWorld(container, hooks, opts = {}) {
     // in Lovisa only its board is animated: the fleets here run on the clock, so they are where they should be on the
     // way back, and the background traffic waits where it was; both boards' seasons ease along, the one on show last
     if (where === 'lovisa') {
-      winter.update(dt, camera, dist, pxScale, night, weather.snow)
-      winterK = lv.winter.update(dt, camera, dist, pxScale, night, weather.snow)
+      winter.update(dt, camera, dist, pxScale, night, weather.snow, weather.time)
+      winterK = lv.winter.update(dt, camera, dist, pxScale, night, weather.snow, weather.time)
       lv.vehicles.weather(winterK, lv.winter.fall)
       lv.emit.setLight(sky.tint)
       lv.scene.environmentIntensity = scene.environmentIntensity
@@ -1766,9 +1765,9 @@ export async function createWorld(container, hooks, opts = {}) {
       if (!api.noRender) { walkMatrices(scene); renderer.render(scene, camera); api.drawn++ }
       return
     }
-    lv?.winter.update(dt, camera, dist, pxScale, night, weather.snow)
+    lv?.winter.update(dt, camera, dist, pxScale, night, weather.snow, weather.time)
     winter.roadShare = tripDrive.s != null ? roadSnowShare(tripDrive.s) : 1
-    winterK = winter.update(dt, camera, dist, pxScale, night, weather.snow)
+    winterK = winter.update(dt, camera, dist, pxScale, night, weather.snow, weather.time)
     drawTrip(simDt, dist)
     emit.update(simDt, reduce)
     // (far out on the E18 the whole map is at rest behind the fog, as it is while the player is in Lovisa)
@@ -2540,7 +2539,7 @@ export async function createWorld(container, hooks, opts = {}) {
   const goIn = (id, by) => { if (id && guest) { promptDoor(null); guest.go(id, by) } }
   // on the main map: near a way in its prompt, on its step in; at the wheel only where one drives in
   function doors() {
-    const body = guest && where === 'main' && fp.active && !travelling ? fp.body : null, at = !body ? null : fp.mode === 'walk' ? guest.placeAt(body.x, body.z) : fp.mode === 'drive' ? guest.driveAt?.(body.x, body.z, body.h) : null
+    const body = guest && where === 'main' && fp.active && !travelling ? fp.body : null, at = !body ? null : fp.mode === 'walk' ? guest.placeAt(body.x, body.z, body.yaw) : fp.mode === 'drive' ? guest.driveAt?.(body.x, body.z, body.h) : null
     if (at?.enter) goIn(at.id, at.by); else promptDoor(at?.near ? at.id : null)
   }
 
@@ -2619,9 +2618,9 @@ export async function createWorld(container, hooks, opts = {}) {
     host(make) { guest = make({ scene, emit, ground: drawnY, board: () => where, renew: () => fp.renew(), map: () => ({ cv, G, roads: L.roads, lanes, houses, garages, oldTown: oldPorvooHouses, church: places.sites?.cathedral, churchScale: globalThis.__church ?? 1, ways, motorway }) }); manualStart = null; fp.renew() },
     get guest() { return guest },
     // where the clock and the year have got to (climate.js)
-    clock: () => ({ tod, year: yearT }),
+    clock: () => ({ tod, year: yearT, front: weather.keep(), rare: nightEvents.keep() }),
     // (and where they have got to while the player was elsewhere: the map was kept, story/outing.js)
-    setClock(c) { tod = c.tod; yearT = c.year; changeSeason() },
+    setClock(c) { tod = c.tod; yearT = c.year; changeSeason(true); weather.restore(c.front); nightEvents.restore(c.rare) },
     // the browser has taken the graphics card from it: nothing more is drawn here
     get lost() { return !!renderer._isDeviceLost },
     // the car's speed in km/h while driving it, else null (main.js's speedometer)

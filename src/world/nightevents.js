@@ -21,7 +21,7 @@ export function createNightEvents(random = Math.random, forced = []) {
   const amounts = { blood: 0, aurora: 0, meteors: 0 }
   for (const k of forced) amounts[k] = 1
   let tonight = null, since = Infinity, was = false
-  return function update(dt, night) {
+  function update(dt, night) {
     const dark = night > .02
     since += dt
     if (!forced.length && dark && since >= (was ? CYCLE : CYCLE / 2)) {
@@ -35,7 +35,16 @@ export function createNightEvents(random = Math.random, forced = []) {
     }
     return amounts
   }
+  // tonight's as it can be handed on, and on from one kept (readNight's): the house and the map have the same night (climate.js)
+  update.keep = (out = {}) => { out.tonight = tonight; out.since = since === Infinity ? null : since; out.was = was; return out }
+  update.restore = kept => {
+    if (!kept || forced.length) return
+    tonight = kept.tonight; since = kept.since ?? Infinity; was = kept.was
+    for (const k of NIGHT_EVENTS) amounts[k] = +(was && tonight === k)
+  }
+  return update
 }
+export const readNight = n => n && typeof n === 'object' ? { tonight: NIGHT_EVENTS.includes(n.tonight) ? n.tonight : null, since: n.since >= 0 && Number.isFinite(n.since) ? n.since : null, was: !!n.was } : null
 
 // The meteor shower's fireball: one every FIREBALL_EVERY seconds, burning for FIREBALL_TIME of them. Returns how brightly
 // it lights the map at clock (s), 0..1.

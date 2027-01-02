@@ -26,7 +26,7 @@ export const DRIVEN_OFF = slot(garage.u + 1.65, drive.v0 + 7.6)
 export const has = (S, kind) => S.garage.owned.includes(kind)
 export const carHome = (S, kind = S.garage.chosen) => kind === S.garage.chosen && !S.cars[kind]
 const spot = at => at && [at.x, at.z, at.h].every(Number.isFinite) ? { x: at.x, z: at.z, h: at.h, ...Number.isFinite(at.th) && { th: at.th }, board: at.board === 'lovisa' ? 'lovisa' : 'main', ...at.sunk && { sunk: true } } : null
-const atHome = (kind, at) => at.board !== 'lovisa' && Math.hypot(at.x - HOME_SLOTS[kind].x, at.z - HOME_SLOTS[kind].z) < 9
+export const atHome = (kind, at) => at.board !== 'lovisa' && Math.hypot(at.x - HOME_SLOTS[kind].x, at.z - HOME_SLOTS[kind].z) < 9
 // (the chosen one on the plot at home is home, and a loan there has come all the way; a kind there is none of is left out)
 export function place(S, kind, at) {
   if (!CARS.includes(kind)) return

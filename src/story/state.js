@@ -114,9 +114,6 @@ export const MISSIONS = {
   datacenter: { title: 'Den försvunna kärnan', world: 'karnan', when: () => false },
 }
 
-// the levels whose mission is completed: from then on one gets to them straight from the map (drive.js TRAVEL)
-export const levelsDone = S => Object.keys(MISSIONS).filter(id => S.missions[id].done).map(id => MISSIONS[id].world)
-
 // Whether the first mission has been told of: Tycoon's menu has asked for it (tycoon/game.js nasteDue), or the player has found the refinery before that
 export const told = ({ missions: { naste: M } }) => M.offered || M.begun || M.done
 // The player wakes up in the bed at home the morning after, and after the first mission that night is over
