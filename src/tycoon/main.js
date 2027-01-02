@@ -7,7 +7,7 @@ import { PINNED, heldOf, readClock, worldClimate } from '../climate.js'
 import { PREFS, prefsOf } from '../prefs.js'
 import { fairClouds } from '../world/cloudswitch.js'
 import { createBreather } from '../world/slices.js'
-import { MENU_AT, REST, RISE, RISE_MENU_AT, SHAPE, TAKEOVER, glideAt, lensAt, riseAt } from '../world/glide.js'
+import { MENU_AT, REST, SHAPE, TAKEOVER, glideAt, lensAt } from '../world/glide.js'
 import { keyTyping, menuKey } from '../world/keys.js'
 import { createTouch } from '../touch.js'
 import '../touch.css'
@@ -62,7 +62,7 @@ const DEV = new URLSearchParams(location.search).has('dev')
 // The map is a part of the game's page (index.html): it runs there in a frame (?story=ute, src/story/outing.js) while the
 // player is out. By itself (OUT false) only for tools: ?dev, ?bench and ?nobudget (map.html's head)
 const OUT = new URLSearchParams(location.search).get('story') === 'ute'
-// how the camera comes to the map (world/glide.js): 'glide', as the game starts, or 'rise', out of the refinery when the first mission is done; null: it is there.
+// how the camera comes to the map (world/glide.js): 'glide', as the game starts; null: it is there.
 // Until the story's page says so (land) everything stands still at the first picture of it, with the panel away
 let arriving = OUT ? new URLSearchParams(location.search).get('come') : null
 // (the hour, the season and the weather go round by themselves, from where the story's clock is)
@@ -277,7 +277,7 @@ function nextWhen({ after, need }) {
   return n === 1 ? `Öppnas med en ${MANY[id][0]}` : `Öppnas med ${n} ${MANY[id][1]} (${S.own[id]}/${n})`
 }
 // The story's first mission, which the menu asks for (game.js nasteDue). It is told of in the story too from then on (story/main.js), and the GPS leads there.
-// Pressed, it puts the player at the wheel of their car
+// Pressed, it puts the player at home, asleep in the hammock, where the mail comes as they get up (story/main.js toHammock)
 let asked = false
 function askNaste() {
   const due = OUT && nasteDue(S)
@@ -293,7 +293,7 @@ function askNaste() {
 function tellNaste() { if (asked) { outside?.tellParent({ offered: true }); outing?.call() } }
 $('#mission').addEventListener('click', () => {
   if (!outing || paused || world.filming || world.walking) return
-  tellNaste(); placeMode.end(); outing.setOff()
+  tellNaste(); placeMode.end(); outside.tellParent({ mission: true })
 })
 // envelopes: on offer once something takes influence
 const kuvertOn = () => S.kuvert > 0 || S.route === 'googol' || visibleProjects(S).some(p => p.i)
@@ -1133,14 +1133,18 @@ function start(params = new URLSearchParams(location.search)) {
   for (const kind of params.get('have')?.split(',') ?? []) have.add(kind)
   startMoney(S)
   // (by itself, for tools, there is no story to play)
-  if (!OUT || params.get('all') === '1' && arriving !== 'rise') S.naste = true
-  if (arriving !== 'rise' && params.get('gift') === '1') gift()
+  if (!OUT || params.get('all') === '1') S.naste = true
+  // (seen from above it comes before the player's eyes: welcome)
+  gifted = params.get('gift') === '1' && !S.gift
+  if (gifted && !arriving && (!['hem', 'inne'].includes(params.get('at')) || params.get('drive'))) gift()
   // (and what has been won in the story's levels since last time: story/state.js payRun)
   const won = collect(S, +params.get('prizes'))
   if (won) { news(`Tjusterby Hö har fått ${eur(won)} i prispengar.`); save() }
 }
 // the cult's donation, once its mission is done
+let gifted = false
 function gift() {
+  gifted = false
   if (donate(S)) { news(`Tjusterby Hö har fått en gåva på ${eur(DONATION)} av en anonym givare i Sköldvik.`); save() }
 }
 function afterChange() { update(); drawWorld(); save() }
@@ -1665,7 +1669,7 @@ async function comeOut(params) {
   outing = outside.goOutside(world, params, () => !!heldNow().time, sfx)
   if (asked) outing.call()
   await outing.ready
-  if (arriving) hover()
+  if (arriving) hover(); else if (gifted) later(welcome, 900)
 }
 // ---------- the way the camera comes to the map ----------
 const showMenu = () => { if (prefs.panel !== false || !(rate(S) > 0)) setPanel(true) }
@@ -1673,31 +1677,30 @@ const showMenu = () => { if (prefs.panel !== false || !(rate(S) > 0)) setPanel(t
 const homeAt = () => world.homePose({ cover: mapCover(prefs.panel !== false || !(rate(S) > 0)) })
 const seeing = v => ({ target: [v.x, v.y, v.z], dist: v.dist, phi: v.phi, theta: v.theta })
 const glide = s => { world.setLens(lensAt(s, world.aspect)); return seeing(glideAt(s, world.homePose({ w: SHAPE, h: 1 }), homeAt())) }
-const rise = s => seeing(riseAt(s, outing.you(), homeAt()))
 // held at its first picture, until land(); or where it ends, ms at most for the trees to grow there and here
 const GROW = 6000
-function hover(end = false) { const at = arriving === 'rise' ? rise(end ? RISE : 0) : glide(end ? REST : TAKEOVER); world.cinematic(() => at) }
+function hover(end = false) { const at = glide(end ? REST : TAKEOVER); world.cinematic(() => at) }
 // s: how far into the film's last scene the film has come
 function land(s) {
-  const up = arriving === 'rise', way = up ? rise : glide, end = up ? RISE : REST, menuAt = up ? RISE_MENU_AT : MENU_AT
   if (!arriving) return
   arriving = null
   rest(false); tellNaste()
-  let t = reduce ? end : up ? 0 : s, was = performance.now(), menu = false
+  let t = reduce ? REST : s, was = performance.now(), menu = false
   world.cinematic(() => {
     const now = performance.now()
-    t = Math.min(end, t + Math.min(.25, (now - was) / 1000)); was = now
-    if (!menu && t >= menuAt) { menu = true; $('.game').classList.replace('arriving', 'arrived'); showMenu(); if (up) later(welcome, reduce ? 0 : 900) }
+    t = Math.min(REST, t + Math.min(.25, (now - was) / 1000)); was = now
+    if (!menu && t >= MENU_AT) { menu = true; $('.game').classList.replace('arriving', 'arrived'); showMenu(); if (gifted) later(welcome, 900) }
     // (the sky is as clear as in the film until now)
-    if (t >= end) { world.cinematic(null); holdClimate(); later(() => $('.game').classList.remove('arrived'), 3000) }
-    return way(t)
+    if (t >= REST) { world.cinematic(null); holdClimate(); later(() => $('.game').classList.remove('arrived'), 3000) }
+    return glide(t)
   })
 }
-// Home from the first mission: the donation ticks in, and what it has opened comes up in the menu
+// The first time over the map since the morning after the first mission: the donation ticks in, and what it has opened lights up in the menu
 let ticking = 0
 function welcome() {
+  if (!gifted) return
   const had = S.money
-  S.naste = true; gift()
+  gift()
   $('.game').classList.add('opened'); later(() => $('.game').classList.remove('opened'), 4000)
   if (!reduce) ticking = S.money - had
   sfx('buy'); afterChange()

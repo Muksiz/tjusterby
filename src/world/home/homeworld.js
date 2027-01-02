@@ -691,11 +691,15 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
   }
   // (as it is for whoever comes in: again)
   const fresh = keep()
-  if (start === 'hammock') {
+  // in the hammock, as it is for whoever wakes up there
+  function nap() {
+    standUp(true)
     // (where the walker is meanwhile: beside it)
-    Object.assign(me, { x: HOME_LAYOUT.hammock.x - .75, z: HOME_LAYOUT.hammock.z + 1.35 })
+    const { x, z } = HOME_LAYOUT.hammock
+    Object.assign(me, { x: x - .75, z: z + 1.35 }); me.y = env.floorAt(me.x, me.z, me.y)
     lieDown()
   }
+  if (start === 'hammock') nap()
   pushState(true)
   return {
     scene,
@@ -705,7 +709,7 @@ export async function buildHomeWorld({ el, keys, lock = null, zoom = NO_ZOOM, re
     // (the quality's shadow map size, and the frame budget's steps: budget.js settings)
     setQuality(q) { quality = q; lastSun = null; if (renderer) renderer.shadowMap.enabled = true; sky.setQuality(q); shadowBase = q === 'low' ? 1024 : 2048; sizeShadow() },
     setBudget(b) { shadowEvery = b.shadowEvery; shadowScale = b.shadowSize < 4096 ? 0.5 : 1; sizeShadow() },
-    interact, getInOut,
+    interact, getInOut, nap,
     standUp: () => standUp(),
     get sitting() { return sitting },
     setArt: art => interior.setArt(art),
