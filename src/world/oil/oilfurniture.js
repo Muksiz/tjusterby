@@ -73,7 +73,13 @@ export function armchair(S, x, y, z, a, p = CLOTH[4]) {
 }
 const EASY = once(S => {
   S.rbox(0, .2, .02, .7, .12, .68, .05, ANY, { n: 1 }); S.rbox(0, .3, .06, .54, .15, .58, .055, ANY, { puff: .025 }); tip(S, 0, .34, -.24, .66, .58, .15, .065, ANY, .24, { n: 2, puff: .025 })
-  for (const e of [-1, 1]) { tip(S, e * .34, .26, .28, .1, .32, .62, .045, ANY, 0, { n: 1 }); S.bar(e * .28, .22, .26, e * .33, 0, .32, .035, I.walnut); S.bar(e * .28, .22, -.24, e * .33, 0, -.32, .035, I.walnut) }
+  for (const u of [-.14, .14]) S.lathe(u, .62, -.195, [[.016, -.004], [.016, .01], [0, .014]], I.dark, { axis: 'z', seg: 8, fine: true })
+  for (const e of [-1, 1]) {
+    S.rbox(e * .33, .26, .01, .11, .32, .64, .048, ANY, { n: 1, puff: .008 })
+    S.rbox(e * .33, .572, .02, .088, .022, .56, .009, I.walnut, { n: 1, fine: true })
+    S.bar(e * .28, .22, .26, e * .33, .035, .32, .035, I.walnut); S.bar(e * .28, .22, -.24, e * .33, .035, -.32, .035, I.walnut)
+    for (const q of [-1, 1]) S.lathe(e * .33, 0, q * .32, [[.016, 0], [.019, .045]], I.brass, { seg: 8, fine: true })
+  }
   S.soft(0, 0, 0, 1, 1, { k: .5, r: .3 }); S.post(0, 0, .36, 0, .45)
 })
 
@@ -137,31 +143,70 @@ export const sprig = (S, x, y, z, p = I.white) => S.stamp(SPRIG(), x, y, z, x * 
 
 // ---------- desks ----------
 const KINDS = ['sheet', 'mail', 'text', 'sheet', 'trend', 'cad', 'flow']
-const TYPE = once(S => { S.rbox(0, 0, 0, .44, .018, .145, .006, I.dark, { n: 1, fine: true }); S.rbox(.31, 0, .01, .2, .003, .2, .001, I.black, { n: 1, fine: true }); S.rbox(.3, .003, .02, .06, .03, .1, .014, I.grey, { n: 2, fine: true }) })
-export const typing = (S, x, y, z, a) => { const c = Math.cos(a), s = Math.sin(a); S.stamp(TYPE(), x, y, z, a, { solid: false }); void c; void s; S.screen('keys', x, y + .0205, z, .42, .13, a, Math.PI / 2 - .001) }
+const TYPE = once(S => {
+  S.rbox(0, .003, 0, .44, .018, .145, .006, I.dark, { n: 1, fine: true })
+  for (const e of [-.18, .18]) S.box(e, 0, -.055, .035, .009, .022, I.black, near)
+  S.rbox(0, .001, .092, .44, .012, .052, .005, I.black, { n: 1, fine: true })
+  S.rbox(.31, 0, .01, .21, .003, .21, .001, I.black, { n: 1, fine: true })
+  S.rbox(.3, .003, .02, .062, .03, .105, .014, I.grey, { n: 2, fine: true })
+  S.rbox(.3, .026, -.005, .01, .012, .022, .003, I.black, { n: 1, fine: true })
+  S.pipe([[.3, .01, -.035], [.3, .008, -.12], [.22, .008, -.21]], .003, I.black, { seg: 4, fine: true })
+})
+export const typing = (S, x, y, z, a) => { const c = Math.cos(a), s = Math.sin(a); S.stamp(TYPE(), x, y, z, a, { solid: false }); void c; void s; S.screen('keys', x, y + .0235, z, .42, .13, a, Math.PI / 2 - .001) }
 // a screen on its foot, turned a
 export function monitor(S, x, y, z, a, kind, { w = .57, h = .345 } = {}) {
-  const s = Math.sin(a), c = Math.cos(a); S.rbox(x, y + .19, z, w, h, .026, .009, I.black, { n: 1, turn: a }); S.screen(kind, x + s * .0145, y + .19 + h / 2, z + c * .0145, w - .022, h - .022, a)
-  S.bar(x - s * .04, y + .02, z - c * .04, x - s * .03, y + .34, z - c * .03, .05, I.steel, { h: .018 }); S.rbox(x - s * .02, y, z - c * .02, .24, .014, .18, .005, I.steel, { n: 1, turn: a, fine: true })
+  const s = Math.sin(a), c = Math.cos(a)
+  S.rbox(x, y + .19, z, w, h, .026, .009, I.black, { n: 1, turn: a })
+  S.rbox(x - s * .02, y + .22, z - c * .02, w * .62, h * .65, .026, .01, I.dark, { n: 1, turn: a, fine: true })
+  S.screen(kind, x + s * .0145, y + .19 + h / 2, z + c * .0145, w - .022, h - .022, a)
+  // (tiny green power LED at the bottom-right bezel corner)
+  S.box(x + c * (w / 2 - .03) + s * .015, y + .197, z - s * (w / 2 - .03) + c * .015, .012, .006, .004, LED[1], near)
+  S.rbox(x - s * .036, y + .3, z - c * .036, .1, .1, .024, .006, I.steel, { n: 1, turn: a, fine: true })
+  S.bar(x - s * .045, y + .02, z - c * .045, x - s * .036, y + .34, z - c * .036, .05, I.steel, { h: .018, cap: true })
+  S.rbox(x - s * .02, y, z - c * .02, .24, .014, .18, .005, I.steel, { n: 1, turn: a, fine: true })
+  S.pipe([[x - s * .03, y + .26, z - c * .03], [x - s * .08, y + .14, z - c * .08], [x - s * .06, y + .01, z - c * .06]], .005, I.black, { seg: 4, fine: true })
 }
 export function desk(S, x, y, z, a, n = 0, { kind = null, w = 1.6, twin = true, seat = 'task' } = {}) {
   S.at(x, y, z, a, () => {
     const top = n % 3 ? I.white : I.birch
     S.rbox(0, .715, 0, w, .032, .8, .01, top, { n: 1 }); for (const e of [-1, 1]) { const u = e * (w / 2 - .09); S.rbox(u, 0, 0, .06, .03, .7, .01, I.grey, { n: 1 }); S.box(u, .03, -.04, .07, .67, .09, I.grey); S.bar(u, .69, -.33, u, .69, .33, .05, I.grey, { h: .03 }) } S.bar(-w / 2 + .1, .66, -.06, w / 2 - .1, .66, -.06, .05, I.grey, { h: .07 }); S.box(0, .54, -.26, w * .6, .08, .14, I.dark, near)
-    // (its drawers)
+    // (power strip under the rear cable tray)
+    S.rbox(0, .55, -.25, .36, .035, .065, .006, I.white, { n: 1, fine: true }); S.box(.14, .586, -.25, .022, .008, .02, LED[0], near)
+    // (its drawers, with a key lock on the top one)
     S.rbox(w / 2 - .36, .05, -.04, .4, .54, .56, .015, I.white, { n: 1 }); for (let k = 0; k < 3; k++) { S.box(w / 2 - .36, .07 + k * .172, .243, .38, .163, .01, I.white); S.box(w / 2 - .36, .2 + k * .172, .252, .13, .014, .014, I.dark, near) }
+    S.lathe(w / 2 - .2, .53, .25, [[.011, 0], [.011, .008], [0, .008]], I.chrome, { axis: 'z', seg: 8, fine: true })
+    // (a workstation PC tower under the left side)
+    if (n % 2 === 0) {
+      const px = -w / 2 + .24
+      S.rbox(px, .02, -.12, .19, .43, .44, .012, I.black, { n: 1, fine: true })
+      S.box(px, .08, .103, .15, .18, .006, I.dark, near)
+      S.box(px, .36, .103, .14, .022, .006, I.grey, near)
+      S.lathe(px + .06, .41, .104, [[.009, 0], [0, .006]], LED[3], { axis: 'z', seg: 6, fine: true })
+    }
     if (twin) { monitor(S, -.3, .747, -.19, .13, kind ?? KINDS[n % KINDS.length]); monitor(S, .3, .747, -.19, -.13, kind ?? KINDS[(n + 2) % KINDS.length]) } else monitor(S, 0, .747, -.2, 0, kind ?? KINDS[n % KINDS.length])
+    if (n % 3 === 1) S.box(twin ? .56 : .26, 1.15, -.16, .065, .065, .004, I.yellow, near)
     typing(S, -.06, .747, .13, 0)
     if (n % 2) mug(S, .58, .747, -.02, n); if (n % 3 !== 2) { S.rbox(-.6, .747, .1, .22, .012 + n % 4 * .01, .3, .003, I.paper, { n: 1, turn: .1 + n % 5 * .06, fine: true }); S.screen('page' + n % 3, -.6, .7605 + n % 4 * .01, .1, .2, .28, .1 + n % 5 * .06, Math.PI / 2 - .001) }
     if (n % 4 === 1) lampOn(S, -w / 2 + .14, .747, -.24, .6); if (n % 4 === 3) sprig(S, w / 2 - .13, .747, -.26, [I.white, I.clayware, I.yellow][n % 3]); if (n % 5 === 2) { tip(S, .66, .747, -.12, .13, .17, .012, .004, I.walnut, .2); S.screen('photo' + n % 2, .66, .835, -.1285, .105, .14, 0, .2) } if (n % 5 === 4) books(S, -w / 2 + .1, .747, -.3, 6, n)
-    if (n % 3 === 0) { S.rbox(.56, .747, .16, .17, .03, .2, .01, I.dark, { n: 1, fine: true }); S.rbox(.505, .777, .16, .045, .03, .2, .014, I.black, { n: 1, fine: true }) } if (n % 6 === 5) { S.lathe(-w / 2 + .12, .747, .24, [[.035, 0], [.04, .1], [.035, .1], [0, .01]], I.dark, { seg: 8, fine: true }); for (let k = 0; k < 4; k++) S.bar(-w / 2 + .12, .76, .24, -w / 2 + .1 + k * .014, .92, .225 + k % 2 * .03, .008, [I.yellow, I.blue, I.red, I.green][k], near) }
+    if (n % 3 === 0) phone(S, .56, .747, .16, -.2, I.dark); if (n % 6 === 5) { S.lathe(-w / 2 + .12, .747, .24, [[.035, 0], [.04, .1], [.035, .1], [0, .01]], I.dark, { seg: 8, fine: true }); for (let k = 0; k < 4; k++) S.bar(-w / 2 + .12, .76, .24, -w / 2 + .1 + k * .014, .92, .225 + k % 2 * .03, .008, [I.yellow, I.blue, I.red, I.green][k], near) }
     S.lathe(-w / 2 + .22, 0, -.05, [[.11, 0], [.13, .3], [.12, .3], [.1, .02], [0, .02]], I.dark, { seg: 12, fine: true })
     S.soft(0, 0, 0, w + .1, .95, { k: .45, r: .3 }); S.wall(0, 0, w, .8, 0, .75); chair(S, (n % 5 - 2) * .06, 0, .74, Math.PI + (n % 7 - 3) * .16, seat, seat === 'task' ? CLOTH[(n * 3 + (n >> 3)) % 3] : null)
   })
 }
 // the screen of cloth between two desks, with somebody's notes on it
 export function divider(S, x, y, z, w, p, n = 0) { S.rbox(x, y + .76, z, w, .46, .045, .018, p, { n: 1 }); if (n % 2) for (let k = 0; k < 3; k++) S.box(x - .5 + k * .17 + n % 3 * .1, y + .95 + k % 2 * .07, z + (n % 4 > 1 ? .025 : -.025), .1, .11, .004, [I.yellow, I.paper, I.orange][k], near) }
-export function lampOn(S, x, y, z, h = .5) { S.lathe(x, y, z, [[.075, 0], [.075, .015], [.012, .025]], I.dark, { seg: 12 }); S.bar(x, y + .02, z, x - .06, y + h * .6, z - .02, .012, I.dark); S.bar(x - .06, y + h * .6, z - .02, x + .12, y + h * .85, z + .1, .012, I.dark); S.lathe(x + .13, y + h * .75, z + .11, [[.07, 0], [.03, .08], [0, .085]], I.dark, { seg: 12 }); S.lathe(x + .13, y + h * .753, z + .11, [[.064, 0], [0, .012]], I.glim, { seg: 10 }); S.soft(x + .13, y + .002, z + .13, .5, .5, { light: .5, k: 0, r: .24 }) }
+export function lampOn(S, x, y, z, h = .5) {
+  S.lathe(x, y, z, [[.08, 0], [.08, .018], [.05, .026], [.018, .035]], I.dark, { seg: 14 })
+  S.box(x + .035, y + .018, z + .035, .018, .01, .012, I.red, near)
+  for (const e of [-.01, .01]) S.bar(x + e, y + .03, z, x - .06 + e, y + h * .6, z - .02, .009, I.dark, near)
+  S.lathe(x - .06, y + h * .6, z - .02, [[.016, -.016], [.016, .016]], I.brass, { axis: 'x', seg: 8, fine: true })
+  S.bar(x - .06, y + h * .6, z - .02, x + .12, y + h * .85, z + .1, .012, I.dark)
+  S.lathe(x + .12, y + h * .85, z + .1, [[.015, -.014], [.015, .014]], I.brass, { axis: 'x', seg: 8, fine: true })
+  S.lathe(x + .13, y + h * .75, z + .11, [[.072, 0], [.076, .008], [.035, .085], [.032, .115], [0, .12]], I.dark, { seg: 14 })
+  S.lathe(x + .13, y + h * .84, z + .11, [[.037, 0], [.037, .02]], I.brass, { seg: 10, fine: true })
+  S.lathe(x + .13, y + h * .753, z + .11, [[.064, 0], [0, .012]], I.glim, { seg: 10 })
+  S.soft(x + .13, y + .002, z + .13, .5, .5, { light: .5, k: 0, r: .24 })
+}
 
 // ---------- lamps ----------
 export function hang(S, x, y, z, { p = I.dark, r = .26, drop = 1.2, pool = 0 } = {}) { S.bar(x, y + drop, z, x, y + .05, z, .012, I.black, near); S.lathe(x, y - .2, z, [[r, 0], [r * .92, .08], [r * .45, .2], [.03, .26], [0, .27]], p, { seg: 18 }); S.lathe(x, y - .195, z, [[r * .95, .005], [r * .86, .075], [r * .4, .17], [0, .18]].map(([a, h]) => [a, h]).reverse(), I.glim, { seg: 18 }); S.lathe(x, y - .15, z, [[0, 0], [.05, .035], [.02, .1]], I.lamp, { seg: 8 }); if (pool) S.soft(x, pool, z, r * 7, r * 7, { light: .4, k: 0, r: r * 3.4 }) }
@@ -178,9 +223,60 @@ export function clock(S, x, y, z, a) { S.at(x, y, z, 0, () => { const s = Math.s
 export function rods(S, x, y, z, a, w, ceiling) { const c = Math.cos(a) * w * .42, s = -Math.sin(a) * w * .42; for (const e of [-1, 1]) S.bar(x + c * e, y, z + s * e, x + c * e, ceiling, z + s * e, .016, I.dark) }
 export function exit(S, x, y, z, a, double = false) { S.screen('exit', x, y, z, .56, .28, a); S.rbox(x - Math.sin(a) * .025, y - .155, z - Math.cos(a) * .025, .6, .31, .045, .012, I.white, { n: 1, turn: a }); if (double) S.screen('exit', x - Math.sin(a) * .05, y, z - Math.cos(a) * .05, .56, .28, a + Math.PI) }
 // (back: how far behind it the wall is, or the window its evacuation plan is taped to; under 0: on the +z side)
-export function extinguisher(S, x, y, z, back = 0) { S.lathe(x, y + .1, z, [[0, 0], [.075, .01], [.08, .04], [.08, .42], [.05, .5], [.025, .52], [.025, .56], [0, .57]], I.red, { seg: 14 }); S.bar(x - .02, y + .65, z, x + .09, y + .7, z, .025, I.black, near); S.pipe([[x + .03, y + .64, z], [x + .12, y + .6, z], [x + .11, y + .3, z]], .011, I.black, { fine: true }); S.screen('evac', x, y + 1.62, z - back, .3, .4, back < 0 ? Math.PI : 0) }
-export function hose(S, x, y, z, a) { S.at(x, y, z, 0, () => { const s = Math.sin(a), c = Math.cos(a); S.rbox(s * .1, 0, c * .1, .75, .8, .2, .02, I.red, { n: 1, turn: a }); S.lathe(s * .21, .4, c * .21, [[.26, -.01], [.28, 0], [.26, .01], [.1, .015], [0, .02]].map(([r, h]) => [r, h]), I.white, { axis: Math.abs(s) > .5 ? 'x' : 'z', seg: 20 }) }) }
-export function radiator(S, x, y, z, a, w = 1.4) { S.at(x, y, z, a, () => { S.rbox(0, .12, 0, w, .5, .07, .015, I.white, { n: 1 }); for (let u = -w / 2 + .06; u < w / 2; u += .075) S.box(u, .15, .036, .035, .44, .012, I.white, near); S.lathe(w / 2 + .05, .5, 0, [[.028, -.05], [.028, .05], [0, .05]], I.white, { axis: 'x', seg: 8, fine: true }); S.bar(w / 2 + .02, 0, 0, w / 2 + .02, .5, 0, .02, I.chrome, near) }) }
+export function extinguisher(S, x, y, z, back = 0) {
+  const f = back < 0 ? -1 : 1
+  S.lathe(x, y + .09, z, [[.084, 0], [.086, .04], [.079, .045]], I.black, { seg: 14, fine: true })
+  S.lathe(x, y + .1, z, [[0, 0], [.075, .01], [.08, .04], [.08, .42], [.05, .5], [.025, .52], [.025, .56], [0, .57]], I.red, { seg: 16 })
+  S.lathe(x, y + .24, z, [[.0815, 0], [.0815, .16]], I.paper, { seg: 16, fine: true })
+  S.lathe(x, y + .38, z, [[.082, 0], [.082, .03]], I.yellow, { seg: 16, fine: true })
+  // (wall mounting bracket and retaining strap)
+  S.box(x, y + .22, z - f * .09, .08, .36, .015, I.dark, near)
+  S.lathe(x, y + .34, z, [[.083, 0], [.083, .022]], I.steel, { seg: 14, fine: true })
+  // (brass valve block, squeeze handles, yellow pull-pin ring, and pressure gauge)
+  S.lathe(x, y + .61, z, [[.024, 0], [.026, .055], [.018, .06], [0, .06]], I.brass, { seg: 10, fine: true })
+  S.bar(x - .02, y + .655, z, x + .095, y + .705, z, .018, I.black, { h: .012, fine: true })
+  S.bar(x - .015, y + .635, z, x + .085, y + .645, z, .016, I.dark, { h: .01, fine: true })
+  S.ring(x - .038, y + .655, z + f * .015, .018, .005, I.yellow, { seg: 8, fine: true })
+  S.lathe(x, y + .645, z + f * .032, [[.018, -.006], [.018, .006], [0, .006]], I.brass, { axis: 'z', seg: 10, fine: true })
+  S.lathe(x, y + .645, z + f * .039, [[.013, 0], [0, .001]], I.green, { axis: 'z', seg: 8, fine: true })
+  // (hose with flared horn nozzle clipped to the side)
+  S.pipe([[x + .03, y + .64, z], [x + .12, y + .6, z], [x + .115, y + .34, z]], .011, I.black, { fine: true })
+  S.lathe(x + .115, y + .22, z, [[.03, 0], [.022, .05], [.012, .12]], I.black, { seg: 10, fine: true })
+  S.screen('evac', x, y + 1.62, z - back, .3, .4, back < 0 ? Math.PI : 0)
+}
+export function hose(S, x, y, z, a) {
+  S.at(x, y, z, 0, () => {
+    const s = Math.sin(a), c = Math.cos(a), ax = Math.abs(s) > .5 ? 'x' : 'z', tx = c, tz = -s
+    const P = (u, h, d) => [u * tx + d * s, h, u * tz + d * c]
+    S.rbox(s * .1, 0, c * .1, .76, .82, .2, .02, I.red, { n: 1, turn: a })
+    // (recessed dark interior and frame surround with viewing glass)
+    S.rbox(...P(0, .06, .195), .62, .68, .016, .008, I.dark, { n: 1, turn: a })
+    S.glass(P(-.27, .12, .212), P(.27, .12, .212), P(.27, .68, .212), P(-.27, .68, .212))
+    // (3D coiled red hose drum on steel backing disc, brass centre hub & shutoff valve, clipped brass nozzle)
+    S.lathe(...P(-.04, .4, .185), [[.25, -.008], [.25, .008], [0, .01]], I.white, { axis: ax, seg: 20 })
+    for (const r of [.22, .18, .14, .1]) S.lathe(...P(-.04, .4, .192), [[r - .018, -.01], [r, -.016], [r + .018, 0], [r, .016], [r - .018, .01]], I.red, { axis: ax, seg: 20, fine: true })
+    S.lathe(...P(-.04, .4, .202), [[.055, -.01], [.055, .015], [.03, .022], [0, .022]], I.brass, { axis: ax, seg: 12, fine: true })
+    S.lathe(...P(.23, .22, .195), [[.018, 0], [.024, .04], [.014, .14], [.02, .18], [0, .18]], I.brass, { seg: 10, fine: true })
+    S.lathe(...P(.23, .56, .198), [[.045, -.008], [.052, 0], [.045, .008], [.036, 0]], I.red, { axis: ax, seg: 12, fine: true })
+    // (chrome door latch and hinges)
+    S.rbox(...P(.33, .34, .208), .035, .14, .022, .006, I.chrome, { n: 1, turn: a, fine: true })
+    for (const h of [.16, .64]) S.lathe(...P(-.36, h, .206), [[.01, 0], [.01, .05]], I.chrome, { seg: 6, fine: true })
+  })
+}
+export function radiator(S, x, y, z, a, w = 1.4) {
+  S.at(x, y, z, a, () => {
+    S.rbox(0, .12, 0, w, .5, .07, .015, I.white, { n: 1 })
+    S.box(0, .618, 0, w - .04, .012, .055, I.grey, near)
+    for (const e of [-1, 1]) S.box(e * (w / 2 - .16), .2, -.045, .035, .34, .04, I.steel, near)
+    for (let u = -w / 2 + .06; u < w / 2; u += .075) S.box(u, .15, .036, .035, .44, .012, I.white, near)
+    // (thermostatic valve head on the right inlet, return pipe on the left)
+    S.lathe(w / 2 + .06, .5, 0, [[.024, -.06], [.026, -.02], [.032, -.01], [.032, .055], [.026, .06], [0, .06]], I.white, { axis: 'x', seg: 10, fine: true })
+    S.lathe(w / 2 + .06, .5, 0, [[.0335, .005], [.0335, .018]], I.red, { axis: 'x', seg: 10, fine: true })
+    S.bar(w / 2 + .02, 0, 0, w / 2 + .02, .5, 0, .02, I.chrome, near)
+    S.bar(-w / 2 - .02, 0, 0, -w / 2 - .02, .18, 0, .018, I.chrome, near)
+    S.lathe(-w / 2 - .02, .18, 0, [[.022, -.02], [.022, .02]], I.brass, { axis: 'x', seg: 8, fine: true })
+  })
+}
 export function vent(S, x, y, z) { S.box(x, y - .02, z, .58, .02, .58, I.white); for (let k = 0; k < 3; k++) S.box(x, y - .024 - k * .002, z, .46 - k * .14, .006, .46 - k * .14, k % 2 ? I.white : I.grey) }
 export function sensor(S, x, y, z) { S.lathe(x, y, z, [[0, -.05], [.045, -.045], [.055, -.015], [.055, 0]], I.white, { seg: 10, fine: true }) }
 // a rug: its field in a border
@@ -215,10 +311,118 @@ export function shelf(S, x, y, z, a, w = 2, h = 2, rnd = Math.random, bottles = 
 }
 export function cabinet(S, x, y, z, a, { w = .8, h = 1.1, n = 3, p = I.white } = {}) { S.at(x, y, z, a, () => { S.rbox(0, .03, 0, w, h - .03, .45, .012, p, { n: 1 }); for (let k = 0; k < n; k++) { const t = (h - .1) / n; S.box(0, .06 + k * t, .226, w - .05, t - .015, .012, p); S.box(0, .06 + k * t + t * .72, .238, .16, .016, .02, I.dark, near); S.box(0, .06 + k * t + t * .5, .2335, .09, .05, .004, I.paper, near) } S.soft(0, 0, .03, w + .2, .7, { k: .45, r: .22 }); S.wall(0, 0, w, .45, 0, h) }) }
 export function lockers(S, x, y, z, a, n, p = I.blue, q = I.low) { S.at(x, y, z, a, () => { const w = n * .4; S.box(0, 0, 0, w, .1, .46, I.dark); S.rbox(0, .1, 0, w, 1.84, .5, .01, p, { n: 1 }); for (let k = 0; k < n; k++) { const u = -w / 2 + (k + .5) * .4; S.rbox(u, .13, .252, .378, 1.78, .02, .006, k % 3 === 1 ? q : p, { n: 1 }); for (let i = 0; i < 4; i++) S.box(u, 1.62 + i * .045, .263, .2, .012, .003, I.black, near); S.box(u + .13, 1.05, .27, .02, .12, .02, I.chrome, near); S.box(u, 1.46, .264, .1, .06, .003, I.paper, near) } S.soft(0, 0, .05, w + .2, .8, { k: .5, r: .25 }); S.wall(0, 0, w, .5, 0, 1.95) }) }
-export function coffee(S, x, y, z, a) { S.at(x, y, z, a, () => { S.rbox(0, 0, 0, .42, .62, .46, .03, I.black, { n: 2 }); S.screen('coffee', 0, .47, .2325, .36, .22, 0); S.box(0, .04, .16, .3, .03, .2, I.steel); S.box(0, .3, .2, .1, .05, .1, I.chrome); mug(S, 0, .07, .2, 1); S.lathe(0, .62, -.05, [[.13, 0], [.16, .16], [.16, .17], [0, .18]], GLAS, { seg: 14 }) }) }
-export function vending(S, x, y, z, a, k = 0) { S.at(x, y, z, a, () => { S.rbox(0, .04, 0, .95, 1.86, .8, .03, k ? I.navy : I.red, { n: 1 }); S.screen('vending' + k, 0, 1, .403, .87, 1.72, 0); S.soft(0, 0, .3, 1.3, 1.6, { light: .3, k: 0, r: .6 }); S.wall(0, 0, .95, .8, 0, 1.9) }) }
-export function copier(S, x, y, z, a) { S.at(x, y, z, a, () => { S.rbox(0, .03, 0, .7, .78, .66, .03, I.white, { n: 1 }); S.rbox(0, .81, 0, .72, .05, .66, .015, I.dark, { n: 1 }); S.rbox(0, .86, -.03, .66, .13, .56, .03, I.white, { n: 1 }); for (let k = 0; k < 3; k++) { S.box(0, .08 + k * .2, .331, .62, .185, .012, I.white); S.box(0, .2 + k * .2, .34, .2, .02, .01, I.dark, near) } S.rbox(-.45, .62, 0, .28, .025, .4, .008, I.grey, { n: 1, lean: .25 }); S.box(-.44, .665, 0, .2, .02, .29, I.paper); S.rbox(.2, .87, .32, .26, .02, .16, .006, I.black, { n: 1 }); S.screen('text', .2, .893, .32, .22, .13, 0, 1.45); S.soft(0, 0, 0, .95, .95, { k: .5, r: .26 }); S.wall(0, 0, .72, .66, 0, .99) }) }
-export function cooler(S, x, y, z, a) { S.at(x, y, z, a, () => { S.rbox(0, 0, 0, .34, 1, .34, .03, I.white, { n: 2 }); S.box(0, .62, .165, .24, .2, .02, I.dark); for (const e of [-1, 1]) S.box(e * .05, .76, .19, .03, .04, .05, e < 0 ? I.blue : I.red); S.lathe(0, 1, 0, [[.05, 0], [.06, .04], [.135, .1], [.14, .2], [.13, .22], [.14, .24], [.14, .4], [.1, .45], [0, .46]], { ...GLAS, r: 120, g: 178, b: 214 }, { seg: 18 }); S.soft(0, 0, 0, .6, .6, { k: .45, r: .22 }); S.post(0, 0, .2, 0, 1.4) }) }
+export function coffee(S, x, y, z, a) {
+  S.at(x, y, z, a, () => {
+    S.rbox(0, 0, 0, .42, .62, .46, .03, I.black, { n: 2 })
+    S.rbox(0, .06, .165, .28, .25, .14, .012, I.dark, { n: 1, fine: true })
+    S.screen('coffee', 0, .47, .2325, .36, .22, 0)
+    // (drip tray with stainless grille bars, twin chrome brew spouts, and power LED)
+    S.rbox(0, .035, .17, .31, .035, .2, .008, I.steel, { n: 1 })
+    for (let i = -3; i <= 3; i++) S.box(i * .038, .072, .185, .012, .005, .14, I.dark, near)
+    S.rbox(0, .29, .21, .12, .055, .09, .01, I.chrome, { n: 1 })
+    for (const e of [-.026, .026]) S.lathe(e, .255, .23, [[.007, 0], [.009, .04]], I.chrome, { seg: 8, fine: true })
+    S.lathe(.17, .34, .232, [[.009, 0], [0, .006]], LED[1], { axis: 'z', seg: 6, fine: true })
+    // (side articulated steam wand & rotary knob)
+    S.lathe(.215, .44, .11, [[.024, 0], [.024, .024], [.018, .028], [0, .028]], I.dark, { axis: 'x', seg: 10, fine: true })
+    S.pipe([[.17, .31, .18], [.23, .29, .2], [.24, .14, .22]], .007, I.chrome, { seg: 5, fine: true })
+    S.lathe(.234, .22, .208, [[.013, 0], [.013, .045]], I.black, { seg: 8, fine: true })
+    // (top chrome cup-warmer rails, stacked espresso cups, and bean hopper with beans & lid)
+    for (const e of [-.18, .18]) S.bar(e, .645, -.19, e, .645, .18, .008, I.chrome, near)
+    S.bar(-.18, .645, -.19, .18, .645, -.19, .008, I.chrome, near)
+    for (const u of [-.13, .13]) for (const h of [0, .055]) S.lathe(u, .62 + h, .1, [[.028, 0], [.026, .052], [0, .054]], I.white, { seg: 10, fine: true })
+    mug(S, 0, .072, .2, 1)
+    S.lathe(0, .62, -.05, [[.13, 0], [.16, .16], [.16, .17], [0, .18]], GLAS, { seg: 14 })
+    S.lathe(0, .63, -.05, [[.12, 0], [.135, .07], [.09, .11], [0, .115]], I.soil, { seg: 12, fine: true })
+    S.lathe(0, .795, -.05, [[.164, 0], [.164, .016], [.025, .02], [.025, .038], [0, .04]], I.black, { seg: 14, fine: true })
+  })
+}
+export function vending(S, x, y, z, a, k = 0) {
+  S.at(x, y, z, a, () => {
+    // (leveling feet, main body, top overhang visor, and side vents)
+    for (const e of [-.38, .38]) for (const q of [-.3, .3]) S.lathe(e, 0, q, [[.026, 0], [.026, .045]], I.black, { seg: 8, fine: true })
+    S.rbox(0, .04, 0, .95, 1.86, .8, .03, k ? I.navy : I.red, { n: 1 })
+    S.rbox(0, 1.84, .05, .97, .07, .86, .02, I.dark, { n: 1, fine: true })
+    S.box(0, 1.835, .43, .86, .012, .04, I.lamp, near)
+    S.screen('vending' + k, 0, 1, .403, .87, 1.72, 0)
+    // (3D metal frame around the product window, payment keypad/card console, and bottom pickup flap)
+    for (const u of [-.41, .23]) S.bar(u, .42, .412, u, 1.66, .412, .022, I.chrome, near)
+    for (const h of [.42, 1.66]) S.bar(-.41, h, .412, .23, h, .412, .022, I.chrome, near)
+    S.rbox(.33, .92, .41, .14, .44, .028, .008, I.dark, { n: 1, fine: true })
+    S.box(.33, 1.24, .426, .085, .055, .01, I.black, near)
+    S.lathe(.36, 1.285, .428, [[.007, 0], [0, .005]], LED[1], { axis: 'z', seg: 6, fine: true })
+    S.box(.33, 1.02, .425, .09, .12, .01, I.steel, near)
+    S.box(.33, .84, .422, .05, .055, .016, I.black, near)
+    S.rbox(-.09, .18, .41, .56, .2, .03, .01, I.dark, { n: 1, fine: true })
+    S.rbox(-.09, .21, .424, .5, .14, .014, .006, I.steel, { n: 1, fine: true })
+    S.bar(-.25, .28, .436, .07, .28, .436, .012, I.chrome, near)
+    for (const e of [-1, 1]) for (let i = 0; i < 6; i++) S.box(e * .477, .2 + i * .045, -.2, .008, .014, .26, I.black, near)
+    S.soft(0, 0, .3, 1.3, 1.6, { light: .3, k: 0, r: .6 }); S.wall(0, 0, .95, .8, 0, 1.9)
+  })
+}
+export function copier(S, x, y, z, a) {
+  S.at(x, y, z, a, () => {
+    for (const e of [-.27, .27]) for (const q of [-.24, .24]) S.lathe(e, .022, q, [[0, -.014], [.024, -.014], [.024, .014], [0, .014]], I.black, { axis: 'x', seg: 8, fine: true })
+    S.rbox(0, .03, 0, .7, .78, .66, .03, I.white, { n: 1 }); S.rbox(0, .81, 0, .72, .05, .66, .015, I.dark, { n: 1 }); S.rbox(0, .86, -.03, .66, .13, .56, .03, I.white, { n: 1 })
+    // (ADF automatic document feeder cover, paper guides, and rear chrome hinges)
+    S.rbox(-.06, .98, -.03, .48, .045, .44, .015, I.grey, { n: 1, fine: true })
+    S.rbox(-.24, .99, -.03, .16, .065, .42, .016, I.dark, { n: 1, fine: true })
+    S.box(.04, 1.028, -.03, .22, .008, .28, I.paper, near)
+    for (const u of [-.22, .22]) S.box(u, .86, -.315, .06, .08, .03, I.dark, near)
+    for (let k = 0; k < 3; k++) {
+      S.box(0, .08 + k * .2, .331, .62, .185, .012, I.white)
+      S.box(0, .2 + k * .2, .34, .2, .02, .01, I.dark, near)
+      S.box(.23, .17 + k * .2, .34, .065, .04, .004, I.paper, near)
+      S.box(.23, .17 + k * .2, .343, .04, .014, .003, I.navy, near)
+    }
+    // (output finisher tray with printed stack, and control panel with green Start / red Stop buttons)
+    S.rbox(-.45, .62, 0, .28, .025, .4, .008, I.grey, { n: 1, lean: .25 }); S.box(-.44, .665, 0, .2, .022, .29, I.paper)
+    S.rbox(.2, .87, .32, .32, .025, .17, .006, I.black, { n: 1 }); S.screen('text', .16, .898, .32, .2, .12, 0, 1.45)
+    S.lathe(.31, .896, .345, [[.016, 0], [.016, .01], [0, .01]], LED[1], { seg: 8, fine: true })
+    S.lathe(.31, .896, .3, [[.012, 0], [.012, .008], [0, .008]], I.red, { seg: 8, fine: true })
+    S.soft(0, 0, 0, .95, .95, { k: .5, r: .26 }); S.wall(0, 0, .72, .66, 0, .99)
+  })
+}
+export function cooler(S, x, y, z, a) {
+  S.at(x, y, z, a, () => {
+    S.rbox(0, 0, 0, .34, 1, .34, .03, I.white, { n: 2 })
+    // (recessed tap alcove, protruding stainless drip tray with grille, spigots & push levers, status LEDs)
+    S.box(0, .62, .165, .24, .21, .02, I.dark)
+    S.rbox(0, .59, .185, .26, .032, .085, .008, I.grey, { n: 1, fine: true })
+    S.box(0, .623, .19, .22, .005, .06, I.black, near)
+    for (const e of [-1, 1]) {
+      S.rbox(e * .055, .765, .185, .032, .038, .052, .008, e < 0 ? I.blue : I.red, { n: 1, fine: true })
+      S.lathe(e * .055, .732, .196, [[.008, 0], [.01, .035]], I.white, { seg: 8, fine: true })
+      S.box(e * .055, .705, .178, .028, .048, .006, e < 0 ? I.blue : I.red, near)
+    }
+    for (const [u, l] of [[-.07, LED[1]], [0, LED[3]], [.07, LED[0]]]) S.lathe(u, .87, .172, [[.008, 0], [0, .005]], l, { axis: 'z', seg: 6, fine: true })
+    for (let i = 0; i < 5; i++) S.box(0, .12 + i * .036, .171, .22, .01, .005, I.grey, near)
+    // (side-mounted cup dispenser tube filled with nested white paper cups)
+    S.bar(.165, .64, .02, .215, .64, .02, .02, I.steel, near)
+    S.lathe(.215, .58, .02, [[.042, 0], [.042, .42], [.038, .42], [.038, .02]], GLAS, { seg: 14, fine: true })
+    S.lathe(.215, .59, .02, [[.034, 0], [.035, .3], [0, .3]], I.paper, { seg: 12, fine: true })
+    S.lathe(.215, .565, .02, [[.044, 0], [.044, .025], [.03, .025]], I.dark, { seg: 12, fine: true })
+    S.lathe(.215, 1.002, .02, [[.045, 0], [.045, .018], [0, .02]], I.dark, { seg: 12, fine: true })
+    // (collar ring & ribbed 19L water bottle)
+    S.lathe(0, .995, 0, [[.115, 0], [.115, .032], [.07, .036]], I.grey, { seg: 16, fine: true })
+    S.lathe(0, 1, 0, [[.05, 0], [.06, .04], [.135, .1], [.14, .2], [.13, .22], [.14, .24], [.14, .32], [.132, .335], [.14, .35], [.14, .41], [.1, .45], [0, .46]], { ...GLAS, r: 120, g: 178, b: 214 }, { seg: 18 })
+    S.soft(0, 0, 0, .6, .6, { k: .45, r: .22 }); S.post(0, 0, .2, 0, 1.4)
+  })
+}
+// a sculpted desk telephone (p: I.black or I.red for the hotline)
+export function phone(S, x, y, z, a, p = I.black) {
+  const c = Math.cos(a), s = Math.sin(a)
+  const at = (u, h, v) => [x + u * c + v * s, y + h, z - u * s + v * c]
+  S.rbox(...at(0, 0, 0), .21, .055, .22, .014, p, { n: 1, turn: a, fine: true })
+  S.rbox(...at(0, .045, -.035), .19, .04, .12, .012, p, { n: 1, turn: a, fine: true })
+  // (keypad buttons and handset cradle forks)
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) S.box(...at(-.04 + k * .026, .056, .018 + r * .022), .015, .008, .013, I.paper, near)
+  S.lathe(...at(.065, .062, .02), [[.007, 0], [0, .006]], LED[p === I.red ? 0 : 1], { seg: 6, fine: true })
+  for (const u of [-.055, .055]) S.box(...at(u, .082, -.048), .016, .024, .036, I.dark, near)
+  // (handset with grip bar and angled ear/mouth cups + coiled cord)
+  S.rbox(...at(0, .098, -.048), .195, .024, .032, .01, p, { n: 1, turn: a, fine: true })
+  for (const u of [-.085, .085]) S.lathe(...at(u, .078, -.048), [[.024, 0], [.028, .018], [.022, .042], [0, .045]], p, { seg: 10, fine: true })
+  S.pipe([at(-.095, .088, -.048), at(-.135, .05, -.01), at(-.125, .02, .04), at(-.095, .024, .03)], .007, p, { seg: 4, fine: true })
+}
 export function bins(S, x, y, z, a, n = 3) { S.at(x, y, z, a, () => { for (let k = 0; k < n; k++) { const u = (k - (n - 1) / 2) * .4; S.rbox(u, 0, 0, .37, .82, .37, .03, I.grey, { n: 1 }); S.rbox(u, .8, 0, .38, .05, .38, .02, [I.green, I.blue, I.yellow, I.dark][k % 4], { n: 1 }); S.lathe(u, .851, 0, [[.09, 0], [0, .001]], I.black, { seg: 12, fine: true }) } S.soft(0, 0, 0, n * .4 + .2, .6, { k: .45, r: .2 }); S.wall(0, 0, n * .4, .38, 0, .9) }) }
 export function coats(S, x, y, z, a, w, rnd) { S.at(x, y, z, a, () => { S.rbox(0, 1.68, -.03, w, .1, .03, .01, I.birch, { n: 1 }); S.rbox(0, 1.86, .1, w, .025, .3, .008, I.birch, { n: 1 }); for (let u = -w / 2 + .14, k = 0; u < w / 2 - .05; u += .24, k++) { S.pipe([[u, 1.73, -.01], [u, 1.71, .07], [u, 1.75, .09]], .009, I.chrome, { fine: true }); if (rnd() < .68) { const p = [I.navy, I.yellow, I.dark, I.clay, I.forest][rnd() * 5 | 0], c = { ...p, tex: 90 }, h = rnd.range(.7, 1); S.rbox(u, 1.7 - h, .07, .34, h, .13, .055, c, { n: 1, puff: .02 }); for (const e of [-1, 1]) S.bar(u + e * .13, 1.62, .07, u + e * .19, 1.62 - h * .68, .1, .09, c) } if (rnd() < .6) S.lathe(u, 1.887, .1, [[.14, 0], [.135, .03], [.11, .1], [.05, .145], [0, .15]], [I.white, I.yellow, I.red, I.blue][rnd() * 4 | 0], { seg: 14 }) } }) }
 // glass round a thing on show: a case w by d, from y0 to y1
@@ -233,9 +437,44 @@ export function pantry(S, x, y, z, a, w, { p = I.white, top = I.wood, back = I.t
     const n = Math.round(w / .6), c = w / n, m = w / 2 - .5
     S.box(0, 0, -.02, w - .04, .1, .52, I.dark); S.box(0, .1, 0, w, .76, .58, p); for (let k = 0; k < n; k++) { const u = -w / 2 + (k + .5) * c; if (k === n - 2 && n > 3) { S.box(u, .12, .3, c - .012, .73, .018, I.steel); S.bar(u - c * .36, .78, .325, u + c * .36, .78, .325, .02, I.chrome, near); S.screen('text', u, .82, .311, .16, .04) } else { S.rbox(u, .12, .3, c - .012, .73, .02, .005, p, { n: 1 }); S.box(u + c * .3, .62, .318, .014, .16, .02, I.brass, near) } }
     S.rbox(0, .86, .01, w + .02, .04, .64, .008, top, { n: 1 }); S.box(0, .9, -.3, w, .56, .015, back)
-    S.box(-m + .5, .895, .02, .52, .012, .38, I.steel); S.box(-m + .5, .902, .02, .44, .008, .3, I.dark); S.pipe([[-m + .5, .9, -.2], [-m + .5, 1.2, -.2], [-m + .5, 1.22, -.05], [-m + .5, 1.12, .0]], .014, I.chrome, { fine: true }); S.lathe(-m + .1, .9, -.18, [[.035, 0], [.035, .12], [.01, .15], [.01, .19]], I.green, { seg: 8, fine: true })
+    // (sink, gooseneck faucet with lever handle, dish soap pump, sponge, and drying rack with upright plates)
+    S.box(-m + .5, .895, .02, .52, .012, .38, I.steel); S.box(-m + .5, .902, .02, .44, .008, .3, I.dark); S.pipe([[-m + .5, .9, -.2], [-m + .5, 1.2, -.2], [-m + .5, 1.22, -.05], [-m + .5, 1.12, .0]], .014, I.chrome, { fine: true }); S.bar(-m + .5, .94, -.2, -m + .58, .97, -.15, .012, I.chrome, near)
+    S.lathe(-m + .12, .9, -.18, [[.035, 0], [.035, .12], [.01, .15], [.01, .19]], I.green, { seg: 8, fine: true }); S.bar(-m + .12, 1.08, -.18, -m + .16, 1.07, -.15, .009, I.white, near)
+    S.rbox(-m + .24, .9, -.16, .09, .028, .06, .006, I.yellow, { n: 1, fine: true })
+    if (w > 2.6) {
+      // (dish rack beside the sink with standing plates)
+      const dx = -m + .02
+      S.rbox(dx, .9, .08, .34, .022, .26, .006, I.grey, { n: 1, fine: true })
+      for (let i = 0; i < 4; i++) S.lathe(dx - .1 + i * .065, 1.02, .08, [[0, -.007], [.105, -.005], [.105, .005], [0, .007]], I.white, { axis: 'x', seg: 14, fine: true })
+      // (paper towel roll on a birch spindle)
+      S.lathe(-m + .94, .9, .14, [[.065, 0], [.065, .015], [.012, .02], [.012, .26]], I.birch, { seg: 10, fine: true })
+      S.lathe(-m + .94, .916, .14, [[.058, 0], [.058, .225], [.022, .225]], I.paper, { seg: 14, fine: true })
+    }
     if (up) { S.box(0, 1.5, -.14, w, .7, .34, p); for (let k = 0; k < n; k++) { const u = -w / 2 + (k + .5) * c; if (k % 4 === 1) { S.box(u, 1.53, .032, c - .03, .64, .006, I.dark); for (let i = 0; i < 6; i++) mug(S, u - .16 + (i % 3) * .15, 1.55 + (i / 3 | 0) * .32, .08, i) ; S.box(u, 1.84, .06, c - .06, .015, .1, I.birch) } else S.rbox(u, 1.51, .04, c - .012, .68, .02, .005, p, { n: 1 }) } S.box(0, 1.485, -.05, w - .1, .012, .06, I.lamp); }
-    if (machine) coffee(S, m - .25, .9, -.04, 0); if (w > 2.4) { S.lathe(m - 1, .9, -.05, [[.08, 0], [.085, .02], [.075, .17], [.05, .2], [0, .21]], I.chrome, { seg: 14 }); S.lathe(m - 1.45, .9, .02, [[.13, .02], [.16, .08], [.15, .08], [.12, .03], [0, .03]], I.wood, { seg: 16 }); for (let k = 0; k < 7; k++) S.lathe(m - 1.45 + Math.cos(k * 1.05) * (k ? .075 : 0), .95 + (k ? 0 : .05), .02 + Math.sin(k * 1.05) * (k ? .075 : 0), [[0, -.036], [.034, -.012], [.034, .012], [0, .034]], [I.red, I.orange, I.green, I.yellow][k % 4], { seg: 8, fine: true }) }
+    if (machine) coffee(S, m - .25, .9, -.04, 0)
+    if (w > 2.4) {
+      // (electric kettle on its power base, with curved handle, spout, and hinged lid)
+      const kx = m - 1
+      S.lathe(kx, .9, -.05, [[.088, 0], [.088, .022], [0, .022]], I.black, { seg: 14, fine: true })
+      S.lathe(kx + .085, .91, .01, [[.006, 0], [0, .005]], LED[0], { axis: 'z', seg: 6, fine: true })
+      S.lathe(kx, .922, -.05, [[.078, 0], [.082, .02], [.072, .165], [.056, .185], [0, .195]], I.chrome, { seg: 16 })
+      S.lathe(kx, 1.11, -.05, [[.052, 0], [.052, .014], [.016, .02], [0, .02]], I.black, { seg: 12, fine: true })
+      S.pipe([[kx + .068, 1.07, -.05], [kx + .12, 1.06, -.05], [kx + .12, .96, -.05], [kx + .075, .95, -.05]], .012, I.black, { seg: 6, fine: true })
+      S.bar(kx - .065, 1.06, -.05, kx - .11, 1.09, -.05, .022, I.chrome, { h: .028, fine: true })
+      // (wooden fruit bowl)
+      S.lathe(m - 1.45, .9, .02, [[.13, .02], [.16, .08], [.15, .08], [.12, .03], [0, .03]], I.wood, { seg: 16 }); for (let k = 0; k < 7; k++) S.lathe(m - 1.45 + Math.cos(k * 1.05) * (k ? .075 : 0), .95 + (k ? 0 : .05), .02 + Math.sin(k * 1.05) * (k ? .075 : 0), [[0, -.036], [.034, -.012], [.034, .012], [0, .034]], [I.red, I.orange, I.green, I.yellow][k % 4], { seg: 8, fine: true })
+    }
+    if (w >= 4.2) {
+      // (countertop microwave oven with dark door window, handle, digital clock LED, and keypad)
+      const mx = -.15
+      S.rbox(mx, .9, -.04, .52, .3, .36, .015, I.steel, { n: 1 })
+      S.rbox(mx - .06, .93, .142, .34, .24, .016, .008, I.black, { n: 1, fine: true })
+      S.box(mx - .06, .96, .152, .27, .17, .005, I.dark, near)
+      S.bar(mx + .085, .96, .165, mx + .085, 1.14, .165, .014, I.chrome, near)
+      S.box(mx + .19, 1.13, .144, .09, .038, .008, I.black, near)
+      S.box(mx + .19, 1.142, .149, .065, .014, .003, LED[1], near)
+      for (let r = 0; r < 3; r++) for (let c2 = 0; c2 < 3; c2++) S.box(mx + .162 + c2 * .026, 1.02 + r * .026, .145, .016, .015, .005, I.grey, near)
+    }
     for (let k = 0; k < 4; k++) mug(S, -m + .95 + k * .11, .9, -.14 + k % 2 * .06, k); S.soft(0, 0, .1, w + .2, 1, { k: .5, r: .28 }); S.wall(0, 0, w, .64, 0, 1)
   })
 }
