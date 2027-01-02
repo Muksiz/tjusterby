@@ -74,6 +74,7 @@ The menu never holds more than one reads, and what is bought opens what comes ne
 - **Two other projects** at most (`SIDE_MAX`). The rest wait, the cheapest first. A new one comes `DESK_EVERY` seconds (45) after the last one or after a step was taken, and nothing on offer is swapped for something else. The gambles (Ville, Benkku) only fill room left over.
 - **One locked row** (`nextStep`) shows the next step and what opens it.
 - **The mission card.** When Näste is next, a card in Näste's blue at the top of the menu takes the locked row's place: *Ett tips om Näste*, and that it opens the trucks and the whole map. A press sets off ([story-mode.md](story-mode.md#as-built)). It is the one mission told of outside *Dagbok*, and the only one Tycoon waits for; the other levels are optional.
+- **Pictures.** Every building and project is shown by the game's own model at work where it belongs: the tractor on the stubble, the tanker by the refinery, the train on its rails. Pointed at, a card rises, the vehicle drives on and the scenery goes by behind it. What is locked is grey.
 - What has nothing to say isn't there: freight, gravel and rubbish orders only while there is one, *Politik* only while there is an ad, a Laxfest, a night cruise or a trip for Ville to buy.
 
 Old saves keep what they own, and the machines the big projects need are always within reach (`past`).
@@ -84,7 +85,7 @@ The panel's last section holds what the player buys for themselves (`src/tycoon/
 
 - **Cars:** first the Audi A4 Avant, 6 000 €; then the Toyota GR Supra, 250 000 €; then the BMW M5, 1.5 million €, and the BMW S1000RR, 750 000 €. Each is 5 to 10 minutes of active play after the one before it. A car bought is in the garage's catalogue at home for good.
 - **Colour themes:** each opens with a big project, so they come spread over the whole game: Borgåfjärden 10 000 € (after Busstillstånd), Simhallen, the light one, 150 000 € (after Kreppelby Tower), Norrsken 1.5 million € (after Jackarby Trade Center) and Guld 25 million € (after Burj Kreppelby). The next one stands locked, with what opens it. A theme is on as soon as it is bought; changing between those one has, and back to *Original*, is free.
-- **What a theme changes:** the colours, corners and edges of the panel, the council's vote and the pause menu on the map and at home, each with the theme's own picture. Every level's pause menu keeps its own colours. A save that had bought one of the themes that are gone (Hö, Strandbodarna, Snö) gets the money back (`refundThemes`).
+- **What a theme changes:** the colours, corners and edges of the panel, the council's vote, Borgåbladet's button and the pause menu on the map and at home, each with the theme's own picture. Every level's pause menu keeps its own colours. A save that had bought one of the themes that are gone (Hö, Strandbodarna, Snö) gets the money back (`refundThemes`).
 
 Cars and themes are kept in a new game.
 
@@ -109,6 +110,7 @@ A big project (`vote` in `PROJECTS`) and the permits for Googol's data centres n
 
 ## Borgåbladet
 
+- **Its button** on the map is a small round seal with the paper's B, in the theme the menu wears. With a new number it fills with the theme's colour and a ring goes out from it.
 - **Borgåbladet (`src/tycoon/paper.js`).** Publishes regular editions on a timer and extra editions for major events (the fork, exposés, disasters). Each issue pulls from what happened since the last one (`note(P, kind, id)`): a lead headline, up to three short news items (`ITEMS`) and one villager's letter. It is laid out like a modern morning paper: the headline to the left, the news in a narrow column to the right and a cross to close it. A button by the panel, down to the left, opens the newest over the map. When a number comes out it chimes, and the button turns gold and glows until that number has been read (`S.paper.read`). The last eight are kept, and the older ones are read on the computer at home, under *Borgåbladet*.
 
 ## Fleets, events and side quests

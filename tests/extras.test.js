@@ -102,7 +102,7 @@ describe('the panel\'s themes', () => {
   const at = f => readFileSync(join(import.meta.dir, '../src/tycoon', f), 'utf8')
   const vars = body => Object.fromEntries([...body.matchAll(/--([\w-]+):(#[0-9a-f]+)/g)].map(m => [m[1], m[2]]))
   const base = vars(/:root\{([\s\S]*?)\n\*/.exec(at('style.css'))[1])
-  const skins = Object.fromEntries([...at('panelthemes.css').matchAll(/^:is\(\.panel,\.swatch,\.votedlg\)\[data-skin=(\w+)\]\{([^}]*)\}/gm)].map(m => [m[1], vars(m[2])]))
+  const skins = Object.fromEntries([...at('panelthemes.css').matchAll(/^:is\(\.panel,\.swatch,\.votedlg,\.bladb\)\[data-skin=(\w+)\]\{([^}]*)\}/gm)].map(m => [m[1], vars(m[2])]))
   const light = c => { const h = c.length < 7 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1), [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }
   const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }
   test('each one for sale has its colours', () => { expect(Object.keys(skins).sort()).toEqual(THEMES.map(t => t.id).sort()) })

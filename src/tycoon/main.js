@@ -48,7 +48,7 @@ import { createExtras } from './extraspanel.js'
 import { refundThemes, themeOf } from './extras.js'
 import { drivetrain } from '../world/m5drive.js'
 import { OWN } from '../world/home/homelayout.js'
-import { ICONS } from './icons.js'
+import { LOCK, projPic, tilePic } from './pictures.js'
 import { SECRET_FILM, addEnding, allEndings, readEndings } from './endings.js'
 import { freshPaper, note, publish } from './paper.js'
 import { TYCOON_SAVE, editions, paperPage } from './bladet.js'
@@ -293,7 +293,7 @@ function structure() {
   // the fork
   $('#forksec').hidden = !forks.length
   $('#fork').innerHTML = forks.map(p => `<button class="fcard ${p.fork}" data-p="${p.id}" type="button">
-      <span class="fi">${ICONS[p.fork === 'ostbanan' ? 'tag' : 'dc']}</span>
+      <span class="pic">${tilePic(p.fork === 'ostbanan' ? 'tag' : 'dc')}</span>
       <b>${p.n}</b><span class="fd">${p.d}</span>
       <span class="fc"><span class="cost" data-m="${p.id}"></span>${digChip(p)}</span>
       <span class="fa" data-v="${p.id}"></span></button>`).join('')
@@ -339,18 +339,18 @@ function structure() {
   const building = BUILD.find(b => b.id === next?.id), nextProj = next && !building
   $('#projsec').hidden = !plain.length && !nextProj
   $('#projects').innerHTML = plain.map(p => `<button class="proj${p.win ? ' final' : ''}" data-p="${p.id}" type="button">
-      <span class="pt"><b>${p.n}</b><span>${p.d}</span></span>
+      ${projPic(p.id)}<span class="pt"><b>${p.n}</b><span>${p.d}</span></span>
       <span class="pc"><span class="cost" data-m="${p.id}"></span>${p.vote ? `<span class="cost ask" data-v="${p.id}"></span>` : ''}${digChip(p)}</span></button>`).join('') +
-    (nextProj ? `<div class="proj locked"><span class="pt"><b>${next.id === 'naste' ? NASTE : next.id === 'fork' ? 'Vägskäl' : PROJECTS.find(p => p.id === next.id).n}</b><span id="nextwhen"></span></span></div>` : '')
+    (nextProj ? `<div class="proj locked">${projPic(next.id)}<span class="pt"><b>${next.id === 'naste' ? NASTE : next.id === 'fork' ? 'Vägskäl' : PROJECTS.find(p => p.id === next.id).n}</b><span id="nextwhen"></span></span></div>` : '')
 
   // shop
   // (what is sold no more isn't there)
   const shown = BUILD.filter(b => unlocked(S, b.id) && !stopped(S, b.id))
   $('#shopsec').hidden = !shown.length && !building
   $('#shop').innerHTML = shown.map(b => `<button class="tile" data-b="${b.id}" type="button"${b.d ? ` title="${b.d}"` : ''}>
-      <span class="pic">${ICONS[b.id]}<i class="own" id="n-${b.id}"></i></span>
+      <span class="pic">${tilePic(b.id)}<i class="own" id="n-${b.id}"></i></span>
       <span class="tt"><b>${b.n}</b><span class="cost${b.id === 'dc' ? ' ask' : ''}" id="c-${b.id}"></span></span><span class="per" id="o-${b.id}"></span></button>`).join('') +
-    (building ? `<div class="tile locked"><span class="pic">${ICONS[building.id]}</span><span class="tt"><b>${building.n}</b></span><span class="per" id="nextwhen"></span></div>` : '')
+    (building ? `<div class="tile locked"><span class="pic">${tilePic(building.id)}${LOCK}</span><span class="tt"><b>${building.n}</b></span><span class="per" id="nextwhen"></span></div>` : '')
 
 }
 // The panel ticks ten times a second. Avoid replacing unchanged text nodes and attributes.
@@ -360,7 +360,7 @@ function hidden(el, value) { if (el.hidden !== value) el.hidden = value }
 // the cars the player has, as the story tells as they come out (have: outing.js); by itself the map has only the first
 const have = new Set(OWN)
 const mine = createExtras($('#panel'), {
-  game: () => S, have,
+  game: () => S, have, wears: [$('#bladb')],
   changed(what, id) {
     if (what !== 'wear') sfx('buy')
     afterChange()
