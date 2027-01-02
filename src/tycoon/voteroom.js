@@ -12,20 +12,20 @@ const pct = v => `${Math.round(v * 100)} %`
 // (ms a councillor thinks: as one of many, when theirs can settle it, when theirs alone does, and when it is settled already)
 const THINK = { plain: 1100, close: 2100, last: 3800, over: 320 }
 
-// game(): Tycoon's save. name(id): what the motion is called. given(kind): 'kuvert' or 'dinner' was given. voted(): a vote has been held
+// game(): Tycoon's save. skin(): the colour theme worn (extras.js), or null. name(id): what the motion is called. given(kind): 'kuvert' or 'dinner' was given. voted(): a vote has been held
 // (save it). covers(): the chamber has opened or closed over the map. shown(id, o): its outcome, as votes.js vote gives it, has been seen. ready(id), build(id): what went through can be built now; build it
-export function createVoteRoom(dlg, { covers, game, name, sfx, reduce, given, voted, shown, ready, build }) {
+export function createVoteRoom(dlg, { covers, game, skin, name, sfx, reduce, given, voted, shown, ready, build }) {
   dlg.innerHTML = `<div class="vr">
-      <div class="vtop"><b class="vmoney"></b><button class="vx" type="button" aria-label="Stäng">✕</button></div>
-      <header><p>Fullmäktige röstar om</p><h2 id="voteh"></h2></header>
-      <div class="vgauge" role="img"><svg viewBox="0 0 200 112" aria-hidden="true"><path class="arc no" d="M14 100A86 86 0 0 1 100 14"/><path class="arc yes" d="M100 14A86 86 0 0 1 186 100"/><g class="needle"><path d="M97 100L100 24L103 100z"/><circle cx="100" cy="100" r="7"/></g></svg>
-        <strong class="vodds"></strong><div class="vtally"><b class="ja">0</b><i></i><i></i><i></i><i></i><i></i><b class="nej">0</b></div></div>
-      <div class="bench">${COUNCIL.map((c, i) => `<div class="seat" data-i="${i}" data-mood="calm"><span class="lamp"></span><div class="pf">${PORTRAITS[i]}<em class="say"></em></div>
-        <div class="who"><b>${c.n}</b><span>${c.t}</span></div><div class="ch"><span class="bar"><i></i></span><strong></strong></div>
-        ${c.kuvert ? '<button class="env" type="button"><b>Kuvert</b><span class="price"></span><span class="plus"></span></button>' : '<span class="env none"></span>'}</div>`).join('')}</div>
-      <p class="vrisk"></p>
-      <div class="vgo"><button class="vdine" type="button"><b>Hummermiddag</b><span class="price"></span></button><button class="vvote" type="button"><b></b><span class="price"></span></button></div>
-      <p class="vsay" role="status"></p></div>
+      <div class="vside"><b class="vmoney"></b>
+        <div class="vmid"><header><p>Fullmäktige röstar om</p><h2 id="voteh"></h2></header>
+          <div class="vgauge" role="img"><strong class="vodds"></strong><span class="vbar"><i></i></span></div>
+          <div class="vtally"><i></i><i></i><i></i><i></i><i></i><span><b class="ja">0</b> ja</span><span><b class="nej">0</b> nej</span></div></div>
+        <p class="vsay" role="status"></p><p class="vrisk"></p>
+        <div class="vgo"><button class="vvote" type="button"><b></b><span class="price"></span></button><button class="vdine" type="button"><b>Hummermiddag</b><span class="price"></span></button></div></div>
+      <button class="vx" type="button" aria-label="Stäng"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
+      <div class="bench">${COUNCIL.map((c, i) => `<div class="seat" data-i="${i}" data-mood="calm"><div class="pf">${PORTRAITS[i]}</div>
+        <div class="desk"><em class="say"></em><div class="who"><b>${c.n}</b><span>${c.t}</span></div></div><div class="ch"><span class="bar"><i></i></span><strong></strong></div>
+        ${c.kuvert ? '<button class="env" type="button"><b>Kuvert</b><span class="price"></span><span class="plus"></span></button>' : '<span class="env none"></span>'}</div>`).join('')}</div></div>
     <div class="vstamp" aria-hidden="true"><b></b><span></span></div><div class="vpaper" aria-hidden="true"><i>Borgåbladet</i><b>AVSLÖJAT: Kuverten i stadshuset</b></div><div class="vflash"></div><canvas class="vfx"></canvas>`
   const $ = q => dlg.querySelector(q), seats = [...dlg.querySelectorAll('.seat')], pips = [...dlg.querySelectorAll('.vtally i')]
   const say = $('.vsay'), stamp = $('.vstamp'), go = $('.vvote')
@@ -33,9 +33,9 @@ export function createVoteRoom(dlg, { covers, game, name, sfx, reduce, given, vo
 
   const put = (el, t) => { if (el.textContent !== t) el.textContent = t }
   const off = (el, v) => { if (el.disabled !== v) el.disabled = v }
-  // the needle swings there, and the number runs along
+  // the bar goes there, and the number runs along
   function gauge(v) {
-    $('.needle').style.transform = `rotate(${-90 + v * 180}deg)`; $('.vgauge').setAttribute('aria-label', `Chans ${pct(v)}`)
+    $('.vbar i').style.width = `${v * 100}%`; $('.vgauge').setAttribute('aria-label', `Chans ${pct(v)}`)
     const from = oddsNow, t0 = performance.now(); cancelAnimationFrame(spin); oddsNow = v
     const step = () => { const t = reduce ? 1 : Math.min(1, (performance.now() - t0) / 450); put($('.vodds'), pct(from + (v - from) * (1 - (1 - t) ** 3))); if (t < 1) spin = requestAnimationFrame(step) }
     step()
@@ -64,11 +64,13 @@ export function createVoteRoom(dlg, { covers, game, name, sfx, reduce, given, vo
   function reset() {
     for (const el of seats) { el.dataset.mood = 'calm'; el.classList.remove('on', 'lit-yes', 'lit-no') }
     for (const p of pips) p.className = ''
+    for (const el of dlg.querySelectorAll('.say')) put(el, '')
     put($('.ja'), '0'); put($('.nej'), '0'); put(say, '')
     stamp.className = 'vstamp'; $('.vpaper').classList.remove('on'); dlg.dataset.tension = '0'; dlg.classList.remove('voting', 'won', 'lost', 'gold')
   }
   function open(motionId) {
     id = motionId; won = false; oddsNow = 0; reset()
+    dlg.dataset.skin = skin() ?? ''
     put($('#voteh'), name(id)); $('.vgo').classList.remove('done')
     gauge(odds(game(), id)); draw()
     dlg.showModal(); go.focus({ preventScroll: true }); sfx('page'); covers()
@@ -84,7 +86,7 @@ export function createVoteRoom(dlg, { covers, game, name, sfx, reduce, given, vo
     e.addEventListener('animationend', () => e.remove())
   }
   // (a no is forgiven, or so they say)
-  const soothe = el => { if (el.dataset.mood === 'no') { el.dataset.mood = 'calm'; el.classList.remove('lit-no') } }
+  const soothe = el => { if (el.dataset.mood === 'no') { el.dataset.mood = 'calm'; el.classList.remove('lit-no'); put(el.querySelector('.say'), '') } }
   function give(i) {
     if (playing || won || !bribe(game(), id, i)) return
     given('kuvert'); sfx('kuvert'); envelope(seats[i]); again(seats[i], 'got'); soothe(seats[i]); draw()

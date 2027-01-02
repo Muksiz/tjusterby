@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { freshGarage, give, has } from '../src/story/cars.js'
 import { newTycoon } from '../src/story/state.js'
-import { CARS, THEMES, buyCar, buyTheme, canBuyCar, canBuyTheme, carsShown, extrasOpen, hasTheme, themeOf, themesShown, wearTheme } from '../src/tycoon/extras.js'
-import { fresh, rate, restore } from '../src/tycoon/game.js'
+import { CARS, THEMES, buyCar, buyTheme, canBuyCar, canBuyTheme, carsShown, extrasOpen, hasTheme, nextTheme, refundThemes, themeOf, themesShown, wearTheme, wornIn } from '../src/tycoon/extras.js'
+import { PROJECTS, fresh, rate, restore } from '../src/tycoon/game.js'
 import { play } from '../scripts/lib/simplayer.js'
 import { FOR_SALE, OWN } from '../src/world/home/homelayout.js'
 
@@ -48,35 +48,61 @@ describe('cars for sale', () => {
   test('a car there is none of can\'t be bought, nor anything from prison', () => {
     const S = rich(1e9), have = new Set(OWN)
     expect(buyCar(S, have, 'van')).toBe(false); expect(buyCar(S, have, 'x')).toBe(false)
-    S.jailed = true; expect(buyCar(S, have, 'm5')).toBe(false); expect(canBuyTheme(S, 'ho')).toBe(false)
+    S.jailed = true; expect(buyCar(S, have, 'm5')).toBe(false); S.done.p_buss = true; expect(canBuyTheme(S, 'blatt')).toBe(false)
   })
 })
 
 describe('the panel\'s themes', () => {
+  // a game where these projects are built
+  const built = (S, ...ids) => { for (const id of ids) S.done[id] = true; return S }
   test('bought it is on at once, can be changed for the panel\'s own look and back, and costs no more', () => {
-    const S = rich(1500)
-    expect(themesShown(S).map(t => t.id)).toEqual(['ho']); expect(wearTheme(S, 'ho')).toBe(false)
-    expect(buyTheme(S, 'ho')).toBe(true); expect(themeOf(S)).toBe('ho'); expect(S.money).toBe(500)
-    expect(buyTheme(S, 'ho')).toBe(false)
-    expect(wearTheme(S, null)).toBe(true); expect(themeOf(S)).toBe(null); expect(wearTheme(S, 'ho')).toBe(true); expect(S.money).toBe(500)
+    const S = built(rich(10500), 'p_buss')
+    expect(wearTheme(S, 'blatt')).toBe(false); expect(buyTheme(S, 'blatt')).toBe(true); expect(themeOf(S)).toBe('blatt'); expect(S.money).toBe(500)
+    expect(buyTheme(S, 'blatt')).toBe(false)
+    expect(wearTheme(S, null)).toBe(true); expect(themeOf(S)).toBe(null); expect(wearTheme(S, 'blatt')).toBe(true); expect(S.money).toBe(500)
+  })
+  test('each opens with a project of its own, however much money there is, and the next one is told of', () => {
+    const S = rich(1e12), on = () => themesShown(S).map(t => t.id)
+    expect(on()).toEqual([]); expect(THEMES.some(t => canBuyTheme(S, t.id))).toBe(false)
+    THEMES.forEach((t, i) => {
+      expect(PROJECTS.some(p => p.id === t.after), t.after).toBe(true); expect(nextTheme(S).id).toBe(t.id); expect(buyTheme(S, t.id)).toBe(false)
+      built(S, t.after); expect(on()).toEqual(THEMES.slice(0, i + 1).map(t => t.id)); expect(canBuyTheme(S, t.id)).toBe(true)
+    })
+    expect(nextTheme(S)).toBe(null)
+  })
+  // (an active player who buys no cars, and puts a third of what comes in aside)
+  test('never two at once: some minutes of play from one to the next, on both routes', () => {
+    for (const route of ['ostbanan', 'googol']) {
+      const at = []; let last = 0, saved = 0
+      play({ route, each: S => { saved += (S.earned - last) / 3; last = S.earned; const t = THEMES[at.length]; if (t && S.done[t.after] && saved >= t.cost) { at.push(S.t / 60); saved -= t.cost } } })
+      expect(at.length, route).toBeGreaterThanOrEqual(3)
+      for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1], `${route} ${THEMES[i].id} ${at}`).toBeGreaterThan(2)
+    }
   })
   test('kept in the save; an older or a broken one has none', () => {
-    const S = rich(1e4); buyTheme(S, 'blatt')
-    const back = restore(fresh(), json(S)); expect(themeOf(back)).toBe('blatt')
+    const S = built(rich(1e5), 'p_buss'); buyTheme(S, 'blatt')
+    const back = restore(fresh(), json(S)); expect(themeOf(back)).toBe('blatt'); expect(wornIn(json(S))).toBe('blatt')
     const { mine: _, ...older } = json(S); expect(themeOf(restore(fresh(), older))).toBe(null)
-    for (const mine of [null, 7, { themes: 'blatt', theme: 'blatt' }, { themes: ['x'], theme: 'x' }]) { const B = restore(fresh(), { ...older, mine }); expect(themeOf(B)).toBe(null); expect(themesShown(B).every(t => !hasTheme(B, t.id))).toBe(true) }
+    for (const mine of [null, 7, { themes: 'blatt', theme: 'blatt' }, { themes: ['x'], theme: 'x' }]) { const B = restore(fresh(), { ...older, mine }); expect(themeOf(B)).toBe(null); expect(themesShown(B).every(t => !hasTheme(B, t.id))).toBe(true); expect(wornIn({ mine })).toBe(null) }
+    expect(wornIn(null)).toBe(null)
+  })
+  test('the money back, once, for a theme that is sold no more; one that is sold still is kept', () => {
+    const S = rich(100); S.mine = { themes: ['ho', 'blatt', 'sno'], theme: 'sno' }
+    expect(refundThemes(S)).toBe(true); expect(S.money).toBe(601100); expect(S.mine).toEqual({ themes: ['blatt'], theme: null })
+    expect(refundThemes(S)).toBe(false); expect(S.money).toBe(601100)
+    S.mine.theme = 'blatt'; refundThemes(S); expect(themeOf(S)).toBe('blatt')
   })
   test('a new game keeps the themes and nothing else of Tycoon\'s', () => {
     const kept = {}, storage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v }, removeItem: k => { delete kept[k] } }
-    const S = rich(1e4); buyTheme(S, 'ho'); storage.setItem('t', JSON.stringify(S)); newTycoon(storage, 't')
-    expect(restore(fresh(), JSON.parse(kept.t))).toEqual({ ...fresh(), mine: { themes: ['ho'], theme: 'ho' } })
+    const S = built(rich(1e5), 'p_buss'); buyTheme(S, 'blatt'); storage.setItem('t', JSON.stringify(S)); newTycoon(storage, 't')
+    expect(restore(fresh(), JSON.parse(kept.t))).toEqual({ ...fresh(), mine: { themes: ['blatt'], theme: 'blatt' } })
     for (const was of [JSON.stringify(fresh()), '{', undefined]) { kept.t = was; newTycoon(storage, 't'); expect('t' in kept).toBe(false) }
   })
 
   const at = f => readFileSync(join(import.meta.dir, '../src/tycoon', f), 'utf8')
   const vars = body => Object.fromEntries([...body.matchAll(/--([\w-]+):(#[0-9a-f]+)/g)].map(m => [m[1], m[2]]))
   const base = vars(/:root\{([\s\S]*?)\n\*/.exec(at('style.css'))[1])
-  const skins = Object.fromEntries([...at('panelthemes.css').matchAll(/^:is\(\.panel,\.swatch\)\[data-skin=(\w+)\]\{([^}]*)\}/gm)].map(m => [m[1], vars(m[2])]))
+  const skins = Object.fromEntries([...at('panelthemes.css').matchAll(/^:is\(\.panel,\.swatch,\.votedlg\)\[data-skin=(\w+)\]\{([^}]*)\}/gm)].map(m => [m[1], vars(m[2])]))
   const light = c => { const h = c.length < 7 ? c.slice(1).replace(/./g, '$&$&') : c.slice(1), [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }
   const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }
   test('each one for sale has its colours', () => { expect(Object.keys(skins).sort()).toEqual(THEMES.map(t => t.id).sort()) })
